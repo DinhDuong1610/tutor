@@ -1,16 +1,18 @@
-// CL02 Lịch lớp và chi tiết buổi, chỉ xem (UC07; FR-19, FR-20). Thiết kế: docs/design/ui/screens/CL02.md
+// CL02 Lịch lớp và chi tiết buổi (UC07, UC08, UC09; FR-19, FR-20, FR-43). Thiết kế: docs/design/ui/screens/CL02.md
 import { formatTime } from "@tutorbridge/shared";
 import { useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStudents } from "@/features/students/api";
 import { Button } from "@/shared/ui/Button";
+import { LinkButton } from "@/shared/ui/LinkButton";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { SessionCard } from "@/shared/ui/SessionCard";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { colors, minTouchSize, radius, shadows, spacing, typography } from "@/shared/ui/theme";
 import { combine, useClass, useSessions, useTutorName } from "../api";
 import { ClassChild } from "../components/ClassChild";
+import type { Class } from "../labels";
 import {
   classWeeks,
   dateBlock,
@@ -32,6 +34,12 @@ type Props = {
   classId: string;
   role: "PARENT" | "TUTOR";
   onBack: () => void;
+  /** Opens CL03 schedule changes list of this class. */
+  onScheduleChanges?: (classId: string) => void;
+  /** Opens CL03 create reschedule / makeup / cancel for a session. */
+  onSessionChange?: (sessionId: string) => void;
+  /** Tutor only: opens CL04 lesson log for a started session. */
+  onSessionLog?: (sessionId: string) => void;
   /**
    * The parent chose another child in the switcher: the choice is kept and the screen leaves, since the class
    * belongs to one child (Đính, #260 review, 28/11/2026); the parent route opens that child's class list.
@@ -44,14 +52,26 @@ type Props = {
 };
 
 type Student = { id: string; displayName: string; grade: number };
-type Loaded = { cls: { studentId: string; tutorId: string; durationMinutes: number }; sessions: Session[]; students: Student[] };
+type Loaded = {
+  cls: Pick<Class, "id" | "studentId" | "tutorId" | "durationMinutes" | "state">;
+  sessions: Session[];
+  students: Student[];
+};
 
 export function ClassSessionsScreen(props: Props) {
   // Two components so a tutor never reads listStudents, which is the parent's own list.
   return props.role === "PARENT" ? <ParentSessions {...props} /> : <TutorSessions {...props} />;
 }
 
-function ParentSessions({ classId, onBack, onOtherChild, onManageStudents, now = new Date() }: Props) {
+function ParentSessions({
+  classId,
+  onBack,
+  onScheduleChanges,
+  onSessionChange,
+  onOtherChild,
+  onManageStudents,
+  now = new Date(),
+}: Props) {
   const cls = useClass(classId);
   const sessions = useSessions(classId);
   const students = useStudents();
@@ -69,6 +89,8 @@ function ParentSessions({ classId, onBack, onOtherChild, onManageStudents, now =
           tutorName={tutorName}
           now={now}
           staleNotice={staleNotice}
+          onScheduleChanges={onScheduleChanges}
+          onSessionChange={onSessionChange}
           onOtherChild={onOtherChild}
           onManageStudents={onManageStudents}
         />
@@ -77,13 +99,31 @@ function ParentSessions({ classId, onBack, onOtherChild, onManageStudents, now =
   );
 }
 
-function TutorSessions({ classId, onBack, now = new Date() }: Props) {
+function TutorSessions({
+  classId,
+  onBack,
+  onScheduleChanges,
+  onSessionChange,
+  onSessionLog,
+  now = new Date(),
+}: Props) {
   const cls = useClass(classId);
   const sessions = useSessions(classId);
   const data = cls.data && sessions.data ? { cls: cls.data, sessions: sessions.data, students: [] } : undefined;
   return (
     <QueryScreen title="Lịch lớp" onBack={onBack} query={combine([cls, sessions], data)} placesStaleNotice>
-      {(loaded, staleNotice) => <Week loaded={loaded} parent={false} tutorName={undefined} now={now} staleNotice={staleNotice} />}
+      {(loaded, staleNotice) => (
+        <Week
+          loaded={loaded}
+          parent={false}
+          tutorName={undefined}
+          now={now}
+          staleNotice={staleNotice}
+          onScheduleChanges={onScheduleChanges}
+          onSessionChange={onSessionChange}
+          onSessionLog={onSessionLog}
+        />
+      )}
     </QueryScreen>
   );
 }
@@ -94,6 +134,9 @@ function Week({
   tutorName,
   now,
   staleNotice,
+  onScheduleChanges,
+  onSessionChange,
+  onSessionLog,
   onOtherChild,
   onManageStudents,
 }: {
@@ -102,6 +145,9 @@ function Week({
   tutorName: string | undefined;
   now: Date;
   staleNotice: ReactNode;
+  onScheduleChanges?: (classId: string) => void;
+  onSessionChange?: (sessionId: string) => void;
+  onSessionLog?: (sessionId: string) => void;
   onOtherChild?: () => void;
   onManageStudents?: () => void;
 }) {
@@ -115,6 +161,7 @@ function Week({
   const classTitle = parent ? (tutorName ? `Toán 8 với ${tutorName}` : "Toán 8") : "Lớp Toán 8 đại số";
   const inCard = parent ? classTitle : "lớp Toán 8 đại số";
   const total = loaded.sessions.length;
+  const openOrigin = open?.makeupForId ? loaded.sessions.find((s) => s.id === open.makeupForId) : undefined;
 
   return (
     <ScrollView style={styles.edgeToEdge} contentContainerStyle={styles.content}>
@@ -128,6 +175,11 @@ function Week({
             <Text style={styles.lead}>
               {`${classTitle}, ${total} buổi từ ${dayMonth(weeks.firstDay)} đến ${fullDate(weeks.lastDay)}`}
             </Text>
+            <LinkButton
+              title="Đổi, hủy và học bù ›"
+              align="start"
+              onPress={() => onScheduleChanges?.(loaded.cls.id)}
+            />
             <WeekBar weeks={weeks} week={week} last={lastWeek(weeks, now)} onChange={setWeek} />
             <SessionList
               sessions={sessionsInWeek(weeks, loaded.sessions, week)}
@@ -145,11 +197,23 @@ function Week({
       {open ? (
         <SessionSheet
           session={open}
+          originOrdinal={openOrigin?.ordinal}
+          classState={loaded.cls.state}
           total={total}
           durationMinutes={loaded.cls.durationMinutes}
           classTitle={parent ? classTitle : "Toán 8 đại số"}
           childLabel={parent && child ? `${child.displayName}, lớp ${child.grade}` : undefined}
+          parent={parent}
+          now={now}
           look={sessionLook(open, now)}
+          onSessionChange={(sessionId) => {
+            setOpen(null);
+            onSessionChange?.(sessionId);
+          }}
+          onSessionLog={(sessionId) => {
+            setOpen(null);
+            onSessionLog?.(sessionId);
+          }}
           onClose={() => setOpen(null)}
         />
       ) : null}
@@ -215,26 +279,44 @@ const SHEET_LABELS: Record<SessionLook, { label: string; tone: "success" | "neut
   cancelled: { label: "Đã hủy", tone: "neutral", icon: "event" },
 };
 
-/** CL02 "Chi tiết buổi": a bottom sheet, read only, with "Đóng". */
+/** CL02 "Chi tiết buổi": a bottom sheet with links to CL03 (change/makeup) and tutor CL04 (lesson log). */
 function SessionSheet({
   session,
+  originOrdinal,
+  classState,
   total,
   durationMinutes,
   classTitle,
   childLabel,
+  parent,
+  now,
   look,
+  onSessionChange,
+  onSessionLog,
   onClose,
 }: {
   session: Session;
+  originOrdinal: number | undefined;
+  classState: Class["state"];
   total: number;
   durationMinutes: number;
   classTitle: string;
   childLabel?: string;
+  parent: boolean;
+  now: Date;
   look: SessionLook;
+  onSessionChange: (sessionId: string) => void;
+  onSessionLog: (sessionId: string) => void;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const day = vietnamDay(session.during.start);
+  const started = Date.parse(session.during.start) <= now.getTime();
+  const ended = classState === "ENDED";
+  const canRescheduleOrCancel = !ended && session.state === "SCHEDULED" && !started;
+  const canMakeup = !ended && (session.state === "CANCELLED" || session.state === "ABSENT");
+  const canOpenLog = !parent && started && session.state !== "CANCELLED";
+
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -247,6 +329,21 @@ function SessionSheet({
           <Field label="Thời lượng" value={`${durationMinutes} phút`} />
           <Field label="Lớp" value={classTitle} />
           {childLabel ? <Field label="Cho con" value={childLabel} /> : null}
+          {session.makeupForId ? (
+            <Field label="Học bù" value={originOrdinal ? `Học bù cho buổi ${originOrdinal}` : "Buổi học bù"} />
+          ) : null}
+          {canRescheduleOrCancel ? (
+            <Button title="Đổi lịch hoặc hủy buổi" onPress={() => onSessionChange(session.id)} />
+          ) : canMakeup ? (
+            <Button title="Đề nghị học bù" onPress={() => onSessionChange(session.id)} />
+          ) : null}
+          {canOpenLog ? (
+            <Button
+              variant="secondary"
+              title={ended ? "Xem nhật ký buổi học" : "Nhật ký chuyên môn"}
+              onPress={() => onSessionLog(session.id)}
+            />
+          ) : null}
           <Button variant="secondary" title="Đóng" onPress={onClose} />
         </View>
       </View>

@@ -12,6 +12,11 @@ export default function TutorClassRoute() {
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/tutor"))}
       onSessions={(id) => router.push({ pathname: "/tutor/classes/[classId]/sessions", params: { classId: id } })}
       onMaterials={(id) => router.replace({ pathname: "/tutor/classes/[classId]/materials", params: { classId: id } })}
+      onScheduleChanges={(id) =>
+        router.push({ pathname: "/tutor/classes/[classId]/schedule-changes", params: { classId: id } })
+      }
+      onGoals={(id) => router.push({ pathname: "/tutor/classes/[classId]/goals", params: { classId: id } })}
+      onEndClass={(id) => router.push({ pathname: "/tutor/classes/[classId]/end", params: { classId: id } })}
     />
   );
 }

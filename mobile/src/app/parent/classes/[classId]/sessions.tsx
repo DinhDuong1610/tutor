@@ -1,7 +1,7 @@
 // CL02 Lịch lớp, parent side. The role area's layout already requires a PARENT session.
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useOpenClassList } from "@/features/classes/useOpenClassList";
 import { ClassSessionsScreen } from "@/features/classes/screens/ClassSessionsScreen";
+import { useOpenClassList } from "@/features/classes/useOpenClassList";
 
 export default function ParentClassSessionsRoute() {
   const router = useRouter();
@@ -16,6 +16,15 @@ export default function ParentClassSessionsRoute() {
       classId={classId}
       role="PARENT"
       onBack={leave}
+      onScheduleChanges={(id) =>
+        router.push({ pathname: "/parent/classes/[classId]/schedule-changes", params: { classId: id } })
+      }
+      onSessionChange={(sessionId) =>
+        router.push({
+          pathname: "/parent/classes/[classId]/sessions/[sessionId]/change",
+          params: { classId, sessionId },
+        })
+      }
       onOtherChild={otherChild}
       onManageStudents={() => router.push("/parent/account/students")}
     />

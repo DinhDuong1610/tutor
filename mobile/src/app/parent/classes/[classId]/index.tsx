@@ -1,7 +1,7 @@
 // CL01 Chi tiết lớp, parent side; PH03 "Xem lớp" opens it (#70 Q1). The role area's layout requires a PARENT session.
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useOpenClassList } from "@/features/classes/useOpenClassList";
 import { ClassDetailScreen } from "@/features/classes/screens/ClassDetailScreen";
+import { useOpenClassList } from "@/features/classes/useOpenClassList";
 
 export default function ParentClassRoute() {
   const router = useRouter();
@@ -17,6 +17,11 @@ export default function ParentClassRoute() {
       role="PARENT"
       onBack={leave}
       onSessions={(id) => router.push({ pathname: "/parent/classes/[classId]/sessions", params: { classId: id } })}
+      onScheduleChanges={(id) =>
+        router.push({ pathname: "/parent/classes/[classId]/schedule-changes", params: { classId: id } })
+      }
+      onGoals={(id) => router.push({ pathname: "/parent/classes/[classId]/goals", params: { classId: id } })}
+      onEndClass={(id) => router.push({ pathname: "/parent/classes/[classId]/end", params: { classId: id } })}
       onOtherChild={otherChild}
       onManageStudents={() => router.push("/parent/account/students")}
     />

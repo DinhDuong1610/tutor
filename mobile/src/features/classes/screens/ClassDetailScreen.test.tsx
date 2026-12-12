@@ -93,14 +93,40 @@ describe("CL01 Chi tiết lớp", () => {
     expect(screen.getByText("Chấm đặc: buổi đã chốt.")).toBeOnTheScreen();
     expect(screen.getByText("Buổi tới: Thứ 4, 18/11/2026, 18:00–19:30")).toBeOnTheScreen();
 
-    // Read only (UC08 is outside Lát 1): nothing to change the goal, share contacts, reschedule, cancel or end.
-    for (const action of [/mục tiêu/i, /liên hệ/i, /Đổi lịch/, /Hủy/, /Kết thúc/]) {
-      expect(screen.queryByRole("button", { name: action })).toBeNull();
-    }
+    // Contact sharing stays absent (outside this slice), while UC04/UC08 class actions are reachable.
+    expect(screen.queryByRole("button", { name: /liên hệ/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Đổi mục tiêu & lịch sử ›" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Đổi, hủy và học bù" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Kết thúc lớp" })).toBeOnTheScreen();
 
     await press("Xem lịch lớp");
     expect(handlers.onSessions).toHaveBeenCalledWith(CLASS_ID);
     expect(server.unexpected).toEqual([]);
+  });
+
+  it("shows ENDED state read-only without reschedule or end buttons while keeping goal history", async () => {
+    server = parentServer({ "GET /classes/{classId}": () => json(200, { ...CLASS, state: "ENDED" }) });
+    const onGoals = jest.fn();
+    await renderScreen(
+      <SelectedStudentProvider>
+        <ClassDetailScreen
+          classId={CLASS_ID}
+          role="PARENT"
+          now={BEFORE_START}
+          onBack={jest.fn()}
+          onSessions={jest.fn()}
+          onGoals={onGoals}
+        />
+      </SelectedStudentProvider>,
+      { session: fakeSession("PARENT") },
+    );
+
+    expect(await screen.findByText("Đã kết thúc")).toBeOnTheScreen();
+    expect(screen.getByText(/Lớp đã kết thúc\. Mọi buổi chưa diễn ra đã bị hủy/)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Đổi, hủy và học bù" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Kết thúc lớp" })).toBeNull();
+    await press("Xem lịch sử mục tiêu ›");
+    expect(onGoals).toHaveBeenCalledWith(CLASS_ID);
   });
 
   it("while the class runs: 'Đang học', past and cancelled marks, and the next session past a cancelled one", async () => {
