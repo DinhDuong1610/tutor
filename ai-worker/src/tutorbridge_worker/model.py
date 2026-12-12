@@ -53,6 +53,14 @@ class ExtractionSubject:
 
 
 @dataclass(frozen=True)
+class PlanDraftSubject:
+    job_id: UUID
+    provider: str
+    model: str
+    max_cost_vnd: int
+
+
+@dataclass(frozen=True)
 class ClaimedTask:
     task_id: UUID
     kind: TaskKind
@@ -60,6 +68,7 @@ class ClaimedTask:
     lease_until: datetime
     deadline_at: datetime
     extraction: ExtractionSubject | None
+    plan_draft: PlanDraftSubject | None
 
 
 @dataclass(frozen=True)
@@ -82,6 +91,7 @@ class Extraction:
     extraction_version: str
     pdf_pages: int | None
     segments: tuple[Segment, ...]
+    low_text_pages: tuple[int, ...] = ()
 
     @property
     def extracted_characters(self) -> int:
@@ -157,6 +167,23 @@ def parse_claimed_task(body: Any) -> ClaimedTask:
         )
     if (kind is TaskKind.EXTRACTION) != (subject is not None):
         raise ProtocolError("extraction must be present exactly when kind is EXTRACTION")
+    if "planDraft" not in body or "extraction" not in body:
+        raise ProtocolError("extraction and planDraft are required")
+    draft_raw = body["planDraft"]
+    draft = None
+    if draft_raw is not None:
+        if not isinstance(draft_raw, dict):
+            raise ProtocolError("planDraft is not an object")
+        draft = PlanDraftSubject(
+            job_id=_uuid(draft_raw, "jobId"),
+            provider=_field(draft_raw, "provider", str),
+            model=_field(draft_raw, "model", str),
+            max_cost_vnd=_field(draft_raw, "maxCostVnd", int),
+        )
+        if draft.max_cost_vnd < 1 or len(draft.provider) > 100 or len(draft.model) > 100:
+            raise ProtocolError("planDraft exceeds contract limits")
+    if (kind is TaskKind.PLAN_DRAFT) != (draft is not None):
+        raise ProtocolError("planDraft must be present exactly when kind is PLAN_DRAFT")
     return ClaimedTask(
         task_id=_uuid(body, "taskId"),
         kind=kind,
@@ -164,6 +191,7 @@ def parse_claimed_task(body: Any) -> ClaimedTask:
         lease_until=_time(body, "leaseUntil"),
         deadline_at=_time(body, "deadlineAt"),
         extraction=subject,
+        plan_draft=draft,
     )
 
 
@@ -183,6 +211,7 @@ def extraction_body(token: int, result: Extraction) -> dict[str, Any]:
         "extractionVersion": result.extraction_version,
         "pdfPages": result.pdf_pages,
         "extractedCharacters": result.extracted_characters,
+        "lowTextPages": list(result.low_text_pages),
         "segments": [{"ordinal": s.ordinal, "locator": s.locator, "text": s.text} for s in result.segments],
     }
 

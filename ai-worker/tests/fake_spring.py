@@ -130,6 +130,7 @@ class FakeSpring:
                 return 200, {
                     "taskId": task.task_id,
                     "kind": "EXTRACTION",
+                    "planDraft": None,
                     "fencingToken": task.token,
                     **self._lease(task),
                     "extraction": {

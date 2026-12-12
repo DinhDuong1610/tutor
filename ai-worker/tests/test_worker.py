@@ -256,6 +256,22 @@ def test_a_lost_answer_is_safe_to_send_again(spring: FakeSpring) -> None:
     assert [c.status for c in spring.calls if c.operation == "submitExtraction"] == [200, 200]
 
 
+def test_delivers_low_text_pages_over_http(spring: FakeSpring) -> None:
+    task_id = spring.add_task()
+    outcome = Extraction("test-extractor 0.0", 4, (Segment(1, "page 2", "x" * 50),), (1, 3, 4))
+    worker = Running(spring, returning(outcome))
+    wait_until(lambda: spring.tasks[task_id].state == "COMPLETED")
+    assert worker.stop() is None
+    assert spring.tasks[task_id].result == {
+        "fencingToken": 1,
+        "extractionVersion": "test-extractor 0.0",
+        "pdfPages": 4,
+        "lowTextPages": [1, 3, 4],
+        "extractedCharacters": 50,
+        "segments": [{"ordinal": 1, "locator": "page 2", "text": "x" * 50}],
+    }
+
+
 def test_a_result_the_contract_refuses_becomes_extractor_error(spring: FakeSpring) -> None:
     task_id = spring.add_task()
     spring.inject["submitExtraction"] = [400]
