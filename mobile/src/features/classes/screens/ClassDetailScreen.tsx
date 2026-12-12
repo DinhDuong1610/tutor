@@ -1,4 +1,5 @@
-// CL01 Chi tiết lớp, chỉ xem (UC04, UC07; FR-17–19). Thiết kế: docs/design/ui/screens/CL01.md
+// CL01 Chi tiết lớp, thỏa thuận, mục tiêu và kết thúc lớp (UC04, UC07, UC08; FR-17–19, FR-43).
+// Thiết kế: docs/design/ui/screens/CL01.md
 import type { components } from "@tutorbridge/api-client";
 import { formatVnd } from "@tutorbridge/shared";
 import type { ReactNode } from "react";
@@ -6,6 +7,8 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStudents } from "@/features/students/api";
 import { Button } from "@/shared/ui/Button";
 import { CycleStrip } from "@/shared/ui/CycleStrip";
+import { LinkButton } from "@/shared/ui/LinkButton";
+import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
@@ -15,8 +18,8 @@ import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, spacing, typography } from "@/shared/ui/theme";
 import { combine, useClass, useSessions, useTutorName } from "../api";
 import { ClassChild } from "../components/ClassChild";
-import { CLASS_LABELS as LABELS } from "../labels";
 import { cycleHeading, cycleMarks, nextSession, sessionWhen } from "../cycle";
+import { CLASS_LABELS as LABELS } from "../labels";
 import type { Session } from "../weeks";
 
 type Class = components["schemas"]["Class"];
@@ -30,6 +33,12 @@ type Props = {
   onSessions: (classId: string) => void;
   /** Tutor only: switches to the "Học liệu" tab (GS06). */
   onMaterials?: (classId: string) => void;
+  /** Opens CL03 schedule changes list for this class. */
+  onScheduleChanges?: (classId: string) => void;
+  /** Opens goal proposals and version history for this class (UC04 step 5). */
+  onGoals?: (classId: string) => void;
+  /** Opens end-class confirmation flow (UC08, TX20). */
+  onEndClass?: (classId: string) => void;
   /** The parent chose another child: the choice is kept and the screen leaves, as on CL02. */
   onOtherChild?: () => void;
   /** "Quản lý hồ sơ các con" in the switcher: PH02. */
@@ -38,13 +47,22 @@ type Props = {
   now?: Date;
 };
 
-
 export function ClassDetailScreen(props: Props) {
   // Two components so a tutor never reads listStudents nor getTutorPublic, which are the parent's.
   return props.role === "PARENT" ? <ParentDetail {...props} /> : <TutorDetail {...props} />;
 }
 
-function ParentDetail({ classId, onBack, onSessions, onOtherChild, onManageStudents, now = new Date() }: Props) {
+function ParentDetail({
+  classId,
+  onBack,
+  onSessions,
+  onScheduleChanges,
+  onGoals,
+  onEndClass,
+  onOtherChild,
+  onManageStudents,
+  now = new Date(),
+}: Props) {
   const cls = useClass(classId);
   const sessions = useSessions(classId);
   const students = useStudents();
@@ -63,6 +81,9 @@ function ParentDetail({ classId, onBack, onSessions, onOtherChild, onManageStude
             now={now}
             staleNotice={staleNotice}
             onSessions={onSessions}
+            onScheduleChanges={onScheduleChanges}
+            onGoals={onGoals}
+            onEndClass={onEndClass}
             switcher={
               child ? (
                 <ClassChild
@@ -83,7 +104,16 @@ function ParentDetail({ classId, onBack, onSessions, onOtherChild, onManageStude
   );
 }
 
-function TutorDetail({ classId, onBack, onSessions, onMaterials, now = new Date() }: Props) {
+function TutorDetail({
+  classId,
+  onBack,
+  onSessions,
+  onMaterials,
+  onScheduleChanges,
+  onGoals,
+  onEndClass,
+  now = new Date(),
+}: Props) {
   const cls = useClass(classId);
   const sessions = useSessions(classId);
   const data = cls.data && sessions.data ? { cls: cls.data, sessions: sessions.data } : undefined;
@@ -96,6 +126,9 @@ function TutorDetail({ classId, onBack, onSessions, onMaterials, now = new Date(
           now={now}
           staleNotice={staleNotice}
           onSessions={onSessions}
+          onScheduleChanges={onScheduleChanges}
+          onGoals={onGoals}
+          onEndClass={onEndClass}
           tabs={
             <SegmentTabs
               label="Mục trong lớp"
@@ -129,6 +162,9 @@ function Detail({
   switcher,
   tabs,
   onSessions,
+  onScheduleChanges,
+  onGoals,
+  onEndClass,
   children,
 }: {
   cls: Class;
@@ -138,11 +174,15 @@ function Detail({
   switcher?: ReactNode;
   tabs?: ReactNode;
   onSessions: (classId: string) => void;
+  onScheduleChanges?: (classId: string) => void;
+  onGoals?: (classId: string) => void;
+  onEndClass?: (classId: string) => void;
   children: ReactNode;
 }) {
   const label = LABELS[cls.state];
   const heading = cycleHeading(sessions);
   const next = nextSession(sessions, now);
+  const ended = cls.state === "ENDED";
   return (
     <View style={styles.edgeToEdge}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -152,11 +192,22 @@ function Detail({
           {staleNotice}
           {/* v2 agreement ticket (Figma 89:345, #278): the class's state and people on one paper card. */}
           <PaperCard>
-            {label ? <StatusLabel {...label} /> : null}
+            <StatusLabel {...label} />
             <View style={styles.people}>{children}</View>
           </PaperCard>
+          {ended ? (
+            <Notice
+              tone="info"
+              message="Lớp đã kết thúc. Mọi buổi chưa diễn ra đã bị hủy; không thể đổi lịch, đổi mục tiêu hoặc tạo nội dung mới. Bản công bố đã có vẫn đọc được tối đa 90 ngày."
+            />
+          ) : null}
           <Section title="Mục tiêu đã chốt">
             <Text style={styles.value}>{cls.goal}</Text>
+            <LinkButton
+              title={ended ? "Xem lịch sử mục tiêu ›" : "Đổi mục tiêu & lịch sử ›"}
+              align="start"
+              onPress={() => onGoals?.(cls.id)}
+            />
           </Section>
           {/* The CL01 frame, not `PriceBlock`: Class has no price per 60 minutes, so the session price and length fixed
               at TX05 (Đính, #272 review, 29/11/2026). Never worked out on the device (BR02). */}
@@ -166,6 +217,12 @@ function Detail({
           </Section>
           {heading ? <CycleStrip heading={heading} marks={cycleMarks(sessions, now)} caption="Chấm đặc: buổi đã chốt." /> : null}
           {next ? <Text style={styles.next}>{`Buổi tới: ${sessionWhen(next)}`}</Text> : null}
+          {ended ? null : (
+            <View style={styles.actions}>
+              <Button variant="secondary" title="Đổi, hủy và học bù" onPress={() => onScheduleChanges?.(cls.id)} />
+              <LinkButton title="Kết thúc lớp" align="start" onPress={() => onEndClass?.(cls.id)} />
+            </View>
+          )}
         </View>
       </ScrollView>
       <StickyActionBar>
@@ -207,4 +264,5 @@ const styles = StyleSheet.create({
   price: { ...typography.bodyStrong, color: colors.text },
   caption: { ...typography.caption, color: colors.textMuted },
   next: { ...typography.bodyStrong, color: colors.text },
+  actions: { gap: spacing.sm },
 });
