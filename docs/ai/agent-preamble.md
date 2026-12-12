@@ -9,4 +9,5 @@ Bắt buộc:
 4. Không giả dữ liệu, không dùng dữ liệu mẫu làm kết quả AI, không xóa hay nới test để qua. Không đưa mật khẩu, token, khóa API vào repo.
 5. Viết test cho mọi chức năng mới và **chạy test trước khi báo xong**. Báo đúng lệnh đã chạy và kết quả thật; test hỏng thì nói hỏng. Docker không chạy được thì ghi rõ phần test nào chưa chạy.
 6. Commit trên nhánh hiện tại, thường xuyên, thông điệp tiếng Anh theo Conventional Commits, có mã luồng, ví dụ `feat(classes): propose a schedule change [S3]`. Không push, không đổi nhánh, không merge, không rebase nhánh khác vào.
-7. Xong việc: cập nhật mục Trạng thái của file luồng (đã làm gì, commit, lệnh test và kết quả, còn gì), commit file đó, rồi trả lời cuối cùng bằng tiếng Việt gồm: việc đã xong, commit, kết quả test, câu hỏi cho Manager (nếu có).
+7. Môi trường máy: Docker đã chạy. Gradle cần `TEMP` và `TMP` là `C:\gtmp`, `JAVA_HOME` là JDK 25 trong `~/.gradle/jdks` (script giao việc đã đặt sẵn; nếu tự mở shell mới thì đặt lại). Gọi `backend\gradlew.bat` bằng đường dẫn đầy đủ hoặc `-p backend`.
+8. Xong việc: cập nhật mục Trạng thái của file luồng (đã làm gì, commit, lệnh test và kết quả, còn gì), commit file đó, rồi trả lời cuối cùng bằng tiếng Việt gồm: việc đã xong, commit, kết quả test, câu hỏi cho Manager (nếu có).
