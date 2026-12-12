@@ -1,9 +1,11 @@
+import type { ApiClient } from "@tutorbridge/api-client";
 import { formatDateTime } from "@tutorbridge/shared";
 import Link from "next/link";
-import { load, loadWithEtag } from "@/shared/api/result";
+import { load, loadWithEtag, type LoadResult } from "@/shared/api/result";
 import { adminApi } from "@/shared/api/server";
+import { hasCapability, UUID_RE } from "@/shared/lib/admin";
 import { cn } from "@/shared/lib/utils";
-import { verifyAdminSession } from "@/shared/session/verify";
+import { getAdminSessionView, verifyAdminSession } from "@/shared/session/verify";
 import { AdminPage, EmptyState, StateMessage } from "@/shared/ui/admin-page";
 import { Notice } from "@/shared/ui/notice";
 import { StatusLabel } from "@/shared/ui/status-label";
@@ -16,42 +18,125 @@ import {
   transitionSupportCaseAction,
 } from "./actions";
 import { CaseAssignmentForm } from "./case-assignment-form";
+import { CaseAssigneeFilter } from "./case-filters";
 import { CaseMessagesPanel } from "./case-messages-panel";
 import { CaseTransitionForm } from "./case-transition-form";
 import { GrantApproveForm } from "./grant-approve-form";
 import { GrantRequestForm } from "./grant-request-form";
 import { GrantRevokeForm } from "./grant-revoke-form";
 import { LookupIdForm } from "./lookup-id-form";
-import { UUID_RE } from "./schemas";
 import {
   CASE_FILTERS,
+  CASE_QUEUES,
+  caseDetailHref,
   caseFilterOf,
+  caseListHref,
+  caseQueueOf,
   caseStatusOf,
+  defaultCaseQueue,
   defaultGrantUntilLocal,
   grantRequestStatusOf,
+  grantStatusOf,
+  isGrantActive,
   shortCode,
   summaryOf,
+  type CaseQueue,
   type CaseStateFilter,
+  type SupportGrantRequestView,
+  type SupportStaff,
 } from "./status";
 
-const PAGE_LIMIT = 50; // maxItems of SupportCasePage and SupportMessagePage
+const PAGE_LIMIT = 50; // maxItems of SupportCasePage, SupportMessagePage, SupportGrantRequestPage, SupportStaffPage
+const MAX_STAFF_PAGES = 5;
 
-function caseListHref(filter: CaseStateFilter, cursor?: string): string {
-  const query = new URLSearchParams({
-    ...(filter ? { state: filter } : {}),
-    ...(cursor ? { cursor } : {}),
-  });
-  const qs = query.toString();
-  return qs ? `/admin/cases?${qs}` : "/admin/cases";
+async function loadSupportStaff(api: ApiClient): Promise<LoadResult<SupportStaff[]>> {
+  const staff: SupportStaff[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_STAFF_PAGES; page += 1) {
+    const result = await load(
+      api.GET("/admin/support-staff", {
+        params: { query: { limit: PAGE_LIMIT, ...(cursor ? { cursor } : {}) } },
+      }),
+    );
+    if (result.status !== "ok") {
+      return result;
+    }
+    staff.push(...result.data.items);
+    if (!result.data.nextCursor) {
+      break;
+    }
+    cursor = result.data.nextCursor;
+  }
+  return { status: "ok", data: staff };
 }
 
-function CaseFilters({ current }: { current: CaseStateFilter }) {
+function buildStaffMap(staffResult: LoadResult<SupportStaff[]> | null): Map<string, string> {
+  const map = new Map<string, string>();
+  if (staffResult?.status === "ok") {
+    for (const member of staffResult.data) {
+      map.set(member.accountId, member.displayName);
+    }
+  }
+  return map;
+}
+
+function formatAssignee(
+  assigneeId: string | null,
+  currentAccountId: string,
+  staffMap: ReadonlyMap<string, string>,
+): string {
+  if (!assigneeId) return "Chưa phân công";
+  const name = staffMap.get(assigneeId);
+  if (assigneeId === currentAccountId) {
+    return name ? `${name} (Bạn)` : "Bạn";
+  }
+  return name ? `${name} (${shortCode(assigneeId)})` : shortCode(assigneeId);
+}
+
+function CaseQueueTabs({
+  current,
+  state,
+  canManageSupport,
+}: {
+  current: CaseQueue;
+  state: CaseStateFilter;
+  canManageSupport: boolean;
+}) {
+  const queues = CASE_QUEUES.filter((q) => !q.managerOnly || canManageSupport);
+  return (
+    <nav aria-label="Hàng chờ vụ việc" className="flex flex-wrap gap-2">
+      {queues.map((q) => (
+        <Link
+          key={q.value}
+          href={caseListHref({ queue: q.value, state })}
+          aria-current={q.value === current ? "page" : undefined}
+          className={cn(
+            "rounded-md border px-3 py-1.5 text-sm font-medium",
+            q.value === current ? "border-primary bg-accent text-primary" : "text-foreground",
+          )}
+        >
+          {q.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function CaseStateFilters({
+  current,
+  queue,
+  assigneeId,
+}: {
+  current: CaseStateFilter;
+  queue: CaseQueue;
+  assigneeId?: string;
+}) {
   return (
     <nav aria-label="Lọc theo trạng thái" className="flex flex-wrap gap-2">
       {CASE_FILTERS.map((f) => (
         <Link
           key={f.label}
-          href={caseListHref(f.value)}
+          href={caseListHref({ queue, state: f.value, assigneeId })}
           aria-current={f.value === current ? "page" : undefined}
           className={cn(
             "rounded-md border px-3 py-1.5 text-sm font-medium",
@@ -66,77 +151,130 @@ function CaseFilters({ current }: { current: CaseStateFilter }) {
 }
 
 function CasesPagination({
-  count,
   total,
+  queue,
   filter,
+  assigneeId,
   nextCursor,
 }: {
-  count: number;
   total: number;
+  queue: CaseQueue;
   filter: CaseStateFilter;
+  assigneeId?: string;
   nextCursor: string;
 }) {
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="text-sm text-muted-foreground">
-        {filter ? `Đang hiện ${count} trên ${total} vụ việc ở trang này.` : `Đang hiện ${total} vụ việc.`}
-      </p>
-      <Link href={caseListHref(filter, nextCursor)} className="rounded-md border px-4 py-2 font-medium text-primary">
+      <p className="text-sm text-muted-foreground tabular-nums">{`Đang hiện ${total} vụ việc.`}</p>
+      <Link
+        href={caseListHref({ queue, state: filter, assigneeId, cursor: nextCursor })}
+        className="rounded-md border px-4 py-2 font-medium text-primary"
+      >
         Xem thêm
       </Link>
     </div>
   );
 }
 
-/** AD06 server view: verifies admin session and loads support cases via listOwnOrAssignedCases. */
+/** AD06 server view: verifies admin session and loads support cases using queue, state, assigneeId and listSupportStaff. */
 export async function CasesQueueView({
+  queueParam,
   stateParam,
+  assigneeIdParam,
   cursor,
 }: {
+  queueParam?: string | string[];
   stateParam?: string | string[];
+  assigneeIdParam?: string | string[];
   cursor?: string;
 }) {
+  const session = await getAdminSessionView();
+  const canManageSupport = hasCapability(session, "MANAGE_SUPPORT");
+  const queue = caseQueueOf(queueParam) ?? defaultCaseQueue(canManageSupport);
   const filter = caseFilterOf(stateParam);
-  await verifyAdminSession();
-  const result = await load(
-    (await adminApi()).GET("/support/cases", {
-      params: { query: { limit: PAGE_LIMIT, ...(cursor ? { cursor } : {}) } },
-    }),
-  );
+  const rawAssignee = typeof assigneeIdParam === "string" ? assigneeIdParam.trim() : "";
+  const assigneeId = UUID_RE.test(rawAssignee) ? rawAssignee : undefined;
+  const invalidAssigneeParam = Boolean(rawAssignee && !assigneeId);
 
-  const visibleItems =
-    result.status === "ok"
-      ? filter
-        ? result.data.items.filter((item) => item.state === filter)
-        : result.data.items
-      : [];
+  const api = await adminApi();
+  const [result, staffResult] = await Promise.all([
+    load(
+      api.GET("/support/cases", {
+        params: {
+          query: {
+            queue,
+            ...(filter ? { state: filter } : {}),
+            ...(assigneeId ? { assigneeId } : {}),
+            limit: PAGE_LIMIT,
+            ...(cursor ? { cursor } : {}),
+          },
+        },
+      }),
+    ),
+    canManageSupport ? loadSupportStaff(api) : Promise.resolve(null),
+  ]);
+
+  const staffMap = buildStaffMap(staffResult);
+  const hasFilters = Boolean(filter || assigneeId);
 
   return (
     <>
-      <CaseFilters current={filter} />
+      <CaseQueueTabs current={queue} state={filter} canManageSupport={canManageSupport} />
+      <CaseStateFilters current={filter} queue={queue} assigneeId={assigneeId} />
+      {canManageSupport && staffResult?.status === "ok" ? (
+        <CaseAssigneeFilter
+          key={assigneeId ?? ""}
+          queue={queue}
+          state={filter}
+          currentAssigneeId={assigneeId}
+          currentAccountId={session.accountId}
+          staff={staffResult.data}
+        />
+      ) : null}
+      {canManageSupport && staffResult && staffResult.status !== "ok" ? (
+        <Notice tone="warning" message="Không tải được danh sách nhân sự hỗ trợ để lọc theo người xử lý." />
+      ) : null}
+      {invalidAssigneeParam ? (
+        <Notice
+          tone="warning"
+          message="Mã người xử lý (assigneeId) trên đường dẫn chưa đúng định dạng UUID."
+          action={
+            <Link
+              href={caseListHref({ queue, state: filter })}
+              className="self-start rounded-md border px-3 py-1.5 text-sm font-medium text-primary"
+            >
+              Bỏ lọc người xử lý
+            </Link>
+          }
+        />
+      ) : null}
       {result.status !== "ok" ? (
         <StateMessage result={result} />
       ) : result.data.items.length === 0 ? (
-        <EmptyState message="Chưa có vụ việc hỗ trợ nào được giao cho bạn." />
-      ) : visibleItems.length === 0 ? (
-        <>
-          <EmptyState message="Không có vụ việc nào ở trạng thái này trong trang hiện tại." />
-          {result.data.nextCursor ? (
-            <CasesPagination
-              count={0}
-              total={result.data.items.length}
-              filter={filter}
-              nextCursor={result.data.nextCursor}
-            />
-          ) : null}
-        </>
+        hasFilters ? (
+          <EmptyState
+            message="Không có vụ việc nào khớp bộ lọc hiện tại."
+            action={
+              <Link
+                href={caseListHref({ queue })}
+                className="self-start rounded-md border px-3 py-1.5 text-sm font-medium text-primary"
+              >
+                Xóa bộ lọc
+              </Link>
+            }
+          />
+        ) : queue === "ASSIGNED_TO_ME" ? (
+          <EmptyState message="Chưa có vụ việc hỗ trợ nào được giao cho bạn." />
+        ) : (
+          <EmptyState message="Chưa có vụ việc hỗ trợ nào trong hàng chờ này." />
+        )
       ) : (
         <>
           <div className="overflow-x-auto rounded-lg border">
             <table className="w-full text-left text-sm">
               <thead className="bg-muted">
                 <tr>
-                  {["Mã vụ việc", "Phân loại", "Trạng thái", "Ngày tạo", "Tóm tắt", "Phiên bản", "Thao tác"].map(
+                  {["Mã vụ việc", "Phân loại", "Trạng thái", "Người xử lý", "Ngày tạo", "Tóm tắt", "Phiên bản", "Thao tác"].map(
                     (column) => (
                       <th key={column} scope="col" className="px-3 py-2 font-semibold">
                         {column}
@@ -146,7 +284,7 @@ export async function CasesQueueView({
                 </tr>
               </thead>
               <tbody>
-                {visibleItems.map((c) => {
+                {result.data.items.map((c) => {
                   const status = caseStatusOf(c.state);
                   const code = shortCode(c.id);
                   const open = c.state !== "RESOLVED" && c.state !== "CLOSED";
@@ -156,6 +294,9 @@ export async function CasesQueueView({
                       <td className="px-3 py-2 break-words">{c.category}</td>
                       <td className="px-3 py-2">
                         <StatusLabel label={status.label} tone={status.tone} />
+                      </td>
+                      <td className="px-3 py-2 break-words">
+                        {formatAssignee(c.assigneeId, session.accountId, staffMap)}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap tabular-nums">{formatDateTime(c.createdAt)}</td>
                       <td className="max-w-md px-3 py-2 break-words">{summaryOf(c.description)}</td>
@@ -177,48 +318,141 @@ export async function CasesQueueView({
           </div>
           {result.data.nextCursor ? (
             <CasesPagination
-              count={visibleItems.length}
               total={result.data.items.length}
+              queue={queue}
               filter={filter}
+              assigneeId={assigneeId}
               nextCursor={result.data.nextCursor}
             />
           ) : null}
         </>
       )}
-      <section className="mt-4 flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Tra cứu nhanh theo mã</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <LookupIdForm
-            id="lookup-grant-request"
-            label="Mã yêu cầu quyền tạm (grantRequestId)"
-            hint="Mở chi tiết yêu cầu quyền tạm để xem trạng thái hoặc chấp thuận."
-            buttonLabel="Mở yêu cầu quyền tạm"
-            basePath="/admin/support-grants/requests"
-          />
-          <LookupIdForm
-            id="lookup-grant"
-            label="Mã quyền tạm (grantId)"
-            hint="Mở trang xem tài liệu gốc (VIEW_ORIGINAL) hoặc thu hồi quyền tạm."
-            buttonLabel="Mở quyền tạm"
-            basePath="/admin/support-grants"
-          />
-        </div>
-      </section>
     </>
   );
 }
 
-/** AD07 server view: verifies admin session and loads case detail with ETag + case messages. */
-export async function CaseDetailView({ caseId, msgCursor }: { caseId: string; msgCursor?: string }) {
-  await verifyAdminSession();
-  const api = await adminApi();
-  const caseResult = await loadWithEtag(api.GET("/support/cases/{caseId}", { params: { path: { caseId } } }));
+function CaseGrantRequestsList({
+  caseId,
+  msgCursor,
+  grantRequestsResult,
+}: {
+  caseId: string;
+  msgCursor?: string;
+  grantRequestsResult: LoadResult<{ items: SupportGrantRequestView[]; nextCursor: string | null }>;
+}) {
+  if (grantRequestsResult.status !== "ok") {
+    return <StateMessage result={grantRequestsResult} />;
+  }
+  if (grantRequestsResult.data.items.length === 0) {
+    return <EmptyState message="Chưa có yêu cầu quyền tạm đọc học liệu nào cho vụ việc này." />;
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-3">
+        {grantRequestsResult.data.items.map(({ request: req, grant }) => {
+          const reqStatus = grantRequestStatusOf(req.state);
+          const grantStatus = grant ? grantStatusOf(grant) : null;
+          const grantActive = grant ? isGrantActive(grant) : false;
+          return (
+            <li key={req.id} className="flex flex-col gap-3 rounded-lg border bg-background p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-sm font-medium">{`Yêu cầu ${shortCode(req.id)}`}</span>
+                  <StatusLabel label={reqStatus.label} tone={reqStatus.tone} />
+                </div>
+                <Link
+                  href={`/admin/support-grants/requests/${req.id}`}
+                  className="font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Mở yêu cầu quyền tạm
+                </Link>
+              </div>
+              <dl className="grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+                <dt className="text-muted-foreground">Học liệu</dt>
+                <dd className="font-mono break-all">{req.materialVersionId}</dd>
+                <dt className="text-muted-foreground">Thời hạn đề nghị</dt>
+                <dd className="tabular-nums">{formatDateTime(req.requestedUntil)}</dd>
+                <dt className="text-muted-foreground">Mục đích</dt>
+                <dd className="break-words">{req.purpose}</dd>
+              </dl>
+              {grant && grantStatus ? (
+                <div className="flex flex-col gap-2 rounded-md border bg-muted p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-medium">{`Quyền tạm ${shortCode(grant.id)}`}</span>
+                      <StatusLabel label={grantStatus.label} tone={grantStatus.tone} />
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      {grantActive ? (
+                        <a
+                          href={`/admin/support-grants/${grant.id}/original`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-primary underline-offset-4 hover:underline"
+                        >
+                          Xem tài liệu gốc (VIEW_ORIGINAL)
+                        </a>
+                      ) : null}
+                      <Link
+                        href={`/admin/support-grants/${grant.id}`}
+                        className="font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        Quản lý / thu hồi quyền tạm
+                      </Link>
+                    </div>
+                  </div>
+                  <p className="text-sm text-muted-foreground tabular-nums">
+                    {`Hiệu lực đến ${formatDateTime(grant.expiresAt)}${grant.revokedAt ? `, đã thu hồi lúc ${formatDateTime(grant.revokedAt)}` : ""}.`}
+                  </p>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {grantRequestsResult.data.nextCursor ? (
+        <Link
+          href={caseDetailHref(caseId, { msgCursor, grantCursor: grantRequestsResult.data.nextCursor })}
+          className="self-start rounded-md border px-4 py-2 text-sm font-medium text-primary"
+        >
+          Xem thêm yêu cầu quyền tạm
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/** AD07 server view: verifies admin session and loads case detail, messages, grant requests, and support staff. */
+export async function CaseDetailView({
+  caseId,
+  msgCursor,
+  grantCursor,
+}: {
+  caseId: string;
+  msgCursor?: string;
+  grantCursor?: string;
+}) {
+  const session = await getAdminSessionView();
+  const canManageSupport = hasCapability(session, "MANAGE_SUPPORT");
+  const canAudit = hasCapability(session, "AUDIT");
 
   const back = (
     <Link href="/admin/cases" className="self-start text-primary underline-offset-4 hover:underline">
       ← Danh sách vụ việc
     </Link>
   );
+
+  if (!UUID_RE.test(caseId)) {
+    return (
+      <AdminPage title="Xử lý vụ việc">
+        {back}
+        <StateMessage result={{ status: "not-found" }} />
+      </AdminPage>
+    );
+  }
+
+  const api = await adminApi();
+  const caseResult = await loadWithEtag(api.GET("/support/cases/{caseId}", { params: { path: { caseId } } }));
 
   if (caseResult.status !== "ok") {
     return (
@@ -229,26 +463,56 @@ export async function CaseDetailView({ caseId, msgCursor }: { caseId: string; ms
     );
   }
 
-  const messagesResult = await load(
-    api.GET("/support/cases/{caseId}/messages", {
-      params: { path: { caseId }, query: { limit: PAGE_LIMIT, ...(msgCursor ? { cursor: msgCursor } : {}) } },
-    }),
-  );
+  const [messagesResult, grantRequestsResult, staffResult] = await Promise.all([
+    load(
+      api.GET("/support/cases/{caseId}/messages", {
+        params: { path: { caseId }, query: { limit: PAGE_LIMIT, ...(msgCursor ? { cursor: msgCursor } : {}) } },
+      }),
+    ),
+    load(
+      api.GET("/support/cases/{caseId}/grant-requests", {
+        params: { path: { caseId }, query: { limit: PAGE_LIMIT, ...(grantCursor ? { cursor: grantCursor } : {}) } },
+      }),
+    ),
+    canManageSupport ? loadSupportStaff(api) : Promise.resolve(null),
+  ]);
 
   const { data: supportCase, etag } = caseResult.data;
+  const staffMap = buildStaffMap(staffResult);
   const code = shortCode(supportCase.id);
   const status = caseStatusOf(supportCase.state);
   const defaultUntilLocal = defaultGrantUntilLocal(4);
 
+  const distinctGrantOwners =
+    grantRequestsResult.status === "ok"
+      ? Array.from(
+          new Set(
+            grantRequestsResult.data.items
+              .map((item) => item.grant?.approvedBy)
+              .filter((id): id is string => Boolean(id && id !== supportCase.reporterId)),
+          ),
+        )
+      : [];
+
   return (
     <AdminPage title={`Xử lý vụ việc ${code}`}>
-      {back}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        {back}
+        {canAudit ? (
+          <Link
+            href={`/admin/audit?objectId=${encodeURIComponent(supportCase.id)}`}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Xem nhật ký kiểm toán vụ việc
+          </Link>
+        ) : null}
+      </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center gap-3">
             <StatusLabel label={status.label} tone={status.tone} />
             <p className="tabular-nums text-muted-foreground">
-              {`Phiên bản ${supportCase.revision}, tạo lúc ${formatDateTime(supportCase.createdAt)}.`}
+              {`Phiên bản ${supportCase.revision}, tạo lúc ${formatDateTime(supportCase.createdAt)}, cập nhật lúc ${formatDateTime(supportCase.updatedAt)}.`}
             </p>
           </div>
 
@@ -259,10 +523,16 @@ export async function CaseDetailView({ caseId, msgCursor }: { caseId: string; ms
               <dd className="font-mono break-all">{supportCase.id}</dd>
               <dt className="text-muted-foreground">Phân loại</dt>
               <dd className="break-words">{supportCase.category}</dd>
+              <dt className="text-muted-foreground">Người xử lý</dt>
+              <dd className="break-words">{formatAssignee(supportCase.assigneeId, session.accountId, staffMap)}</dd>
               <dt className="text-muted-foreground">Mã người báo cáo</dt>
               <dd className="font-mono break-all">{supportCase.reporterId}</dd>
+              <dt className="text-muted-foreground">Lớp liên quan</dt>
+              <dd className="font-mono break-all">{supportCase.relatedClassId ?? "Không gắn lớp"}</dd>
               <dt className="text-muted-foreground">Ngày tạo</dt>
               <dd className="tabular-nums">{formatDateTime(supportCase.createdAt)}</dd>
+              <dt className="text-muted-foreground">Cập nhật gần nhất</dt>
+              <dd className="tabular-nums">{formatDateTime(supportCase.updatedAt)}</dd>
               <dt className="text-muted-foreground">Mô tả</dt>
               <dd className="break-words whitespace-pre-line">{supportCase.description}</dd>
               {supportCase.resolution ? (
@@ -274,10 +544,43 @@ export async function CaseDetailView({ caseId, msgCursor }: { caseId: string; ms
             </dl>
           </section>
 
+          <section className="flex flex-col gap-3">
+            <h2 className="text-lg font-semibold">Tài khoản liên quan và hạn chế (AD05)</h2>
+            <p className="text-sm text-muted-foreground">
+              Mở hồ sơ hạn chế tài khoản từ vụ việc này để xem lớp bị ảnh hưởng, khóa hoặc mở khóa theo đúng quyền vụ việc.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href={`/admin/accounts/${supportCase.reporterId}?caseId=${encodeURIComponent(supportCase.id)}`}
+                className="rounded-md border px-3 py-2 text-sm font-medium text-primary"
+              >
+                {`Xem / hạn chế tài khoản người báo (${shortCode(supportCase.reporterId)})`}
+              </Link>
+              {distinctGrantOwners.map((ownerId) => (
+                <Link
+                  key={ownerId}
+                  href={`/admin/accounts/${ownerId}?caseId=${encodeURIComponent(supportCase.id)}`}
+                  className="rounded-md border px-3 py-2 text-sm font-medium text-primary"
+                >
+                  {`Xem / hạn chế chủ nguồn (${shortCode(ownerId)})`}
+                </Link>
+              ))}
+            </div>
+            <LookupIdForm
+              id="case-lookup-account"
+              label="Mở tài khoản khác trong vụ việc (UUID)"
+              hint="Nhập UUID tài khoản liên quan (như gia sư hoặc phụ huynh của lớp liên quan) để mở AD05 gắn với vụ việc này."
+              buttonLabel="Mở hồ sơ hạn chế tài khoản"
+              basePath="/admin/accounts"
+              queryParams={{ caseId: supportCase.id }}
+            />
+          </section>
+
           <CaseMessagesPanel
             caseId={supportCase.id}
             etag={etag}
             reporterId={supportCase.reporterId}
+            grantCursor={grantCursor}
             messagesResult={messagesResult}
             action={appendSupportMessageAction}
           />
@@ -291,27 +594,33 @@ export async function CaseDetailView({ caseId, msgCursor }: { caseId: string; ms
               defaultRequestedUntilLocal={defaultUntilLocal}
               action={requestSupportAccessAction}
             />
-            <div className="grid gap-4 md:grid-cols-2">
-              <LookupIdForm
-                id="case-lookup-grant-request"
-                label="Mở yêu cầu quyền tạm theo mã"
-                hint="Dán grantRequestId để xem trạng thái hoặc chấp thuận."
-                buttonLabel="Mở yêu cầu"
-                basePath="/admin/support-grants/requests"
-              />
-              <LookupIdForm
-                id="case-lookup-grant"
-                label="Mở quyền tạm theo mã"
-                hint="Dán grantId để xem tài liệu gốc hoặc thu hồi quyền."
-                buttonLabel="Mở quyền tạm"
-                basePath="/admin/support-grants"
+            <div className="flex flex-col gap-3">
+              <h3 className="font-semibold">Danh sách yêu cầu và quyền tạm trong vụ việc</h3>
+              <CaseGrantRequestsList
+                caseId={supportCase.id}
+                msgCursor={msgCursor}
+                grantRequestsResult={grantRequestsResult}
               />
             </div>
           </section>
         </div>
 
         <aside className="flex flex-col gap-6">
-          <CaseAssignmentForm caseId={supportCase.id} etag={etag} action={assignSupportCaseAction} />
+          {canManageSupport && staffResult ? (
+            <CaseAssignmentForm
+              caseId={supportCase.id}
+              etag={etag}
+              currentAssigneeId={supportCase.assigneeId}
+              currentAccountId={session.accountId}
+              staffResult={staffResult}
+              action={assignSupportCaseAction}
+            />
+          ) : (
+            <Notice
+              tone="info"
+              message="Chỉ quản trị có quyền điều phối hỗ trợ (MANAGE_SUPPORT) mới được phân công hoặc đổi người xử lý."
+            />
+          )}
           <CaseTransitionForm
             caseId={supportCase.id}
             etag={etag}
@@ -329,16 +638,25 @@ export async function CaseDetailView({ caseId, msgCursor }: { caseId: string; ms
 export async function GrantRequestDetailView({ grantRequestId }: { grantRequestId: string }) {
   await verifyAdminSession();
 
-  const result = await loadWithEtag(
-    (await adminApi()).GET("/support/grant-requests/{grantRequestId}", {
-      params: { path: { grantRequestId } },
-    }),
-  );
-
   const backToCases = (
     <Link href="/admin/cases" className="self-start text-primary underline-offset-4 hover:underline">
       ← Danh sách vụ việc
     </Link>
+  );
+
+  if (!UUID_RE.test(grantRequestId)) {
+    return (
+      <AdminPage title="Yêu cầu quyền tạm">
+        {backToCases}
+        <StateMessage result={{ status: "not-found" }} />
+      </AdminPage>
+    );
+  }
+
+  const result = await loadWithEtag(
+    (await adminApi()).GET("/support/grant-requests/{grantRequestId}", {
+      params: { path: { grantRequestId } },
+    }),
   );
 
   if (result.status !== "ok") {
@@ -403,7 +721,7 @@ export async function GrantRequestDetailView({ grantRequestId }: { grantRequestI
   );
 }
 
-/** AD07 active grant workspace view: verifies admin session and exposes VIEW_ORIGINAL + revoke. */
+/** AD07 active grant workspace view: verifies admin session, loads getSupportGrant with ETag, exposes VIEW_ORIGINAL and revoke. */
 export async function SupportGrantView({ grantId }: { grantId: string }) {
   await verifyAdminSession();
 
@@ -422,31 +740,98 @@ export async function SupportGrantView({ grantId }: { grantId: string }) {
     );
   }
 
+  const result = await loadWithEtag(
+    (await adminApi()).GET("/support/grants/{grantId}", {
+      params: { path: { grantId } },
+    }),
+  );
+
+  if (result.status !== "ok") {
+    return (
+      <AdminPage title="Quyền tạm đọc học liệu">
+        {back}
+        <StateMessage result={result} />
+      </AdminPage>
+    );
+  }
+
+  const { data: grant, etag } = result.data;
+  const status = grantStatusOf(grant);
+  const isActive = isGrantActive(grant);
+
   return (
-    <AdminPage title={`Quyền tạm ${shortCode(grantId)}`}>
+    <AdminPage title={`Quyền tạm ${shortCode(grant.id)}`}>
       {back}
+      <div className="flex flex-wrap items-center gap-3">
+        <StatusLabel label={status.label} tone={status.tone} />
+        <p className="tabular-nums text-muted-foreground">{`Phiên bản ${grant.revision}.`}</p>
+      </div>
+
       <Notice
         tone="info"
         message="Chỉ xem được tài liệu gốc khi quyền tạm còn hiệu lực (tối đa 24 giờ), chưa bị thu hồi và học liệu chưa bị thu hồi/xóa. Mọi lần mở tài liệu đều được kiểm quyền và ghi nhật ký."
       />
+
       <section className="flex flex-col gap-3 rounded-lg border bg-background p-4">
-        <h2 className="text-lg font-semibold">Xem tài liệu gốc (VIEW_ORIGINAL)</h2>
-        <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        <h2 className="text-lg font-semibold">Thông tin quyền tạm ({grant.capability})</h2>
+        <dl className="grid grid-cols-[12rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
           <dt className="text-muted-foreground">Mã quyền tạm</dt>
-          <dd className="font-mono break-all">{grantId}</dd>
+          <dd className="font-mono break-all">{grant.id}</dd>
+          <dt className="text-muted-foreground">Yêu cầu nguồn</dt>
+          <dd className="font-mono break-all">
+            <Link
+              href={`/admin/support-grants/requests/${grant.requestId}`}
+              className="text-primary underline-offset-4 hover:underline"
+            >
+              {grant.requestId}
+            </Link>
+          </dd>
+          <dt className="text-muted-foreground">Người được cấp</dt>
+          <dd className="font-mono break-all">{grant.granteeId}</dd>
+          <dt className="text-muted-foreground">Chủ nguồn chấp thuận</dt>
+          <dd className="font-mono break-all">{grant.approvedBy}</dd>
+          <dt className="text-muted-foreground">Phạm vi</dt>
+          <dd>{grant.capability}</dd>
+          <dt className="text-muted-foreground">Hiệu lực đến</dt>
+          <dd className="tabular-nums">{formatDateTime(grant.expiresAt)}</dd>
+          {grant.revokedAt ? (
+            <>
+              <dt className="text-muted-foreground">Đã thu hồi lúc</dt>
+              <dd className="tabular-nums">{formatDateTime(grant.revokedAt)}</dd>
+            </>
+          ) : null}
         </dl>
-        <div>
-          <a
-            href={`/admin/support-grants/${grantId}/original`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-          >
-            Xem tài liệu gốc (VIEW_ORIGINAL)
-          </a>
-        </div>
+        {isActive ? (
+          <div>
+            <a
+              href={`/admin/support-grants/${grant.id}/original`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+            >
+              Xem tài liệu gốc (VIEW_ORIGINAL)
+            </a>
+          </div>
+        ) : (
+          <Notice
+            tone="warning"
+            message={
+              grant.revokedAt !== null
+                ? "Quyền tạm này đã bị thu hồi; mọi lần đọc bản gốc đều bị chặn."
+                : "Quyền tạm này đã hết hạn 24 giờ; mọi lần đọc bản gốc đều bị chặn."
+            }
+          />
+        )}
       </section>
-      <GrantRevokeForm grantId={grantId} action={revokeSupportAccessAction} />
+
+      {grant.revokedAt === null ? (
+        <GrantRevokeForm
+          grantId={grant.id}
+          initialEtag={etag}
+          refreshOnConfirm={true}
+          action={revokeSupportAccessAction}
+        />
+      ) : null}
     </AdminPage>
   );
 }

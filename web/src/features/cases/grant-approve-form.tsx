@@ -96,7 +96,7 @@ export function GrantApproveForm({ grantRequestId, caseId, etag, requestedUntil,
             </Link>
           </div>
         </section>
-        <GrantRevokeForm grantId={grant.id} initialEtag={grantEtag} action={revokeAction} />
+        <GrantRevokeForm grantId={grant.id} initialEtag={grantEtag} refreshOnConfirm={false} action={revokeAction} />
       </div>
     );
   }

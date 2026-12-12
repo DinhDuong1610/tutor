@@ -22,5 +22,12 @@ export default function CasesPage({ searchParams }: PageProps<"/admin/cases">) {
 async function CasesQueue({ searchParams }: Pick<PageProps<"/admin/cases">, "searchParams">) {
   const params = await searchParams;
   const cursor = typeof params.cursor === "string" ? params.cursor : undefined;
-  return <CasesQueueView stateParam={params.state} cursor={cursor} />;
+  return (
+    <CasesQueueView
+      queueParam={params.queue}
+      stateParam={params.state}
+      assigneeIdParam={params.assigneeId}
+      cursor={cursor}
+    />
+  );
 }

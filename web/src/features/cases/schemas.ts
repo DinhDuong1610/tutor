@@ -1,13 +1,14 @@
 import { z } from "zod";
+import { UUID_RE } from "@/shared/lib/admin";
 import { MAX_GRANT_HOURS_MS, vietnamDatetimeLocalToIso } from "./status";
 
-export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export { UUID_RE };
 
 export const uuidField = (message: string) => z.string().trim().regex(UUID_RE, message);
 
 /** AD06/AD07 assignSupportCase: AssignmentInput. */
 export const assignCaseForm = z.object({
-  assigneeId: uuidField("Nhập mã người xử lý đúng định dạng UUID."),
+  assigneeId: uuidField("Chọn người xử lý hỗ trợ."),
 });
 export type AssignCaseForm = z.infer<typeof assignCaseForm>;
 
@@ -46,11 +47,27 @@ export function makeTransitionScreenSchema(hasExistingResolution: boolean) {
   });
 }
 
-/** AD07 appendSupportMessage: SupportMessageInput. */
+const messageTextField = z
+  .string()
+  .trim()
+  .min(1, "Nhập nội dung phản hồi (1–2.000 ký tự).")
+  .max(2000, "Phản hồi tối đa 2.000 ký tự.");
+
+const messageAudienceField = z.enum(["REPORTER_AND_SUPPORT", "INTERNAL_SUPPORT"]);
+
+/** AD07 appendSupportMessage form schema (browser). */
 export const appendMessageForm = z.object({
-  text: z.string().trim().min(1, "Nhập nội dung phản hồi (1–2.000 ký tự).").max(2000, "Phản hồi tối đa 2.000 ký tự."),
+  text: messageTextField,
+  audience: messageAudienceField,
 });
 export type AppendMessageForm = z.infer<typeof appendMessageForm>;
+
+/** AD07 appendSupportMessage server payload schema (defaults audience to REPORTER_AND_SUPPORT). */
+export const appendMessagePayload = z.object({
+  text: messageTextField,
+  audience: messageAudienceField.default("REPORTER_AND_SUPPORT"),
+});
+export type AppendMessagePayload = z.input<typeof appendMessagePayload>;
 
 const isoInstant = (message: string) =>
   z.string().refine((value) => !Number.isNaN(Date.parse(value)), { message });

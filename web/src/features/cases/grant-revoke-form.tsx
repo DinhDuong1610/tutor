@@ -9,21 +9,23 @@ import { Button } from "@/shared/ui/button";
 import { FormField } from "@/shared/ui/form-field";
 import { TextareaField } from "@/shared/ui/textarea-field";
 import type { RevokeAccessAnswer, RevokeAccessInput } from "./actions";
-import { CommandFeedback, useEtagLock } from "./command-feedback";
+import { CommandFeedback, useEtagLock, useRefreshOnConfirm } from "./command-feedback";
 import { makeRevokeAccessScreenSchema, type RevokeAccessScreen } from "./schemas";
 import { shortCode } from "./status";
 
 type Props = {
   grantId: string;
-  /** ETag from approveSupportAccess when available; otherwise entered explicitly since OpenAPI has no GET grant metadata endpoint. */
+  /** ETag from getSupportGrant or approveSupportAccess; fallback manual input only when omitted. */
   initialEtag?: string | null;
+  /** Refresh server view on confirm (true on SupportGrantView; false when embedded after approve). */
+  refreshOnConfirm?: boolean;
   action: (input: RevokeAccessInput, idempotencyKey: string) => Promise<RevokeAccessAnswer>;
 };
 
 /**
  * AD07 revokeSupportAccess (DELETE /support/grants/{grantId}): revokes temporary access immediately at commit.
  */
-export function GrantRevokeForm({ grantId, initialEtag = null, action }: Props) {
+export function GrantRevokeForm({ grantId, initialEtag = null, refreshOnConfirm = false, action }: Props) {
   const hasInitialEtag = Boolean(initialEtag && initialEtag.trim().length > 0);
   const schema = useMemo(() => makeRevokeAccessScreenSchema(hasInitialEtag), [hasInitialEtag]);
   const form = useForm<RevokeAccessScreen>({
@@ -34,6 +36,7 @@ export function GrantRevokeForm({ grantId, initialEtag = null, action }: Props) 
   const command = useServerCommand(action);
   const otherErrors = useServerFieldErrors(command.result, form.setError, ["reason", "etag"]);
   const { locked, busy, markSubmitted } = useEtagLock(submittedEtag, command);
+  useRefreshOnConfirm(refreshOnConfirm ? command.result : null);
 
   const reasonValue = useWatch({ control: form.control, name: "reason" }) ?? "";
   const revoked = command.state === "confirmed" && command.result?.state === "confirmed";

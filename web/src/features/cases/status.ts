@@ -1,22 +1,33 @@
 import type { components } from "@tutorbridge/api-client";
+import { toVietnamDatetimeLocal, vietnamDatetimeLocalToIso } from "@/shared/lib/admin";
 import { shortCode } from "@/shared/lib/short-code";
 import type { StatusTone } from "@/shared/ui/status-label";
 
-export { shortCode };
+export { shortCode, toVietnamDatetimeLocal, vietnamDatetimeLocalToIso };
 
 export type SupportCase = components["schemas"]["SupportCase"];
 export type SupportMessage = components["schemas"]["SupportMessage"];
 export type SupportGrantRequest = components["schemas"]["SupportGrantRequest"];
 export type SupportAccessGrant = components["schemas"]["SupportAccessGrant"];
+export type SupportGrantRequestView = components["schemas"]["SupportGrantRequestView"];
+export type SupportStaff = components["schemas"]["SupportStaff"];
 export type MinimalReceipt = components["schemas"]["MinimalReceipt"];
 export type CaseState = SupportCase["state"];
 export type CaseTransitionState = components["schemas"]["CaseTransitionInput"]["state"];
 export type GrantRequestState = SupportGrantRequest["state"];
+export type MessageAudience = SupportMessage["audience"];
+export type CaseQueue = "MINE" | "ASSIGNED_TO_ME" | "UNASSIGNED" | "ALL";
 
-const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
 export const MAX_GRANT_HOURS_MS = 24 * 60 * 60 * 1000;
 
-/** Status filters shown on AD06; "Tất cả" is the default because listOwnOrAssignedCases has no server filter yet. */
+export const CASE_QUEUES = [
+  { value: "ALL", label: "Tất cả vụ việc", managerOnly: true },
+  { value: "UNASSIGNED", label: "Chưa phân công", managerOnly: true },
+  { value: "ASSIGNED_TO_ME", label: "Được giao cho tôi", managerOnly: false },
+  { value: "MINE", label: "Tôi đã tạo", managerOnly: false },
+] as const;
+
+/** Status filters shown on AD06, forwarded to listOwnOrAssignedCases query `state`. */
 export const CASE_FILTERS = [
   { value: null, label: "Tất cả" },
   { value: "NEW", label: "Mới" },
@@ -27,6 +38,23 @@ export const CASE_FILTERS = [
 ] as const;
 
 export type CaseStateFilter = (typeof CASE_FILTERS)[number]["value"];
+
+/** Reads `?queue=` from URL; returns null when absent or unrecognized. */
+export function caseQueueOf(raw: string | string[] | undefined): CaseQueue | null {
+  switch (raw) {
+    case "MINE":
+    case "ASSIGNED_TO_ME":
+    case "UNASSIGNED":
+    case "ALL":
+      return raw;
+    default:
+      return null;
+  }
+}
+
+export function defaultCaseQueue(canManageSupport: boolean): CaseQueue {
+  return canManageSupport ? "ALL" : "ASSIGNED_TO_ME";
+}
 
 /** Reads `?state=` from URL; anything unknown defaults to null ("Tất cả"). */
 export function caseFilterOf(raw: string | string[] | undefined): CaseStateFilter {
@@ -40,6 +68,37 @@ export function caseFilterOf(raw: string | string[] | undefined): CaseStateFilte
     default:
       return null;
   }
+}
+
+export function caseListHref({
+  queue,
+  state,
+  assigneeId,
+  cursor,
+}: {
+  queue?: CaseQueue | null;
+  state?: CaseStateFilter;
+  assigneeId?: string;
+  cursor?: string;
+}): string {
+  const query = new URLSearchParams();
+  if (queue) query.set("queue", queue);
+  if (state) query.set("state", state);
+  if (assigneeId) query.set("assigneeId", assigneeId);
+  if (cursor) query.set("cursor", cursor);
+  const qs = query.toString();
+  return qs ? `/admin/cases?${qs}` : "/admin/cases";
+}
+
+export function caseDetailHref(
+  caseId: string,
+  { msgCursor, grantCursor }: { msgCursor?: string; grantCursor?: string } = {},
+): string {
+  const query = new URLSearchParams();
+  if (msgCursor) query.set("msgCursor", msgCursor);
+  if (grantCursor) query.set("grantCursor", grantCursor);
+  const qs = query.toString();
+  return qs ? `/admin/cases/${caseId}?${qs}` : `/admin/cases/${caseId}`;
 }
 
 export function caseStatusOf(state: CaseState): { label: string; tone: StatusTone } {
@@ -57,6 +116,12 @@ export function caseStatusOf(state: CaseState): { label: string; tone: StatusTon
   }
 }
 
+export function messageAudienceOf(audience: MessageAudience): { label: string; tone: StatusTone } {
+  return audience === "INTERNAL_SUPPORT"
+    ? { label: "Ghi chú nội bộ", tone: "warning" }
+    : { label: "Hiển thị với người báo", tone: "info" };
+}
+
 export function grantRequestStatusOf(state: GrantRequestState): { label: string; tone: StatusTone } {
   switch (state) {
     case "PENDING":
@@ -70,6 +135,15 @@ export function grantRequestStatusOf(state: GrantRequestState): { label: string;
   }
 }
 
+export function isGrantActive(
+  grant: Pick<SupportAccessGrant, "expiresAt" | "revokedAt">,
+  nowMs = Date.now(),
+): boolean {
+  if (grant.revokedAt !== null) return false;
+  const expiresMs = Date.parse(grant.expiresAt);
+  return !Number.isNaN(expiresMs) && expiresMs > nowMs;
+}
+
 export function grantStatusOf(
   grant: Pick<SupportAccessGrant, "expiresAt" | "revokedAt">,
   nowMs = Date.now(),
@@ -77,8 +151,7 @@ export function grantStatusOf(
   if (grant.revokedAt !== null) {
     return { label: "Đã thu hồi", tone: "danger" };
   }
-  const expiresMs = new Date(grant.expiresAt).getTime();
-  if (Number.isNaN(expiresMs) || expiresMs <= nowMs) {
+  if (!isGrantActive(grant, nowMs)) {
     return { label: "Đã hết hạn", tone: "warning" };
   }
   return { label: "Đang hiệu lực", tone: "success" };
@@ -151,28 +224,6 @@ export function summaryOf(text: string, maxLength = 120): string {
   const compact = text.trim().replace(/\s+/g, " ");
   if (compact.length <= maxLength) return compact;
   return `${compact.slice(0, maxLength - 1).trimEnd()}…`;
-}
-
-/** Formats an instant into `YYYY-MM-DDTHH:mm` in fixed Asia/Ho_Chi_Minh (+07:00) for `<input type="datetime-local">`. */
-export function toVietnamDatetimeLocal(instant: string | number | Date): string {
-  const date = typeof instant === "string" || typeof instant === "number" ? new Date(instant) : instant;
-  const time = date.getTime();
-  if (Number.isNaN(time)) throw new RangeError(`Invalid instant: ${String(instant)}`);
-  const local = new Date(time + VIETNAM_OFFSET_MS);
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${local.getUTCFullYear()}-${two(local.getUTCMonth() + 1)}-${two(local.getUTCDate())}T${two(local.getUTCHours())}:${two(local.getUTCMinutes())}`;
-}
-
-/** Converts a `YYYY-MM-DDTHH:mm` Asia/Ho_Chi_Minh value to a UTC ISO string, or null if malformed. */
-export function vietnamDatetimeLocalToIso(localValue: string): string | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(localValue.trim());
-  if (!match) return null;
-  const [, y, m, d, hh, mm] = match;
-  const date = new Date(`${y}-${m}-${d}T${hh}:${mm}:00+07:00`);
-  if (Number.isNaN(date.getTime())) return null;
-  // Guard against rolled-over calendar dates such as 2026-02-31.
-  if (toVietnamDatetimeLocal(date) !== `${y}-${m}-${d}T${hh}:${mm}`) return null;
-  return date.toISOString();
 }
 
 /**

@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Suspense } from "react";
+import { AdminConsoleNav } from "@/shared/session/console-nav";
 import { verifyAdminSession } from "@/shared/session/verify";
 
 // Admin console shell. Every page under it needs a live admin session, checked against the API.
@@ -9,12 +9,9 @@ export default function AdminConsoleLayout({ children }: LayoutProps<"/admin">) 
       <header className="border-b bg-muted">
         <nav aria-label="Quản trị" className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <span className="font-semibold">Quản trị TutorBridge</span>
-          <Link href="/admin/verifications" className="text-primary underline-offset-4 hover:underline">
-            Xác minh gia sư
-          </Link>
-          <Link href="/admin/cases" className="text-primary underline-offset-4 hover:underline">
-            Vụ việc hỗ trợ
-          </Link>
+          <Suspense fallback={null}>
+            <AdminConsoleNav />
+          </Suspense>
         </nav>
       </header>
       <main className="mx-auto max-w-6xl">
