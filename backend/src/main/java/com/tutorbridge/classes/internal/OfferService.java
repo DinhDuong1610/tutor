@@ -92,10 +92,11 @@ public class OfferService {
     private final TransactionOperations transactions;
     private final Clock clock;
     private final IdGenerator ids;
+    private final FunnelEvents evaluation;
 
     OfferService(OfferRepository offers, NeedRepository needs, MatchingRepository runs, ResourceLocks locks,
             Parties parties, CommandReceipts receipts, Outbox outbox, TransactionOperations transactions, Clock clock,
-            IdGenerator ids) {
+            IdGenerator ids, FunnelEvents evaluation) {
         this.offers = offers;
         this.needs = needs;
         this.runs = runs;
@@ -106,6 +107,7 @@ public class OfferService {
         this.transactions = transactions;
         this.clock = clock;
         this.ids = ids;
+        this.evaluation=evaluation;
     }
 
     public Receipted<Offer> send(Actor actor, UUID needId, IdempotencyKey key, WritePrecondition.Expected expected,
@@ -240,6 +242,7 @@ public class OfferService {
                 tutor.rateVnd60(), price, now, deadline, sessions));
         // Read by the notifications of TB-21 after commit; ids only (INV-63).
         outbox.publish("OFFER", offerId, "OFFER_SENT", Map.of("offerId", offerId), "OFFER_SENT:" + offerId);
+        evaluation.publish("offer.sent",actor.accountId(),needId,offerId,"1","PENDING");
         receipts.succeed(receipt.id(), RESULT_TYPE, offerId);
         return new Receipted<>(view(offers.find(offerId).orElseThrow()), receipt.id());
     }

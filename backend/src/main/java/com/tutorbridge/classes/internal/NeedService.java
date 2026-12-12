@@ -84,9 +84,10 @@ public class NeedService {
     private final TransactionOperations transactions;
     private final Clock clock;
     private final IdGenerator ids;
+    private final FunnelEvents evaluation;
 
     NeedService(NeedRepository needs, ResourceLocks locks, Parties parties, CommandReceipts receipts,
-            TransactionOperations transactions, Clock clock, IdGenerator ids) {
+            TransactionOperations transactions, Clock clock, IdGenerator ids, FunnelEvents evaluation) {
         this.needs = needs;
         this.locks = locks;
         this.parties = parties;
@@ -94,6 +95,7 @@ public class NeedService {
         this.transactions = transactions;
         this.clock = clock;
         this.ids = ids;
+        this.evaluation=evaluation;
     }
 
     public Page<Need> list(Actor actor, UUID studentId, String cursor, Integer limit) {
@@ -225,6 +227,7 @@ public class NeedService {
 
             long revision = current.revision() + 1;
             needs.confirm(needId, current.versionId(), calendarId, clock.instant(), revision);
+            evaluation.publish("need.confirmed",actor.accountId(),needId,current.versionId(),Long.toString(revision),"CONFIRMED");
             receipts.succeed(receipt.id(), RESULT_TYPE, needId);
             return new Receipted<>(new Need(needId, current.studentId(), revision, current.versionId(), "CONFIRMED",
                     need(current).draft(), calendarId), receipt.id());

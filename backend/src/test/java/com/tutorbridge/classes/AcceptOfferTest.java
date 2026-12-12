@@ -152,7 +152,9 @@ class AcceptOfferTest extends IntegrationTest {
 
         assertThat(replay).isEqualTo(first);
         assertThat(fixture.count("select count(*) from classes where originating_need_id = ?", need.id())).isEqualTo(1);
-        assertThat(fixture.count("select count(*) from outbox_events where aggregate_id = ?", first.id())).isEqualTo(1);
+        assertThat(fixture.count("select count(*) from outbox_events where aggregate_id = ?", first.id())).isEqualTo(2);
+        assertThat(fixture.count("select count(*) from outbox_events where aggregate_id = ? and event_type='CLASS_CREATED'", first.id())).isEqualTo(1);
+        assertThat(fixture.count("select count(*) from outbox_events where aggregate_id = ? and event_type='evaluation.class.created'", first.id())).isEqualTo(1);
     }
 
     @Test

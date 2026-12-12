@@ -47,15 +47,17 @@ public class AcceptOfferService implements AcceptOffer {
     private final Outbox outbox;
     private final Parties parties;
     private final ResourceLocks resourceLocks;
+    private final FunnelEvents evaluation;
 
     AcceptOfferService(JdbcClient jdbc, TransactionTemplate tx, CommandReceipts receipts, Outbox outbox,
-            Parties parties, ResourceLocks resourceLocks) {
+            Parties parties, ResourceLocks resourceLocks, FunnelEvents evaluation) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.receipts = receipts;
         this.outbox = outbox;
         this.parties = parties;
         this.resourceLocks = resourceLocks;
+        this.evaluation=evaluation;
     }
 
     /**
@@ -184,6 +186,7 @@ public class AcceptOfferService implements AcceptOffer {
             outbox.publish("OFFER", competingId, "OFFER_CANCELLED", Map.of("offerId", competingId),
                     "OFFER_CANCELLED:" + competingId);
         }
+        evaluation.publish("class.created",actorId,offer.needId(),classId,"1","CREATED");
         receipts.succeed(receipt.id(), RESULT_TYPE, classId);
 
         return new AcceptedClass(classId, need.studentId(), studentName(need.studentId()), offer.tutorId(), 1,

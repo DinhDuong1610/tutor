@@ -140,6 +140,19 @@ class NeedConfirmHttpTest extends HttpTest {
         return jdbc.sql("select status from learning_needs where id = ?").param(needId).query(String.class).single();
     }
 
+    @Test void UC13_confirm_emits_one_pseudonymous_event_and_replay_emits_none() throws Exception {
+        Actor parent=newActor(Actor.Role.PARENT); UUID student=studentOf(parent);
+        LocalDate start=today().plusDays(1); calendar(student,daily(start,28,19,21,"AVAILABLE"));
+        UUID need=need(parent,student,draft(start,90,1)); String key=UUID.randomUUID().toString();
+        confirm(parent,need,key,"\"1\"","{\"confirmed\":true}").andExpect(status().isOk());
+        confirm(parent,need,key,"\"1\"","{\"confirmed\":true}").andExpect(status().isOk());
+        var events=jdbc.sql("select payload::text from outbox_events where event_type='evaluation.need.confirmed' and aggregate_id=(select current_version_id from learning_needs where id=?)")
+                .param(need).query(String.class).list();
+        assertThat(events).hasSize(1);
+        assertThat(events.getFirst()).contains("actorPseudonym","subjectPseudonym","occurredAt","CONFIRMED")
+                .doesNotContain(parent.accountId().toString(),student.toString(),GOAL);
+    }
+
     // ---------------------------------------------------------------- confirmed
 
     @Test
