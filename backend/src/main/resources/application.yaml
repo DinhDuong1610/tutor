@@ -33,6 +33,10 @@ logging:
     json:
       customizer: com.tutorbridge.platform.web.LogRedaction
 tutorbridge:
+  internal:
+    # Lowercase hex SHA-256 of each valid worker token, comma separated (two during rotation).
+    # Empty, the default: /internal/v1 answers 401 to everyone.
+    token-hashes: ${TB_INTERNAL_TOKEN_HASHES:}
   identity:
     # Valid RegistrationInput.termsVersion values (Q8 of TB-8). Empty: nobody can register.
     terms-versions: ${TB_TERMS_VERSIONS:}

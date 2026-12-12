@@ -32,6 +32,8 @@ import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -54,7 +56,8 @@ class SecurityConfig {
     @Bean
     SecurityFilterChain api(HttpSecurity http, ObjectProvider<SessionResolver> resolvers,
             ObjectProvider<PublicEndpoints> publicEndpoints, ProblemWriter problems,
-            @Value("${tutorbridge.security.admin-origins:}") List<String> adminOrigins) {
+            @Value("${tutorbridge.security.admin-origins:}") List<String> adminOrigins,
+            @Value("${tutorbridge.security.cors-origins:}") List<String> corsOrigins) {
         // No resolver until TB-08: every protected request is then a 401, never an open door.
         SessionResolver resolver = resolvers.getIfAvailable(() -> token -> Optional.empty());
         RequestMatcher cookieWrite = SecurityConfig::isCookieWrite;
@@ -67,6 +70,7 @@ class SecurityConfig {
         http
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(c -> c.disable())
+                .cors(c -> c.configurationSource(cors(corsOrigins)))
                 .formLogin(f -> f.disable())
                 .httpBasic(b -> b.disable())
                 .logout(l -> l.disable())
@@ -96,6 +100,27 @@ class SecurityConfig {
                     a.anyRequest().authenticated();
                 });
         return http.build();
+    }
+
+    /**
+     * Browser origins of the Expo web build (local demo, PLAN-R0 W0-3). Bearer only: no cookies cross,
+     * so cookie writes keep their Origin and CSRF checks. Empty, the default, allows no other origin.
+     */
+    static UrlBasedCorsConfigurationSource cors(List<String> origins) {
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        List<String> allowed = origins.stream().map(String::strip).filter(o -> !o.isEmpty()).toList();
+        if (!allowed.isEmpty()) {
+            CorsConfiguration config = new CorsConfiguration();
+            config.setAllowedOrigins(allowed);
+            config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+            config.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE,
+                    HttpHeaders.IF_MATCH, HttpHeaders.IF_NONE_MATCH, "Idempotency-Key"));
+            config.setExposedHeaders(List.of(HttpHeaders.ETAG, HttpHeaders.LOCATION, HttpHeaders.RETRY_AFTER));
+            config.setAllowCredentials(false);
+            config.setMaxAge(600L);
+            source.registerCorsConfiguration("/**", config);
+        }
+        return source;
     }
 
     static boolean isCookieWrite(HttpServletRequest request) {

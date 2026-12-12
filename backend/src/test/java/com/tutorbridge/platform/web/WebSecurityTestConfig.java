@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Import;
  * session resolver. Import it in any controller test: {@code @Import(WebSecurityTestConfig.class)}.
  */
 @TestConfiguration(proxyBeanMethods = false)
-@Import({SecurityConfig.class, ProblemWriter.class})
+@Import({SecurityConfig.class, InternalSecurityConfig.class, ProblemWriter.class})
 public class WebSecurityTestConfig {
 
     @Bean
