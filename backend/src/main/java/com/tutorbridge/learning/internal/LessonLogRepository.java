@@ -1,18 +1,28 @@
 package com.tutorbridge.learning.internal;
 
 import com.tutorbridge.learning.api.LessonLogData.*;
+import com.tutorbridge.platform.api.Cursor;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
 class LessonLogRepository {
+    private static final String LOG_SELECT = """
+            select v.*, lower(actual_during) as actual_start,upper(actual_during) as actual_end,
+                coalesce(h.revision,1) as head_revision,
+                coalesce((select d.decision from attendance_decisions d where d.log_version_id=v.id
+                 order by decision_revision desc limit 1),
+                 case when v.disputed then 'DISPUTE' when v.parent_attendance_confirmed_at is not null then 'AGREE' end) as latest_decision
+            from lesson_log_versions v left join lesson_log_heads h on h.session_id=v.session_id
+            """;
     record Head(UUID sessionId, UUID classId, UUID publishedId, long revision, String resultState) {}
     record Log(Version value, long revision) {}
     private final JdbcClient jdbc;
@@ -31,15 +41,25 @@ class LessonLogRepository {
         return jdbc.sql("select session_id from lesson_log_versions where id=?").param(id).query(UUID.class).optional();
     }
     Optional<Log> log(UUID id, boolean lock) {
-        return jdbc.sql("""
-                select v.*, lower(actual_during) as actual_start,upper(actual_during) as actual_end,
-                    coalesce(h.revision,1) as head_revision,
-                    coalesce((select d.decision from attendance_decisions d where d.log_version_id=v.id
-                     order by decision_revision desc limit 1),
-                     case when v.disputed then 'DISPUTE' when v.parent_attendance_confirmed_at is not null then 'AGREE' end) as latest_decision
-                from lesson_log_versions v left join lesson_log_heads h on h.session_id=v.session_id
-                where v.id=?
-                """+(lock ? " for update of v" : "")).param(id).query((rs,n)->map(rs)).optional();
+        return jdbc.sql(LOG_SELECT+" where v.id=?"+(lock ? " for update of v" : "")).param(id).query((rs,n)->map(rs)).optional();
+    }
+    List<Log> versions(UUID session, boolean drafts, Cursor after, int limit) {
+        // Versions have a unique, increasing number per session, including unpublished drafts.
+        var query=jdbc.sql(LOG_SELECT+" where v.session_id=:session"
+                +(drafts ? "" : " and v.status='PUBLISHED'")
+                +(after==null ? "" : " and v.version<:version")+" order by v.version desc limit :limit")
+                .param("session",session).param("limit",limit);
+        if (after!=null) query=query.param("version",after.at().getEpochSecond());
+        return query.query((rs,n)->map(rs)).list();
+    }
+    List<AttendanceDecision> decisions(UUID session, Cursor after, int limit) {
+        var query=jdbc.sql("""
+                select d.* from attendance_decisions d join lesson_log_versions v on v.id=d.log_version_id
+                where v.session_id=:session
+                """+(after==null ? "" : " and (d.decided_at,d.id)<(:at,:id)")
+                +" order by d.decided_at desc,d.id desc limit :limit").param("session",session).param("limit",limit);
+        if (after!=null) query=query.param("at",time(after.at())).param("id",after.id());
+        return query.query((rs,n)->mapDecision(rs)).list();
     }
     private static Log map(ResultSet rs) throws SQLException {
         boolean published="PUBLISHED".equals(rs.getString("status"));
@@ -100,9 +120,12 @@ class LessonLogRepository {
         return decision(id).orElseThrow();
     }
     Optional<AttendanceDecision> decision(UUID id) {
-        return jdbc.sql("select * from attendance_decisions where id=?").param(id).query((rs,n)->new AttendanceDecision(
+        return jdbc.sql("select * from attendance_decisions where id=?").param(id).query((rs,n)->mapDecision(rs)).optional();
+    }
+    private static AttendanceDecision mapDecision(ResultSet rs) throws SQLException {
+        return new AttendanceDecision(
                 rs.getObject("id",UUID.class),rs.getObject("log_version_id",UUID.class),rs.getLong("decision_revision"),
                 Decision.valueOf(rs.getString("decision")),rs.getObject("actor_id",UUID.class),rs.getString("note"),
-                instant(rs,"decided_at"),ResultState.valueOf(rs.getString("result_state")))).optional();
+                instant(rs,"decided_at"),ResultState.valueOf(rs.getString("result_state")));
     }
 }

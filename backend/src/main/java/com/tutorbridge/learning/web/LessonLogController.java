@@ -14,6 +14,19 @@ class LessonLogController {
     private final LessonLogService service;
     LessonLogController(LessonLogService service) { this.service=service; }
 
+    @GetMapping("/api/v1/sessions/{sessionId}/lesson-log-versions")
+    Page<Version> versions(@AuthenticationPrincipal Actor actor, @PathVariable UUID sessionId,
+            @RequestParam(required=false) @jakarta.validation.constraints.Size(max=500) String cursor,
+            @RequestParam(required=false) Integer limit) {
+        return service.versions(actor,sessionId,cursor,limit);
+    }
+    @GetMapping("/api/v1/sessions/{sessionId}/attendance-decisions")
+    Page<AttendanceDecision> decisions(@AuthenticationPrincipal Actor actor, @PathVariable UUID sessionId,
+            @RequestParam(required=false) @jakarta.validation.constraints.Size(max=500) String cursor,
+            @RequestParam(required=false) Integer limit) {
+        return service.decisions(actor,sessionId,cursor,limit);
+    }
+
     @PostMapping("/api/v1/sessions/{sessionId}/lesson-log-versions")
     ResponseEntity<Version> create(@AuthenticationPrincipal Actor actor, @PathVariable UUID sessionId,
             IdempotencyKey key, WritePrecondition expected, @RequestBody Input input) {
