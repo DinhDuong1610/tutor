@@ -22,26 +22,29 @@ class ClassesCommandResults implements CommandResults {
     private final OfferRepository offers;
     private final ClassService classes;
     private final Parties parties;
+    private final ScheduleChangeService scheduleChanges;
 
     ClassesCommandResults(NeedRepository needs, MatchingRepository runs, CalendarRepository calendars,
-            OfferRepository offers, ClassService classes, Parties parties) {
+            OfferRepository offers, ClassService classes, Parties parties, ScheduleChangeService scheduleChanges) {
         this.needs = needs;
         this.runs = runs;
         this.calendars = calendars;
         this.offers = offers;
         this.classes = classes;
         this.parties = parties;
+        this.scheduleChanges = scheduleChanges;
     }
 
     @Override
     public Set<String> resultTypes() {
         return Set.of(NeedService.RESULT_TYPE, MatchingRunService.RESULT_TYPE, CalendarService.RESULT_TYPE,
-                OfferService.RESULT_TYPE, AcceptOfferService.RESULT_TYPE);
+                OfferService.RESULT_TYPE, AcceptOfferService.RESULT_TYPE, ScheduleChangeService.RESULT_TYPE);
     }
 
     @Override
     public boolean visibleTo(Actor actor, String resultType, UUID resultId) {
         return switch (resultType) {
+            case ScheduleChangeService.RESULT_TYPE -> scheduleChanges.mayRead(actor, resultId);
             case NeedService.RESULT_TYPE -> needs.find(resultId)
                     .map(need -> ownsStudent(actor, need.studentId())).orElse(false);
             case MatchingRunService.RESULT_TYPE -> runs.findRun(resultId)
