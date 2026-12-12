@@ -22,10 +22,11 @@ class AdminLoginContractTest {
     private static final String CHALLENGE = """
             {"mfaRequired":true,"challengeToken":"challenge-token-not-a-secret-0001","expiresAt":"2026-11-13T03:05:00Z"}""";
     private static final String CREDENTIAL = """
-            {"sessionId":"5f0c2b9e-2a51-4a8e-9a43-6d1f0c2b9e10","accessToken":"test-access-token-not-a-secret",
-             "role":"PARENT","idleExpiresAt":"2026-11-14T03:00:00Z","absoluteExpiresAt":"2026-11-20T03:00:00Z"}""";
+            {"sessionId":"5f0c2b9e-2a51-4a8e-9a43-6d1f0c2b9e10","accountId":"6a1d3c0f-3b62-4b9f-8b54-7e2a1d3c0f21",
+             "accessToken":"test-access-token-not-a-secret","role":"PARENT","idleExpiresAt":"2026-11-14T03:00:00Z","absoluteExpiresAt":"2026-11-20T03:00:00Z"}""";
     private static final String ADMIN_VIEW = """
-            {"sessionId":"5f0c2b9e-2a51-4a8e-9a43-6d1f0c2b9e10","role":"ADMIN","mfaVerifiedAt":"2026-11-13T03:00:00Z",
+            {"sessionId":"5f0c2b9e-2a51-4a8e-9a43-6d1f0c2b9e10","accountId":"6a1d3c0f-3b62-4b9f-8b54-7e2a1d3c0f21",
+             "role":"ADMIN","capabilities":["VERIFY"],"mfaVerifiedAt":"2026-11-13T03:00:00Z",
              "idleExpiresAt":"2026-11-13T03:30:00Z","absoluteExpiresAt":"2026-11-13T15:00:00Z"}""";
 
     private final Contract contract = Contract.load(Contract.FILE);

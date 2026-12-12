@@ -30,7 +30,8 @@ class ClassRepository {
             left join class_goal_versions g on g.class_id = c.id and g.status = 'EFFECTIVE'
             """;
 
-    record SessionRow(UUID id, UUID classId, int ordinal, long revision, String state, Instant start, Instant end) {}
+    record SessionRow(UUID id, UUID classId, int ordinal, long revision, String state, Instant start, Instant end,
+            UUID makeupForId) {}
 
     private final JdbcClient jdbc;
 
@@ -81,7 +82,7 @@ class ClassRepository {
         Map<UUID, SessionRow> next = new HashMap<>();
         jdbc.sql("""
                 select distinct on (class_id)
-                       id, class_id, ordinal, revision, state, lower(during) as start, upper(during) as "end"
+                       id, class_id, ordinal, revision, state, lower(during) as start, upper(during) as "end", makeup_for_id
                 from lesson_sessions
                 where class_id = any(:classes) and state = 'SCHEDULED' and upper(during) > :now
                 order by class_id, lower(during), id
@@ -96,7 +97,7 @@ class ClassRepository {
     /** The sessions of one class by start time, then id, after the cursor; through UNIQUE(class_id, ordinal). */
     List<SessionRow> sessions(UUID classId, Cursor after, int limit) {
         return jdbc.sql("""
-                select id, class_id, ordinal, revision, state, lower(during) as start, upper(during) as "end"
+                select id, class_id, ordinal, revision, state, lower(during) as start, upper(during) as "end", makeup_for_id
                 from lesson_sessions
                 where class_id = :classId
                   and (cast(:afterAt as timestamptz) is null

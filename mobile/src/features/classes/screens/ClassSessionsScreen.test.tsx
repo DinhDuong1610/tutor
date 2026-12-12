@@ -31,6 +31,8 @@ const session = (ordinal: number, date: string, state: Session["state"] = "SCHED
   classId: CLASS_ID,
   ordinal,
   revision: 1,
+  resultState: state === "SCHEDULED" ? "UPCOMING" : state,
+  makeupForId: null,
   state,
   during: { start: `${date}T11:00:00Z`, end: `${date}T12:30:00Z` },
 });

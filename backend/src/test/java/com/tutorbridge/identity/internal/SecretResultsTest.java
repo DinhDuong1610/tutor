@@ -15,7 +15,7 @@ class SecretResultsTest {
     void returned_records_print_no_token() {
         Instant at = Instant.parse("2026-11-21T00:00:00Z");
         UUID session = UUID.fromString("0193a1b2-0000-7000-8000-000000000001");
-        String credential = new AccountSessions.Credential(session, TOKEN, "PARENT", at, at).toString();
+        String credential = new AccountSessions.Credential(session, session, TOKEN, "PARENT", at, at).toString();
         String reauth = new PasswordChange.ReauthToken(TOKEN, at).toString();
 
         assertThat(credential).doesNotContain(TOKEN).contains("[REDACTED]").contains(session.toString())

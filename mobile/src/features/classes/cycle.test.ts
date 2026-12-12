@@ -8,6 +8,8 @@ const session = (ordinal: number, date: string, state: Session["state"] = "SCHED
   classId: "3e0f7c61-5d84-4dba-8d76-903c3f5e2143",
   ordinal,
   revision: 1,
+  resultState: state === "SCHEDULED" ? "UPCOMING" : state,
+  makeupForId: null,
   state,
   during: { start: `${date}T${start}:00Z`, end: `${date}T${end}:00Z` },
 });

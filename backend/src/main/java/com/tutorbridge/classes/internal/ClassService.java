@@ -34,7 +34,7 @@ public class ClassService {
 
     /** {@code Session}. */
     public record SessionView(UUID id, UUID classId, int ordinal, long revision, String state,
-            MatchingRunService.Window during) {}
+            MatchingRunService.Window during, UUID makeupForId) {}
 
     private final ClassRepository classes;
     private final Parties parties;
@@ -110,7 +110,7 @@ public class ClassService {
 
     private static SessionView session(ClassRepository.SessionRow row) {
         return new SessionView(row.id(), row.classId(), row.ordinal(), row.revision(), row.state(),
-                new MatchingRunService.Window(row.start(), row.end()));
+                new MatchingRunService.Window(row.start(), row.end()), row.makeupForId());
     }
 
     /** The class's sessions by start time; the class is checked first, so a cursor reaches nothing else. */

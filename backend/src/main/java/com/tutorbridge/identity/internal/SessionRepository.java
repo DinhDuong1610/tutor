@@ -158,6 +158,13 @@ class SessionRepository {
                 .optional();
     }
 
+    /** Live capabilities of an admin, sorted, for {@code AdminSessionView.capabilities}. */
+    List<String> capabilities(UUID accountId) {
+        return jdbc.sql("""
+                select capability from admin_assignments where account_id = ? and revoked_at is null
+                order by capability""").param(accountId).query(String.class).list();
+    }
+
     /** The same rules as V5 {@code valid_session}, with time from the application clock. */
     Optional<Live> resolve(String tokenDigest, Instant now) {
         return jdbc.sql("""

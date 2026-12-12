@@ -48,6 +48,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Contract tests read ../contracts at run time: a contract change must rerun them.
+    inputs.dir(layout.projectDirectory.dir("../contracts")).withPropertyName("contracts")
 }
 
 tasks.withType<JavaCompile>().configureEach {

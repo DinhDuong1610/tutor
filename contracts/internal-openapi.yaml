@@ -250,7 +250,9 @@ paths:
       summary: Submit the provider output of a PLAN_DRAFT task
       description: |
         Spring validates citations against the context it handed out, stores a DRAFT plan version with
-        origin AI and records the attempt cost. A stale fencing token or a passed deadline is 409.
+        origin AI and settles the attempt cost. The attempt is SENT from claim on, so a lease that runs out
+        leaves it UNKNOWN (ADR-0005). Same token and body again is 204; another body is 409; a stale token
+        or a passed deadline is 409.
       tags:
       - TX11
       parameters:
@@ -269,6 +271,32 @@ paths:
         '409':
           $ref: '#/components/responses/Problem'
         '422':
+          $ref: '#/components/responses/Problem'
+  /tasks/{taskId}/plan-draft-failure:
+    put:
+      operationId: failPlanDraft
+      summary: Report a failed PLAN_DRAFT attempt
+      description: |
+        No automatic resend to the provider (TX11). PROVIDER_TIMEOUT or an unknown provider outcome keeps
+        the reserved cost as UNKNOWN until reconciliation; a known cost is settled; the rest of the
+        reservation is released. The job ends FAILED and the tutor sees "AI tạm không dùng được".
+        Same token and body again is 204; another body with the same token is 409.
+      tags:
+      - TX11
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanDraftFailure'
+      responses:
+        '204':
+          description: Recorded
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
           $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
@@ -346,6 +374,15 @@ components:
         subject:
           type: string
           maxLength: 100
+        durationMinutes:
+          type: integer
+          minimum: 1
+          description: Total minutes the activities must fit.
+        classGoal:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
         confirmedLogSummaries:
           type: array
           maxItems: 10
@@ -381,8 +418,39 @@ components:
       - sessionTopic
       - gradeLevel
       - subject
+      - durationMinutes
+      - classGoal
       - confirmedLogSummaries
       - sources
+    PlanDraftFailure:
+      type: object
+      additionalProperties: false
+      properties:
+        fencingToken:
+          $ref: '#/components/schemas/FencingToken'
+        code:
+          type: string
+          enum:
+          - PROVIDER_ERROR
+          - PROVIDER_TIMEOUT
+          - SOURCE_REVOKED
+          - INVALID_OUTPUT
+        providerRequestId:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+        costVnd:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: null when the provider outcome is unknown.
+      required:
+      - fencingToken
+      - code
+      - providerRequestId
+      - costVnd
     PlanDraftResult:
       type: object
       additionalProperties: false

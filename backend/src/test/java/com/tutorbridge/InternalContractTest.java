@@ -17,7 +17,7 @@ class InternalContractTest {
             {"taskId":"%s","kind":"EXTRACTION","fencingToken":3,
              "leaseUntil":"2026-12-21T11:30:00Z","deadlineAt":"2026-12-21T11:35:00Z",
              "extraction":{"materialVersionId":"%s","mediaType":"application/pdf","sizeBytes":20480,
-              "sha256":"%s","limits":{"maxPdfPages":100,"maxCharacters":200000}}}"""
+              "sha256":"%s","limits":{"maxPdfPages":100,"maxCharacters":200000}},"planDraft":null}"""
             .formatted(TASK_ID, VERSION_ID, "ab".repeat(32));
     private static final String PROBLEM = """
             {"type":"urn:tutorbridge:problem:STALE_FENCING","title":"Tác vụ đã được giao lại.","status":409,

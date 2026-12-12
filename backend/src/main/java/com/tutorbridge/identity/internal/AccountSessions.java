@@ -25,13 +25,13 @@ import org.springframework.util.IdGenerator;
 @Service
 public class AccountSessions {
 
-    public record Credential(UUID sessionId, String accessToken, String role, Instant idleExpiresAt,
+    public record Credential(UUID sessionId, UUID accountId, String accessToken, String role, Instant idleExpiresAt,
             Instant absoluteExpiresAt) {
 
         @Override
         public String toString() {
-            return "Credential[sessionId=%s, accessToken=%s, role=%s, idleExpiresAt=%s, absoluteExpiresAt=%s]"
-                    .formatted(sessionId, Masked.VALUE, role, idleExpiresAt, absoluteExpiresAt);
+            return "Credential[sessionId=%s, accountId=%s, accessToken=%s, role=%s, idleExpiresAt=%s, absoluteExpiresAt=%s]"
+                    .formatted(sessionId, accountId, Masked.VALUE, role, idleExpiresAt, absoluteExpiresAt);
         }
     }
 
@@ -100,7 +100,7 @@ public class AccountSessions {
             // The account was locked or its epoch moved between the check and the insert.
             throw authenticationFailed();
         }
-        return new Credential(sessionId, token, login.role(), now.plus(SessionRepository.IDLE),
+        return new Credential(sessionId, login.accountId(), token, login.role(), now.plus(SessionRepository.IDLE),
                 now.plus(SessionRepository.ABSOLUTE));
     }
 

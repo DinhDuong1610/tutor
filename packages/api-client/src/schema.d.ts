@@ -367,7 +367,7 @@ export interface paths {
         put?: never;
         /**
          * Reserve private upload slot
-         * @description Lock class first and count UPLOADING/PROCESSING/REVIEW/READY versions <=20. Ticket TTL <=60s, PUT only, exact object/size/type/checksum. No public read URL. PDF text/DOCX <=10MiB; reject format mismatch, macros, encryption and corrupt files at processing.
+         * @description Lock class first and count UPLOADING/PROCESSING/REVIEW/READY versions; the 21st gives 409 MATERIAL_LIMIT_REACHED <=20. Ticket TTL <=60s, PUT only, exact object/size/type/checksum. No public read URL. PDF text/DOCX <=10MiB; reject format mismatch, macros, encryption and corrupt files at processing.
          */
         post: operations["createMaterialUpload"];
         delete?: never;
@@ -1055,7 +1055,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * listAttendanceDecisions
+         * @description Parent decisions on published versions of one session, newest first, with notes
+         */
+        get: operations["listAttendanceDecisions"];
         put?: never;
         /**
          * Parent confirms attendance or reports disagreement
@@ -1873,7 +1877,7 @@ export interface paths {
         };
         /**
          * listCaseMessages
-         * @description See TB G3 07 reconciliation decisions; server authorization required.
+         * @description INTERNAL_SUPPORT messages are never returned to the reporter
          */
         get: operations["listCaseMessages"];
         put?: never;
@@ -2001,7 +2005,7 @@ export interface paths {
         };
         /**
          * listPrivacyRequests
-         * @description Requester sees only own requests; assigned PRIVACY scope only for operators; no global enumeration.
+         * @description Requester sees only own requests; PRIVACY capability (every holder, audited) only for operators; no global enumeration.
          */
         get: operations["listPrivacyRequests"];
         put?: never;
@@ -2225,7 +2229,7 @@ export interface paths {
         };
         /**
          * readSupportOriginal
-         * @description See TB G3 07 reconciliation decisions; server authorization required.
+         * @description View only, inline, no download, no AI, no answers (INV-04); every read audited
          */
         get: operations["readSupportOriginal"];
         put?: never;
@@ -2612,6 +2616,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/material-versions/{materialVersionId}/grants/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * revokeMaterialGrant
+         * @description Ends one grant; raises access_epoch like revokeMaterial for that grantee; audited
+         */
+        delete: operations["revokeMaterialGrant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2834,6 +2858,13 @@ export interface components {
             id: string;
             /** Format: uuid */
             classId: string;
+            /**
+             * @description Projection kept by classes from the learning event session.result.classes (K13). Absent until that projection is built (S3); clients then show state only.
+             * @enum {string}
+             */
+            resultState?: "UPCOMING" | "AWAITING_TUTOR" | "AWAITING_PARENT" | "DISPUTED" | "COMPLETED" | "ABSENT" | "CANCELLED";
+            /** Format: uuid */
+            makeupForId: string | null;
             ordinal: number;
             /** Format: int64 */
             revision: number;
@@ -3489,6 +3520,14 @@ export interface components {
             /** Format: date-time */
             to: string;
             definitionVersion: string;
+            /** @enum {string} */
+            metric: "MATCH_FUNNEL" | "SESSION_CONFIRMATION" | "PLAN_APPROVAL";
+            /** Format: date-time */
+            asOf: string;
+            steps: {
+                name: string;
+                count: number;
+            }[];
             eligibleCohortCount: number;
             notYetEligibleCount: number;
             /** @enum {string} */
@@ -3756,6 +3795,11 @@ export interface components {
             reason: string;
         };
         LockAccountInput: {
+            /**
+             * Format: uuid
+             * @description Required unless the caller holds MANAGE_SUPPORT.
+             */
+            caseId?: string | null;
             reason: string;
         };
         SupportCaseInput: {
@@ -3893,6 +3937,7 @@ export interface components {
             state: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "HELD_MINIMAL";
             lastErrorCode: string | null;
         };
+        /** @description Moves to CLOSED by itself when every store is SUCCEEDED or HELD_MINIMAL and the backup expiry has passed; the requester is notified (privacy.completed). */
         PrivacyRequest: {
             /** Format: uuid */
             id: string;
@@ -3944,6 +3989,8 @@ export interface components {
             objectType: string;
             /** Format: uuid */
             objectId: string;
+            objectVersion: string | null;
+            reason: string | null;
             outcome: string;
             traceId: string;
             /** Format: date-time */
@@ -4084,17 +4131,14 @@ export interface components {
             provider: string | null;
             model: string | null;
             moneyCapVnd: number | null;
-            spentTodayVnd: number;
+            /** @description Reserved and settled cost under this policy version (budget_ledgers). */
+            spentVnd: number;
             queuedJobs: number;
             runningJobs: number;
-            /** @constant */
-            classDayLimit: 5;
-            /** @constant */
-            tutorDayLimit: 20;
-            /** @constant */
-            queueLimit: 20;
-            /** @constant */
-            timeoutSeconds: 120;
+            classDayLimit: number;
+            tutorDayLimit: number;
+            queueLimit: number;
+            timeoutSeconds: number;
         };
         /** @description Never carries an API key. */
         AiPolicyInput: {
@@ -4103,6 +4147,10 @@ export interface components {
             model: string | null;
             moneyCapVnd: number | null;
             reason: string;
+        };
+        AttendanceDecisionPage: {
+            items: components["schemas"]["AttendanceDecision"][];
+            nextCursor: string | null;
         };
         ClassGoalVersion: {
             /** Format: uuid */
@@ -7724,6 +7772,43 @@ export interface operations {
             };
         };
     };
+    listAttendanceDecisions: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceDecisionPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     respondToLessonLog: {
         parameters: {
             query?: never;
@@ -9892,6 +9977,7 @@ export interface operations {
             query?: {
                 from?: string;
                 to?: string;
+                metric?: "MATCH_FUNNEL" | "SESSION_CONFIRMATION" | "PLAN_APPROVAL";
                 funnelMode?: "S" | "B" | "ALL";
             };
             header?: never;
@@ -10841,6 +10927,7 @@ export interface operations {
             query?: {
                 queue?: "MINE" | "ASSIGNED_TO_ME" | "UNASSIGNED" | "ALL";
                 state?: "NEW" | "IN_PROGRESS" | "WAITING_INFO" | "RESOLVED" | "CLOSED";
+                assigneeId?: string;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };
@@ -11300,6 +11387,8 @@ export interface operations {
     listPrivacyRequests: {
         parameters: {
             query?: {
+                state?: "BLOCKED_PENDING_PURGE" | "PURGING" | "PARTIAL_FAILURE" | "ACTIVE_STORES_PURGED" | "CLOSED";
+                scope?: "ACCOUNT" | "STUDENT" | "MATERIAL_VERSION";
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };
@@ -12638,6 +12727,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiPolicy"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    revokeMaterialGrant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag returned by the target resource. Missing -> 428; stale -> 412. Reauthorize then check known receipt before precondition on replay. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description Random key, 16–128 characters; scoped to actor and command; keep receipts at least 7 days. Same key + different canonical payload -> 409. Missing -> 400 IDEMPOTENCY_KEY_REQUIRED; out of range -> 422 IDEMPOTENCY_KEY_INVALID (CR-014). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                materialVersionId: string;
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinimalReceipt"];
                 };
             };
             400: components["responses"]["Problem"];

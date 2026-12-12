@@ -5,6 +5,7 @@ import com.tutorbridge.platform.api.ApiException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -45,8 +46,8 @@ public class AdminSignIn {
     }
 
     /** {@code AdminSessionView}. */
-    public record AdminSession(UUID sessionId, String role, Instant mfaVerifiedAt, Instant idleExpiresAt,
-            Instant absoluteExpiresAt) {}
+    public record AdminSession(UUID sessionId, UUID accountId, String role, List<String> capabilities,
+            Instant mfaVerifiedAt, Instant idleExpiresAt, Instant absoluteExpiresAt) {}
 
     private enum Outcome { SIGNED_IN, WRONG_CODE, ENDED }
 
@@ -148,7 +149,7 @@ public class AdminSignIn {
                 throw challengeEnded();
             }
         }
-        return new AccountSessions.Credential(sessionId, token, "ADMIN", now.plus(SessionRepository.ADMIN_IDLE),
+        return new AccountSessions.Credential(sessionId, owner.accountId(), token, "ADMIN", now.plus(SessionRepository.ADMIN_IDLE),
                 now.plus(SessionRepository.ADMIN_ABSOLUTE));
     }
 
@@ -162,7 +163,8 @@ public class AdminSignIn {
         }
         SessionRepository.AdminSession session = sessions.findAdminSession(actor.sessionId())
                 .orElseThrow(AdminSignIn::accessDenied);
-        return new AdminSession(actor.sessionId(), "ADMIN", session.mfaVerifiedAt(),
+        return new AdminSession(actor.sessionId(), actor.accountId(), "ADMIN",
+                sessions.capabilities(actor.accountId()), session.mfaVerifiedAt(),
                 session.lastSeenAt().plus(SessionRepository.ADMIN_IDLE),
                 session.createdAt().plus(SessionRepository.ADMIN_ABSOLUTE));
     }

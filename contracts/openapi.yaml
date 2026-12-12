@@ -1307,7 +1307,8 @@ paths:
     post:
       operationId: createMaterialUpload
       summary: Reserve private upload slot
-      description: Lock class first and count UPLOADING/PROCESSING/REVIEW/READY versions
+      description: Lock class first and count UPLOADING/PROCESSING/REVIEW/READY versions;
+        the 21st gives 409 MATERIAL_LIMIT_REACHED
         <=20. Ticket TTL <=60s, PUT only, exact object/size/type/checksum. No public
         read URL. PDF text/DOCX <=10MiB; reject format mismatch, macros, encryption
         and corrupt files at processing.
@@ -4441,6 +4442,60 @@ paths:
             schema:
               $ref: '#/components/schemas/PublishLog'
   /sessions/{sessionId}/attendance-decisions:
+    get:
+      operationId: listAttendanceDecisions
+      summary: listAttendanceDecisions
+      tags:
+      - TX23
+      x-authorization: class tutor or the student's parent
+      x-transaction: TX23
+      description: Parent decisions on published versions of one session, newest first, with notes
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceDecisionPage'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
     post:
       operationId: respondToLessonLog
       summary: Parent confirms attendance or reports disagreement
@@ -6295,7 +6350,7 @@ paths:
         Never discard failed/cancelled cases to inflate conversion.
       tags:
       - TX29
-      x-authorization: Analytics/admin aggregate permission only; no default content
+      x-authorization: AUDIT capability (K5); aggregate counts only, no child or learning content
         access
       x-transaction: TX29
       parameters:
@@ -6311,6 +6366,15 @@ paths:
         schema:
           type: string
           format: date-time
+      - name: metric
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MATCH_FUNNEL
+          - SESSION_CONFIRMATION
+          - PLAN_APPROVAL
       - name: funnelMode
         in: query
         required: false
@@ -7593,7 +7657,7 @@ paths:
       summary: lockAccount
       tags:
       - UC14
-      x-authorization: authorized ADMIN
+      x-authorization: MANAGE_SUPPORT, or SUPPORT assigned to an open case whose reporter is this account or whose related class has this account as parent or tutor; caseId names that case
       x-transaction: UC14
       description: Revoke sessions; exclude matching; do not erase class/history;
         outbox warnings
@@ -7716,8 +7780,7 @@ paths:
       summary: listOwnOrAssignedCases
       tags:
       - UC14
-      x-authorization: See TB G3 07 reconciliation decisions; server authorization
-        required.
+      x-authorization: reporter, SUPPORT, MANAGE_SUPPORT; queue limited by capability
       x-transaction: UC14
       description: 'Reporter: own cases. SUPPORT: cases assigned to self. MANAGE_SUPPORT: also the
         unassigned queue (queue=UNASSIGNED) and every case. Filters never widen access.'
@@ -7732,6 +7795,7 @@ paths:
           - ASSIGNED_TO_ME
           - UNASSIGNED
           - ALL
+          default: MINE
       - name: state
         in: query
         required: false
@@ -7743,6 +7807,12 @@ paths:
           - WAITING_INFO
           - RESOLVED
           - CLOSED
+      - name: assigneeId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
@@ -7913,10 +7983,9 @@ paths:
       summary: listCaseMessages
       tags:
       - UC14
-      x-authorization: See TB G3 07 reconciliation decisions; server authorization
-        required.
+      x-authorization: reporter (only REPORTER_AND_SUPPORT messages), assigned SUPPORT or MANAGE_SUPPORT (all)
       x-transaction: UC14
-      description: See TB G3 07 reconciliation decisions; server authorization required.
+      description: INTERNAL_SUPPORT messages are never returned to the reporter
       parameters:
       - name: caseId
         in: path
@@ -8412,12 +8481,32 @@ paths:
       summary: listPrivacyRequests
       tags:
       - UC16
-      x-authorization: Requester sees only own requests; assigned PRIVACY scope only
+      x-authorization: Requester sees only own requests; PRIVACY capability (every holder, audited) only
         for operators; no global enumeration.
       x-transaction: UC16
-      description: Requester sees only own requests; assigned PRIVACY scope only for
+      description: Requester sees only own requests; PRIVACY capability (every holder, audited) only for
         operators; no global enumeration.
       parameters:
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - BLOCKED_PENDING_PURGE
+          - PURGING
+          - PARTIAL_FAILURE
+          - ACTIVE_STORES_PURGED
+          - CLOSED
+      - name: scope
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - ACCOUNT
+          - STUDENT
+          - MATERIAL_VERSION
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
@@ -9068,10 +9157,9 @@ paths:
       summary: readSupportOriginal
       tags:
       - UC14
-      x-authorization: See TB G3 07 reconciliation decisions; server authorization
-        required.
+      x-authorization: grantee of a live, unexpired, unrevoked grant only
       x-transaction: UC14
-      description: See TB G3 07 reconciliation decisions; server authorization required.
+      description: View only, inline, no download, no AI, no answers (INV-04); every read audited
       parameters:
       - name: grantId
         in: path
@@ -9851,7 +9939,7 @@ paths:
       summary: listCaseGrantRequests
       tags:
       - UC14
-      x-authorization: reporter of the case or assigned SUPPORT
+      x-authorization: assigned SUPPORT, MANAGE_SUPPORT, or the reporter when the reporter owns the material version
       x-transaction: UC14
       description: Grant requests and their grants of one case, newest first
       parameters:
@@ -10134,7 +10222,7 @@ paths:
       summary: getAdminAccountView
       tags:
       - UC14
-      x-authorization: SUPPORT assigned to an open case naming this account, or MANAGE_SUPPORT
+      x-authorization: MANAGE_SUPPORT, or SUPPORT assigned to an open case whose reporter is this account or whose related class has this account as parent or tutor
       x-transaction: UC14
       description: Status and revision for lock/unlock, count of affected active classes. No contact data
       parameters:
@@ -10191,7 +10279,7 @@ paths:
       summary: unlockAccount
       tags:
       - UC14
-      x-authorization: authorized ADMIN
+      x-authorization: MANAGE_SUPPORT, or SUPPORT assigned to an open case whose reporter is this account or whose related class has this account as parent or tutor; caseId names that case
       x-transaction: UC14
       description: LOCKED to ACTIVE; does not restore revoked sessions; audited
       parameters:
@@ -10256,7 +10344,7 @@ paths:
       summary: retryPrivacyStores
       tags:
       - UC16
-      x-authorization: assigned PRIVACY scope
+      x-authorization: PRIVACY capability (every holder, audited)
       x-transaction: UC16
       description: Queue FAILED stores again; never reports done while any access remains
       parameters:
@@ -10481,6 +10569,77 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AiPolicyInput'
+  /material-versions/{materialVersionId}/grants/{grantId}:
+    delete:
+      operationId: revokeMaterialGrant
+      summary: revokeMaterialGrant
+      tags:
+      - TX09
+      x-authorization: source owner (class tutor)
+      x-transaction: TX09
+      description: Ends one grant; raises access_epoch like revokeMaterial for that grantee; audited
+      parameters:
+      - name: materialVersionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: grantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MinimalReceipt'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
 components:
   securitySchemes:
     bearerAuth:
@@ -11177,6 +11336,23 @@ components:
         classId:
           type: string
           format: uuid
+        resultState:
+          type: string
+          enum:
+          - UPCOMING
+          - AWAITING_TUTOR
+          - AWAITING_PARENT
+          - DISPUTED
+          - COMPLETED
+          - ABSENT
+          - CANCELLED
+          description: Projection kept by classes from the learning event session.result.classes (K13).
+            Absent until that projection is built (S3); clients then show state only.
+        makeupForId:
+          type:
+          - string
+          - 'null'
+          format: uuid
         ordinal:
           type: integer
           minimum: 1
@@ -11194,6 +11370,7 @@ components:
         during:
           $ref: '#/components/schemas/Window'
       required:
+      - makeupForId
       - id
       - classId
       - ordinal
@@ -13090,6 +13267,31 @@ components:
         definitionVersion:
           type: string
           maxLength: 100
+        metric:
+          type: string
+          enum:
+          - MATCH_FUNNEL
+          - SESSION_CONFIRMATION
+          - PLAN_APPROVAL
+        asOf:
+          type: string
+          format: date-time
+        steps:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+                maxLength: 100
+              count:
+                type: integer
+                minimum: 0
+            required:
+            - name
+            - count
         eligibleCohortCount:
           type: integer
           minimum: 0
@@ -13111,6 +13313,9 @@ components:
           - PARTIAL
           - NO_DATA
       required:
+      - metric
+      - asOf
+      - steps
       - from
       - to
       - definitionVersion
@@ -13876,6 +14081,12 @@ components:
       type: object
       additionalProperties: false
       properties:
+        caseId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          description: Required unless the caller holds MANAGE_SUPPORT.
         reason:
           type: string
           maxLength: 500
@@ -14193,6 +14404,8 @@ components:
       - lastErrorCode
     PrivacyRequest:
       type: object
+      description: Moves to CLOSED by itself when every store is SUCCEEDED or HELD_MINIMAL and the
+        backup expiry has passed; the requester is notified (privacy.completed).
       additionalProperties: false
       properties:
         id: *id004
@@ -14299,6 +14512,16 @@ components:
           type: string
           maxLength: 100
         objectId: *id004
+        objectVersion:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+        reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 2000
         outcome:
           type: string
           maxLength: 100
@@ -14307,6 +14530,8 @@ components:
           maxLength: 100
         createdAt: *id001
       required:
+      - objectVersion
+      - reason
       - id
       - actorId
       - eventType
@@ -14720,9 +14945,10 @@ components:
           - integer
           - 'null'
           minimum: 1
-        spentTodayVnd:
+        spentVnd:
           type: integer
           minimum: 0
+          description: Reserved and settled cost under this policy version (budget_ledgers).
         queuedJobs:
           type: integer
           minimum: 0
@@ -14731,23 +14957,23 @@ components:
           minimum: 0
         classDayLimit:
           type: integer
-          const: 5
+          minimum: 1
         tutorDayLimit:
           type: integer
-          const: 20
+          minimum: 1
         queueLimit:
           type: integer
-          const: 20
+          minimum: 1
         timeoutSeconds:
           type: integer
-          const: 120
+          minimum: 1
       required:
       - version
       - enabled
       - provider
       - model
       - moneyCapVnd
-      - spentTodayVnd
+      - spentVnd
       - queuedJobs
       - runningJobs
       - classDayLimit
@@ -14786,6 +15012,23 @@ components:
       - model
       - moneyCapVnd
       - reason
+    AttendanceDecisionPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttendanceDecision'
+          maxItems: 50
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+      required:
+      - items
+      - nextCursor
     ClassGoalVersion:
       type: object
       additionalProperties: false
