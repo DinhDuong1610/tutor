@@ -23,9 +23,12 @@ class ClassesCommandResults implements CommandResults {
     private final ClassService classes;
     private final Parties parties;
     private final ScheduleChangeService scheduleChanges;
+    private final ClassGoalService goals;
+    private final org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
     ClassesCommandResults(NeedRepository needs, MatchingRepository runs, CalendarRepository calendars,
-            OfferRepository offers, ClassService classes, Parties parties, ScheduleChangeService scheduleChanges) {
+            OfferRepository offers, ClassService classes, Parties parties, ScheduleChangeService scheduleChanges,
+            ClassGoalService goals, org.springframework.jdbc.core.simple.JdbcClient jdbc) {
         this.needs = needs;
         this.runs = runs;
         this.calendars = calendars;
@@ -33,17 +36,22 @@ class ClassesCommandResults implements CommandResults {
         this.classes = classes;
         this.parties = parties;
         this.scheduleChanges = scheduleChanges;
+        this.goals=goals;
+        this.jdbc=jdbc;
     }
 
     @Override
     public Set<String> resultTypes() {
         return Set.of(NeedService.RESULT_TYPE, MatchingRunService.RESULT_TYPE, CalendarService.RESULT_TYPE,
-                OfferService.RESULT_TYPE, AcceptOfferService.RESULT_TYPE, ScheduleChangeService.RESULT_TYPE);
+                OfferService.RESULT_TYPE, AcceptOfferService.RESULT_TYPE, ScheduleChangeService.RESULT_TYPE, "SESSION", "CLASS_GOAL");
     }
 
     @Override
     public boolean visibleTo(Actor actor, String resultType, UUID resultId) {
         return switch (resultType) {
+            case "CLASS_GOAL" -> goals.mayRead(actor,resultId);
+            case "SESSION" -> jdbc.sql("select class_id from lesson_sessions where id=?").param(resultId).query(UUID.class)
+                    .optional().map(id -> classes.mayRead(actor,id)).orElse(false);
             case ScheduleChangeService.RESULT_TYPE -> scheduleChanges.mayRead(actor, resultId);
             case NeedService.RESULT_TYPE -> needs.find(resultId)
                     .map(need -> ownsStudent(actor, need.studentId())).orElse(false);

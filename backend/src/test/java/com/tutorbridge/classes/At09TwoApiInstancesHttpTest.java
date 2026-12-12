@@ -142,6 +142,78 @@ class At09TwoApiInstancesHttpTest extends IntegrationTest {
         }
     }
 
+    @Test void AC_UC08_02_03_duplicate_cancel_and_end_on_two_instances_commit_once() throws Exception {
+        for (boolean end:List.of(false,true)) {
+            OfferFixture f=new OfferFixture(jdbc,tx);
+            var need=f.need(f.student()); var tutor=f.tutor();
+            UUID classId=accept.accept(tutor.id(),f.offer(need,tutor),1,UUID.randomUUID().toString()).id();
+            UUID session=firstSession(classId);
+            String path=end ? "/api/v1/classes/"+classId+"/end" : "/api/v1/sessions/"+session+"/cancel";
+            String parentToken=signIn(need.student().parentId()), tutorToken=signIn(tutor.id());
+            String firstKey=UUID.randomUUID().toString(),secondKey=UUID.randomUUID().toString();
+            String body="{\"reason\":\"Synthetic agreed end reason\"}";
+            try (var executor=Executors.newFixedThreadPool(2);
+                    var gate=DriverManager.getConnection(PostgresTestSupport.jdbcUrl(),"tutorbridge_app",PostgresTestSupport.APP_PASSWORD)) {
+                gate.setAutoCommit(false);
+                try(var hold=gate.prepareStatement("select 1 from classes where id=? for update")) { hold.setObject(1,classId); hold.execute(); }
+                int before=waiting();
+                var a=CompletableFuture.supplyAsync(()->lifecycle(0,parentToken,path,body,firstKey),executor);
+                var b=CompletableFuture.supplyAsync(()->lifecycle(1,tutorToken,path,body,secondKey),executor);
+                await().atMost(Duration.ofSeconds(4)).pollInterval(Duration.ofMillis(10)).until(()->waiting()>=before+2);
+                assertThat(a).isNotDone(); assertThat(b).isNotDone(); gate.commit();
+                var ar=a.get(20,TimeUnit.SECONDS); var br=b.get(20,TimeUnit.SECONDS);
+                Contract.assertMatches("POST",path,ar); Contract.assertMatches("POST",path,br);
+                assertThat(List.of(ar.statusCode(),br.statusCode())).containsExactlyInAnyOrder(200,412);
+                UUID target=end ? classId : session;
+                String event=end ? "CLASS_ENDED" : "SESSION_CANCELLED";
+                assertThat(count("select count(*) from outbox_events where aggregate_id=? and event_type=?",target,event)).isEqualTo(1);
+                assertThat(count("select count(*) from resource_bookings where session_id=? and active",session)).isZero();
+                int winner=ar.statusCode()==200 ? 0 : 1;
+                String key=winner==0 ? firstKey : secondKey,token=winner==0 ? parentToken : tutorToken;
+                INSTANCES.get(winner).close(); INSTANCES.remove(winner); startInstances();
+                var replay=send(1,token,path,body,key);
+                Contract.assertMatches("POST",path,replay); assertThat(replay.statusCode()).isEqualTo(200);
+                assertThat(count("select count(*) from outbox_events where aggregate_id=? and event_type=?",target,event)).isEqualTo(1);
+            }
+        }
+    }
+    private HttpResponse<String> lifecycle(int instance,String token,String path,String body,String key) {
+        try { return send(instance,token,path,body,key); }
+        catch(Exception e) { throw new IllegalStateException(e); }
+    }
+
+    @Test void AC_UC04_04_concurrent_goal_approvals_on_two_instances_activate_one_exact_version() throws Exception {
+        OfferFixture f=new OfferFixture(jdbc,tx); var need=f.need(f.student()); var tutor=f.tutor();
+        UUID classId=accept.accept(tutor.id(),f.offer(need,tutor),1,UUID.randomUUID().toString()).id();
+        String parent=signIn(need.student().parentId()),teacher=signIn(tutor.id());
+        String root="/api/v1/classes/"+classId+"/goal-versions",proposal="{\"goal\":\"Synthetic algebra goal before the next examination\"}";
+        var first=sendVersion(0,parent,root,proposal,UUID.randomUUID().toString(),1);
+        var second=sendVersion(1,parent,root,proposal,UUID.randomUUID().toString(),2);
+        Contract.assertMatches("POST",root,first); Contract.assertMatches("POST",root,second);
+        assertThat(first.statusCode()).isEqualTo(201); assertThat(second.statusCode()).isEqualTo(201);
+        String aPath=root+"/"+JsonPath.read(first.body(),"$.id")+"/decision",bPath=root+"/"+JsonPath.read(second.body(),"$.id")+"/decision";
+        try(var executor=Executors.newFixedThreadPool(2);
+                var gate=DriverManager.getConnection(PostgresTestSupport.jdbcUrl(),"tutorbridge_app",PostgresTestSupport.APP_PASSWORD)) {
+            gate.setAutoCommit(false);
+            try(var hold=gate.prepareStatement("select 1 from classes where id=? for update")) { hold.setObject(1,classId); hold.execute(); }
+            int before=waiting();
+            var a=CompletableFuture.supplyAsync(()->goalDecision(0,teacher,aPath),executor);
+            var b=CompletableFuture.supplyAsync(()->goalDecision(1,teacher,bPath),executor);
+            await().atMost(Duration.ofSeconds(4)).pollInterval(Duration.ofMillis(10)).until(()->waiting()>=before+2);
+            assertThat(a).isNotDone(); assertThat(b).isNotDone(); gate.commit();
+            var ar=a.get(20,TimeUnit.SECONDS); var br=b.get(20,TimeUnit.SECONDS);
+            Contract.assertMatches("POST",aPath,ar); Contract.assertMatches("POST",bPath,br);
+            assertThat(List.of(ar.statusCode(),br.statusCode())).containsExactlyInAnyOrder(200,412);
+            assertThat(count("select count(*) from class_goal_versions where class_id=? and status='EFFECTIVE' and version>1",classId)).isEqualTo(1);
+            assertThat(count("select count(*) from class_goal_versions where class_id=? and status='PROPOSED'",classId)).isEqualTo(1);
+            assertThat(count("select count(*) from classes where id=? and revision=4",classId)).isEqualTo(1);
+        }
+    }
+    private HttpResponse<String> goalDecision(int instance,String token,String path) {
+        try { return sendVersion(instance,token,path,"{\"decision\":\"APPROVE\"}",UUID.randomUUID().toString(),3); }
+        catch(Exception e) { throw new IllegalStateException(e); }
+    }
+
     private UUID propose(int instance,String token,String path,UUID session,Instant start) throws Exception {
         String body="""
                 {"kind":"RESCHEDULE","originalSessionId":"%s","originalSessionRevision":1,
@@ -158,10 +230,13 @@ class At09TwoApiInstancesHttpTest extends IntegrationTest {
         } catch (Exception e) { throw new IllegalStateException(e); }
     }
     private HttpResponse<String> send(int instance,String token,String path,String body,String key) throws Exception {
+        return sendVersion(instance,token,path,body,key,1);
+    }
+    private HttpResponse<String> sendVersion(int instance,String token,String path,String body,String key,long version) throws Exception {
         int port=((WebServerApplicationContext)INSTANCES.get(instance)).getWebServer().getPort();
         var request=HttpRequest.newBuilder(URI.create("http://127.0.0.1:"+port+path)).timeout(Duration.ofSeconds(20))
                 .header("Authorization","Bearer "+token).header("Content-Type","application/json")
-                .header("Idempotency-Key",key).header("If-Match","\"1\"").POST(HttpRequest.BodyPublishers.ofString(body)).build();
+                .header("Idempotency-Key",key).header("If-Match","\""+version+"\"").POST(HttpRequest.BodyPublishers.ofString(body)).build();
         return HTTP.send(request,HttpResponse.BodyHandlers.ofString());
     }
     private String signIn(UUID accountId) {

@@ -141,7 +141,7 @@ public class ClassService {
     /** Checked when read, not kept: a parent who no longer owns the student reads nothing (INV-01). */
     private boolean isParty(Actor actor, ClassRepository.Row row) {
         return actor.role() == Actor.Role.TUTOR
-                ? row.tutorId().equals(actor.accountId())
+                ? row.tutorId().equals(actor.accountId()) && parties.isActiveTutor(actor.accountId())
                 : parties.isOwnStudent(actor.accountId(), row.studentId());
     }
 
