@@ -37,30 +37,26 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText($promptFile, $prompt, $utf8)
 
 $head0 = (git -C $wt rev-parse --short HEAD)
-"[$stamp] $Agent $Stream start at $head0" | Tee-Object -FilePath $log
+[IO.File]::WriteAllText($log, "[$stamp] $Agent $Stream start at $head0`r`n", $utf8)
+Write-Output "[$stamp] $Agent $Stream start at $head0"
 
-Push-Location $wt
-try {
-    if ($Agent -eq 'codex') {
-        $cliArgs = @('exec', '--dangerously-bypass-approvals-and-sandbox', '-C', $wt, '-o', $last)
-        if ($Model) { $cliArgs += @('-m', $Model) }
-        $cliArgs += '-'
-        Get-Content $promptFile -Raw -Encoding utf8 | & codex @cliArgs *>> $log
-    } else {
-        $cliArgs = @('--yolo', '--skip-trust', '-o', 'text')
-        if ($Model) { $cliArgs += @('-m', $Model) }
-        $cliArgs += @('-p', 'Follow every instruction in the stdin block above. Answer in Vietnamese.')
-        Get-Content $promptFile -Raw -Encoding utf8 | & gemini @cliArgs 2>&1 | Tee-Object -FilePath $last | Out-File -Append -FilePath $log -Encoding utf8
-    }
-    $code = $LASTEXITCODE
-} finally {
-    Pop-Location
+# Run through cmd.exe with file redirection: the prompt reaches the agent as raw UTF-8 bytes,
+# and the agent's stderr (banners, progress) is logged instead of stopping this script.
+$ErrorActionPreference = 'Continue'
+$modelArg = if ($Model) { "-m $Model" } else { '' }
+if ($Agent -eq 'codex') {
+    $cmd = "codex exec --dangerously-bypass-approvals-and-sandbox -C `"$wt`" -o `"$last`" $modelArg - < `"$promptFile`" >> `"$log`" 2>&1"
+} else {
+    $cmd = "cd /d `"$wt`" && gemini --yolo --skip-trust -o text $modelArg -p `"Follow every instruction in the stdin block above. Answer in Vietnamese.`" < `"$promptFile`" > `"$last`" 2>> `"$log`""
 }
+cmd.exe /d /c $cmd
+$code = $LASTEXITCODE
+if ($Agent -eq 'gemini' -and (Test-Path $last)) { [IO.File]::AppendAllText($log, [IO.File]::ReadAllText($last, $utf8), $utf8) }
 
 $head1 = (git -C $wt rev-parse --short HEAD)
 $commits = git -C $wt log --oneline "$head0..$head1"
 $dirty = git -C $wt status --short
-@"
+$summary = @"
 
 === RESULT $Agent $Stream exit=$code
 head: $head0 -> $head1
@@ -69,5 +65,8 @@ $($commits -join "`n")
 uncommitted:
 $($dirty -join "`n")
 last message: $last
-"@ | Tee-Object -FilePath $log -Append
+"@
+[IO.File]::AppendAllText($log, $summary, $utf8)
+Write-Output $summary
+if (Test-Path $last) { Write-Output "--- last message ---"; Write-Output ([IO.File]::ReadAllText($last, $utf8)) }
 exit $code
