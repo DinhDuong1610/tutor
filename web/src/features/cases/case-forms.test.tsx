@@ -17,6 +17,7 @@ import type {
   TransitionCaseAnswer,
 } from "./actions";
 import { CaseAssignmentForm } from "./case-assignment-form";
+import { CaseAssigneeFilter } from "./case-filters";
 import { CaseMessagesPanel } from "./case-messages-panel";
 import { CaseTransitionForm } from "./case-transition-form";
 import { GrantApproveForm } from "./grant-approve-form";
@@ -35,6 +36,12 @@ const MATERIAL_VERSION_ID = "33333333-3333-3333-3333-333333333333";
 const REQUEST_ID = "44444444-4444-4444-4444-444444444444";
 const GRANT_ID = "55555555-5555-5555-5555-555555555555";
 const REPORTER_ID = "66666666-6666-6666-6666-666666666666";
+const MANAGER_ID = "77777777-7777-7777-7777-777777777777";
+
+const STAFF_LIST = [
+  { accountId: MANAGER_ID, displayName: "Lê Minh Điều Phối" },
+  { accountId: ASSIGNEE_ID, displayName: "Trần Thị Hỗ Trợ" },
+];
 
 afterEach(() => {
   cleanup();
@@ -42,50 +49,123 @@ afterEach(() => {
   push.mockReset();
 });
 
-describe("CaseAssignmentForm (AD06/AD07)", () => {
+describe("CaseAssignmentForm (AD06/AD07 with listSupportStaff)", () => {
   type Action = (input: AssignCaseInput, key: string) => Promise<AssignCaseAnswer>;
 
-  it("validates UUID before sending, submits with If-Match, and refreshes on confirm", async () => {
+  it("selects staff from listSupportStaff, supports self-assign, and refreshes on confirm", async () => {
     const action = vi.fn<Action>().mockResolvedValue({
       state: "confirmed",
       data: { id: CASE_ID, state: "NEW", revision: 2 },
     });
-    render(<CaseAssignmentForm caseId={CASE_ID} etag='"1"' action={action} />);
+    render(
+      <CaseAssignmentForm
+        caseId={CASE_ID}
+        etag='"1"'
+        currentAssigneeId={null}
+        currentAccountId={MANAGER_ID}
+        staffResult={{ status: "ok", data: STAFF_LIST }}
+        action={action}
+      />,
+    );
 
-    await userEvent.type(screen.getByLabelText("Mã người xử lý (UUID)"), "khong-hop-le");
     await userEvent.click(screen.getByRole("button", { name: "Phân công vụ việc" }));
-    expect(await screen.findByText("Lỗi: Nhập mã người xử lý đúng định dạng UUID.")).toBeTruthy();
+    expect(await screen.findByText("Lỗi: Chọn người xử lý hỗ trợ.")).toBeTruthy();
     expect(action).not.toHaveBeenCalled();
 
-    await userEvent.clear(screen.getByLabelText("Mã người xử lý (UUID)"));
-    await userEvent.type(screen.getByLabelText("Mã người xử lý (UUID)"), ASSIGNEE_ID);
+    await userEvent.selectOptions(screen.getByLabelText("Người xử lý hỗ trợ"), ASSIGNEE_ID);
     await userEvent.click(screen.getByRole("button", { name: "Phân công vụ việc" }));
 
     expect(await screen.findByText("Đã phân công vụ việc 11111111 (phiên bản 2).")).toBeTruthy();
     expect(action.mock.calls[0][0]).toEqual({ caseId: CASE_ID, assigneeId: ASSIGNEE_ID, etag: '"1"' });
     expect(refresh).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Tự nhận việc" }));
+    expect(action.mock.calls[1][0]).toEqual({ caseId: CASE_ID, assigneeId: MANAGER_ID, etag: '"1"' });
   });
 
-  it("locks on 412 stale revision until reload brings a new ETag and preserves input", async () => {
+  it("locks on 412 stale revision until reload brings a new ETag and preserves selection", async () => {
     const action = vi
       .fn<Action>()
       .mockResolvedValueOnce({ state: "failed", title: "Bản cũ.", fields: {}, kind: "stale", code: "VERSION_CONFLICT" })
       .mockResolvedValueOnce({ state: "confirmed", data: { id: CASE_ID, state: "NEW", revision: 3 } });
-    const view = render(<CaseAssignmentForm caseId={CASE_ID} etag='"1"' action={action} />);
+    const view = render(
+      <CaseAssignmentForm
+        caseId={CASE_ID}
+        etag='"1"'
+        currentAssigneeId={null}
+        currentAccountId={MANAGER_ID}
+        staffResult={{ status: "ok", data: STAFF_LIST }}
+        action={action}
+      />,
+    );
 
-    await userEvent.type(screen.getByLabelText("Mã người xử lý (UUID)"), ASSIGNEE_ID);
+    await userEvent.selectOptions(screen.getByLabelText("Người xử lý hỗ trợ"), ASSIGNEE_ID);
     await userEvent.click(screen.getByRole("button", { name: "Phân công vụ việc" }));
 
     expect(await screen.findByText(/Dữ liệu đã thay đổi từ lúc bạn mở/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Phân công vụ việc" }) as HTMLButtonElement).disabled).toBe(true);
 
-    view.rerender(<CaseAssignmentForm caseId={CASE_ID} etag='"2"' action={action} />);
+    view.rerender(
+      <CaseAssignmentForm
+        caseId={CASE_ID}
+        etag='"2"'
+        currentAssigneeId={null}
+        currentAccountId={MANAGER_ID}
+        staffResult={{ status: "ok", data: STAFF_LIST }}
+        action={action}
+      />,
+    );
     await waitFor(() =>
       expect((screen.getByRole("button", { name: "Phân công vụ việc" }) as HTMLButtonElement).disabled).toBe(false),
     );
-    expect((screen.getByLabelText("Mã người xử lý (UUID)") as HTMLInputElement).value).toBe(ASSIGNEE_ID);
+    expect((screen.getByLabelText("Người xử lý hỗ trợ") as HTMLSelectElement).value).toBe(ASSIGNEE_ID);
     await userEvent.click(screen.getByRole("button", { name: "Phân công vụ việc" }));
     expect(await screen.findByText(/Đã phân công vụ việc/)).toBeTruthy();
+  });
+
+  it("shows empty and error states when listSupportStaff fails or has no staff", () => {
+    const empty = render(
+      <CaseAssignmentForm
+        caseId={CASE_ID}
+        etag='"1"'
+        currentAssigneeId={null}
+        currentAccountId={MANAGER_ID}
+        staffResult={{ status: "ok", data: [] }}
+        action={vi.fn<Action>()}
+      />,
+    );
+    expect(screen.getByText("Chưa có nhân sự hỗ trợ nào để phân công.")).toBeTruthy();
+    empty.unmount();
+
+    render(
+      <CaseAssignmentForm
+        caseId={CASE_ID}
+        etag='"1"'
+        currentAssigneeId={null}
+        currentAccountId={MANAGER_ID}
+        staffResult={{ status: "forbidden" }}
+        action={vi.fn<Action>()}
+      />,
+    );
+    expect(screen.getByText("Bạn không còn quyền xem nội dung này.")).toBeTruthy();
+  });
+});
+
+describe("CaseAssigneeFilter (AD06)", () => {
+  it("navigates with queue, state, and selected assigneeId while resetting cursor", async () => {
+    render(
+      <CaseAssigneeFilter
+        queue="ALL"
+        state="IN_PROGRESS"
+        currentAccountId={MANAGER_ID}
+        staff={STAFF_LIST}
+      />,
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText("Lọc theo người xử lý"), ASSIGNEE_ID);
+    await userEvent.click(screen.getByRole("button", { name: "Lọc theo người xử lý" }));
+
+    expect(push).toHaveBeenCalledWith(`/admin/cases?queue=ALL&state=IN_PROGRESS&assigneeId=${ASSIGNEE_ID}`);
   });
 });
 
@@ -175,15 +255,15 @@ describe("CaseTransitionForm (AD07, AC-UC14-04)", () => {
 describe("CaseMessagesPanel (AD07)", () => {
   type Action = (input: AppendMessageInput, key: string) => Promise<AppendMessageAnswer>;
 
-  it("renders empty state, thread messages with pagination, and appends a message", async () => {
+  it("renders empty state, thread messages with audience tags, and appends internal notes", async () => {
     const action = vi.fn<Action>().mockResolvedValue({
       state: "confirmed",
       data: {
         id: REQUEST_ID,
         caseId: CASE_ID,
         authorId: ASSIGNEE_ID,
-        text: "Đã tiếp nhận phản ánh.",
-        audience: "REPORTER_AND_SUPPORT",
+        text: "Ghi chú nội bộ cần kiểm tra hợp đồng.",
+        audience: "INTERNAL_SUPPORT",
         createdAt: "2026-12-13T05:00:00Z",
       },
     });
@@ -204,6 +284,7 @@ describe("CaseMessagesPanel (AD07)", () => {
         caseId={CASE_ID}
         etag='"1"'
         reporterId={REPORTER_ID}
+        grantCursor="g-1"
         messagesResult={{
           status: "ok",
           data: {
@@ -216,6 +297,14 @@ describe("CaseMessagesPanel (AD07)", () => {
                 audience: "REPORTER_AND_SUPPORT",
                 createdAt: "2026-12-13T04:00:00Z",
               },
+              {
+                id: "m2",
+                caseId: CASE_ID,
+                authorId: ASSIGNEE_ID,
+                text: "Đã chuyển nhóm kiểm tra nguồn.",
+                audience: "INTERNAL_SUPPORT",
+                createdAt: "2026-12-13T04:15:00Z",
+              },
             ],
             nextCursor: "cursor-2",
           },
@@ -225,16 +314,26 @@ describe("CaseMessagesPanel (AD07)", () => {
     );
 
     expect(screen.getByText("Người báo (66666666)")).toBeTruthy();
-    expect(screen.getByText("Tài liệu buổi học bị lỗi trang 3.")).toBeTruthy();
+    expect(screen.getByText("Hiển thị với người báo")).toBeTruthy();
+    expect(screen.getByText("Ghi chú nội bộ")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Xem thêm phản hồi" }).getAttribute("href")).toBe(
-      `/admin/cases/${CASE_ID}?msgCursor=cursor-2`,
+      `/admin/cases/${CASE_ID}?msgCursor=cursor-2&grantCursor=g-1`,
     );
 
-    await userEvent.type(screen.getByLabelText("Thêm phản hồi mới"), "Đã tiếp nhận phản ánh.");
+    await userEvent.click(screen.getByRole("radio", { name: /^Ghi chú nội bộ/ }));
+    await userEvent.type(screen.getByLabelText("Thêm phản hồi mới"), "Ghi chú nội bộ cần kiểm tra hợp đồng.");
     await userEvent.click(screen.getByRole("button", { name: "Gửi phản hồi" }));
 
-    expect(await screen.findByText("Đã thêm phản hồi vào vụ việc.")).toBeTruthy();
-    expect((screen.getByLabelText("Thêm phản hồi mới") as HTMLTextAreaElement).value).toBe("");
+    expect(await screen.findByText("Đã lưu ghi chú nội bộ vào vụ việc.")).toBeTruthy();
+    expect(action.mock.calls[0][0]).toEqual({
+      caseId: CASE_ID,
+      etag: '"1"',
+      text: "Ghi chú nội bộ cần kiểm tra hợp đồng.",
+      audience: "INTERNAL_SUPPORT",
+    });
+    await waitFor(() =>
+      expect((screen.getByLabelText("Thêm phản hồi mới") as HTMLTextAreaElement).value).toBe(""),
+    );
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -371,23 +470,24 @@ describe("Temporary 24h grant flow (AD07, INV-04, CR-006)", () => {
     expect(revokeAction).not.toHaveBeenCalled();
   });
 
-  it("LookupIdForm validates UUID and routes to the target page", async () => {
+  it("LookupIdForm validates UUID and forwards queryParams such as caseId for AD05", async () => {
     render(
       <LookupIdForm
         id="lookup-test"
-        label="Mã quyền tạm"
-        buttonLabel="Mở quyền tạm"
-        basePath="/admin/support-grants"
+        label="Mở tài khoản khác trong vụ việc (UUID)"
+        buttonLabel="Mở hồ sơ hạn chế tài khoản"
+        basePath="/admin/accounts"
+        queryParams={{ caseId: CASE_ID }}
       />,
     );
 
-    await userEvent.type(screen.getByLabelText("Mã quyền tạm"), "invalid");
-    await userEvent.click(screen.getByRole("button", { name: "Mở quyền tạm" }));
+    await userEvent.type(screen.getByLabelText("Mở tài khoản khác trong vụ việc (UUID)"), "invalid");
+    await userEvent.click(screen.getByRole("button", { name: "Mở hồ sơ hạn chế tài khoản" }));
     expect(await screen.findByText("Lỗi: Nhập mã đúng định dạng UUID.")).toBeTruthy();
 
-    await userEvent.clear(screen.getByLabelText("Mã quyền tạm"));
-    await userEvent.type(screen.getByLabelText("Mã quyền tạm"), GRANT_ID);
-    await userEvent.click(screen.getByRole("button", { name: "Mở quyền tạm" }));
-    expect(push).toHaveBeenCalledWith(`/admin/support-grants/${GRANT_ID}`);
+    await userEvent.clear(screen.getByLabelText("Mở tài khoản khác trong vụ việc (UUID)"));
+    await userEvent.type(screen.getByLabelText("Mở tài khoản khác trong vụ việc (UUID)"), GRANT_ID);
+    await userEvent.click(screen.getByRole("button", { name: "Mở hồ sơ hạn chế tài khoản" }));
+    expect(push).toHaveBeenCalledWith(`/admin/accounts/${GRANT_ID}?caseId=${CASE_ID}`);
   });
 });

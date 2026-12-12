@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { buttonVariants } from "./button";
 import { Input } from "./input";
 import { Notice } from "./notice";
+import { SelectField } from "./select-field";
 
 // Comments removed: globals.css explains why the faded ring was dropped, and that is not a rule.
 const css = readFileSync(resolve(__dirname, "../../app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -37,6 +38,19 @@ describe("web foundation (#95)", () => {
     expect(input.className).not.toMatch(/md:text-sm/);
     expect(input.className).toContain("focus-visible:outline-2");
     expect(input.className).not.toMatch(/ring-ring\/50/);
+  });
+
+  it("keeps select fields at 16px with solid focus outline and accessible error text", () => {
+    render(
+      <SelectField id="role" label="Vai trò" error="Chọn một giá trị.">
+        <option value="SUPPORT">Hỗ trợ</option>
+      </SelectField>,
+    );
+    const select = screen.getByLabelText("Vai trò");
+
+    expect(select.className).toContain("text-base");
+    expect(select.className).toContain("focus-visible:outline-2");
+    expect(screen.getByRole("alert").textContent).toBe("Lỗi: Chọn một giá trị.");
   });
 
   it("styles text selection, the caret and the scrollbar with the tokens", () => {

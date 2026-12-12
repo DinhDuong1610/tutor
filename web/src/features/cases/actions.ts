@@ -3,13 +3,13 @@
 import { runCommand, type ActionResult } from "@/shared/api/result";
 import { adminApi } from "@/shared/api/server";
 import {
-  appendMessageForm,
+  appendMessagePayload,
   approveAccessPayload,
   assignCaseForm,
   requestAccessPayload,
   revokeAccessPayload,
   transitionCaseInput,
-  type AppendMessageForm,
+  type AppendMessagePayload,
   type ApproveAccessPayload,
   type AssignCaseForm,
   type RequestAccessPayload,
@@ -29,7 +29,7 @@ export type TransitionCaseAnswer = ActionResult<{
   resolution: string | null;
 }>;
 
-export type AppendMessageInput = AppendMessageForm & { caseId: string; etag: string };
+export type AppendMessageInput = AppendMessagePayload & { caseId: string; etag: string };
 export type AppendMessageAnswer = ActionResult<SupportMessage>;
 
 export type RequestAccessInput = RequestAccessPayload & { caseId: string; etag: string };
@@ -114,13 +114,14 @@ export async function transitionSupportCaseAction(
 }
 
 /**
- * appendSupportMessage (UC14, AD07): appends a reply to the case thread; never silently changes case state.
+ * appendSupportMessage (UC14, AD07): appends a reply or internal support note to the case thread;
+ * never silently changes case state.
  */
 export async function appendSupportMessageAction(
   input: AppendMessageInput,
   idempotencyKey: string,
 ): Promise<AppendMessageAnswer> {
-  const parsed = appendMessageForm.safeParse(input);
+  const parsed = appendMessagePayload.safeParse(input);
   if (!parsed.success) return INVALID_ANSWER;
   return runCommand(
     (await adminApi()).POST("/support/cases/{caseId}/messages", {
@@ -128,8 +129,7 @@ export async function appendSupportMessageAction(
         path: { caseId: input.caseId },
         header: { "Idempotency-Key": idempotencyKey, "If-Match": input.etag },
       },
-      // Visible to the reporter until AD07 offers internal notes (contract SupportMessageInput.audience).
-      body: { ...parsed.data, audience: "REPORTER_AND_SUPPORT" },
+      body: parsed.data,
     }),
   );
 }

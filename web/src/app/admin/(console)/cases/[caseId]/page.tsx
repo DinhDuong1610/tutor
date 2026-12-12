@@ -16,5 +16,6 @@ async function CaseDetail({ params, searchParams }: Pick<PageProps<"/admin/cases
   const { caseId } = await params;
   const query = await searchParams;
   const msgCursor = typeof query.msgCursor === "string" ? query.msgCursor : undefined;
-  return <CaseDetailView caseId={caseId} msgCursor={msgCursor} />;
+  const grantCursor = typeof query.grantCursor === "string" ? query.grantCursor : undefined;
+  return <CaseDetailView caseId={caseId} msgCursor={msgCursor} grantCursor={grantCursor} />;
 }

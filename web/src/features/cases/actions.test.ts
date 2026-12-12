@@ -130,21 +130,31 @@ describe("UC14 support case server actions", () => {
     });
   });
 
-  it("appendSupportMessageAction posts text with If-Match and returns field errors on 422", async () => {
+  it("appendSupportMessageAction posts text and audience with If-Match and returns field errors on 422", async () => {
     const fetch = api(201, {
       id: REQUEST_ID,
       caseId: CASE_ID,
       authorId: ASSIGNEE_ID,
-      text: "Vui lòng gửi mã buổi học liên quan.",
+      audience: "INTERNAL_SUPPORT",
+      text: "Cần đối chiếu hồ sơ gia sư trước khi trả lời.",
       createdAt: "2026-12-13T05:00:00Z",
     });
 
     const ok = await appendSupportMessageAction(
-      { caseId: CASE_ID, etag: '"2"', text: "Vui lòng gửi mã buổi học liên quan." },
+      {
+        caseId: CASE_ID,
+        etag: '"2"',
+        text: "Cần đối chiếu hồ sơ gia sư trước khi trả lời.",
+        audience: "INTERNAL_SUPPORT",
+      },
       KEY,
     );
     expect(ok.state).toBe("confirmed");
     expect(new URL(fetch.mock.calls[0][0].url).pathname).toBe(`/api/v1/support/cases/${CASE_ID}/messages`);
+    expect(await fetch.mock.calls[0][0].json()).toEqual({
+      text: "Cần đối chiếu hồ sơ gia sư trước khi trả lời.",
+      audience: "INTERNAL_SUPPORT",
+    });
 
     api(422, problem(422, "VALIDATION_FAILED", "Dữ liệu chưa hợp lệ.", [{ path: "text", message: "Nội dung quá dài." }]));
     expect(await appendSupportMessageAction({ caseId: CASE_ID, etag: '"2"', text: "abc" }, KEY)).toEqual({
