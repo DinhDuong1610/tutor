@@ -25,7 +25,7 @@ class MaterialContentContractTest {
              "materialId":"7b2e4d1a-4c73-4ca0-9c65-8f3b2e4d1a32","version":1,"revision":1,"accessEpoch":1,
              "title":"Bài 1","state":"UPLOADING",
              "capabilities":{"viewOriginal":false,"downloadOriginal":false,"useAi":false,"readDerivative":false},
-             "failureCode":null}""";
+             "failureCode":null,"mediaType":"application/pdf","pageCount":null,"segmentCount":null,"lowTextPages":[]}""";
 
     private final Contract contract = Contract.load(Contract.FILE);
 
