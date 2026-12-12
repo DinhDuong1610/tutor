@@ -56,7 +56,13 @@ describe("CL02 Lịch lớp", () => {
     });
 
   async function renderParent(now = BEFORE_START) {
-    const handlers = { onBack: jest.fn(), onOtherChild: jest.fn(), onManageStudents: jest.fn() };
+    const handlers = {
+      onBack: jest.fn(),
+      onScheduleChanges: jest.fn(),
+      onSessionChange: jest.fn(),
+      onOtherChild: jest.fn(),
+      onManageStudents: jest.fn(),
+    };
     await renderScreen(
       <SelectedStudentProvider>
         <ClassSessionsScreen classId={CLASS_ID} role="PARENT" now={now} {...handlers} />
@@ -68,7 +74,7 @@ describe("CL02 Lịch lớp", () => {
 
   it("shows the class's child, the class line and week 1 with its sessions in Vietnam time", async () => {
     server = parentServer();
-    await renderParent();
+    const { onScheduleChanges } = await renderParent();
 
     expect(await screen.findByText("Toán 8 với Nguyễn Thị Lan, 8 buổi từ 18/11 đến 14/12/2026")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Lịch lớp" })).toBeOnTheScreen();
@@ -78,10 +84,10 @@ describe("CL02 Lịch lớp", () => {
     expect(screen.getByText("Buổi 1 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan")).toBeOnTheScreen();
     expect(screen.getByText("Buổi 2 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan")).toBeOnTheScreen();
     expect(screen.getAllByText("Đã chốt")).toHaveLength(2);
-    // Read only (UC08 is outside Lát 1): nothing to change, cancel or end.
-    for (const action of [/Đổi lịch/, /Hủy/, /Kết thúc/]) {
-      expect(screen.queryByRole("button", { name: action })).toBeNull();
-    }
+
+    await press("Đổi, hủy và học bù ›");
+    expect(onScheduleChanges).toHaveBeenCalledWith(CLASS_ID);
+
     const sessions = server.requests.find((r) => r.url.includes("/sessions"))!;
     expect(new URL(sessions.url).searchParams.get("limit")).toBe("50");
     expect(server.unexpected).toEqual([]);
@@ -122,9 +128,15 @@ describe("CL02 Lịch lớp", () => {
     expect(struck).toHaveStyle({ textDecorationLine: "line-through" });
   });
 
-  it("opens a session's details in a sheet and closes it", async () => {
-    server = parentServer();
-    await renderParent();
+  it("opens a session's details in a sheet, offers reschedule/cancel/makeup/log entry points by role and state, and closes it", async () => {
+    const sessions = [
+      session(1, DATES[0], "SCHEDULED"),
+      session(2, DATES[1], "CANCELLED"),
+      { ...session(3, DATES[2], "SCHEDULED"), makeupForId: SESSIONS[1].id },
+      ...SESSIONS.slice(3),
+    ];
+    server = parentServer(sessions);
+    const { onSessionChange } = await renderParent();
     await screen.findByText("Buổi 1 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan");
 
     await press(/Buổi 1 trên 8\. 90 phút/);
@@ -137,9 +149,46 @@ describe("CL02 Lịch lớp", () => {
     // Once on the switcher bar, once as the sheet's "Cho con".
     expect(screen.getByText("Cho con")).toBeOnTheScreen();
     expect(screen.getAllByText("Minh An, lớp 8")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Nhật ký chuyên môn" })).toBeNull();
 
+    await press("Đổi lịch hoặc hủy buổi");
+    expect(onSessionChange).toHaveBeenCalledWith(sessions[0].id);
+
+    // Cancelled session shows makeup button
+    await press(/Buổi 2 trên 8\. 90 phút/);
+    await press("Đề nghị học bù");
+    expect(onSessionChange).toHaveBeenCalledWith(sessions[1].id);
+
+    // Makeup session displays origin ordinal and closes
+    await press("Tuần sau");
+    await press(/Buổi 3 trên 8\. 90 phút/);
+    expect(screen.getByText("Học bù cho buổi 2")).toBeOnTheScreen();
     await press("Đóng");
-    expect(screen.queryByRole("header", { name: "Buổi 1 trên 8" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "Buổi 3 trên 8" })).toBeNull();
+  });
+
+  it("opens tutor CL04 lesson log from a started session sheet only for TUTOR", async () => {
+    server = mockApi({
+      "GET /classes/{classId}": () => json(200, CLASS),
+      "GET /classes/{classId}/sessions": () => page(SESSIONS),
+    });
+    const onSessionLog = jest.fn();
+    // Fri 27/11: session 1 & 2 (week 1) or 3 (week 2, Wed 25/11) have started; session 4 (Mon 30/11) is future.
+    await renderScreen(
+      <ClassSessionsScreen
+        classId={CLASS_ID}
+        role="TUTOR"
+        now={new Date("2026-11-27T03:00:00Z")}
+        onBack={jest.fn()}
+        onSessionLog={onSessionLog}
+      />,
+      { session: fakeSession("TUTOR") },
+    );
+
+    await screen.findByText(/Buổi 3 trên 8\. 90 phút/);
+    await press(/Buổi 3 trên 8\. 90 phút/);
+    await press("Nhật ký chuyên môn");
+    expect(onSessionLog).toHaveBeenCalledWith(SESSIONS[2].id);
   });
 
   it("leaves the class when the parent chooses another child (#73 Q3)", async () => {

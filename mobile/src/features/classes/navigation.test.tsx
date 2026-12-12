@@ -270,3 +270,58 @@ describe("choosing another child on a class screen (Codex review of #295)", () =
     expect(screen).toHavePathname("/parent");
   });
 });
+
+describe("CL03, CL01 goals/end and CL04 routes", () => {
+  it("navigates from CL01 to goals, end class, and schedule changes, and from CL02 to session change and tutor log", async () => {
+    const withEtag = (status: number, body: unknown, etag = '"1"') =>
+      new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ETag: etag } });
+    const startMs = Date.now() - 2 * 60 * 60 * 1000;
+    const PAST = {
+      ...SESSION,
+      id: "00000000-0000-4000-8000-000000000002",
+      ordinal: 2,
+      during: {
+        start: new Date(startMs).toISOString(),
+        end: new Date(startMs + 90 * 60 * 1000).toISOString(),
+      },
+    };
+    const ACTIVE_CLASS = { ...CLASS, state: "ACTIVE" };
+    storeSession(fakeSession("TUTOR"));
+    server = mockApi({
+      "GET /classes/{classId}": () => withEtag(200, ACTIVE_CLASS, '"1"'),
+      "GET /classes/{classId}/sessions": () => json(200, { items: [PAST, SESSION], nextCursor: null }),
+      "GET /classes/{classId}/goal-versions": () => json(200, { items: [], nextCursor: null }),
+      "GET /classes/{classId}/schedule-change-requests": () => json(200, { items: [], nextCursor: null }),
+      "GET /sessions/{sessionId}/lesson-log-versions": () => json(200, { items: [], nextCursor: null }),
+    });
+    await renderRouter("./src/app", { initialUrl: `/tutor/classes/${CLASS_ID}` });
+
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Đổi mục tiêu & lịch sử ›" })));
+    expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/goals`);
+    expect(await screen.findByRole("header", { name: "Mục tiêu lớp học" })).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Kết thúc lớp" })));
+    expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/end`);
+    expect(await screen.findByRole("header", { name: "Kết thúc lớp học" })).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lịch lớp" })));
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Đổi, hủy và học bù ›" })));
+    expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/schedule-changes`);
+    expect(await screen.findByText("Lớp chưa có đề nghị đổi lịch hoặc học bù nào.")).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: /Buổi 2 trên 2/ })));
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Nhật ký chuyên môn" })));
+    expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/sessions/${PAST.id}/log`);
+    expect(await screen.findByRole("header", { name: "Nhật ký buổi 2" })).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Tuần sau" })));
+    // Jump directly to change route for future session
+    await act(async () => router.push(`/tutor/classes/${CLASS_ID}/sessions/${SESSION.id}/change`));
+    expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/sessions/${SESSION.id}/change`);
+    expect(await screen.findByRole("header", { name: "Thay đổi buổi học" })).toBeOnTheScreen();
+  });
+});
