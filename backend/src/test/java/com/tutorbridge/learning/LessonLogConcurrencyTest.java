@@ -74,6 +74,10 @@ class LessonLogConcurrencyTest extends LessonLogTestSupport {
                 ()->other().respond(parent,session,new IdempotencyKey(key()),expected,new AttendanceInput(id,Decision.DISPUTE,"Khác biệt thử"))))
                 .containsExactlyInAnyOrder(200,412);
         assertThat(jdbc.sql("select count(*) from attendance_decisions where log_version_id=?").param(id).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from outbox_events where aggregate_id=? and event_type like 'evaluation.session.%'")
+                .param(session).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from outbox_events where aggregate_id=? and event_type='session.result.classes'")
+                .param(session).query(Integer.class).single()).isEqualTo(2);
     }
     @Test void AC_UC09_03_publish_again_races_response_to_old_version() throws Exception {
         UUID old=UUID.fromString(draft());

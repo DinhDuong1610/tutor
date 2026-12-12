@@ -5,6 +5,7 @@ import com.tutorbridge.classes.api.ClassAccess.SessionInfo;
 import com.tutorbridge.learning.api.LessonLogData.*;
 import com.tutorbridge.platform.api.*;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -25,11 +26,36 @@ public class LessonLogService {
     private final TransactionOperations tx;
     private final Clock clock;
     private final IdGenerator ids;
+    private final LessonLogEvents events;
 
     LessonLogService(LessonLogRepository logs, ClassAccess classes, CommandReceipts receipts, Outbox outbox,
-            TransactionOperations tx, Clock clock, IdGenerator ids) {
+            TransactionOperations tx, Clock clock, IdGenerator ids, LessonLogEvents events) {
         this.logs=logs; this.classes=classes; this.receipts=receipts; this.outbox=outbox;
         this.tx=tx; this.clock=clock; this.ids=ids;
+        this.events=events;
+    }
+
+    public Page<Version> versions(Actor actor, UUID session, String cursor, Integer requestedLimit) {
+        int limit=Page.limit(requestedLimit);
+        Cursor after=Cursor.decode(cursor);
+        return execute(status -> {
+            SessionInfo scope=classes.lockSession(actor,session);
+            readable(scope);
+            var head=logs.head(session,false).orElse(null);
+            boolean drafts=actor.role()==Actor.Role.TUTOR && !"ENDED".equals(scope.classroom().status());
+            var rows=logs.versions(session,drafts,after,limit+1).stream()
+                    .map(row->tagged(row,scope,head).value()).toList();
+            return Page.of(rows,limit,v->new Cursor(Instant.ofEpochSecond(v.version()),v.id()));
+        });
+    }
+    public Page<AttendanceDecision> decisions(Actor actor, UUID session, String cursor, Integer requestedLimit) {
+        int limit=Page.limit(requestedLimit);
+        Cursor after=Cursor.decode(cursor);
+        return execute(status -> {
+            SessionInfo scope=classes.lockSession(actor,session);
+            readable(scope);
+            return Page.of(logs.decisions(session,after,limit+1),limit,d->new Cursor(d.decidedAt(),d.id()));
+        });
     }
 
     public Tagged<Version> get(Actor actor, UUID id) {
@@ -115,6 +141,8 @@ public class LessonLogService {
             Version v=row.value();
             LessonLogValidation.input(new Input(v.reportedAttendance(),v.actualDuring(),v.taughtContent(),v.professionalFeedback(),v.nextPlan()),clock.instant());
             logs.publish(v.id(),session,actor.accountId(),scope.classroom().studentId(),clock.instant());
+            if (!"AWAITING_PARENT".equals(head.resultState()))
+                events.result(scope,v.id(),head.revision()+1,ResultState.AWAITING_PARENT,clock.instant());
             outbox.publish("LESSON_LOG_VERSION",v.id(),"LESSON_LOG_PUBLISHED",Map.of("logVersionId",v.id()),"lesson-log-published:"+v.id());
             receipts.succeed(receipt.id(),"LESSON_LOG_VERSION",v.id());
             return new Receipted<>(tagged(logs.log(v.id(),false).orElseThrow(),scope),receipt.id());
@@ -137,15 +165,20 @@ public class LessonLogService {
             ResultState result=input.decision()==Decision.DISPUTE ? ResultState.DISPUTED
                     : row.value().reportedAttendance()==ReportedAttendance.PRESENT ? ResultState.COMPLETED : ResultState.ABSENT;
             AttendanceDecision decision=logs.decide(ids.generateId(),scope.classroom().classId(),session,actor.accountId(),input,result,receipt.id(),clock.instant());
+            if (!result.name().equals(head.resultState()))
+                events.result(scope,input.logVersionId(),head.revision()+1,result,decision.decidedAt());
+            events.attendance(scope,row.value(),actor,decision,head.revision()+1);
             receipts.succeed(receipt.id(),"ATTENDANCE_DECISION",decision.id());
             return new Receipted<>(new Tagged<>(decision,head.revision()+1),receipt.id());
         });
     }
 
     private Tagged<Version> tagged(LessonLogRepository.Log row, SessionInfo scope) {
+        return tagged(row,scope,logs.head(row.value().sessionId(),false).orElseThrow(LessonLogService::missing));
+    }
+    private Tagged<Version> tagged(LessonLogRepository.Log row, SessionInfo scope, LessonLogRepository.Head head) {
         Version v=row.value();
         if (v.status()==Status.DRAFT && "ENDED".equals(scope.classroom().status())) throw missing();
-        var head=logs.head(v.sessionId(),false).orElseThrow(LessonLogService::missing);
         boolean eligible=v.eligibleForNewAiContext() && v.id().equals(head.publishedId())
                 && "COMPLETED".equals(head.resultState()) && "ACTIVE".equals(scope.classroom().status())
                 && !"CANCELLED".equals(scope.scheduleState());
