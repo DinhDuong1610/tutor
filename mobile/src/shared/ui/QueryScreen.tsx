@@ -22,6 +22,10 @@ type Props<T> = {
   title: string;
   /** Shows a back button next to the title. */
   onBack?: () => void;
+  /** Optional subtitle under the heading (e.g. GS07 material metadata). */
+  subtitle?: string;
+  /** Optional right accessory on the top bar (e.g. GS07 StatusLabel). */
+  headerRight?: ReactNode;
   query: QueryState<T>;
   /** Shown when `isEmpty(data)` is true, for example "Chưa có hồ sơ con nào." */
   empty?: { when: (data: T) => boolean; message: string; action?: ReactNode };
@@ -39,11 +43,11 @@ type Props<T> = {
  * FR-37): loading, empty, system error with retry, lost access, not found, and stale data after a
  * failed refresh. A 401 is handled by the session (M3), so nothing is shown for it here.
  */
-export function QueryScreen<T>({ title, onBack, query, empty, placesStaleNotice, children }: Props<T>) {
+export function QueryScreen<T>({ title, onBack, subtitle, headerRight, query, empty, placesStaleNotice, children }: Props<T>) {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
-        <TopAppBar title={title} onBack={onBack} />
+        <TopAppBar title={title} onBack={onBack} subtitle={subtitle} right={headerRight} />
         <QueryBody query={query} empty={empty} placesStaleNotice={placesStaleNotice}>
           {children}
         </QueryBody>
@@ -56,7 +60,12 @@ export function QueryScreen<T>({ title, onBack, query, empty, placesStaleNotice,
  * The states of `QueryScreen` without its frame, for a second query inside a screen, such as PH03's
  * needs below the child switcher, whose approved frames keep the switcher while the needs load or fail.
  */
-export function QueryBody<T>({ query, empty, placesStaleNotice, children }: Omit<Props<T>, "title" | "onBack">) {
+export function QueryBody<T>({
+  query,
+  empty,
+  placesStaleNotice,
+  children,
+}: Omit<Props<T>, "title" | "onBack" | "subtitle" | "headerRight">) {
   if (query.isPending) {
     return (
       <View style={styles.center} accessibilityLiveRegion="polite">
