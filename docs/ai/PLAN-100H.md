@@ -57,8 +57,8 @@ Song song tối đa: 3 luồng Codex và 2 luồng Gemini cùng lúc (giới h�
 | D1 | Đăng ký, hồ sơ con, hồ sơ gia sư, xác minh của quản trị | UC01–UC03 | đã có |
 | D2 | Nhu cầu, gợi ý (B và S), đề nghị, chốt lớp | UC04–UC07 | đã có; S2 thêm điểm S |
 | D3 | Tải học liệu, kiểm đoạn nguồn, cấp và thu hồi quyền | UC10 | S1, S6 |
-| D4 | Soạn bài bằng AI có nguồn, sửa, duyệt, công bố; phụ huynh đọc | UC11 | S2, S6 |
-| D5 | Đổi lịch, hủy buổi, học bù, kết thúc lớp | UC08 | S3, S6 |
+| D4 | Cấu hình AI và hạn mức (AD08); soạn bài bằng AI có nguồn, sửa, duyệt, công bố; phụ huynh đọc | UC11 | S2, S6, S7 |
+| D5 | Đổi lịch, hủy buổi, học bù, kết thúc lớp; đổi mục tiêu lớp | UC08, UC04 | S3, S6 |
 | D6 | Nhật ký buổi, phụ huynh xác nhận | UC09 | S4, S6 |
 | D7 | Giao bài, học sinh hoặc phụ huynh nộp, gia sư nhận xét, mở đáp án | UC12 | S4, S6 |
 | D8 | Tiến trình học của con, số đo đánh giá | UC13 | S4, S6, S7 |

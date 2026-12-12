@@ -23,3 +23,9 @@ Ghi mỗi quyết định một dòng: ngày, luồng, nội dung, căn cứ tà
 
 | Ngày | Luồng | Lựa chọn | Căn cứ |
 |---|---|---|---|
+| 13/12/2026 | PM Q1 | AD08 Cấu hình AI và hạn mức nghiệm thu trong D04: bật AI chỉ sau khi có cấu hình và trần chi đã duyệt. Giao S7 làm AD08, S2 làm phần backend. | UC11, `docs/design/12-ai-chi-phi-migration-phuc-hoi.md` |
+| 13/12/2026 | PM Q2 | Đổi mục tiêu lớp (UC04 bước 5, AC-UC04-04) nghiệm thu trong D05. Sửa PLAN: D02 không gồm phần này. | UC04, S3 |
+| 13/12/2026 | PM Q3 | Khi chưa có khóa AI, D04 và điểm S của D02 chỉ được kết luận "Đạt phần đã chạy" (nhánh AI tắt), không được ghi "Đạt". Khi có khóa phải nghiệm thu lại nhánh AI thật. | FK-04, AT08 |
+| 13/12/2026 | PM Q4 | AT14, AT16, AT19 và AC-UC15-04 chạy ở W3 trên máy local nếu kịp; không kịp thì báo cáo ghi "chưa nghiệm thu" kèm lý do, không ước lượng số. | AGENTS.md "Không giả dữ liệu", mục 11.2 |
+| 13/12/2026 | PM Q6 | Dữ liệu demo: Codex làm script seed theo bảng vai trong `docs/ai/acceptance/README.md`, chỉ dữ liệu giả có nhãn, chạy được lặp lại; giao sau lát đầu của S3. | README nghiệm thu |
+| 13/12/2026 | PM Q7 | "Người phân tích" của UC13 dùng tài khoản quản trị có phân công vai trò đánh giá; AD02 và `getEvaluationMetrics` chỉ trả số tổng hợp, không dữ liệu định danh. Không thêm vai mới. | UC13, `docs/baseline/03-ma-tran-quyen.md` |
