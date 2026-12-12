@@ -338,10 +338,13 @@ def test_a_refused_file_request_fails_the_attempt_and_the_worker_goes_on(spring:
     ]
 
 
-def test_a_refused_token_on_heartbeat_stops_the_task_and_the_worker(spring: FakeSpring) -> None:
+@pytest.mark.parametrize("handler_end", ["result", "failure", "exception"])
+def test_a_refused_token_on_heartbeat_stops_the_task_and_the_worker(
+    spring: FakeSpring, handler_end: str
+) -> None:
     """Review of #357: a token revoked while a handler runs must stop the worker like any 401."""
     task_id = spring.add_task()
-    spring.add_task()
+    next_task_id = spring.add_task()
     spring.inject["heartbeatTask"] = [401]
     stopped = threading.Event()
 
@@ -349,6 +352,10 @@ def test_a_refused_token_on_heartbeat_stops_the_task_and_the_worker(spring: Fake
         while not context.should_stop():
             time.sleep(0.01)
         stopped.set()
+        if handler_end == "exception":
+            raise RuntimeError("handler stopped after authentication was refused")
+        if handler_end == "failure":
+            return Failure(FailureCode.EXTRACTOR_ERROR)
         return result()
 
     worker = Running(spring, until_stopped)
@@ -359,7 +366,9 @@ def test_a_refused_token_on_heartbeat_stops_the_task_and_the_worker(spring: Fake
     ops = spring.ops()
     assert ops[ops.index("heartbeatTask") :] == ["heartbeatTask"], "nothing sent after the 401"
     assert ops.count("claimTask") == 1
+    assert [call.status for call in spring.calls if call.operation == "heartbeatTask"] == [401]
     assert spring.tasks[task_id].result is None
+    assert spring.tasks[next_task_id].state == "QUEUED"
 
 
 def test_server_errors_on_claim_back_off_and_recover(spring: FakeSpring) -> None:
