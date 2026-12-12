@@ -2,7 +2,28 @@
 
 Worker Python theo [ADR-0005](../docs/decisions/adr/0005-ai-worker-keo-viec.md): kéo tác vụ từ Spring qua `/internal/v1`, không có thông tin đăng nhập DB (INV-40). Ở Lát 2 chỉ trích xuất văn bản từ tệp, không giữ khóa AI, không gọi nhà cung cấp AI (OP-07).
 
-Hiện mới có khung (#328, PR 1). Client `/internal/v1` và vòng claim làm sau khi hợp đồng #327 merge.
+Đã có khung (#328, PR 1), client `/internal/v1` và vòng claim (#328, PR 2). Chưa có bộ trích xuất và lệnh chạy worker: hai phần này làm ở #331, sau phía Spring (#329).
+
+## Cách worker chạy
+| File | Việc |
+|---|---|
+| `model.py` | Kiểu dữ liệu của `contracts/internal-openapi.yaml`. Phản hồi sai hợp đồng thì báo lỗi, không đoán |
+| `client.py` | Gọi Spring bằng `urllib`. Lỗi gom thành `TaskGone` (404, 409), `Unauthorized` (401), `Rejected` (400, 413), `Unavailable` (5xx, mạng) |
+| `runner.py` | Vòng claim, heartbeat, nộp kết quả, dừng an toàn |
+| `settings.py` | Đọc cấu hình từ biến môi trường |
+
+- **Mất tác vụ thì dừng hẳn.** Mọi lệnh của tác vụ nhận 404 hoặc 409 (`STALE_FENCING`, `TASK_CLOSED`) thì worker ngừng, không gửi gì thêm. Tác vụ mà worker bỏ dở sẽ được worker khác nhận lại khi hết lease, và fencing của Spring chặn kết quả muộn.
+- **Heartbeat** chạy trên luồng riêng, mỗi lần cách một phần ba thời gian lease còn lại (1–30 giây). Bộ xử lý gọi `context.should_stop()` thường xuyên.
+- **Sau `deadlineAt` không gửi gì.** Lỗi 5xx hoặc lỗi mạng thì thử lại với cùng token, chờ tăng dần tới 30 giây. Hợp đồng bảo đảm gửi lại cùng nội dung thì nhận cùng 200.
+- **SIGTERM, SIGINT** (`install_signal_handlers`): làm xong tác vụ đang dở rồi dừng, không nhận thêm.
+- **Log** chỉ có mã worker, mã tác vụ, mã lỗi. Không ghi token, không ghi nội dung tệp, kể cả thông báo lỗi của bộ xử lý (INV-41).
+
+| Biến | Ý nghĩa |
+|---|---|
+| `TB_INTERNAL_URL` | Gốc của API nội bộ, kết thúc bằng `/internal/v1` |
+| `TB_INTERNAL_TOKEN` | Token dịch vụ (xem `serviceAuth` trong hợp đồng). Không commit |
+| `TB_WORKER_ID` | Tên worker trong log, mặc định là tên máy và số tiến trình |
+| `TB_WORKER_POLL_SECONDS` | Thời gian chờ khi hàng đợi trống, mặc định 5 giây |
 
 ## Lệnh
 Cần Python 3.14 và [uv](https://docs.astral.sh/uv/) 0.13.9 trở lên. Chạy từ `ai-worker/`:
