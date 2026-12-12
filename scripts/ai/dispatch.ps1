@@ -56,6 +56,9 @@ $env:TEMP = 'C:\gtmp'
 $env:TMP = 'C:\gtmp'
 $jdk25 = Get-ChildItem (Join-Path $env:USERPROFILE '.gradle\jdks') -Directory -Filter '*25*' -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($jdk25) { $env:JAVA_HOME = $jdk25.FullName }
+# uv >= 0.13.9 installed as a uv tool (the winget copy is 0.11 and locked); certificates from the system store.
+$env:PATH = (Join-Path $env:USERPROFILE '.local\bin') + ';' + $env:PATH
+$env:UV_SYSTEM_CERTS = '1'
 if ($Agent -eq 'antigravity') {
     # The hub file of the running Antigravity app gives the local address and CSRF token.
     $hub = Get-ChildItem (Join-Path $env:USERPROFILE '.gemini\antigravity\daemon') -Filter 'hub_*.json' |
