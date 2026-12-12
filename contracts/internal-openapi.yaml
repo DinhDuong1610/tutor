@@ -10,8 +10,8 @@ info:
     late result never overwrites newer state.
 
     Lat 2 uses only EXTRACTION tasks (TX08). PLAN_DRAFT exists so the claim shape does not change when AI
-    is turned on; while ai_policies.enabled is false no PLAN_DRAFT task is ever handed out. The context and
-    result operations for PLAN_DRAFT are TBD and not in this draft.
+    is turned on; while ai_policies.enabled is false no PLAN_DRAFT task is ever handed out. PLAN_DRAFT uses
+    getPlanDraftContext and submitPlanDraft (PLAN-R0 K6, 13/12/2026).
 
     Decided by Dinh on #327 (09/12/2026):
     1. EXTRACTION tasks live in a new table worker_tasks (lease, fencing, deadline), migration V25 after
@@ -217,6 +217,59 @@ paths:
           $ref: '#/components/responses/Problem'
         '500':
           $ref: '#/components/responses/Problem'
+  /tasks/{taskId}/plan-draft-context:
+    get:
+      operationId: getPlanDraftContext
+      summary: Read the filtered sources of a PLAN_DRAFT task
+      description: |
+        Only usable segments the tutor selected, re-checked against grants and access_epoch at this call.
+        No names, contacts or family data (NFR07). 409 when a source was revoked since the job was queued.
+      tags:
+      - TX11
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      - name: fencingToken
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/FencingToken'
+      responses:
+        '200':
+          description: Context of the task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDraftContext'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /tasks/{taskId}/plan-draft:
+    post:
+      operationId: submitPlanDraft
+      summary: Submit the provider output of a PLAN_DRAFT task
+      description: |
+        Spring validates citations against the context it handed out, stores a DRAFT plan version with
+        origin AI and records the attempt cost. A stale fencing token or a passed deadline is 409.
+      tags:
+      - TX11
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanDraftResult'
+      responses:
+        '204':
+          description: Stored
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     serviceAuth:
@@ -257,6 +310,143 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    PlanDraftSubject:
+      type: object
+      additionalProperties: false
+      description: What the worker needs to call the provider; the API key stays in the worker environment.
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        provider:
+          type: string
+          maxLength: 100
+        model:
+          type: string
+          maxLength: 100
+        maxCostVnd:
+          type: integer
+          minimum: 1
+      required:
+      - jobId
+      - provider
+      - model
+      - maxCostVnd
+    PlanDraftContext:
+      type: object
+      additionalProperties: false
+      properties:
+        sessionTopic:
+          type: string
+          maxLength: 2000
+        gradeLevel:
+          type:
+          - integer
+          - 'null'
+        subject:
+          type: string
+          maxLength: 100
+        confirmedLogSummaries:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 5000
+        sources:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              materialVersionId:
+                type: string
+                format: uuid
+              segmentId:
+                type: string
+                format: uuid
+              locator:
+                type: string
+                maxLength: 300
+              text:
+                type: string
+                maxLength: 20000
+            required:
+            - materialVersionId
+            - segmentId
+            - locator
+            - text
+      required:
+      - sessionTopic
+      - gradeLevel
+      - subject
+      - confirmedLogSummaries
+      - sources
+    PlanDraftResult:
+      type: object
+      additionalProperties: false
+      properties:
+        fencingToken:
+          $ref: '#/components/schemas/FencingToken'
+        providerRequestId:
+          type: string
+          maxLength: 200
+        costVnd:
+          type: integer
+          minimum: 0
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        goal:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        activities:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            description: Same shape as Activity of the public contract, plus the cited segments.
+            properties:
+              kind:
+                type: string
+                enum:
+                - REVIEW
+                - DISCOVERY
+                - PRACTICE
+                - APPLICATION
+                - SUMMARY
+              content:
+                type: string
+                minLength: 1
+                maxLength: 20000
+              minutes:
+                type: integer
+                minimum: 0
+                maximum: 120
+              citedSegmentIds:
+                type: array
+                minItems: 1
+                maxItems: 20
+                items:
+                  type: string
+                  format: uuid
+            required:
+            - kind
+            - content
+            - minutes
+            - citedSegmentIds
+      required:
+      - fencingToken
+      - providerRequestId
+      - costVnd
+      - title
+      - goal
+      - activities
     TaskKind:
       type: string
       enum:
@@ -332,6 +522,11 @@ components:
           - $ref: '#/components/schemas/ExtractionSubject'
           - type: 'null'
           description: Present exactly when kind is EXTRACTION.
+        planDraft:
+          oneOf:
+          - $ref: '#/components/schemas/PlanDraftSubject'
+          - type: 'null'
+          description: Present exactly when kind is PLAN_DRAFT.
       required:
       - taskId
       - kind
@@ -339,6 +534,7 @@ components:
       - leaseUntil
       - deadlineAt
       - extraction
+      - planDraft
     ExtractionSubject:
       type: object
       additionalProperties: false
@@ -405,6 +601,16 @@ components:
           type: integer
           minimum: 1
           maximum: 200000
+        lowTextPages:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 100
+          description: PDF pages under 50 non-whitespace
+            characters; their text is in no segment. Empty for DOCX.
         segments:
           type: array
           minItems: 1
@@ -417,6 +623,7 @@ components:
       - extractionVersion
       - pdfPages
       - extractedCharacters
+      - lowTextPages
       - segments
     ExtractedSegment:
       type: object

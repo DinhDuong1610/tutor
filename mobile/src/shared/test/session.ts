@@ -8,6 +8,7 @@ export function fakeSession(role: Role, overrides: Partial<Session> = {}): Sessi
   const inADay = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   return {
     sessionId: "00000000-0000-4000-8000-000000000001",
+    accountId: "00000000-0000-4000-8000-0000000000a1",
     accessToken: "test-access-token-not-a-secret",
     role,
     idleExpiresAt: inADay,

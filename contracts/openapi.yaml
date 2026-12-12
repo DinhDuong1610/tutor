@@ -2175,6 +2175,66 @@ paths:
             schema:
               $ref: '#/components/schemas/ContextInput'
   /classes/{classId}/ai-jobs:
+    get:
+      operationId: listAiJobs
+      summary: listAiJobs
+      tags:
+      - TX11
+      x-authorization: class tutor
+      x-transaction: TX11
+      description: Jobs of the class, newest first, optionally for one context
+      parameters:
+      - name: classId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: contextId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiJobPage'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
     post:
       operationId: createAiJob
       summary: Queue one counted AI attempt
@@ -2368,6 +2428,66 @@ paths:
             schema:
               $ref: '#/components/schemas/ReasonInput'
   /classes/{classId}/sessions/{sessionId}/plan-versions:
+    get:
+      operationId: listPlanVersions
+      summary: listPlanVersions
+      tags:
+      - TX12
+      x-authorization: class tutor
+      x-transaction: TX12
+      description: Plan versions of one session, newest first, to reopen a draft
+      parameters:
+      - name: classId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDraftPage'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
     post:
       operationId: createPlanVersion
       summary: Create manual draft or new version from prior approved content
@@ -3667,7 +3787,8 @@ paths:
     post:
       operationId: endClass
       summary: End class and apply read-only lifecycle
-      description: Atomic end, cancel sessions with start>now, close open assignments
+      description: Atomic end, cancel sessions with start>now. Open assignments close after commit
+        through the outbox event class.ended.learning (K3); learning rejects writes on an ended class
         without answer release, end pending requests, outbox/receipt. Started/past
         sessions remain historical. Deny new AI by ended class policy, not blanket
         source epoch revocation; valid publication read <=90 days with current ACL.
@@ -3769,6 +3890,60 @@ paths:
             schema:
               $ref: '#/components/schemas/Reason'
   /sessions/{sessionId}/lesson-log-versions:
+    get:
+      operationId: listLessonLogVersions
+      summary: listLessonLogVersions
+      tags:
+      - TX21
+      x-authorization: class tutor (drafts and published); parent only published
+      x-transaction: TX21
+      description: Versions of one session, newest first; includes the tutor's current draft
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogVersionPage'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
     post:
       operationId: createLessonLogDraft
       summary: Create a new teacher draft version
@@ -6123,7 +6298,28 @@ paths:
       x-authorization: Analytics/admin aggregate permission only; no default content
         access
       x-transaction: TX29
-      parameters: []
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: funnelMode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - S
+          - B
+          - ALL
       responses:
         '200':
           description: Committed result or authorized current representation
@@ -7523,8 +7719,30 @@ paths:
       x-authorization: See TB G3 07 reconciliation decisions; server authorization
         required.
       x-transaction: UC14
-      description: See TB G3 07 reconciliation decisions; server authorization required.
+      description: 'Reporter: own cases. SUPPORT: cases assigned to self. MANAGE_SUPPORT: also the
+        unassigned queue (queue=UNASSIGNED) and every case. Filters never widen access.'
       parameters:
+      - name: queue
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MINE
+          - ASSIGNED_TO_ME
+          - UNASSIGNED
+          - ALL
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - NEW
+          - IN_PROGRESS
+          - WAITING_INFO
+          - RESOLVED
+          - CLOSED
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
@@ -8013,6 +8231,62 @@ paths:
             schema:
               $ref: '#/components/schemas/ApproveSupportGrantInput'
   /support/grants/{grantId}:
+    get:
+      operationId: getSupportGrant
+      summary: getSupportGrant
+      tags:
+      - UC14
+      x-authorization: grantee, approver or assigned SUPPORT
+      x-transaction: UC14
+      description: Current grant and its ETag for revoke
+      parameters:
+      - name: grantId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportAccessGrant'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
     delete:
       operationId: revokeSupportAccess
       summary: revokeSupportAccess
@@ -8321,6 +8595,48 @@ paths:
       description: No passwords,tokens,raw learning content; restricted scope; access
         audited
       parameters:
+      - name: actorId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: objectType
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+      - name: objectId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: eventType
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+      - name: traceId
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
@@ -9330,6 +9646,58 @@ paths:
             schema:
               $ref: '#/components/schemas/CalendarInput'
   /classes/{classId}/goal-versions:
+    get:
+      operationId: listClassGoals
+      summary: listClassGoals
+      tags:
+      - UC04
+      x-authorization: class parent or tutor
+      x-transaction: UC04
+      description: Goal versions newest first, with each side's approval
+      parameters:
+      - name: classId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassGoalVersionPage'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
     post:
       operationId: proposeClassGoal
       summary: proposeClassGoal
@@ -9477,6 +9845,642 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GoalDecisionInput'
+  /support/cases/{caseId}/grant-requests:
+    get:
+      operationId: listCaseGrantRequests
+      summary: listCaseGrantRequests
+      tags:
+      - UC14
+      x-authorization: reporter of the case or assigned SUPPORT
+      x-transaction: UC14
+      description: Grant requests and their grants of one case, newest first
+      parameters:
+      - name: caseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportGrantRequestPage'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+  /support/grant-requests:
+    get:
+      operationId: listPendingGrantRequests
+      summary: listPendingGrantRequests
+      tags:
+      - UC14
+      x-authorization: source owner only (tutor who owns the material version)
+      x-transaction: UC14
+      description: PENDING requests the caller can approve or reject; never other owners' requests
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportGrantRequestPage'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+  /support/grant-requests/{grantRequestId}/reject:
+    post:
+      operationId: rejectSupportAccess
+      summary: rejectSupportAccess
+      tags:
+      - UC14
+      x-authorization: source owner of the material version
+      x-transaction: UC14
+      description: PENDING to REJECTED; audited
+      parameters:
+      - name: grantRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportGrantRequest'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+  /support/grant-requests/{grantRequestId}/cancel:
+    post:
+      operationId: cancelSupportAccessRequest
+      summary: cancelSupportAccessRequest
+      tags:
+      - UC14
+      x-authorization: requester (assigned SUPPORT)
+      x-transaction: UC14
+      description: PENDING to CANCELLED; audited
+      parameters:
+      - name: grantRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportGrantRequest'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+  /admin/support-staff:
+    get:
+      operationId: listSupportStaff
+      summary: listSupportStaff
+      tags:
+      - UC14
+      x-authorization: MANAGE_SUPPORT
+      x-transaction: UC14
+      description: Admins holding SUPPORT, for assignSupportCase. Display name and id only
+      parameters:
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportStaffPage'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+  /admin/accounts/{accountId}:
+    get:
+      operationId: getAdminAccountView
+      summary: getAdminAccountView
+      tags:
+      - UC14
+      x-authorization: SUPPORT assigned to an open case naming this account, or MANAGE_SUPPORT
+      x-transaction: UC14
+      description: Status and revision for lock/unlock, count of affected active classes. No contact data
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminAccountView'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+  /admin/accounts/{accountId}/unlock:
+    post:
+      operationId: unlockAccount
+      summary: unlockAccount
+      tags:
+      - UC14
+      x-authorization: authorized ADMIN
+      x-transaction: UC14
+      description: LOCKED to ACTIVE; does not restore revoked sessions; audited
+      parameters:
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MinimalReceipt'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LockAccountInput'
+  /admin/privacy/{requestId}/retry:
+    post:
+      operationId: retryPrivacyStores
+      summary: retryPrivacyStores
+      tags:
+      - UC16
+      x-authorization: assigned PRIVACY scope
+      x-transaction: UC16
+      description: Queue FAILED stores again; never reports done while any access remains
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyRequest'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+  /preparation-contexts/{contextId}:
+    get:
+      operationId: getContext
+      summary: getContext
+      tags:
+      - TX10
+      x-authorization: class tutor
+      x-transaction: TX10
+      description: Context with its selected sources and logs, current access checked
+      parameters:
+      - name: contextId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Context'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+  /admin/ai-policy:
+    get:
+      operationId: getAiPolicy
+      summary: getAiPolicy
+      tags:
+      - TX10
+      x-authorization: CONFIGURE_AI
+      x-transaction: TX10
+      description: Current policy version, quota and queue state. Never returns a secret
+      parameters: []
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiPolicy'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+    put:
+      operationId: updateAiPolicy
+      summary: updateAiPolicy
+      tags:
+      - TX10
+      x-authorization: CONFIGURE_AI
+      x-transaction: TX10
+      description: New policy version; enabling needs provider, model and money cap. The provider key lives only in the worker environment; audited
+      parameters:
+      - $ref: '#/components/parameters/IfMatch'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiPolicy'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiPolicyInput'
 components:
   securitySchemes:
     bearerAuth:
@@ -10830,6 +11834,9 @@ components:
         segmentId:
           type: string
           format: uuid
+        materialTitle:
+          type: string
+          maxLength: 200
         locator:
           type: string
           maxLength: 300
@@ -10840,6 +11847,7 @@ components:
           type: integer
           minimum: 1
       required:
+      - materialTitle
       - materialVersionId
       - segmentId
       - locator
@@ -10902,6 +11910,11 @@ components:
         sessionId:
           type: string
           format: uuid
+        contextId:
+          type:
+          - string
+          - 'null'
+          format: uuid
         revision:
           type: integer
           minimum: 1
@@ -10953,6 +11966,7 @@ components:
             maxLength: 1000
           maxItems: 50
       required:
+      - contextId
       - id
       - planId
       - classId
@@ -11127,7 +12141,15 @@ components:
         derivativesBlocked:
           type: boolean
           const: true
+        affectedPlanVersionIds:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+          description: Draft or published plan versions citing this material; drafts are blocked, publications hide the excerpt.
       required:
+      - affectedPlanVersionIds
       - materialVersionId
       - newAccessEpoch
       - derivativesBlocked
@@ -12188,6 +13210,7 @@ components:
         sessionId: &id004
           type: string
           format: uuid
+        accountId: *id004
         accessToken:
           type: string
           maxLength: 512
@@ -12205,6 +13228,7 @@ components:
           format: date-time
         absoluteExpiresAt: *id001
       required:
+      - accountId
       - sessionId
       - role
       - idleExpiresAt
@@ -12232,6 +13256,20 @@ components:
         (G3-D16-02). Never carries the session token.
       properties:
         sessionId: *id004
+        accountId: *id004
+        capabilities:
+          type: array
+          uniqueItems: true
+          maxItems: 6
+          items:
+            type: string
+            enum:
+            - VERIFY
+            - SUPPORT
+            - PRIVACY
+            - AUDIT
+            - MANAGE_SUPPORT
+            - CONFIGURE_AI
         role:
           type: string
           const: ADMIN
@@ -12239,6 +13277,8 @@ components:
         idleExpiresAt: *id001
         absoluteExpiresAt: *id001
       required:
+      - accountId
+      - capabilities
       - sessionId
       - role
       - mfaVerifiedAt
@@ -12864,6 +13904,17 @@ components:
       properties:
         id: *id004
         reporterId: *id004
+        relatedClassId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        assigneeId:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        updatedAt: *id001
         state:
           type: string
           enum:
@@ -12886,6 +13937,9 @@ components:
           - 'null'
           maxLength: 2000
       required:
+      - relatedClassId
+      - assigneeId
+      - updatedAt
       - id
       - reporterId
       - state
@@ -12919,6 +13973,13 @@ components:
           type: string
           maxLength: 2000
           minLength: 1
+        audience:
+          type: string
+          enum:
+          - REPORTER_AND_SUPPORT
+          - INTERNAL_SUPPORT
+          default: REPORTER_AND_SUPPORT
+          description: INTERNAL_SUPPORT only for assigned SUPPORT; reporter never sees it.
       required:
       - text
     SupportMessage:
@@ -12928,11 +13989,17 @@ components:
         id: *id004
         caseId: *id004
         authorId: *id004
+        audience:
+          type: string
+          enum:
+          - REPORTER_AND_SUPPORT
+          - INTERNAL_SUPPORT
         text:
           type: string
           maxLength: 2000
         createdAt: *id001
       required:
+      - audience
       - id
       - caseId
       - authorId
@@ -13129,6 +14196,19 @@ components:
       additionalProperties: false
       properties:
         id: *id004
+        requesterId: *id004
+        scope:
+          type: string
+          enum:
+          - ACCOUNT
+          - STUDENT
+          - MATERIAL_VERSION
+        subjectId: *id004
+        holds:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/PrivacyHold'
         state:
           type: string
           enum:
@@ -13152,6 +14232,10 @@ components:
           maxItems: 6
         revision: *id005
       required:
+      - requesterId
+      - scope
+      - subjectId
+      - holds
       - id
       - state
       - requestedAt
@@ -13456,6 +14540,252 @@ components:
           - REJECT
       required:
       - decision
+    SupportGrantRequestPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportGrantRequestView'
+          maxItems: 50
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+      required:
+      - items
+      - nextCursor
+    SupportStaffPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportStaff'
+          maxItems: 50
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+      required:
+      - items
+      - nextCursor
+    ClassGoalVersionPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClassGoalVersion'
+          maxItems: 50
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+      required:
+      - items
+      - nextCursor
+    LogVersionPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogVersion'
+          maxItems: 50
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+      required:
+      - items
+      - nextCursor
+    PlanDraftPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanDraft'
+          maxItems: 50
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+      required:
+      - items
+      - nextCursor
+    AiJobPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiJob'
+          maxItems: 50
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+      required:
+      - items
+      - nextCursor
+    SupportGrantRequestView:
+      type: object
+      additionalProperties: false
+      properties:
+        request:
+          $ref: '#/components/schemas/SupportGrantRequest'
+        grant:
+          oneOf:
+          - $ref: '#/components/schemas/SupportAccessGrant'
+          - type: 'null'
+      required:
+      - request
+      - grant
+    SupportStaff:
+      type: object
+      additionalProperties: false
+      properties:
+        accountId: *id004
+        displayName:
+          type: string
+          maxLength: 100
+      required:
+      - accountId
+      - displayName
+    AdminAccountView:
+      type: object
+      additionalProperties: false
+      description: No email, phone or child data.
+      properties:
+        accountId: *id004
+        role:
+          type: string
+          enum:
+          - PARENT
+          - TUTOR
+          - STUDENT
+          - ADMIN
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - UNVERIFIED
+          - LOCKED
+          - DELETED
+        activeClassCount:
+          type: integer
+          minimum: 0
+        revision: *id005
+      required:
+      - accountId
+      - role
+      - status
+      - activeClassCount
+      - revision
+    AiPolicy:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: string
+          maxLength: 100
+        enabled:
+          type: boolean
+        provider:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+        model:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+        moneyCapVnd:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+        spentTodayVnd:
+          type: integer
+          minimum: 0
+        queuedJobs:
+          type: integer
+          minimum: 0
+        runningJobs:
+          type: integer
+          minimum: 0
+        classDayLimit:
+          type: integer
+          const: 5
+        tutorDayLimit:
+          type: integer
+          const: 20
+        queueLimit:
+          type: integer
+          const: 20
+        timeoutSeconds:
+          type: integer
+          const: 120
+      required:
+      - version
+      - enabled
+      - provider
+      - model
+      - moneyCapVnd
+      - spentTodayVnd
+      - queuedJobs
+      - runningJobs
+      - classDayLimit
+      - tutorDayLimit
+      - queueLimit
+      - timeoutSeconds
+    AiPolicyInput:
+      type: object
+      additionalProperties: false
+      description: Never carries an API key.
+      properties:
+        enabled:
+          type: boolean
+        provider:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+        model:
+          type:
+          - string
+          - 'null'
+          maxLength: 100
+        moneyCapVnd:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - enabled
+      - provider
+      - model
+      - moneyCapVnd
+      - reason
     ClassGoalVersion:
       type: object
       additionalProperties: false
@@ -13463,6 +14793,17 @@ components:
         id: *id004
         classId: *id004
         version: *id005
+        proposedBy: *id004
+        parentApprovedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        tutorApprovedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
         goal:
           type: string
           maxLength: 2000
@@ -13474,6 +14815,9 @@ components:
           - SUPERSEDED
           - REJECTED
       required:
+      - proposedBy
+      - parentApprovedAt
+      - tutorApprovedAt
       - id
       - classId
       - version

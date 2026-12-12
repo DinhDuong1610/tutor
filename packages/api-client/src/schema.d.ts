@@ -607,7 +607,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * listAiJobs
+         * @description Jobs of the class, newest first, optionally for one context
+         */
+        get: operations["listAiJobs"];
         put?: never;
         /**
          * Queue one counted AI attempt
@@ -667,7 +671,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * listPlanVersions
+         * @description Plan versions of one session, newest first, to reopen a draft
+         */
+        get: operations["listPlanVersions"];
         put?: never;
         /**
          * Create manual draft or new version from prior approved content
@@ -943,7 +951,7 @@ export interface paths {
         put?: never;
         /**
          * End class and apply read-only lifecycle
-         * @description Atomic end, cancel sessions with start>now, close open assignments without answer release, end pending requests, outbox/receipt. Started/past sessions remain historical. Deny new AI by ended class policy, not blanket source epoch revocation; valid publication read <=90 days with current ACL.
+         * @description Atomic end, cancel sessions with start>now. Open assignments close after commit through the outbox event class.ended.learning (K3); learning rejects writes on an ended class without answer release, end pending requests, outbox/receipt. Started/past sessions remain historical. Deny new AI by ended class policy, not blanket source epoch revocation; valid publication read <=90 days with current ACL.
          */
         post: operations["endClass"];
         delete?: never;
@@ -959,7 +967,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * listLessonLogVersions
+         * @description Versions of one session, newest first; includes the tutor's current draft
+         */
+        get: operations["listLessonLogVersions"];
         put?: never;
         /**
          * Create a new teacher draft version
@@ -1817,7 +1829,7 @@ export interface paths {
         };
         /**
          * listOwnOrAssignedCases
-         * @description See TB G3 07 reconciliation decisions; server authorization required.
+         * @description Reporter: own cases. SUPPORT: cases assigned to self. MANAGE_SUPPORT: also the unassigned queue (queue=UNASSIGNED) and every case. Filters never widen access.
          */
         get: operations["listOwnOrAssignedCases"];
         put?: never;
@@ -1963,7 +1975,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * getSupportGrant
+         * @description Current grant and its ETag for revoke
+         */
+        get: operations["getSupportGrant"];
         put?: never;
         post?: never;
         /**
@@ -2355,7 +2371,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * listClassGoals
+         * @description Goal versions newest first, with each side's approval
+         */
+        get: operations["listClassGoals"];
         put?: never;
         /**
          * proposeClassGoal
@@ -2382,6 +2402,210 @@ export interface paths {
          * @description Class PARENT or TUTOR in WAITING/ACTIVE. If-Match targets class revision. Record actor-side approval; EFFECTIVE only after both current members approve exact version. Preserve prior goal until atomic activation; STUDENT and SUPPORT cannot approve.
          */
         post: operations["decideClassGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/cases/{caseId}/grant-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * listCaseGrantRequests
+         * @description Grant requests and their grants of one case, newest first
+         */
+        get: operations["listCaseGrantRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/grant-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * listPendingGrantRequests
+         * @description PENDING requests the caller can approve or reject; never other owners' requests
+         */
+        get: operations["listPendingGrantRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/grant-requests/{grantRequestId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * rejectSupportAccess
+         * @description PENDING to REJECTED; audited
+         */
+        post: operations["rejectSupportAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/support/grant-requests/{grantRequestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * cancelSupportAccessRequest
+         * @description PENDING to CANCELLED; audited
+         */
+        post: operations["cancelSupportAccessRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/support-staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * listSupportStaff
+         * @description Admins holding SUPPORT, for assignSupportCase. Display name and id only
+         */
+        get: operations["listSupportStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/accounts/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getAdminAccountView
+         * @description Status and revision for lock/unlock, count of affected active classes. No contact data
+         */
+        get: operations["getAdminAccountView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/accounts/{accountId}/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * unlockAccount
+         * @description LOCKED to ACTIVE; does not restore revoked sessions; audited
+         */
+        post: operations["unlockAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy/{requestId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * retryPrivacyStores
+         * @description Queue FAILED stores again; never reports done while any access remains
+         */
+        post: operations["retryPrivacyStores"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/preparation-contexts/{contextId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getContext
+         * @description Context with its selected sources and logs, current access checked
+         */
+        get: operations["getContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/ai-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * getAiPolicy
+         * @description Current policy version, quota and queue state. Never returns a secret
+         */
+        get: operations["getAiPolicy"];
+        /**
+         * updateAiPolicy
+         * @description New policy version; enabling needs provider, model and money cap. The provider key lives only in the worker environment; audited
+         */
+        put: operations["updateAiPolicy"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2822,6 +3046,7 @@ export interface components {
             materialVersionId: string;
             /** Format: uuid */
             segmentId: string;
+            materialTitle: string;
             locator: string;
             excerpt: string;
             activityOrdinal?: number;
@@ -2847,6 +3072,8 @@ export interface components {
             classId: string;
             /** Format: uuid */
             sessionId: string;
+            /** Format: uuid */
+            contextId: string | null;
             /** Format: int64 */
             revision: number;
             /** Format: int64 */
@@ -2923,6 +3150,8 @@ export interface components {
             newAccessEpoch: number;
             /** @constant */
             derivativesBlocked: true;
+            /** @description Draft or published plan versions citing this material; drafts are blocked, publications hide the excerpt. */
+            affectedPlanVersionIds: string[];
         };
         Reason: {
             reason: string;
@@ -3296,6 +3525,8 @@ export interface components {
         SessionCredential: {
             /** Format: uuid */
             sessionId: string;
+            /** Format: uuid */
+            accountId: string;
             /** @description Secret; mobile only. Web uses HttpOnly cookie instead. */
             accessToken?: string;
             /** @enum {string} */
@@ -3316,6 +3547,9 @@ export interface components {
         AdminSessionView: {
             /** Format: uuid */
             sessionId: string;
+            /** Format: uuid */
+            accountId: string;
+            capabilities: ("VERIFY" | "SUPPORT" | "PRIVACY" | "AUDIT" | "MANAGE_SUPPORT" | "CONFIGURE_AI")[];
             /** @constant */
             role: "ADMIN";
             /** Format: date-time */
@@ -3535,6 +3769,12 @@ export interface components {
             id: string;
             /** Format: uuid */
             reporterId: string;
+            /** Format: uuid */
+            relatedClassId: string | null;
+            /** Format: uuid */
+            assigneeId: string | null;
+            /** Format: date-time */
+            updatedAt: string;
             /** @enum {string} */
             state: "NEW" | "IN_PROGRESS" | "WAITING_INFO" | "RESOLVED" | "CLOSED";
             category: string;
@@ -3551,6 +3791,12 @@ export interface components {
         };
         SupportMessageInput: {
             text: string;
+            /**
+             * @description INTERNAL_SUPPORT only for assigned SUPPORT; reporter never sees it.
+             * @default REPORTER_AND_SUPPORT
+             * @enum {string}
+             */
+            audience: "REPORTER_AND_SUPPORT" | "INTERNAL_SUPPORT";
         };
         SupportMessage: {
             /** Format: uuid */
@@ -3559,6 +3805,8 @@ export interface components {
             caseId: string;
             /** Format: uuid */
             authorId: string;
+            /** @enum {string} */
+            audience: "REPORTER_AND_SUPPORT" | "INTERNAL_SUPPORT";
             text: string;
             /** Format: date-time */
             createdAt: string;
@@ -3648,6 +3896,13 @@ export interface components {
         PrivacyRequest: {
             /** Format: uuid */
             id: string;
+            /** Format: uuid */
+            requesterId: string;
+            /** @enum {string} */
+            scope: "ACCOUNT" | "STUDENT" | "MATERIAL_VERSION";
+            /** Format: uuid */
+            subjectId: string;
+            holds: components["schemas"]["PrivacyHold"][];
             /** @enum {string} */
             state: "BLOCKED_PENDING_PURGE" | "PURGING" | "PARTIAL_FAILURE" | "ACTIVE_STORES_PURGED" | "CLOSED";
             /** Format: date-time */
@@ -3778,6 +4033,77 @@ export interface components {
             /** @enum {string} */
             decision: "APPROVE" | "REJECT";
         };
+        SupportGrantRequestPage: {
+            items: components["schemas"]["SupportGrantRequestView"][];
+            nextCursor: string | null;
+        };
+        SupportStaffPage: {
+            items: components["schemas"]["SupportStaff"][];
+            nextCursor: string | null;
+        };
+        ClassGoalVersionPage: {
+            items: components["schemas"]["ClassGoalVersion"][];
+            nextCursor: string | null;
+        };
+        LogVersionPage: {
+            items: components["schemas"]["LogVersion"][];
+            nextCursor: string | null;
+        };
+        PlanDraftPage: {
+            items: components["schemas"]["PlanDraft"][];
+            nextCursor: string | null;
+        };
+        AiJobPage: {
+            items: components["schemas"]["AiJob"][];
+            nextCursor: string | null;
+        };
+        SupportGrantRequestView: {
+            request: components["schemas"]["SupportGrantRequest"];
+            grant: components["schemas"]["SupportAccessGrant"] | null;
+        };
+        SupportStaff: {
+            /** Format: uuid */
+            accountId: string;
+            displayName: string;
+        };
+        /** @description No email, phone or child data. */
+        AdminAccountView: {
+            /** Format: uuid */
+            accountId: string;
+            /** @enum {string} */
+            role: "PARENT" | "TUTOR" | "STUDENT" | "ADMIN";
+            /** @enum {string} */
+            status: "ACTIVE" | "UNVERIFIED" | "LOCKED" | "DELETED";
+            activeClassCount: number;
+            /** Format: int64 */
+            revision: number;
+        };
+        AiPolicy: {
+            version: string;
+            enabled: boolean;
+            provider: string | null;
+            model: string | null;
+            moneyCapVnd: number | null;
+            spentTodayVnd: number;
+            queuedJobs: number;
+            runningJobs: number;
+            /** @constant */
+            classDayLimit: 5;
+            /** @constant */
+            tutorDayLimit: 20;
+            /** @constant */
+            queueLimit: 20;
+            /** @constant */
+            timeoutSeconds: 120;
+        };
+        /** @description Never carries an API key. */
+        AiPolicyInput: {
+            enabled: boolean;
+            provider: string | null;
+            model: string | null;
+            moneyCapVnd: number | null;
+            reason: string;
+        };
         ClassGoalVersion: {
             /** Format: uuid */
             id: string;
@@ -3785,6 +4111,12 @@ export interface components {
             classId: string;
             /** Format: int64 */
             version: number;
+            /** Format: uuid */
+            proposedBy: string;
+            /** Format: date-time */
+            parentApprovedAt: string | null;
+            /** Format: date-time */
+            tutorApprovedAt: string | null;
             goal: string;
             /** @enum {string} */
             status: "PROPOSED" | "EFFECTIVE" | "SUPERSEDED" | "REJECTED";
@@ -5202,6 +5534,44 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    listAiJobs: {
+        parameters: {
+            query?: {
+                contextId?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiJobPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     createAiJob: {
         parameters: {
             query?: never;
@@ -5313,6 +5683,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiJob"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listPlanVersions: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                classId: string;
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDraftPage"];
                 };
             };
             400: components["responses"]["Problem"];
@@ -6675,6 +7083,43 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listLessonLogVersions: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogVersionPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     createLessonLogDraft: {
@@ -9444,7 +9889,11 @@ export interface operations {
     };
     getEvaluationMetrics: {
         parameters: {
-            query?: never;
+            query?: {
+                from?: string;
+                to?: string;
+                funnelMode?: "S" | "B" | "ALL";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10390,6 +10839,8 @@ export interface operations {
     listOwnOrAssignedCases: {
         parameters: {
             query?: {
+                queue?: "MINE" | "ASSIGNED_TO_ME" | "UNASSIGNED" | "ALL";
+                state?: "NEW" | "IN_PROGRESS" | "WAITING_INFO" | "RESOLVED" | "CLOSED";
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };
@@ -10765,6 +11216,42 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    getSupportGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessGrant"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     revokeSupportAccess: {
         parameters: {
             query?: never;
@@ -10970,6 +11457,13 @@ export interface operations {
     listAuditEvents: {
         parameters: {
             query?: {
+                actorId?: string;
+                objectType?: string;
+                objectId?: string;
+                eventType?: string;
+                traceId?: string;
+                from?: string;
+                to?: string;
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };
@@ -11598,6 +12092,40 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    listClassGoals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassGoalVersionPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     proposeClassGoal: {
         parameters: {
             query?: never;
@@ -11674,6 +12202,442 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassGoalVersion"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listCaseGrantRequests: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                caseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportGrantRequestPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listPendingGrantRequests: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportGrantRequestPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    rejectSupportAccess: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag returned by the target resource. Missing -> 428; stale -> 412. Reauthorize then check known receipt before precondition on replay. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description Random key, 16–128 characters; scoped to actor and command; keep receipts at least 7 days. Same key + different canonical payload -> 409. Missing -> 400 IDEMPOTENCY_KEY_REQUIRED; out of range -> 422 IDEMPOTENCY_KEY_INVALID (CR-014). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                grantRequestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportGrantRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    cancelSupportAccessRequest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag returned by the target resource. Missing -> 428; stale -> 412. Reauthorize then check known receipt before precondition on replay. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description Random key, 16–128 characters; scoped to actor and command; keep receipts at least 7 days. Same key + different canonical payload -> 409. Missing -> 400 IDEMPOTENCY_KEY_REQUIRED; out of range -> 422 IDEMPOTENCY_KEY_INVALID (CR-014). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                grantRequestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportGrantRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listSupportStaff: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportStaffPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAdminAccountView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountView"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    unlockAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag returned by the target resource. Missing -> 428; stale -> 412. Reauthorize then check known receipt before precondition on replay. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description Random key, 16–128 characters; scoped to actor and command; keep receipts at least 7 days. Same key + different canonical payload -> 409. Missing -> 400 IDEMPOTENCY_KEY_REQUIRED; out of range -> 422 IDEMPOTENCY_KEY_INVALID (CR-014). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LockAccountInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MinimalReceipt"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    retryPrivacyStores: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag returned by the target resource. Missing -> 428; stale -> 412. Reauthorize then check known receipt before precondition on replay. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description Random key, 16–128 characters; scoped to actor and command; keep receipts at least 7 days. Same key + different canonical payload -> 409. Missing -> 400 IDEMPOTENCY_KEY_REQUIRED; out of range -> 422 IDEMPOTENCY_KEY_INVALID (CR-014). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyRequest"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contextId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Context"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAiPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiPolicy"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    updateAiPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Strong ETag returned by the target resource. Missing -> 428; stale -> 412. Reauthorize then check known receipt before precondition on replay. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description Random key, 16–128 characters; scoped to actor and command; keep receipts at least 7 days. Same key + different canonical payload -> 409. Missing -> 400 IDEMPOTENCY_KEY_REQUIRED; out of range -> 422 IDEMPOTENCY_KEY_INVALID (CR-014). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiPolicy"];
                 };
             };
             400: components["responses"]["Problem"];
