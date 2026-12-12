@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, Clock, type LucideIcon } from "lucide-react";
+import { CircleCheck, CircleX, Clock, Minus, type LucideIcon } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 
 const TONES = {
@@ -6,6 +6,7 @@ const TONES = {
   success: { Icon: CircleCheck, className: "bg-success-surface text-success" },
   danger: { Icon: CircleX, className: "bg-destructive-surface text-destructive" },
   warning: { Icon: Clock, className: "bg-warning-surface text-warning" },
+  neutral: { Icon: Minus, className: "bg-muted text-foreground" },
 } as const satisfies Record<string, { Icon: LucideIcon; className: string }>;
 
 export type StatusTone = keyof typeof TONES;

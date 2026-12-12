@@ -7,10 +7,13 @@ export default function AdminConsoleLayout({ children }: LayoutProps<"/admin">) 
   return (
     <div className="min-h-dvh">
       <header className="border-b bg-muted">
-        <nav aria-label="Quản trị" className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
+        <nav aria-label="Quản trị" className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
           <span className="font-semibold">Quản trị TutorBridge</span>
           <Link href="/admin/verifications" className="text-primary underline-offset-4 hover:underline">
             Xác minh gia sư
+          </Link>
+          <Link href="/admin/cases" className="text-primary underline-offset-4 hover:underline">
+            Vụ việc hỗ trợ
           </Link>
         </nav>
       </header>
