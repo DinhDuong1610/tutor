@@ -62,8 +62,11 @@ Chỉ dùng dữ liệu giả, email miền `.test`, tên trẻ dạng "Con A1".
 | GS-3 | Gia sư kinh nghiệm 0 tháng, đã duyệt | AT03, AC-UC03-01 |
 | GS-4 | Gia sư chờ duyệt hoặc bị khóa | Không được xuất hiện trong gợi ý |
 | QT-XM | Quản trị có quyền VERIFY | Người xác minh được giao |
-| QT-HT | Quản trị hỗ trợ, chưa có quyền học liệu | D9, D10 |
-| QT-KT | Quản trị có quyền kiểm toán | D9 AD10 |
+| QT-HT | Quản trị có `SUPPORT`, chưa có quyền học liệu | D9, D10 |
+| QT-HT2 | Quản trị có `SUPPORT`, không được giao vụ việc nào | D9 kiểm quyền |
+| QT-QL | Quản trị có `MANAGE_SUPPORT` | D9 AD06 phân công |
+| QT-RT | Quản trị có `PRIVACY` | D10 AD09 |
+| QT-KT | Quản trị có `AUDIT` (kiểm toán, xem tổng hợp theo K5) | D9 AD10, D8 AD02 |
 | HS-A1 | Học sinh của A1 (P1) | D11, ngoài phạm vi lần này (FK-14) |
 | L1 | Lớp GS-1 × A1, đang hoạt động, có buổi quá khứ và tương lai | D3–D8 |
 | L2 | Lớp GS-2 × B1 | Lớp của người khác để thử vượt quyền |
