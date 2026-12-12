@@ -1,8 +1,15 @@
 # TutorBridge
 
-Nền tảng kết nối phụ huynh với gia sư và quản lý việc học kèm. Hai thành viên: Dương Đính, Đức Huy. File này áp dụng cho mọi agent và mọi người trong dự án.
+Nền tảng kết nối phụ huynh với gia sư và quản lý việc học kèm. File này áp dụng cho mọi agent (Claude, Codex, Gemini) trong dự án.
 
-**Trạng thái:** xong M0 của Lát 1 trên `dev`. Nền backend, mobile, web (#42–#57) đã merge vào `dev` ngày 06/11/2026 qua #63–#66 theo ngoại lệ OP-15; Issue chức năng chỉ thêm chức năng trên nền này. Tiến độ ở [docs/README.md](docs/README.md), bàn giao ở [docs/plan/m0-ban-giao.md](docs/plan/m0-ban-giao.md).
+**Dự án riêng của Đính từ 12/12/2026** (`DinhDuong1610/tutor`, tách từ repo nhóm `tutor-bridge`). Đính làm một mình, ba agent chạy song song để hoàn thiện toàn bộ R0. Quyết định ở [docs/ai/DECISIONS.md](docs/ai/DECISIONS.md) **thay** các quy tắc hai người (Huy rà, Huy chốt, Issue, PR bắt buộc) ở file này và trong `docs/process/`, `docs/playbooks/` khi mâu thuẫn.
+
+## Bắt đầu mỗi phiên
+1. [docs/ai/PLAN-100H.md](docs/ai/PLAN-100H.md): kế hoạch, luồng việc và vùng file của từng luồng.
+2. [docs/ai/DECISIONS.md](docs/ai/DECISIONS.md), [docs/ai/TASKS.md](docs/ai/TASKS.md), [docs/ai/HANDOFF.md](docs/ai/HANDOFF.md).
+3. File giao việc của luồng mình: `docs/ai/streams/S#.md`. Chỉ sửa file trong vùng sở hữu của luồng.
+
+Lịch sử Lát 1 và Lát 2 ở [docs/README.md](docs/README.md).
 
 ## Đọc gì trước khi làm
 1. [docs/context/invariants.md](docs/context/invariants.md): bắt buộc đọc mỗi task.
@@ -28,14 +35,14 @@ Tài liệu mới hơn không tự động thắng. Mâu thuẫn giữa các ngu
 - **Không báo xong khi chưa chạy.** Nêu lệnh đã chạy và kết quả thật. Test hỏng thì nói hỏng.
 - **Không làm yếu ràng buộc để test qua.** Không xóa ca kiểm thử, không hạ tiêu chí.
 - **Không giả dữ liệu.** Không dùng dữ liệu mẫu làm kết quả AI, không viết kết quả khảo sát, số đo hay năng lực chưa có bằng chứng.
-- **Không ghi xác nhận thay người.** Sổ quyết định chỉ ghi điều Đính hoặc Huy đã nói.
+- **Không ghi xác nhận thay người.** Sổ quyết định chỉ ghi điều Đính đã nói; lựa chọn của agent ghi riêng ở bảng "Agent chọn".
 - **Không sửa** `docs/appendix/`, `docs/source-docx/` hoặc migration đã merge. Thay đổi đi bằng migration mới hoặc CR.
 - **Không đưa dữ liệu trẻ thật, mật khẩu, token, khóa API** vào repo, log, prompt hay ví dụ.
-- **Đổi OpenAPI hoặc migration** phải theo playbook `contract-change`, là PR riêng, merge trước phần code dùng nó.
-- **Không commit lên `main` hoặc `dev`.** Làm trên nhánh theo [Gitflow](docs/process/git-workflow.md), PR vào `dev`. Không push hay tạo PR khi người dùng chưa yêu cầu.
+- **Hợp đồng OpenAPI đã đủ 132 thao tác.** Luồng chức năng không sửa `contracts/openapi.yaml`; cần đổi thì ghi yêu cầu cho Claude (S0). Migration chỉ dùng số trong dải của luồng (FK-09).
+- **Không commit lên `main` hoặc `dev`.** Mỗi luồng làm trên nhánh `feature/S#-...` trong worktree `D:\IT\JOB\app\tutor-wt\S#`. Chỉ Claude (S0) gộp vào `dev` sau khi test đạt. Không push khi Đính chưa cho phép.
 
 ## Quy trình
-Dùng playbook trong [docs/playbooks/](docs/playbooks/README.md): bắt đầu bằng `start-task`, cập nhật `handoff` sau mỗi commit. Agent khác hoặc người khác phải tiếp tục được chỉ từ repo, không cần lịch sử chat.
+Playbook trong [docs/playbooks/](docs/playbooks/README.md) vẫn dùng cho cách làm kỹ thuật (`implement-slice`, `transaction-change`, `contract-change`), bỏ các bước Issue, PR và người rà. Sau mỗi lát việc: commit, rồi cập nhật mục Trạng thái trong `docs/ai/streams/S#.md` (đã làm gì, lệnh test và kết quả thật, còn gì). Agent khác phải tiếp tục được chỉ từ repo.
 
 ## Lệnh
 ```bash
