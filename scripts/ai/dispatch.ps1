@@ -49,7 +49,7 @@ try {
     } else {
         $cliArgs = @('--yolo', '--skip-trust', '-o', 'text')
         if ($Model) { $cliArgs += @('-m', $Model) }
-        $cliArgs += @('-p', 'Làm theo toàn bộ hướng dẫn trong khối stdin ở trên.')
+        $cliArgs += @('-p', 'Follow every instruction in the stdin block above. Answer in Vietnamese.')
         Get-Content $promptFile -Raw -Encoding utf8 | & gemini @cliArgs 2>&1 | Tee-Object -FilePath $last | Out-File -Append -FilePath $log -Encoding utf8
     }
     $code = $LASTEXITCODE
