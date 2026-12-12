@@ -31,7 +31,7 @@ Không đọc cả bộ tài liệu. `docs/design/chi-tiet/` và `docs/source-do
 Tài liệu mới hơn không tự động thắng. Mâu thuẫn giữa các nguồn đã xác nhận thì dừng phần bị ảnh hưởng và báo lại.
 
 ## Quy tắc cứng
-- **Thiếu quyết định thì dừng và hỏi.** Ghi `TBD` kèm câu hỏi. Không tự chọn nghiệp vụ, không tự mở rộng phạm vi.
+- **Thiếu quyết định thì hỏi Manager, không tự chọn.** Codex và Gemini ghi câu hỏi vào mục "Câu hỏi cho Manager" của file luồng, làm tiếp phần không bị ảnh hưởng. Manager (Claude) quyết định và ghi vào `docs/ai/DECISIONS.md`; chỉ hỏi Đính khi việc đó đổi phạm vi sản phẩm, quyền dữ liệu, xóa dữ liệu hoặc cần thông tin chỉ Đính có (FK-06). Không tự mở rộng phạm vi.
 - **Không báo xong khi chưa chạy.** Nêu lệnh đã chạy và kết quả thật. Test hỏng thì nói hỏng.
 - **Không làm yếu ràng buộc để test qua.** Không xóa ca kiểm thử, không hạ tiêu chí.
 - **Không giả dữ liệu.** Không dùng dữ liệu mẫu làm kết quả AI, không viết kết quả khảo sát, số đo hay năng lực chưa có bằng chứng.

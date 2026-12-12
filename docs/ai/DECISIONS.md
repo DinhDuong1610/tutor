@@ -8,16 +8,17 @@
 | FK-02 | Phạm vi: toàn bộ R0 (UC01–UC16, P0 và P1, 52 màn hình), gồm backend, giao diện và AI thật. | Đính | 12/12/2026 |
 | FK-03 | Ưu tiên phủ rộng: mỗi UC có luồng chính chạy được từ đầu đến cuối, kiểm quyền và lỗi chính. Ca biên hiếm để sau. Vẫn giữ: không giả dữ liệu, không làm yếu test, không đọc/ghi ngoài quyền. | Đính | 12/12/2026 |
 | FK-04 | AI gọi nhà cung cấp thật qua lớp adapter trong `ai-worker/`; nhà cung cấp chọn sau. Khi chưa có khóa API, hệ thống trả trạng thái "AI tạm không dùng được" đúng sự thật, không trả kết quả giả. | Đính | 12/12/2026 |
-| FK-05 | Ba agent chạy song song: Claude (điều phối, tích hợp, `materials`, AI), Codex (backend `classes`, `learning`, `privacy`), Gemini (mobile, web). Phân luồng ở [PLAN-100H.md](PLAN-100H.md). | Đính | 12/12/2026 |
-| FK-06 | **Đề xuất, chưa có hiệu lực.** Thiếu quyết định nghiệp vụ nhỏ thì agent chọn phương án an toàn nhất theo tài liệu thiết kế, ghi vào bảng "Agent chọn" bên dưới rồi làm tiếp. Chỉ dừng khi việc đó đổi quyền dữ liệu, xóa dữ liệu hoặc đổi hợp đồng đã dùng. Khi Đính chưa duyệt và chưa sửa `AGENTS.md`, quy tắc "thiếu quyết định thì dừng và hỏi" của `AGENTS.md` vẫn áp dụng. | Chờ Đính duyệt | 12/12/2026 |
+| FK-05 | **Phân vai (thay bản 12/12):** Đính là khách hàng: đưa yêu cầu, trả lời câu hỏi, nhận sản phẩm. Claude (Opus 5.5, medium) đóng hai vai: **Manager/BA** (phân tích, lập kế hoạch, giao việc cho Codex và Gemini, rà chất lượng, quyết định ngay khi nhận kết quả, gộp vào `dev`) và **PM** (nghiệm thu sản phẩm theo UC và AT). **Codex** làm backend và AI, viết test và chạy test trước khi giao. **Gemini** làm frontend web và mobile thật chỉn chu theo Figma, kiêm viết test frontend. Ba bên làm song song. | Đính | 13/12/2026 |
+| FK-06 | Codex và Gemini gặp chỗ thiếu quyết định thì ghi câu hỏi vào mục "Câu hỏi cho Manager" trong file luồng rồi làm tiếp phần không bị ảnh hưởng. Manager quyết định ngay và ghi vào bảng "Manager chọn" bên dưới. Manager chỉ hỏi Đính khi việc đó đổi phạm vi sản phẩm, quyền dữ liệu, xóa dữ liệu, hoặc cần thông tin chỉ Đính có. | Đính | 13/12/2026 |
+| FK-12 | Manager tự giao việc và chạy Codex, Gemini ở chế độ tự động toàn quyền trong worktree của luồng (`codex exec --dangerously-bypass-approvals-and-sandbox`, `gemini --yolo`), không hỏi Đính cấp quyền cho từng việc. Codex và Gemini không push, không sửa ngoài worktree. | Đính | 13/12/2026 |
 | FK-07 | Không dùng GitHub Issue. Mã việc là mã luồng `S1`–`S7` trong [TASKS.md](TASKS.md); commit ghi `[S3]` thay cho `[TB-xx]`. | Đính | 12/12/2026 |
 | FK-08 | Mỗi luồng làm trên nhánh và worktree riêng. Chỉ Claude (vai trò tích hợp) gộp vào `dev` sau khi test của phần đó đạt. Push lên `origin` (repo riêng) do Đính cho phép. | Đính | 12/12/2026 |
 | FK-09 | Số migration cấp theo dải: V25–V29 `materials`, V30–V34 `classes`, V35–V39 `learning`, V40–V44 `privacy` và `identity`, V45+ chỉ Claude cấp. Bảng đã có đủ từ V1–V6, nên migration mới chủ yếu là cột và chỉ mục. | Đính | 12/12/2026 |
 | FK-10 | Remote: `origin` = `DinhDuong1610/tutor`; `upstream` = repo nhóm cũ, đã chặn push. | Đính | 12/12/2026 |
 | FK-11 | Gộp vào nền: #357 (vòng claim của worker, còn 1 ý rà phải sửa), TB-352 (hợp đồng đánh dấu đoạn nguồn, V24), #359 (cảnh báo trang PDF ít chữ), #360 (tài liệu). | Đính | 12/12/2026 |
 
-## Agent chọn (Đính xem lại sau)
-Ghi mỗi lựa chọn một dòng: ngày, luồng, nội dung, lý do, tài liệu căn cứ.
+## Manager chọn (Đính xem lại sau)
+Ghi mỗi quyết định một dòng: ngày, luồng, nội dung, căn cứ tài liệu.
 
 | Ngày | Luồng | Lựa chọn | Căn cứ |
 |---|---|---|---|

@@ -25,16 +25,21 @@ Mục tiêu: trong khoảng 100 giờ chạy liên tục, ba agent làm song son
 ## Luồng việc
 Mỗi luồng sở hữu một vùng file. Không sửa file của luồng khác; cần thì ghi yêu cầu vào file trạng thái của luồng mình để Claude xử lý khi tích hợp.
 
+Vai trò theo FK-05: Claude là Manager/BA (S0) và PM (nghiệm thu), Codex làm backend và AI, Gemini làm frontend.
+
 | Luồng | Agent | Việc | Vùng file sở hữu |
 |---|---|---|---|
-| S0 | Claude | Tích hợp: gộp nhánh, cấp số migration, sửa hợp đồng, `SecurityConfig`, `ArchitectureTest`, dữ liệu demo, chạy toàn bộ test | file dùng chung, `docs/ai/` |
-| S1 | Claude | Lát 2 nguồn: TX07–TX09, đọc nguồn, phía Spring của `/internal/v1` (#329), trích xuất trong worker (TX08), sửa ý rà #357 | `backend/.../materials/source`, `materials/access`, `materials/worker`, `ai-worker/` |
-| S2 | Claude | Soạn bài và AI: TX10–TX14, `getPublication`, tác vụ AI, adapter nhà cung cấp AI, điểm S (embedding) cho gợi ý | `backend/.../materials/planning`, `ai-worker/` (phần AI, sau S1) |
+| S0 | Claude Manager | Lập kế hoạch, giao việc, rà, quyết định, gộp nhánh, cấp số migration, sửa hợp đồng, `SecurityConfig`, `ArchitectureTest`, dữ liệu demo | file dùng chung, `docs/ai/` |
+| PM | Claude PM | Nghiệm thu từng luồng theo UC, AC và AT; ghi biên bản vào `docs/evidence/` | `docs/ai/acceptance/`, `docs/evidence/` |
+| S1 | Codex | Lát 2 nguồn: TX07–TX09, đọc nguồn, phía Spring của `/internal/v1`, trích xuất trong worker (TX08), sửa ý rà #357 | `backend/.../materials/source`, `materials/access`, `materials/worker`, `ai-worker/` |
+| S2 | Codex (sau S1) | Soạn bài và AI: TX10–TX14, `getPublication`, tác vụ AI, adapter nhà cung cấp AI, điểm S (embedding) | `backend/.../materials/planning`, `ai-worker/` phần AI |
 | S3 | Codex | `classes`: UC08 đổi lịch, hủy buổi, kết thúc lớp (TX17–TX20), UC04 mục tiêu lớp | `backend/.../classes/` |
 | S4 | Codex | `learning`: UC09 nhật ký và xác nhận, UC12 bài tập, UC13 tiến trình | `backend/.../learning/` |
-| S5 | Codex (sau S3) | `privacy` UC14, UC16; `identity` lời mời học sinh UC02 | `backend/.../privacy/`, phần lời mời trong `identity` |
-| S6 | Gemini | Mobile: GS06–GS10, CL03–CL08, PH10, HS01, AUTH07, COM02–COM04 | `mobile/` |
-| S7 | Gemini | Web quản trị: AD02, AD05–AD10; rà WEB01, WEB02 | `web/` |
+| S5 | Codex | `privacy` UC14, UC16; `identity` lời mời học sinh UC02 | `backend/.../privacy/`, phần lời mời trong `identity` |
+| S6 | Gemini | Mobile: GS06–GS10, CL03–CL08, PH10, HS01, AUTH07, COM02–COM04, kèm test | `mobile/` |
+| S7 | Gemini | Web quản trị: AD02, AD05–AD10; rà WEB01, WEB02, kèm test | `web/` |
+
+Song song tối đa: 3 luồng Codex và 2 luồng Gemini cùng lúc (giới hạn của gói và của máy, vì mỗi luồng backend chạy PostgreSQL riêng qua Testcontainers).
 
 `packages/api-client` sinh từ hợp đồng đã đủ, nên S6 và S7 làm giao diện ngay theo hợp đồng, test bằng mock, không cần chờ backend.
 
@@ -61,6 +66,12 @@ Mỗi luồng sở hữu một vùng file. Không sửa file của luồng khác
 | D10 | Yêu cầu xóa dữ liệu và xử lý | UC16 | S5, S6, S7 |
 | D11 | Mời học sinh, học sinh đăng nhập xem lịch và bài | UC02 P1 | S5, S6 |
 | D12 | Hộp thông báo cho các sự kiện mới | UC15 | mọi luồng phát sự kiện, S0 rà |
+
+## Vòng làm việc
+1. Manager giao một việc (một lát nhỏ) cho Codex hoặc Gemini bằng `scripts/ai/dispatch.ps1`, chạy nền trong worktree của luồng.
+2. Agent làm xong: commit trên nhánh luồng, cập nhật mục Trạng thái, báo kết quả và lệnh test.
+3. Manager rà diff và chạy lại test. Đạt thì gộp vào `dev` và giao việc tiếp; chưa đạt thì giao lại kèm nhận xét cụ thể.
+4. Khi một luồng demo (D1–D12) đủ backend và giao diện, PM nghiệm thu theo UC và AT, ghi biên bản; lỗi được Manager giao lại.
 
 ## Cách làm của mỗi agent
 1. Làm trong worktree của luồng mình: `D:\IT\JOB\app\tutor-wt\<luồng>`, nhánh `feature/<luồng>-<việc>` tách từ `dev`.
