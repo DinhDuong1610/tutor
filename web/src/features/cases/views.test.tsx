@@ -1,0 +1,237 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { Children, isValidElement, Suspense, type ReactElement, type ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => (name === "tb_session" ? { name, value: "t".repeat(43) } : undefined) }),
+  headers: async () => new Headers(),
+}));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  },
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
+
+const { default: AdminConsoleLayout } = await import("@/app/admin/(console)/layout");
+const { default: CasesPage } = await import("@/app/admin/(console)/cases/page");
+const { default: CaseDetailPage } = await import("@/app/admin/(console)/cases/[caseId]/page");
+const { CasesQueueView, CaseDetailView, GrantRequestDetailView, SupportGrantView } = await import("./views");
+
+const CASE_ID = "11111111-1111-1111-1111-111111111111";
+const REPORTER_ID = "22222222-2222-2222-2222-222222222222";
+const MATERIAL_VERSION_ID = "33333333-3333-3333-3333-333333333333";
+const REQUEST_ID = "44444444-4444-4444-4444-444444444444";
+const GRANT_ID = "55555555-5555-5555-5555-555555555555";
+
+function stubApi(handler: (pathname: string) => Response) {
+  const fetch = vi.fn(async (request: Request) => {
+    const pathname = new URL(request.url).pathname;
+    if (pathname.endsWith("/admin/session")) {
+      return new Response(
+        JSON.stringify({
+          sessionId: CASE_ID,
+          role: "ADMIN",
+          mfaVerifiedAt: "2026-12-13T01:00:00Z",
+          idleExpiresAt: "2026-12-13T01:30:00Z",
+          absoluteExpiresAt: "2026-12-13T13:00:00Z",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    return handler(pathname);
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": status < 400 ? "application/json" : "application/problem+json", ...headers },
+  });
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function findSuspenseFallback(node: ReactNode): ReactNode | null {
+  if (!isValidElement(node)) return null;
+  if (node.type === Suspense) {
+    return (node.props as { fallback?: ReactNode }).fallback ?? null;
+  }
+  const children = (node.props as { children?: ReactNode }).children;
+  for (const child of Children.toArray(children)) {
+    const found = findSuspenseFallback(child);
+    if (found) return found;
+  }
+  return null;
+}
+
+describe("Admin console navigation and loading shells", () => {
+  it("shows both Xác minh gia sư and Vụ việc hỗ trợ links in AdminConsoleLayout", () => {
+    const layout = AdminConsoleLayout({
+      params: Promise.resolve({}),
+      children: <div>Nội dung</div>,
+    }) as ReactElement<{ children?: ReactNode }>;
+    const header = Children.toArray(layout.props.children).find(
+      (child) => isValidElement(child) && child.type === "header",
+    );
+    expect(header).toBeTruthy();
+    render(header as ReactElement);
+    expect(screen.getByRole("link", { name: "Xác minh gia sư" }).getAttribute("href")).toBe("/admin/verifications");
+    expect(screen.getByRole("link", { name: "Vụ việc hỗ trợ" }).getAttribute("href")).toBe("/admin/cases");
+  });
+
+  it("renders loading fallbacks in AD06 and AD07 page wrappers", () => {
+    const casesTree = CasesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) });
+    const casesFallback = findSuspenseFallback(casesTree);
+    expect(casesFallback).toBeTruthy();
+    const r1 = render(casesFallback as ReactElement);
+    expect(screen.getByText("Đang tải…")).toBeTruthy();
+    r1.unmount();
+
+    const detailTree = CaseDetailPage({ params: Promise.resolve({ caseId: CASE_ID }), searchParams: Promise.resolve({}) });
+    const detailFallback = findSuspenseFallback(detailTree);
+    expect(detailFallback).toBeTruthy();
+    render(detailFallback as ReactElement);
+    expect(screen.getByText("Đang tải…")).toBeTruthy();
+  });
+});
+
+describe("AD06 CasesQueueView", () => {
+  it("renders populated cases, filters by state, and shows Xem thêm cursor link", async () => {
+    stubApi(() =>
+      json(200, {
+        items: [
+          {
+            id: CASE_ID,
+            reporterId: REPORTER_ID,
+            state: "NEW",
+            category: "CLASS",
+            description: "Buổi học chưa hiển thị đúng giờ.",
+            revision: 1,
+            createdAt: "2026-12-13T04:00:00Z",
+            resolution: null,
+          },
+          {
+            id: REQUEST_ID,
+            reporterId: REPORTER_ID,
+            state: "RESOLVED",
+            category: "MATERIAL",
+            description: "Đã xử lý xong lỗi xem bài.",
+            revision: 3,
+            createdAt: "2026-12-12T04:00:00Z",
+            resolution: "Đã hướng dẫn.",
+          },
+        ],
+        nextCursor: "cursor-next",
+      }),
+    );
+
+    const view = await CasesQueueView({ stateParam: "NEW" });
+    render(view);
+
+    expect(screen.getByText("11111111")).toBeTruthy();
+    expect(screen.queryByText("44444444")).toBeNull();
+    expect(screen.getByRole("link", { name: "Mở vụ việc 11111111" }).getAttribute("href")).toBe(`/admin/cases/${CASE_ID}`);
+    expect(screen.getByRole("link", { name: "Xem thêm" }).getAttribute("href")).toBe(
+      "/admin/cases?state=NEW&cursor=cursor-next",
+    );
+  });
+
+  it("renders empty, error, and forbidden states cleanly", async () => {
+    stubApi(() => json(200, { items: [], nextCursor: null }));
+    const empty = render(await CasesQueueView({}));
+    expect(screen.getByText("Chưa có vụ việc hỗ trợ nào được giao cho bạn.")).toBeTruthy();
+    empty.unmount();
+
+    stubApi(() => json(403, { type: "urn:tutorbridge:problem:ACCESS_DENIED", title: "Cấm", status: 403, code: "ACCESS_DENIED", detail: "Cấm", traceId: "0".repeat(32) }));
+    const forbidden = render(await CasesQueueView({}));
+    expect(screen.getByText("Bạn không còn quyền xem nội dung này.")).toBeTruthy();
+    forbidden.unmount();
+
+    stubApi(() => json(500, { type: "urn:tutorbridge:problem:INTERNAL_ERROR", title: "Lỗi", status: 500, code: "INTERNAL_ERROR", detail: "Lỗi", traceId: "0".repeat(32) }));
+    render(await CasesQueueView({}));
+    expect(screen.getByText("Không tải được dữ liệu. Kiểm tra kết nối rồi tải lại trang.")).toBeTruthy();
+  });
+});
+
+describe("AD07 CaseDetailView and Grant views", () => {
+  it("renders AD07 case details, messages, assignment, transition, and grant request forms", async () => {
+    stubApi((pathname) => {
+      if (pathname === `/api/v1/support/cases/${CASE_ID}`) {
+        return json(
+          200,
+          {
+            id: CASE_ID,
+            reporterId: REPORTER_ID,
+            state: "IN_PROGRESS",
+            category: "MATERIAL",
+            description: "Cần đối chiếu tệp gốc bài giảng Toán 8.",
+            revision: 2,
+            createdAt: "2026-12-13T04:00:00Z",
+            resolution: null,
+          },
+          { ETag: '"2"' },
+        );
+      }
+      return json(200, { items: [], nextCursor: null });
+    });
+
+    render(await CaseDetailView({ caseId: CASE_ID }));
+
+    expect(screen.getByRole("heading", { name: "Xử lý vụ việc 11111111" })).toBeTruthy();
+    expect(screen.getByText("Cần đối chiếu tệp gốc bài giảng Toán 8.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Phân công vụ việc" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cập nhật trạng thái" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Gửi phản hồi" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Gửi yêu cầu quyền tạm" })).toBeTruthy();
+  });
+
+  it("renders not-found and forbidden states on AD07", async () => {
+    stubApi(() => json(404, { type: "urn:tutorbridge:problem:NOT_FOUND", title: "Không thấy", status: 404, code: "NOT_FOUND", detail: "Không thấy", traceId: "0".repeat(32) }));
+    const notFound = render(await CaseDetailView({ caseId: CASE_ID }));
+    expect(screen.getByText("Không tìm thấy nội dung này. Có thể nó đã bị xóa hoặc bạn không có quyền xem.")).toBeTruthy();
+    notFound.unmount();
+
+    stubApi(() => json(403, { type: "urn:tutorbridge:problem:ACCESS_DENIED", title: "Cấm", status: 403, code: "ACCESS_DENIED", detail: "Cấm", traceId: "0".repeat(32) }));
+    render(await CaseDetailView({ caseId: CASE_ID }));
+    expect(screen.getByText("Bạn không còn quyền xem nội dung này.")).toBeTruthy();
+  });
+
+  it("renders GrantRequestDetailView and SupportGrantView", async () => {
+    const until = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+    stubApi(() =>
+      json(
+        200,
+        {
+          id: REQUEST_ID,
+          caseId: CASE_ID,
+          materialVersionId: MATERIAL_VERSION_ID,
+          requesterId: REPORTER_ID,
+          purpose: "Kiểm tra công thức.",
+          state: "PENDING",
+          requestedUntil: until,
+          revision: 1,
+        },
+        { ETag: '"1"' },
+      ),
+    );
+
+    const reqView = render(await GrantRequestDetailView({ grantRequestId: REQUEST_ID }));
+    expect(screen.getByRole("heading", { name: "Yêu cầu quyền tạm 44444444" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Chấp thuận quyền tạm" })).toBeTruthy();
+    reqView.unmount();
+
+    const grantView = render(await SupportGrantView({ grantId: GRANT_ID }));
+    expect(screen.getByRole("heading", { name: "Quyền tạm 55555555" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Xem tài liệu gốc (VIEW_ORIGINAL)" }).getAttribute("href")).toBe(
+      `/admin/support-grants/${GRANT_ID}/original`,
+    );
+    expect(screen.getByRole("button", { name: "Thu hồi quyền tạm" })).toBeTruthy();
+    grantView.unmount();
+  });
+});

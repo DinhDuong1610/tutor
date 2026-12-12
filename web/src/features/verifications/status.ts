@@ -1,5 +1,8 @@
 import type { components } from "@tutorbridge/api-client";
+import { shortCode } from "@/shared/lib/short-code";
 import type { StatusTone } from "@/shared/ui/status-label";
+
+export { shortCode };
 
 export type AssignedVerification = components["schemas"]["AssignedVerification"];
 export type AssignedVerificationDetail = components["schemas"]["AssignedVerificationDetail"];
@@ -35,11 +38,6 @@ export function statusOf(v: Pick<AssignedVerification, "status" | "reason" | "su
     case "PENDING":
       return v.reason ? { label: "Cần bổ sung", tone: "warning" } : { label: "Đang chờ", tone: "info" };
   }
-}
-
-/** "7f3a9c21": the short code of a profile version, as the frames write it. */
-export function shortCode(id: string): string {
-  return id.replaceAll("-", "").slice(0, 8);
 }
 
 /** Subjects as GS02 writes them; Lát 1 has one (r0a-scope). An unknown code is shown as it is. */

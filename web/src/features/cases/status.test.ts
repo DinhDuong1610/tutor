@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import {
+  allowedTransitionsOf,
+  caseFilterOf,
+  caseStatusOf,
+  defaultGrantUntilLocal,
+  grantRequestStatusOf,
+  grantStatusOf,
+  shortCode,
+  summaryOf,
+  toVietnamDatetimeLocal,
+  vietnamDatetimeLocalToIso,
+} from "./status";
+
+describe("AD06/AD07 support case status helpers", () => {
+  it.each([
+    ["NEW", "Mới", "info"],
+    ["IN_PROGRESS", "Đang xử lý", "info"],
+    ["WAITING_INFO", "Chờ bổ sung", "warning"],
+    ["RESOLVED", "Đã giải quyết", "success"],
+    ["CLOSED", "Đã đóng", "neutral"],
+  ] as const)("maps case state %s to %s (%s)", (state, label, tone) => {
+    expect(caseStatusOf(state)).toEqual({ label, tone });
+  });
+
+  it("reads the state filter from URL and defaults unknown values to null (Tất cả)", () => {
+    expect(caseFilterOf(undefined)).toBeNull();
+    expect(caseFilterOf("NEW")).toBe("NEW");
+    expect(caseFilterOf("IN_PROGRESS")).toBe("IN_PROGRESS");
+    expect(caseFilterOf("WAITING_INFO")).toBe("WAITING_INFO");
+    expect(caseFilterOf("RESOLVED")).toBe("RESOLVED");
+    expect(caseFilterOf("CLOSED")).toBe("CLOSED");
+    expect(caseFilterOf("INVALID")).toBeNull();
+  });
+
+  it("maps grant request and grant statuses including expiry and revocation", () => {
+    expect(grantRequestStatusOf("PENDING")).toEqual({ label: "Chờ chấp thuận", tone: "info" });
+    expect(grantRequestStatusOf("APPROVED")).toEqual({ label: "Đã chấp thuận", tone: "success" });
+    expect(grantRequestStatusOf("REJECTED")).toEqual({ label: "Đã từ chối", tone: "danger" });
+    expect(grantRequestStatusOf("CANCELLED")).toEqual({ label: "Đã hủy", tone: "neutral" });
+
+    const now = Date.parse("2026-12-13T05:00:00Z");
+    expect(grantStatusOf({ expiresAt: "2026-12-13T09:00:00Z", revokedAt: null }, now)).toEqual({
+      label: "Đang hiệu lực",
+      tone: "success",
+    });
+    expect(grantStatusOf({ expiresAt: "2026-12-13T04:59:00Z", revokedAt: null }, now)).toEqual({
+      label: "Đã hết hạn",
+      tone: "warning",
+    });
+    expect(grantStatusOf({ expiresAt: "2026-12-13T09:00:00Z", revokedAt: "2026-12-13T04:00:00Z" }, now)).toEqual({
+      label: "Đã thu hồi",
+      tone: "danger",
+    });
+  });
+
+  it("returns allowed transitions matching V5 guard_support_transition", () => {
+    expect(allowedTransitionsOf("NEW").map((o) => o.value)).toEqual(["IN_PROGRESS"]);
+    expect(allowedTransitionsOf("IN_PROGRESS").map((o) => o.value)).toEqual(["WAITING_INFO", "RESOLVED"]);
+    expect(allowedTransitionsOf("WAITING_INFO").map((o) => o.value)).toEqual(["IN_PROGRESS"]);
+    expect(allowedTransitionsOf("RESOLVED").map((o) => o.value)).toEqual(["CLOSED", "IN_PROGRESS"]);
+    expect(allowedTransitionsOf("CLOSED").map((o) => o.value)).toEqual(["IN_PROGRESS"]);
+  });
+
+  it("formats shortCode, summaries, and Asia/Ho_Chi_Minh datetime-local conversions", () => {
+    expect(shortCode("11111111-2222-3333-4444-555555555555")).toBe("11111111");
+    expect(summaryOf("  Một   hai\n  ba   bốn  ", 8)).toBe("Một hai…");
+    expect(summaryOf("Ngắn gọn", 50)).toBe("Ngắn gọn");
+
+    expect(toVietnamDatetimeLocal("2026-12-13T05:30:00.000Z")).toBe("2026-12-13T12:30");
+    expect(vietnamDatetimeLocalToIso("2026-12-13T12:30")).toBe("2026-12-13T05:30:00.000Z");
+    expect(vietnamDatetimeLocalToIso("2026-02-31T10:00")).toBeNull();
+    expect(vietnamDatetimeLocalToIso("not-a-date")).toBeNull();
+
+    const base = Date.parse("2026-12-13T05:00:00.000Z");
+    expect(defaultGrantUntilLocal(24, base)).toBe("2026-12-14T11:59");
+    expect(defaultGrantUntilLocal(4, base)).toBe("2026-12-13T16:00");
+  });
+});
