@@ -1,229 +1,238 @@
-﻿# Káº¿ hoáº¡ch triá»ƒn khai R0 Ä‘áº¿n nghiá»‡m thu
+# Kế hoạch triển khai R0 đến nghiệm thu
 
-PhiÃªn báº£n: **v3 (sau vÃ²ng rÃ  3, chá» ÄÃ­nh duyá»‡t; má»¥c 10 thay cÃ¡c Æ°á»›c lÆ°á»£ng vÃ  chá»— mÃ¢u thuáº«n á»Ÿ má»¥c 3â€“5)**. Thay [PLAN-100H](PLAN-100H.md) khi ÄÃ­nh duyá»‡t. ChÆ°a giao viá»‡c má»›i cho Ä‘áº¿n lÃºc Ä‘Ã³. NÄƒm lÆ°á»£t giao trÆ°á»›c khi cÃ³ káº¿ hoáº¡ch (S1, S3, S4, S6, S7) cháº¡y ná»‘t trÃªn nhÃ¡nh riÃªng; chá»‰ gá»™p pháº§n khá»›p káº¿ hoáº¡ch nÃ y.
+Phiên bản: **v3, Đính duyệt 13/12/2026 kèm cách B (mục 10.6); mục 10 thay các ước lượng và chỗ mâu thuẫn ở mục 3–5)**. Thay [PLAN-100H](PLAN-100H.md) khi Đính duyệt. Chưa giao việc mới cho đến lúc đó. Năm lượt giao trước khi có kế hoạch (S1, S3, S4, S6, S7) chạy nốt trên nhánh riêng; chỉ gộp phần khớp kế hoạch này.
 
-## 1. TiÃªu chÃ­ xong dá»± Ã¡n
+## 1. Tiêu chí xong dự án
 
-1. 12 luá»“ng demo D01â€“D12 ([acceptance](acceptance/README.md)) cháº¡y trá»n trÃªn backend tháº­t, vá»›i mobile (Expo web; D01, D03, D07 cháº¡y thÃªm má»™t láº§n trÃªn Ä‘iá»‡n thoáº¡i qua Expo Go) vÃ  web quáº£n trá»‹.
-2. PM cÃ³ biÃªn báº£n cho tá»«ng luá»“ng trong `docs/evidence/`, káº¿t luáº­n "Äáº¡t" hoáº·c "Äáº¡t cÃ³ Ä‘iá»u kiá»‡n". "Äáº¡t pháº§n Ä‘Ã£ cháº¡y" chá»‰ dÃ¹ng cho pháº§n AI (Q3) vÃ  cÃ¡c má»¥c Q4. KhÃ´ng cÃ²n lá»—i S1, S2.
-3. CÃ³ báº£ng tráº¡ng thÃ¡i AT01â€“AT20: Ä‘áº¡t, khÃ´ng Ä‘áº¡t, hay chÆ°a nghiá»‡m thu kÃ¨m lÃ½ do.
-4. ToÃ n bá»™ test tá»± Ä‘á»™ng Ä‘áº¡t trÃªn `dev`: backend `gradlew test`, frontend lint, typecheck, test, worker ruff, mypy, pytest.
-5. áº¢nh mÃ n hÃ¬nh tá»«ng luá»“ng (chá»‰ dá»¯ liá»‡u giáº£, khÃ´ng cÃ³ mÃ£ xÃ¡c minh, TOTP, token) Ä‘Ã£ gá»­i ÄÃ­nh theo giai Ä‘oáº¡n.
+1. 12 luồng demo D01–D12 ([acceptance](acceptance/README.md)) chạy trọn trên backend thật, với mobile (Expo web; D01, D03, D07 chạy thêm một lần trên điện thoại qua Expo Go) và web quản trị.
+2. PM có biên bản cho từng luồng trong `docs/evidence/`, kết luận "Đạt" hoặc "Đạt có điều kiện". "Đạt phần đã chạy" chỉ dùng cho phần AI (Q3) và các mục Q4. Không còn lỗi S1, S2.
+3. Có bảng trạng thái AT01–AT20: đạt, không đạt, hay chưa nghiệm thu kèm lý do.
+4. Toàn bộ test tự động đạt trên `dev`: backend `gradlew test`, frontend lint, typecheck, test, worker ruff, mypy, pytest.
+5. Ảnh màn hình từng luồng (chỉ dữ liệu giả, không có mã xác minh, TOTP, token) đã gửi Đính theo giai đoạn.
 
-Xong dá»± Ã¡n lÃ  xong Ä‘á»“ Ã¡n, **chÆ°a pháº£i** Ä‘á»§ Ä‘iá»u kiá»‡n phÃ¡t hÃ nh R0 theo má»¥c 11 cá»§a `08-nghiem-thu-backlog` (AT16, AT19 cáº§n mÃ´i trÆ°á»ng riÃªng).
+Xong dự án là xong đồ án, **chưa phải** đủ điều kiện phát hành R0 theo mục 11 của `08-nghiem-thu-backlog` (AT16, AT19 cần môi trường riêng).
 
-AI cháº¡y tháº­t khi ÄÃ­nh Ä‘Æ°a khÃ³a. D02 á»Ÿ má»©c "Äáº¡t pháº§n Ä‘Ã£ cháº¡y" cho tá»›i khi cÃ³ Ä‘iá»ƒm S.
+AI chạy thật khi Đính đưa khóa. D02 ở mức "Đạt phần đã chạy" cho tới khi có điểm S.
 
-## 2. Hiá»‡n tráº¡ng Ä‘Ã£ kiá»ƒm (13/12/2026)
+## 2. Hiện trạng đã kiểm (13/12/2026)
 
-| Háº¡ng má»¥c | Sá»‘ liá»‡u | CÃ¡ch kiá»ƒm |
+| Hạng mục | Số liệu | Cách kiểm |
 |---|---|---|
-| Backend test trÃªn fork (W0-1) | **1048 ca, 101 bá»™, 0 há»ng, 0 bá» qua**, 7 phÃºt 36 giÃ¢y (`gradlew test`, `TEMP=C:\gtmp`, JDK 25, Docker) | `build/test-results/test` |
-| Thao tÃ¡c cÃ´ng khai | 132; cÃ³ 54; **thiáº¿u 78** | So há»£p Ä‘á»“ng vá»›i controller, ká»ƒ cáº£ mapping dÃ¹ng háº±ng (PM sá»­a vÃ²ng 2: UC03 táº£i minh chá»©ng Ä‘Ã£ cÃ³) |
-| Thao tÃ¡c ná»™i bá»™ worker | 5 trong há»£p Ä‘á»“ng, phÃ­a Spring chÆ°a cÃ³; chÆ°a cÃ³ filter chain `/internal/v1`, chÆ°a cÃ³ báº£ng `worker_tasks` | `SecurityConfig`, `internal-openapi.yaml:12-20` |
-| Há»£p Ä‘á»“ng AI ná»™i bá»™ | PLAN_DRAFT: "context and result operations TBD" | `internal-openapi.yaml:14` |
-| Báº£ng | 86 (V1â€“V24); cáº§n thÃªm `worker_tasks` (V25) | |
-| `evaluation_events` | KhÃ´ng cÃ³ code nÃ o ghi | TÃ¬m trong backend |
-| Outbox | Má»—i loáº¡i sá»± kiá»‡n chá»‰ má»™t handler | `OutboxDispatcher.java:39-40` |
-| MÃ n thiáº¿u | Mobile 17, web 7; 11 mÃ n mobile chÆ°a cÃ³ Ä‘áº·c táº£ | |
-| MÃ´i trÆ°á»ng | Docker cháº¡y; Gradle cáº§n `TEMP=C:\gtmp`; uv 0.11 (cáº§n 0.13.9); khÃ´ng cÃ³ Android; Ä‘Ã£ cÃ i `react-native-web` (chÆ°a commit) | |
+| Backend test trên fork (W0-1) | **1048 ca, 101 bộ, 0 hỏng, 0 bỏ qua**, 7 phút 36 giây (`gradlew test`, `TEMP=C:\gtmp`, JDK 25, Docker) | `build/test-results/test` |
+| Thao tác công khai | 132; có 54; **thiếu 78** | So hợp đồng với controller, kể cả mapping dùng hằng (PM sửa vòng 2: UC03 tải minh chứng đã có) |
+| Thao tác nội bộ worker | 5 trong hợp đồng, phía Spring chưa có; chưa có filter chain `/internal/v1`, chưa có bảng `worker_tasks` | `SecurityConfig`, `internal-openapi.yaml:12-20` |
+| Hợp đồng AI nội bộ | PLAN_DRAFT: "context and result operations TBD" | `internal-openapi.yaml:14` |
+| Bảng | 86 (V1–V24); cần thêm `worker_tasks` (V25) | |
+| `evaluation_events` | Không có code nào ghi | Tìm trong backend |
+| Outbox | Mỗi loại sự kiện chỉ một handler | `OutboxDispatcher.java:39-40` |
+| Màn thiếu | Mobile 17, web 7; 11 màn mobile chưa có đặc tả | |
+| Môi trường | Docker chạy; Gradle cần `TEMP=C:\gtmp`; uv 0.11 (cần 0.13.9); không có Android; đã cài `react-native-web` (chưa commit) | |
 
-78 thao tÃ¡c thiáº¿u: S1 13 (TX07â€“TX09, Ä‘á»c TX15 há»c liá»‡u) + 5 ná»™i bá»™; S2 11 (TX10â€“TX14, `getPlanDraft`, `getPublication`) + ná»™i bá»™ AI má»›i + 2 quáº£n trá»‹ AI; S3 10 (TX17â€“TX20, UC04); S4 22 (TX21â€“TX29); S5 22 (UC14 14, UC16 4, UC02 4).
+78 thao tác thiếu: S1 13 (TX07–TX09, đọc TX15 học liệu) + 5 nội bộ; S2 11 (TX10–TX14, `getPlanDraft`, `getPublication`) + nội bộ AI mới + 2 quản trị AI; S3 10 (TX17–TX20, UC04); S4 22 (TX21–TX29); S5 22 (UC14 14, UC16 4, UC02 4).
 
-## 3. Quyáº¿t Ä‘á»‹nh kiáº¿n trÃºc chá»‘t trong káº¿ hoáº¡ch
+## 3. Quyết định kiến trúc chốt trong kế hoạch
 
-| # | Váº¥n Ä‘á» | Quyáº¿t Ä‘á»‹nh | Nguá»“n rÃ  |
+| # | Vấn đề | Quyết định | Nguồn rà |
 |---|---|---|---|
-| K1 | API dÃ¹ng chung giá»¯a mÃ´-Ä‘un | S0 viáº¿t **interface** trÆ°á»›c á»Ÿ W0, chá»§ mÃ´-Ä‘un cÃ i Ä‘áº·t: `classes.api.ClassAccess` (quan há»‡ lá»›p, tráº¡ng thÃ¡i lá»›p vÃ  buá»•i, khÃ³a; S4 cÃ i), `materials.planning.api.PublishedPlans` (báº£n soáº¡n Ä‘Ã£ duyá»‡t/cÃ´ng bá»‘ vÃ  Ä‘Ã¡p Ã¡n riÃªng cho UC12; S2 cÃ i), `learning.api.ConfirmedLogs` (nháº­t kÃ½ Ä‘Ã£ xÃ¡c nháº­n cho bá»‘i cáº£nh soáº¡n; S4 cÃ i), `materials.access.api` kiá»ƒm quyá»n tá»‡p cho `readSupportOriginal` (S1 cÃ i) | KTS B4, PM N3 |
-| K2 | Má»™t handler má»—i sá»± kiá»‡n | Sá»± kiá»‡n cÃ³ nhiá»u bÃªn nháº­n thÃ¬ Ä‘áº·t tÃªn theo bÃªn nháº­n: `class.ended.learning`, `class.ended.materials`. UC16 khÃ´ng dÃ¹ng outbox: `privacy` gá»i tháº³ng `api` xÃ³a cá»§a tá»«ng mÃ´-Ä‘un qua `privacy_store_tasks` (privacy Ä‘Æ°á»£c phá»¥ thuá»™c má»i mÃ´-Ä‘un). S5 thÃªm file má»›i `<module>/api/*Erasure.java` vÃ  cÃ i Ä‘áº·t trong `internal` | KTS B2 |
-| K3 | `endClass` ghi "close open assignments" nhÆ°ng `classes` khÃ´ng gá»i `learning` | ÄÃ³ng bÃ i táº­p sau, qua `class.ended.learning` (S4 xá»­ lÃ½); `learning` kiá»ƒm tráº¡ng thÃ¡i lá»›p qua `ClassAccess` má»—i láº§n ghi. S0 sá»­a mÃ´ táº£ há»£p Ä‘á»“ng | KTS B3 |
-| K4 | `evaluation_events` (báº£ng cá»§a `learning`) khÃ´ng ai ghi | `classes` (phá»…u ghÃ©p lá»›p, cáº£ code LÃ¡t 1) vÃ  `materials.planning` (soáº¡n, duyá»‡t) phÃ¡t sá»± kiá»‡n outbox `evaluation.*`; S4 viáº¿t handler ghi báº£ng | PM B2 |
-| K5 | Quyá»n xem tá»•ng há»£p AD02 (Q7) | DÃ¹ng capability `AUDIT` cÃ³ sáºµn, khÃ´ng thÃªm migration. Thay cÃ¢u tráº£ lá»i Q7 cÅ© | PM B3 |
-| K6 | AI ná»™i bá»™ | W0 thÃªm vÃ o `internal-openapi.yaml`: `ClaimedTask.planDraft` (provider vÃ  model láº¥y tá»« `ai_policies`), `getPlanDraftContext` (nguá»“n Ä‘Ã£ lá»c, kiá»ƒm epoch), `submitPlanDraft`; kind `EMBEDDING`, `maxItems` 3, `submitEmbedding`. CÃ´ng khai: `getAiPolicy`, `updateAiPolicy` (khÃ´ng nháº­n khÃ³a bÃ­ máº­t, cÃ³ audit) | KTS B5, S1 |
-| K7 | Embedding cho Ä‘iá»ƒm S | HÃ ng Ä‘á»£i á»Ÿ `materials.worker`; khi claim láº¥y viá»‡c qua `classes.api`, ghi vector qua `classes.api`. Matching chá»‰ Ä‘á»c vector cÃ³ sáºµn, thiáº¿u thÃ¬ thá»© tá»± B cÃ³ nhÃ£n. LÃ m cuá»‘i, khi cÃ³ khÃ³a | KTS S1 |
-| K8 | AD05 tÃ¬m tÃ i khoáº£n | KhÃ´ng thÃªm API; AD05 má»Ÿ tá»« AD07 vá»›i tÃ i khoáº£n trong vá»¥ viá»‡c | Manager vÃ²ng 1 |
-| K9 | Dáº£i migration | S1 V25â€“V26 (`worker_tasks`), S2 V27â€“V29, S3 V30â€“V34, S4 V35â€“V39, S5 V40â€“V44, S0 V45+ | KTS B1 |
-| K10 | Viá»‡c cháº¡y theo lá»‹ch | Má»—i viá»‡c thuá»™c lÃ¡t cá»§a chá»§, cÃ³ test Ä‘á»“ng há»“ giáº£: nháº¯c 72 giá» (S4-1), háº¿t háº¡n Ä‘á»•i lá»‹ch 48 giá» (S3-1), háº¿t háº¡n quyá»n há»— trá»£ 24 giá» (S5-2), quÃ©t lease/deadline/`TIMED_OUT` (S1-2 cho trÃ­ch xuáº¥t, S2-1 cho AI), Ä‘áº·t láº¡i `quota_counters` (S2-1), xá»­ lÃ½ `privacy_store_tasks` (S5-3). W2 báº­t `tutorbridge.worker.enabled=true` | KTS S4 |
+| K1 | API dùng chung giữa mô-đun | S0 viết **interface** trước ở W0, chủ mô-đun cài đặt: `classes.api.ClassAccess` (quan hệ lớp, trạng thái lớp và buổi, khóa; S4 cài), `materials.planning.api.PublishedPlans` (bản soạn đã duyệt/công bố và đáp án riêng cho UC12; S2 cài), `learning.api.ConfirmedLogs` (nhật ký đã xác nhận cho bối cảnh soạn; S4 cài), `materials.access.api` kiểm quyền tệp cho `readSupportOriginal` (S1 cài) | KTS B4, PM N3 |
+| K2 | Một handler mỗi sự kiện | Sự kiện có nhiều bên nhận thì đặt tên theo bên nhận: `class.ended.learning`, `class.ended.materials`. UC16 không dùng outbox: `privacy` gọi thẳng `api` xóa của từng mô-đun qua `privacy_store_tasks` (privacy được phụ thuộc mọi mô-đun). S5 thêm file mới `<module>/api/*Erasure.java` và cài đặt trong `internal` | KTS B2 |
+| K3 | `endClass` ghi "close open assignments" nhưng `classes` không gọi `learning` | Đóng bài tập sau, qua `class.ended.learning` (S4 xử lý); `learning` kiểm trạng thái lớp qua `ClassAccess` mỗi lần ghi. S0 sửa mô tả hợp đồng | KTS B3 |
+| K4 | `evaluation_events` (bảng của `learning`) không ai ghi | `classes` (phễu ghép lớp, cả code Lát 1) và `materials.planning` (soạn, duyệt) phát sự kiện outbox `evaluation.*`; S4 viết handler ghi bảng | PM B2 |
+| K5 | Quyền xem tổng hợp AD02 (Q7) | Dùng capability `AUDIT` có sẵn, không thêm migration. Thay câu trả lời Q7 cũ | PM B3 |
+| K6 | AI nội bộ | W0 thêm vào `internal-openapi.yaml`: `ClaimedTask.planDraft` (provider và model lấy từ `ai_policies`), `getPlanDraftContext` (nguồn đã lọc, kiểm epoch), `submitPlanDraft`; kind `EMBEDDING`, `maxItems` 3, `submitEmbedding`. Công khai: `getAiPolicy`, `updateAiPolicy` (không nhận khóa bí mật, có audit) | KTS B5, S1 |
+| K7 | Embedding cho điểm S | Hàng đợi ở `materials.worker`; khi claim lấy việc qua `classes.api`, ghi vector qua `classes.api`. Matching chỉ đọc vector có sẵn, thiếu thì thứ tự B có nhãn. Làm cuối, khi có khóa | KTS S1 |
+| K8 | AD05 tìm tài khoản | Không thêm API; AD05 mở từ AD07 với tài khoản trong vụ việc | Manager vòng 1 |
+| K9 | Dải migration | S1 V25–V26 (`worker_tasks`), S2 V27–V29, S3 V30–V34, S4 V35–V39, S5 V40–V44, S0 V45+ | KTS B1 |
+| K10 | Việc chạy theo lịch | Mỗi việc thuộc lát của chủ, có test đồng hồ giả: nhắc 72 giờ (S4-1), hết hạn đổi lịch 48 giờ (S3-1), hết hạn quyền hỗ trợ 24 giờ (S5-2), quét lease/deadline/`TIMED_OUT` (S1-2 cho trích xuất, S2-1 cho AI), đặt lại `quota_counters` (S2-1), xử lý `privacy_store_tasks` (S5-3). W2 bật `tutorbridge.worker.enabled=true` | KTS S4 |
 
-## 4. Luá»“ng viá»‡c vÃ  vÃ¹ng file
+## 4. Luồng việc và vùng file
 
-| Luá»“ng | Agent | VÃ¹ng file |
+| Luồng | Agent | Vùng file |
 |---|---|---|
-| S0 | Claude Manager | `contracts/`, `packages/api-client`, `platform/` (gá»“m `SecurityConfig`, chain ná»™i bá»™), `ArchitectureTest`, interface K1, `docs/ai/`, `scripts/`, gá»™p nhÃ¡nh |
+| S0 | Claude Manager | `contracts/`, `packages/api-client`, `platform/` (gồm `SecurityConfig`, chain nội bộ), `ArchitectureTest`, interface K1, `docs/ai/`, `scripts/`, gộp nhánh |
 | PM | Claude PM | `docs/ai/acceptance/`, `docs/evidence/` |
-| S1 | Codex | `materials/source`, `materials/access`, `materials/worker`, `ai-worker/` pháº§n trÃ­ch xuáº¥t |
-| S2 | Codex | `materials/planning`, pháº§n AI cá»§a `materials/worker`, `ai-worker/` pháº§n AI |
-| S3 | Codex | `classes/` (cáº£ `classes/api/*` trá»« `ClassAccess*`) |
+| S1 | Codex | `materials/source`, `materials/access`, `materials/worker`, `ai-worker/` phần trích xuất |
+| S2 | Codex | `materials/planning`, phần AI của `materials/worker`, `ai-worker/` phần AI |
+| S3 | Codex | `classes/` (cả `classes/api/*` trừ `ClassAccess*`) |
 | S4 | Codex | `learning/`, `classes/api/ClassAccess*`, `classes/internal/ClassAccess*` |
-| S5 | Codex | `privacy/`, pháº§n lá»i má»i cá»§a `identity/`, file má»›i `*/api/*Erasure*`, `*/internal/*Erasure*` |
-| S8 | Codex | `*/internal/*Seed*.java`, `scripts/demo/` (trá»« `up.ps1` cá»§a S0), ká»‹ch báº£n táº£i AT16 |
-| S6a | Gemini | `mobile/src/shared/**`, `features/{navigation,classes,notifications,materials,planning,schedule-changes,lesson-logs,assignments}`, má»i `_layout.tsx`, route `tutor/**`, `parent/classes/**` cÃ³ sáºµn |
-| S6b | Gemini | `features/{progress,student,support,privacy,invitations}`, file route **má»›i**: `parent/classes/[classId]/progress.tsx`, `parent/support/**`, `tutor/support/**`, `student/**` (trá»« `_layout`), `(links)/invite*`. Lá»‘i vÃ o tá»« mÃ n cÃ³ sáºµn vÃ  component má»›i: ghi yÃªu cáº§u cho S6a |
+| S5 | Codex | `privacy/`, phần lời mời của `identity/`, file mới `*/api/*Erasure*`, `*/internal/*Erasure*` |
+| S8 | Codex | `*/internal/*Seed*.java`, `scripts/demo/` (trừ `up.ps1` của S0), kịch bản tải AT16 |
+| S6a | Gemini | `mobile/src/shared/**`, `features/{navigation,classes,notifications,materials,planning,schedule-changes,lesson-logs,assignments}`, mọi `_layout.tsx`, route `tutor/**`, `parent/classes/**` có sẵn |
+| S6b | Gemini | `features/{progress,student,support,privacy,invitations}`, file route **mới**: `parent/classes/[classId]/progress.tsx`, `parent/support/**`, `tutor/support/**`, `student/**` (trừ `_layout`), `(links)/invite*`. Lối vào từ màn có sẵn và component mới: ghi yêu cầu cho S6a |
 | S7 | Gemini | `web/` |
 
-Tá»‘i Ä‘a 3 Codex vÃ  2 Gemini cÃ¹ng lÃºc. Hai luá»“ng khÃ´ng sá»­a cÃ¹ng file.
+Tối đa 3 Codex và 2 Gemini cùng lúc. Hai luồng không sửa cùng file.
 
-## 5. GÃ³i viá»‡c vÃ  thá»© tá»±
+## 5. Gói việc và thứ tự
 
-### W0. Ná»n (giá» 0â€“8; S0 lÃ m; cháº·n giao lÃ¡t má»›i, khÃ´ng cháº·n 5 lÆ°á»£t Ä‘ang cháº¡y)
-| MÃ£ | Viá»‡c | Xong khi |
+### W0. Nền (giờ 0–8; S0 làm; chặn giao lát mới, không chặn 5 lượt đang chạy)
+| Mã | Việc | Xong khi |
 |---|---|---|
-| W0-1 | Cháº¡y toÃ n bá»™ backend test trÃªn `chore/fork-baseline` | CÃ³ sá»‘ tháº­t. Há»ng mÃ  quÃ¡ 2 giá» chÆ°a sá»­a xong thÃ¬ ghi ná»£, Ä‘i tiáº¿p |
-| W0-2 | NÃ¢ng uv, cháº¡y test worker | ruff, mypy, pytest Ä‘áº¡t |
-| W0-3 | Expo web cháº¡y, chá»¥p PH01 vÃ  GS01; commit gÃ³i web | CÃ³ áº£nh |
-| W0-4 | Há»£p Ä‘á»“ng theo K3, K6; sinh láº¡i `api-client`; `InternalContractTest` vÃ  test há»£p Ä‘á»“ng Ä‘áº¡t | |
-| W0-5 | Interface K1 (chá»‰ chá»¯ kÃ½ vÃ  Javadoc); chain `/internal/v1` vá»›i token bÄƒm SHA-256 vÃ  cáº¥u hÃ¬nh local | `ArchitectureTest` Ä‘áº¡t |
-| W0-6 | `scripts/demo/up.ps1`: DB, `TEMP`, JDK, `bootRun` profile `local`, web vÃ  Expo web, Ä‘á»ƒ PM vÃ  Manager cháº¡y giá»‘ng nhau | |
-| W0-7 | Táº¡o `dev` tá»« `chore/fork-baseline` sau W0-1..6; má»i worktree rebase | |
-| W0-8 | `notification-codes.md`; ghi K1â€“K10 vÃ o DECISIONS; bÃ¡o ÄÃ­nh vá» D02 (G-5) | |
-| W0-9 | Äáº·c táº£ ngáº¯n 11 mÃ n chÆ°a cÃ³ Ä‘áº·c táº£: Gemini viáº¿t, Manager duyá»‡t. **KhÃ´ng cháº·n Codex**, chá»‰ cháº·n S6a, S6b tá»« thá»© tá»± 3 | |
+| W0-1 | Chạy toàn bộ backend test trên `chore/fork-baseline` | Có số thật. Hỏng mà quá 2 giờ chưa sửa xong thì ghi nợ, đi tiếp |
+| W0-2 | Nâng uv, chạy test worker | ruff, mypy, pytest đạt |
+| W0-3 | Expo web chạy, chụp PH01 và GS01; commit gói web | Có ảnh |
+| W0-4 | Hợp đồng theo K3, K6; sinh lại `api-client`; `InternalContractTest` và test hợp đồng đạt | |
+| W0-5 | Interface K1 (chỉ chữ ký và Javadoc); chain `/internal/v1` với token băm SHA-256 và cấu hình local | `ArchitectureTest` đạt |
+| W0-6 | `scripts/demo/up.ps1`: DB, `TEMP`, JDK, `bootRun` profile `local`, web và Expo web, để PM và Manager chạy giống nhau | |
+| W0-7 | Tạo `dev` từ `chore/fork-baseline` sau W0-1..6; mọi worktree rebase | |
+| W0-8 | `notification-codes.md`; ghi K1–K10 vào DECISIONS; báo Đính về D02 (G-5) | |
+| W0-9 | Đặc tả ngắn 11 màn chưa có đặc tả: Gemini viết, Manager duyệt. **Không chặn Codex**, chỉ chặn S6a, S6b từ thứ tự 3 | |
 
-### W1. LÃ m song song (giá» 8â€“64)
-Má»—i lÃ¡t cÃ³: test HTTP luá»“ng chÃ­nh; quyá»n (hai gia Ä‘Ã¬nh, ngÆ°á»i ngoÃ i lá»›p); 412; replay; **lá»›p Ä‘Ã£ káº¿t thÃºc** (BR08) vá»›i S1, S2, S4; cáº¡nh tranh náº¿u cÃ³ khÃ³a; thÃ´ng bÃ¡o (giao dá»‹ch thÃ nh cÃ´ng táº¡o Ä‘Ãºng má»™t, lá»—i khÃ´ng táº¡o); viá»‡c cháº¡y theo lá»‹ch cá»§a lÃ¡t cÃ³ test Ä‘á»“ng há»“ giáº£.
+### W1. Làm song song (giờ 8–64)
+Mỗi lát có: test HTTP luồng chính; quyền (hai gia đình, người ngoài lớp); 412; replay; **lớp đã kết thúc** (BR08) với S1, S2, S4; cạnh tranh nếu có khóa; thông báo (giao dịch thành công tạo đúng một, lỗi không tạo); việc chạy theo lịch của lát có test đồng hồ giả.
 
 Codex, ba khe:
 
-| Khe | LÃ¡t ná»‘i tiáº¿p |
+| Khe | Lát nối tiếp |
 |---|---|
-| A | **S4-1** `ClassAccess` + UC09 TX21â€“TX23 + nháº¯c 72 giá» (Ä‘ang cháº¡y) â†’ **S4-2** UC13 pháº§n buá»•i + handler `evaluation.*` â†’ **S8-1** seed `identity`, `classes`, `learning` (vai PH-Aâ€¦L2, ká»ƒ cáº£ tráº¡ng thÃ¡i khÃ³ táº¡o qua API) â†’ **S4-3** UC12 TX24â€“TX28 + `class.ended.learning` (sau S2-2) â†’ **S4-4** UC13 pháº§n bÃ i táº­p â†’ **S8-2** seed `materials`, `privacy`, ká»‹ch báº£n táº£i AT16 |
-| B | **S3-1** TX17â€“TX18 + háº¿t háº¡n 48 giá» (Ä‘ang cháº¡y) â†’ **S3-2** TX19, TX20 (`class.ended.*`), UC04 má»¥c tiÃªu, sá»± kiá»‡n `evaluation.*` cá»§a phá»…u â†’ **S5-1** UC14 vá»¥ viá»‡c, tin nháº¯n, phÃ¢n cÃ´ng, chuyá»ƒn tráº¡ng thÃ¡i â†’ **S5-2** UC14 quyá»n táº¡m 24 giá», khÃ³a tÃ i khoáº£n, kiá»ƒm toÃ¡n, `readSupportOriginal` (sau S1-3) â†’ **S5-3** UC16 + `*Erasure` (K2) + Ã¡p láº¡i danh sÃ¡ch xÃ³a sau khÃ´i phá»¥c (AC-UC16-04) â†’ **S5-4** UC02 lá»i má»i â†’ **S3-3** Ä‘iá»ƒm S (K7, khi cÃ³ khÃ³a) |
-| C | **S1-1** TX07 + Ä‘á»c TX15 há»c liá»‡u â†’ **S1-2** V25 `worker_tasks`, 5 thao tÃ¡c ná»™i bá»™, TX08, quÃ©t lease â†’ **S1-3** TX09 cáº¥p, thu há»“i, API kiá»ƒm quyá»n tá»‡p â†’ **S2-1** K6: AI policy, TX10â€“TX11, `getPlanDraftContext`, `submitPlanDraft`, adapter nhÃ  cung cáº¥p trong worker, háº¡n má»©c (NFR14, AT17), payload khÃ´ng cÃ³ thÃ´ng tin cÃ¡ nhÃ¢n (NFR07, AT12), quÃ©t `TIMED_OUT`, Ä‘áº·t láº¡i háº¡n má»©c â†’ **S2-2** TX12â€“TX14, `getPlanDraft`, `getPublication`, `PublishedPlans`, `evaluation.*` soáº¡n/duyá»‡t, `class.ended.materials` |
+| A | **S4-1** `ClassAccess` + UC09 TX21–TX23 + nhắc 72 giờ (đang chạy) → **S4-2** UC13 phần buổi + handler `evaluation.*` → **S8-1** seed `identity`, `classes`, `learning` (vai PH-A…L2, kể cả trạng thái khó tạo qua API) → **S4-3** UC12 TX24–TX28 + `class.ended.learning` (sau S2-2) → **S4-4** UC13 phần bài tập → **S8-2** seed `materials`, `privacy`, kịch bản tải AT16 |
+| B | **S3-1** TX17–TX18 + hết hạn 48 giờ (đang chạy) → **S3-2** TX19, TX20 (`class.ended.*`), UC04 mục tiêu, sự kiện `evaluation.*` của phễu → **S5-1** UC14 vụ việc, tin nhắn, phân công, chuyển trạng thái → **S5-2** UC14 quyền tạm 24 giờ, khóa tài khoản, kiểm toán, `readSupportOriginal` (sau S1-3) → **S5-3** UC16 + `*Erasure` (K2) + áp lại danh sách xóa sau khôi phục (AC-UC16-04) → **S5-4** UC02 lời mời → **S3-3** điểm S (K7, khi có khóa) |
+| C | **S1-1** TX07 + đọc TX15 học liệu → **S1-2** V25 `worker_tasks`, 5 thao tác nội bộ, TX08, quét lease → **S1-3** TX09 cấp, thu hồi, API kiểm quyền tệp → **S2-1** K6: AI policy, TX10–TX11, `getPlanDraftContext`, `submitPlanDraft`, adapter nhà cung cấp trong worker, hạn mức (NFR14, AT17), payload không có thông tin cá nhân (NFR07, AT12), quét `TIMED_OUT`, đặt lại hạn mức → **S2-2** TX12–TX14, `getPlanDraft`, `getPublication`, `PublishedPlans`, `evaluation.*` soạn/duyệt, `class.ended.materials` |
 
 Gemini, hai khe:
 
-| Thá»© tá»± | Khe 1: S6a | Khe 2: S7 rá»“i S6b |
+| Thứ tự | Khe 1: S6a | Khe 2: S7 rồi S6b |
 |---|---|---|
-| 1 | GS06, GS07 (Ä‘ang cháº¡y) | S7 AD06, AD07 (Ä‘ang cháº¡y) |
-| 2 | W0-9 Ä‘áº·c táº£ 11 mÃ n | S7 AD10, AD05 |
+| 1 | GS06, GS07 (đang chạy) | S7 AD06, AD07 (đang chạy) |
+| 2 | W0-9 đặc tả 11 màn | S7 AD10, AD05 |
 | 3 | CL03 | S7 AD08, AD09, AD02 |
 | 4 | CL04, CL05 | S6b COM02, COM03, COM04 |
 | 5 | GS08, GS09, GS10, CL06 | S6b PH10 |
 | 6 | CL07, CL08 | S6b AUTH07, HS01 |
-| 7 | Lá»‘i vÃ o cho mÃ n S6b, cÃ¢u chá»¯ COM01 cho mÃ£ má»›i | |
+| 7 | Lối vào cho màn S6b, câu chữ COM01 cho mã mới | |
 
-Æ¯á»›c lÆ°á»£ng: Codex 19 lÃ¡t Ã— 2â€“4 giá», cá»™ng 15% cho pháº§n ngoÃ i 78 thao tÃ¡c (ná»™i bá»™, handler, viá»‡c theo lá»‹ch) â‰ˆ 70 giá»-lÃ¡t / 3 khe â‰ˆ 24â€“30 giá» thá»±c, cá»™ng giao láº¡i vÃ  chá» háº¡n má»©c â‰ˆ 45 giá». Gemini 24 mÃ n + 11 Ä‘áº·c táº£ â‰ˆ 45 giá» / 2 khe â‰ˆ 25 giá». Má»—i lÆ°á»£t giao tá»‘i Ä‘a 6 giá», dá»«ng náº¿u 45 phÃºt khÃ´ng tiáº¿n triá»ƒn; háº¿t giá» thÃ¬ giao tiáº¿p tá»« commit cuá»‘i.
+Ước lượng: Codex 19 lát × 2–4 giờ, cộng 15% cho phần ngoài 78 thao tác (nội bộ, handler, việc theo lịch) ≈ 70 giờ-lát / 3 khe ≈ 24–30 giờ thực, cộng giao lại và chờ hạn mức ≈ 45 giờ. Gemini 24 màn + 11 đặc tả ≈ 45 giờ / 2 khe ≈ 25 giờ. Mỗi lượt giao tối đa 6 giờ, dừng nếu 45 phút không tiến triển; hết giờ thì giao tiếp từ commit cuối.
 
-### W2. Ná»‘i vÃ  cháº¡y tháº­t (giá» 64â€“85)
-1. `dev` Ä‘á»§ má»i lÃ¡t; `scripts/demo/up.ps1` dá»±ng mÃ´i trÆ°á»ng vá»›i seed vÃ  `tutorbridge.worker.enabled=true`.
-2. Tá»«ng luá»“ng D01â€“D12: Manager cháº¡y tay trÃªn Expo web vÃ  web quáº£n trá»‹, sá»­a lá»—i ná»‘i (giao láº¡i Ä‘Ãºng luá»“ng), chá»¥p áº£nh gá»­i ÄÃ­nh.
-3. D01, D03, D07 cháº¡y thÃªm trÃªn Ä‘iá»‡n thoáº¡i qua Expo Go (náº¿u ÄÃ­nh cÃ³).
-4. CÃ³ khÃ³a AI: báº­t qua AD08, cháº¡y D04 tháº­t.
+### W2. Nối và chạy thật (giờ 64–85)
+1. `dev` đủ mọi lát; `scripts/demo/up.ps1` dựng môi trường với seed và `tutorbridge.worker.enabled=true`.
+2. Từng luồng D01–D12: Manager chạy tay trên Expo web và web quản trị, sửa lỗi nối (giao lại đúng luồng), chụp ảnh gửi Đính.
+3. D01, D03, D07 chạy thêm trên điện thoại qua Expo Go (nếu Đính có).
+4. Có khóa AI: bật qua AD08, chạy D04 thật.
 
-### W3. Nghiá»‡m thu (giá» 85â€“100)
-1. PM nghiá»‡m thu D01â€“D12, láº­p báº£ng AT01â€“AT20.
-2. Lá»—i S1, S2 sá»­a ngay; S3 giao sá»­a náº¿u cÃ²n giá».
-3. AT14, AT16, AT19 (pháº§n Ä‘o RPO/RTO), AC-UC15-04: cháº¡y náº¿u cÃ²n giá», khÃ´ng thÃ¬ ghi "chÆ°a nghiá»‡m thu".
-4. GÃ³i áº£nh, sá»‘ liá»‡u test vÃ  biÃªn báº£n cho bÃ¡o cÃ¡o.
+### W3. Nghiệm thu (giờ 85–100)
+1. PM nghiệm thu D01–D12, lập bảng AT01–AT20.
+2. Lỗi S1, S2 sửa ngay; S3 giao sửa nếu còn giờ.
+3. AT14, AT16, AT19 (phần đo RPO/RTO), AC-UC15-04: chạy nếu còn giờ, không thì ghi "chưa nghiệm thu".
+4. Gói ảnh, số liệu test và biên bản cho báo cáo.
 
-## 6. Cá»•ng kiá»ƒm má»—i láº§n gá»™p (Manager)
+## 6. Cổng kiểm mỗi lần gộp (Manager)
 
-1. Diff chá»‰ trong vÃ¹ng file cá»§a luá»“ng; khÃ´ng sá»­a há»£p Ä‘á»“ng, migration ngoÃ i dáº£i, test cÅ©.
-2. ÄÃºng há»£p Ä‘á»“ng: Ä‘Æ°á»ng dáº«n, mÃ£ lá»—i, header.
-3. Manager tá»± cháº¡y láº¡i: backend `gradlew test` toÃ n bá»™ (gá»“m `ArchitectureTest`, `InternalContractTest`); frontend lint, typecheck, test; worker náº¿u Ä‘á»¥ng.
-4. CÃ³ cÃ¡c ca test báº¯t buá»™c cá»§a W1 (quyá»n, 412, replay, lá»›p Ä‘Ã£ káº¿t thÃºc, thÃ´ng bÃ¡o, viá»‡c theo lá»‹ch).
-5. Giao diá»‡n: cÃ³ tráº¡ng thÃ¡i chá», rá»—ng, lá»—i; nhÃ£n trá»£ nÄƒng cho nÃºt vÃ  Ã´ nháº­p (AT14); so áº£nh vá»›i Figma.
-6. KhÃ´ng bÃ­ máº­t, dá»¯ liá»‡u tráº» tháº­t, káº¿t quáº£ AI giáº£.
-7. File luá»“ng cÃ³ tráº¡ng thÃ¡i tháº­t. Gá»™p vÃ o `dev`, rebase worktree khÃ¡c, giao lÃ¡t tiáº¿p.
-8. LÃ¡t cÃ³ giao diá»‡n: chá»¥p mÃ n, gá»­i ÄÃ­nh kÃ¨m bÃ¡o cÃ¡o tiáº¿n Ä‘á»™.
+1. Diff chỉ trong vùng file của luồng; không sửa hợp đồng, migration ngoài dải, test cũ.
+2. Đúng hợp đồng: đường dẫn, mã lỗi, header.
+3. Manager tự chạy lại: backend `gradlew test` toàn bộ (gồm `ArchitectureTest`, `InternalContractTest`); frontend lint, typecheck, test; worker nếu đụng.
+4. Có các ca test bắt buộc của W1 (quyền, 412, replay, lớp đã kết thúc, thông báo, việc theo lịch).
+5. Giao diện: có trạng thái chờ, rỗng, lỗi; nhãn trợ năng cho nút và ô nhập (AT14); so ảnh với Figma.
+6. Không bí mật, dữ liệu trẻ thật, kết quả AI giả.
+7. File luồng có trạng thái thật. Gộp vào `dev`, rebase worktree khác, giao lát tiếp.
+8. Lát có giao diện: chụp màn, gửi Đính kèm báo cáo tiến độ.
 
-## 7. Ãnh xáº¡ nghiá»‡m thu
+## 7. Ánh xạ nghiệm thu
 
-| Luá»“ng | Backend | MÃ n | Phá»¥ thuá»™c luá»“ng khÃ¡c |
+| Luồng | Backend | Màn | Phụ thuộc luồng khác |
 |---|---|---|---|
-| D01 | cÃ³ | cÃ³ | â€” |
-| D02 | cÃ³ (+ S3-3 Ä‘iá»ƒm S) | cÃ³ | â€” |
-| D03 | S1-1..3 | GS06, GS07 | â€” |
-| D04 | S2-1, S2-2 | GS08â€“GS10, CL06, AD08 | D03 |
-| D05 | S3-1, S3-2 | CL03 | â€” |
-| D06 | S4-1 | CL04, CL05 | â€” |
+| D01 | có | có | — |
+| D02 | có (+ S3-3 điểm S) | có | — |
+| D03 | S1-1..3 | GS06, GS07 | — |
+| D04 | S2-1, S2-2 | GS08–GS10, CL06, AD08 | D03 |
+| D05 | S3-1, S3-2 | CL03 | — |
+| D06 | S4-1 | CL04, CL05 | — |
 | D07 | S4-3 | CL07, CL08 | D04 |
-| D08 | S4-2, S4-4, sá»± kiá»‡n tá»« S2, S3 | PH10, AD02 | D06, D07 |
-| D09 | S5-1, S5-2 | COM02, COM03, AD05â€“AD07, AD10 | D03 (tá»‡p gá»‘c) |
-| D10 | S5-3 | COM04, AD09 | D05 (káº¿t thÃºc lá»›p) |
+| D08 | S4-2, S4-4, sự kiện từ S2, S3 | PH10, AD02 | D06, D07 |
+| D09 | S5-1, S5-2 | COM02, COM03, AD05–AD07, AD10 | D03 (tệp gốc) |
+| D10 | S5-3 | COM04, AD09 | D05 (kết thúc lớp) |
 | D11 | S5-4 | AUTH07, HS01 | D04, D07 |
-| D12 | má»i luá»“ng | COM01 | táº¥t cáº£ |
+| D12 | mọi luồng | COM01 | tất cả |
 
-## 8. Rá»§i ro vÃ  cáº¯t giáº£m
+## 8. Rủi ro và cắt giảm
 
-| Rá»§i ro | Dáº¥u hiá»‡u | PhÆ°Æ¡ng Ã¡n |
+| Rủi ro | Dấu hiệu | Phương án |
 |---|---|---|
-| Codex cháº­m | Giá» 40 chÆ°a xong S4-1, S3-2, S1-3, S5-1 | **Manager Ä‘á» xuáº¥t, ÄÃ­nh duyá»‡t** cáº¯t P1: UC12 (D07, pháº§n bÃ i táº­p cá»§a D08), HS01, AUTH07, UC02 (D11). Cáº¯t P1 pháº£i Ä‘á»•i tÃªn láº§n phÃ¡t hÃ nh (má»¥c 11.1) |
-| Háº¿t háº¡n má»©c gÃ³i | LÆ°á»£t dá»«ng khÃ´ng cÃ³ commit | Giao tiáº¿p tá»« commit cuá»‘i; Claude nháº­n lÃ¡t nhá» |
-| KhÃ´ng cÃ³ khÃ³a AI | Giá» 64 chÆ°a cÃ³ khÃ³a | D04 vÃ  D02 "Äáº¡t pháº§n Ä‘Ã£ cháº¡y" |
-| Xung Ä‘á»™t khi gá»™p | Hai luá»“ng Ä‘á»¥ng file chung | Chá»‰ S0 sá»­a file chung; interface K1 cÃ³ trÆ°á»›c |
-| Gemini lá»‡ch thiáº¿t káº¿ | áº¢nh khÃ¡c Figma | So áº£nh trÆ°á»›c khi gá»™p |
+| Codex chậm | Giờ 40 chưa xong S4-1, S3-2, S1-3, S5-1 | **Manager đề xuất, Đính duyệt** cắt P1: UC12 (D07, phần bài tập của D08), HS01, AUTH07, UC02 (D11). Cắt P1 phải đổi tên lần phát hành (mục 11.1) |
+| Hết hạn mức gói | Lượt dừng không có commit | Giao tiếp từ commit cuối; Claude nhận lát nhỏ |
+| Không có khóa AI | Giờ 64 chưa có khóa | D04 và D02 "Đạt phần đã chạy" |
+| Xung đột khi gộp | Hai luồng đụng file chung | Chỉ S0 sửa file chung; interface K1 có trước |
+| Gemini lệch thiết kế | Ảnh khác Figma | So ảnh trước khi gộp |
 
-## 9. Viá»‡c cáº§n ÄÃ­nh
+## 9. Việc cần Đính
 
-| Viá»‡c | Khi nÃ o |
+| Việc | Khi nào |
 |---|---|
-| Duyá»‡t káº¿ hoáº¡ch nÃ y vÃ  chá»n cÃ¡ch A, B hay C á»Ÿ má»¥c 10.5 | TrÆ°á»›c khi giao lÃ¡t má»›i |
-| Chá»n nhÃ  cung cáº¥p AI, Ä‘áº·t khÃ³a vÃ o `.env` | TrÆ°á»›c giá» 64 |
-| NÃ¢ng uv (`winget upgrade astral-sh.uv`) náº¿u S0 khÃ´ng tá»± cÃ i Ä‘Æ°á»£c | W0 |
-| CÃ³ Ä‘iá»‡n thoáº¡i Android cÃ i Expo Go cho D01, D03, D07 khÃ´ng | TrÆ°á»›c W2 |
-| Duyá»‡t cáº¯t P1 náº¿u Ä‘áº¿n má»‘c giá» 40 bá»‹ trá»… | Khi xáº£y ra |
-| Cho phÃ©p push lÃªn `origin` | Khi muá»‘n |
+| Duyệt kế hoạch này và chọn cách A, B hay C ở mục 10.5 | Trước khi giao lát mới |
+| Chọn nhà cung cấp AI, đặt khóa vào `.env` | Trước giờ 64 |
+| Nâng uv (`winget upgrade astral-sh.uv`) nếu S0 không tự cài được | W0 |
+| Có điện thoại Android cài Expo Go cho D01, D03, D07 không | Trước W2 |
+| Duyệt cắt P1 nếu đến mốc giờ 40 bị trễ | Khi xảy ra |
+| Cho phép push lên `origin` | Khi muốn |
 
-## 10. Äiá»u chá»‰nh sau vÃ²ng 3 (thay chá»— mÃ¢u thuáº«n á»Ÿ má»¥c 3â€“5)
+## 10. Điều chỉnh sau vòng 3 (thay chỗ mâu thuẫn ở mục 3–5)
 
-### 10.1 Sá»­a quyáº¿t Ä‘á»‹nh
-- **K1 sá»­a:** `materials` khÃ´ng Ä‘Æ°á»£c phá»¥ thuá»™c `learning` (`ModuleBoundaries.java:21`). Bá» `learning.api.ConfirmedLogs`. Bá»‘i cáº£nh soáº¡n bÃ i dÃ¹ng sá»± kiá»‡n `lesson-log.confirmed.materials` (S4 phÃ¡t, S2 giá»¯ báº£n chiáº¿u tá»‘i thiá»ƒu trong `context_logs`).
-- **K7 sá»­a:** Ä‘iá»ƒm S khÃ´ng tá»± chuyá»ƒn sang thá»© tá»± B; phá»¥ huynh chá»§ Ä‘á»™ng chá»n danh sÃ¡ch khÃ´ng dÃ¹ng AI (INV-38).
-- **K10 thÃªm:** háº¿t háº¡n lá»i má»i há»c sinh (S5-4).
-- **K11 má»›i:** HS01 cáº§n má»Ÿ quyá»n STUDENT á»Ÿ `ClassService.java:147` vÃ  `StudentProfiles.java:162`: S3 sá»­a pháº§n `classes`, S5 sá»­a pháº§n `identity`, trong lÃ¡t S5-4.
-- **K12 má»›i:** UC16 xÃ³a ná»™i dung Ä‘Ã£ duyá»‡t bá»‹ trigger cháº·n (V2:65): S5-3 cáº§n migration trong dáº£i V40â€“V44 cho Ä‘Æ°á»ng xÃ³a cÃ³ kiá»ƒm soÃ¡t, rÃ  ká»¹ trÆ°á»›c khi gá»™p.
+### 10.1 Sửa quyết định
+- **K1 sửa:** `materials` không được phụ thuộc `learning` (`ModuleBoundaries.java:21`). Bỏ `learning.api.ConfirmedLogs`. Bối cảnh soạn bài dùng sự kiện `lesson-log.confirmed.materials` (S4 phát, S2 giữ bản chiếu tối thiểu trong `context_logs`).
+- **K7 sửa:** điểm S không tự chuyển sang thứ tự B; phụ huynh chủ động chọn danh sách không dùng AI (INV-38).
+- **K10 thêm:** hết hạn lời mời học sinh (S5-4).
+- **K11 mới:** HS01 cần mở quyền STUDENT ở `ClassService.java:147` và `StudentProfiles.java:162`: S3 sửa phần `classes`, S5 sửa phần `identity`, trong lát S5-4.
+- **K12 mới:** UC16 xóa nội dung đã duyệt bị trigger chặn (V2:65): S5-3 cần migration trong dải V40–V44 cho đường xóa có kiểm soát, rà kỹ trước khi gộp.
 
-### 10.2 W0-4 thÃ nh "Ä‘á»£t vÃ¡ há»£p Ä‘á»“ng" (S0, Æ°á»›c 8â€“10 giá», cháº·n W1)
-Há»£p Ä‘á»“ng lÃ  nguá»“n Ä‘Ãºng duy nháº¥t, nÃªn má»i chá»— thiáº¿u mÃ  hai vÃ²ng rÃ  tÃ¬m ra Ä‘Æ°á»£c vÃ¡ má»™t láº§n trÆ°á»›c khi giao lÃ¡t, cÃ¹ng sinh láº¡i `api-client`:
-| NhÃ³m | ThÃªm hoáº·c sá»­a |
+### 10.2 W0-4 thành "đợt vá hợp đồng" (S0, ước 8–10 giờ, chặn W1)
+Hợp đồng là nguồn đúng duy nhất, nên mọi chỗ thiếu mà hai vòng rà tìm ra được vá một lần trước khi giao lát, cùng sinh lại `api-client`:
+| Nhóm | Thêm hoặc sửa |
 |---|---|
-| PhiÃªn | `accountId` trong `SessionCredential`, `AdminSessionView`; `capabilities[]` trong `AdminSessionView` |
-| Lá»›p, lá»‹ch | list/get `ClassGoalVersion`; `Session.resultState`, `makeupForId`; lá»‹ch trá»‘ng chung cho CL03; mÃ´ táº£ `endClass` theo K3; quyá»n STUDENT Ä‘á»c lá»›p (K11) |
-| Nháº­t kÃ½ | Ä‘á»c nhÃ¡p hiá»‡n hÃ nh; list phiÃªn báº£n theo buá»•i; Ä‘á»c `AttendanceDecision` |
-| Há»c liá»‡u, soáº¡n | `lowTextPages` trong `submitExtraction`; `getContext`; list `ai-jobs`, `plan-versions` theo buá»•i; bÃ i bá»‹ áº£nh hÆ°á»Ÿng khi thu há»“i; `PlanDraft.contextId`; tÃªn há»c liá»‡u trong `citations`; mÃ£ lá»—i tráº§n 20 báº£n; K6 Ä‘á»§ payload, lá»—i, fencing |
-| BÃ i táº­p | táº£i vÃ  Ä‘á»c áº£nh ná»™p; list `ReviewVersion`; `getAssignmentVersion` khÃ´ng Ä‘Ã¡p Ã¡n |
-| Há»— trá»£ | `SupportCase.assigneeId`, `relatedClassId`, `severity`, `updatedAt`; `audience` cho tin nháº¯n; lá»c `state`, `assigneeId`, hÃ ng chá» chÆ°a phÃ¢n cÃ´ng; list, get, tá»« chá»‘i, há»§y yÃªu cáº§u quyá»n táº¡m; list quyá»n táº¡m theo vá»¥ viá»‡c; danh sÃ¡ch nhÃ¢n sá»± SUPPORT; GET tÃ i khoáº£n vÃ  `unlock` cho AD05; lá»c vÃ  thÃªm `reason`, `objectVersion` cho kiá»ƒm toÃ¡n |
-| RiÃªng tÆ° | `PrivacyRequest.scope`, `subjectId`, `requesterId`; list `PrivacyHold`; lá»c; thá»­ láº¡i kho lá»—i, Ä‘Ã³ng vá»¥ |
-| Lá»i má»i | list/get lá»i má»i vÃ  liÃªn káº¿t |
-| ÄÃ¡nh giÃ¡ | tham sá»‘ `from`, `to`, `asOf`, `cohortDays`, `funnelMode`, `metric` cho `getEvaluationMetrics`; nhiá»u chá»‰ sá»‘ trong `AggregateMetrics`; phÃ¢n trang `Progress.sourceSessionIds` |
-| AI quáº£n trá»‹ | `getAiPolicy`, `updateAiPolicy` |
+| Phiên | `accountId` trong `SessionCredential`, `AdminSessionView`; `capabilities[]` trong `AdminSessionView` |
+| Lớp, lịch | list/get `ClassGoalVersion`; `Session.resultState`, `makeupForId`; lịch trống chung cho CL03; mô tả `endClass` theo K3; quyền STUDENT đọc lớp (K11) |
+| Nhật ký | đọc nháp hiện hành; list phiên bản theo buổi; đọc `AttendanceDecision` |
+| Học liệu, soạn | `lowTextPages` trong `submitExtraction`; `getContext`; list `ai-jobs`, `plan-versions` theo buổi; bài bị ảnh hưởng khi thu hồi; `PlanDraft.contextId`; tên học liệu trong `citations`; mã lỗi trần 20 bản; K6 đủ payload, lỗi, fencing |
+| Bài tập | tải và đọc ảnh nộp; list `ReviewVersion`; `getAssignmentVersion` không đáp án |
+| Hỗ trợ | `SupportCase.assigneeId`, `relatedClassId`, `severity`, `updatedAt`; `audience` cho tin nhắn; lọc `state`, `assigneeId`, hàng chờ chưa phân công; list, get, từ chối, hủy yêu cầu quyền tạm; list quyền tạm theo vụ việc; danh sách nhân sự SUPPORT; GET tài khoản và `unlock` cho AD05; lọc và thêm `reason`, `objectVersion` cho kiểm toán |
+| Riêng tư | `PrivacyRequest.scope`, `subjectId`, `requesterId`; list `PrivacyHold`; lọc; thử lại kho lỗi, đóng vụ |
+| Lời mời | list/get lời mời và liên kết |
+| Đánh giá | tham số `from`, `to`, `asOf`, `cohortDays`, `funnelMode`, `metric` cho `getEvaluationMetrics`; nhiều chỉ số trong `AggregateMetrics`; phân trang `Progress.sourceSessionIds` |
+| AI quản trị | `getAiPolicy`, `updateAiPolicy` |
 
-Má»—i thay Ä‘á»•i bÃ¡m UC vÃ  BR; chá»— nÃ o Ä‘á»•i pháº¡m vi sáº£n pháº©m thÃ¬ há»i ÄÃ­nh. Sau Ä‘á»£t vÃ¡: PM vÃ  má»™t kiáº¿n trÃºc sÆ° rÃ  láº¡i diff há»£p Ä‘á»“ng (vÃ²ng 4, ngáº¯n).
+Mỗi thay đổi bám UC và BR; chỗ nào đổi phạm vi sản phẩm thì hỏi Đính. Sau đợt vá: PM và một kiến trúc sư rà lại diff hợp đồng (vòng 4, ngắn).
 
-### 10.3 W0 bá»• sung
-- **W0-3 má»Ÿ rá»™ng:** vÃ¡ Expo web: `storage.ts` dÃ¹ng bá»™ lÆ°u web khi khÃ´ng cÃ³ `expo-secure-store`; CORS local cho Expo web trong `SecurityConfig`; `EXPO_PUBLIC_API_URL`; `pickFile` trÃªn web.
-- **W0-9 má»Ÿ rá»™ng:** Ä‘áº·c táº£ 7 trang AD vÃ  WEB01â€“WEB02; sá»­a `GS08.md` (AI báº­t Ä‘Æ°á»£c), `GS09.md` (mÃ n sá»­a hoáº¡t Ä‘á»™ng).
-- **S6-prep (Gemini, 3 giá», trÆ°á»›c S6b):** `Checkbox`, `SegmentTabs`, `student/_layout.tsx`, `app/index.tsx` cho STUDENT, `RoleTabBar` cÃ³ STUDENT.
+### 10.3 W0 bổ sung
+- **W0-3 mở rộng:** vá Expo web: `storage.ts` dùng bộ lưu web khi không có `expo-secure-store`; CORS local cho Expo web trong `SecurityConfig`; `EXPO_PUBLIC_API_URL`; `pickFile` trên web.
+- **W0-9 mở rộng:** đặc tả 7 trang AD và WEB01–WEB02; sửa `GS08.md` (AI bật được), `GS09.md` (màn sửa hoạt động).
+- **S6-prep (Gemini, 3 giờ, trước S6b):** `Checkbox`, `SegmentTabs`, `student/_layout.tsx`, `app/index.tsx` cho STUDENT, `RoleTabBar` có STUDENT.
 
-### 10.4 Chá»§ file mobile sá»­a
-- S6a thÃªm: `features/{home,tutor-home}`, `parent/account/index.tsx`, `tutor/account/index.tsx`, `app/index.tsx`, CL01, CL02 (má»Ÿ CL03â€“CL08, GS08), PH01, GS01, COM01.
-- S6b thÃªm: `features/{students,account}` (PH02 P1, AUTH07), route má»›i `parent/privacy/**`, `tutor/privacy/**`, `tutor/support/**` (S6a khÃ´ng táº¡o file dÆ°á»›i cÃ¡c thÆ° má»¥c nÃ y).
+### 10.4 Chủ file mobile sửa
+- S6a thêm: `features/{home,tutor-home}`, `parent/account/index.tsx`, `tutor/account/index.tsx`, `app/index.tsx`, CL01, CL02 (mở CL03–CL08, GS08), PH01, GS01, COM01.
+- S6b thêm: `features/{students,account}` (PH02 P1, AUTH07), route mới `parent/privacy/**`, `tutor/privacy/**`, `tutor/support/**` (S6a không tạo file dưới các thư mục này).
 
-### 10.5 Æ¯á»›c lÆ°á»£ng tháº­t vÃ  há»‡ quáº£
-| Pháº§n | Æ¯á»›c lÆ°á»£ng cá»§a ngÆ°á»i lÃ m | Khe | Giá» thá»±c |
+### 10.5 Ước lượng thật và hệ quả
+| Phần | Ước lượng của người làm | Khe | Giờ thực |
 |---|---|---|---|
-| Backend, AI (Codex) | 165â€“235 giá»-lÃ¡t (chia â‰¤6 giá»: 36â€“40 lÃ¡t) | 3 | 55â€“80 |
+| Backend, AI (Codex) | 165–235 giờ-lát (chia ≤6 giờ: 36–40 lát) | 3 | 55–80 |
 | Mobile S6a | ~55 | 1 | 55 |
 | Mobile S6b + web S7 | ~51 | 1 | 51 |
-| W0 (gá»“m vÃ¡ há»£p Ä‘á»“ng) | | S0 | 12â€“16 |
-| W2 + W3 | | | 25â€“35 |
+| W0 (gồm vá hợp đồng) | | S0 | 12–16 |
+| W2 + W3 | | | 25–35 |
 
-ÄÆ°á»ng gÄƒng â‰ˆ 16 + 70 + 30 â‰ˆ **110â€“130 giá»** vá»›i pháº¡m vi Ä‘áº§y Ä‘á»§, vÆ°á»£t 100 giá». Ba cÃ¡ch:
-| CÃ¡ch | Ná»™i dung | Káº¿t quáº£ dá»± kiáº¿n |
+Đường găng ≈ 16 + 70 + 30 ≈ **110–130 giờ** với phạm vi đầy đủ, vượt 100 giờ. Ba cách:
+| Cách | Nội dung | Kết quả dự kiến |
 |---|---|---|
-| A | Giá»¯ Ä‘á»§ R0, kÃ©o dÃ i | â‰ˆ 120â€“130 giá» |
-| B | Giá»¯ 100 giá», cáº¯t P1: UC12 (D07, pháº§n bÃ i táº­p cá»§a D08), UC02 (D11, HS01, AUTH07, PH02 P1), Ä‘iá»ƒm S | Backend giáº£m â‰ˆ 45â€“60 giá»-lÃ¡t, mobile â‰ˆ 25 giá»-lÃ¡t; vá»«a 100 giá», 10/12 luá»“ng demo |
-| C | Giá»¯ Ä‘á»§ R0, thÃªm khe: 1â€“2 phiÃªn Claude lÃ m lÃ¡t backend (tá»‘n háº¡n má»©c Claude cá»§a ÄÃ­nh), Codex lÃªn 4 khe náº¿u háº¡n má»©c Plus cho phÃ©p | â‰ˆ 95â€“105 giá», rá»§i ro háº¡n má»©c |
+| A | Giữ đủ R0, kéo dài | ≈ 120–130 giờ |
+| B | Giữ 100 giờ, cắt P1: UC12 (D07, phần bài tập của D08), UC02 (D11, HS01, AUTH07, PH02 P1), điểm S | Backend giảm ≈ 45–60 giờ-lát, mobile ≈ 25 giờ-lát; vừa 100 giờ, 10/12 luồng demo |
+| C | Giữ đủ R0, thêm khe: 1–2 phiên Claude làm lát backend (tốn hạn mức Claude của Đính), Codex lên 4 khe nếu hạn mức Plus cho phép | ≈ 95–105 giờ, rủi ro hạn mức |
 
-**Manager Ä‘á» xuáº¥t C, giá»¯ B lÃ m phÆ°Æ¡ng Ã¡n dá»± phÃ²ng á»Ÿ má»‘c giá» 40.** Cáº§n ÄÃ­nh chá»n (má»¥c 9).
+**Đính chọn B (FK-14, 13/12/2026).**
 
-## Nháº­t kÃ½ rÃ 
+### 10.6 Phạm vi sau khi cắt P1 (thay mục 5 ở chỗ mâu thuẫn)
+- **Bỏ lát:** S4-3 (UC12), S4-4 (UC13 phần bài tập), S5-4 (UC02), S3-3 (điểm S). K11 (quyền STUDENT) bỏ. S8-2 kịch bản tải AT16 chỉ làm nếu còn giờ.
+- **Bỏ màn:** CL07, CL08, HS01, AUTH07, PH02 phần P1. S6-prep chỉ còn `Checkbox`, `SegmentTabs`.
+- **Bỏ khỏi đợt vá hợp đồng:** nhóm "Bài tập" và "Lời mời" ở 10.2.
+- **Luồng demo còn 10:** D01–D06, D08 (phần buổi học), D09, D10, D12. D02 không có điểm S: thứ tự B có nhãn, phụ huynh chủ động chọn (INV-38).
+- **Khe Codex:** A: S4-1 → S4-2 → S8-1 → S8-2. B: S3-1 → S3-2 → S5-1 → S5-2 → S5-3. C: S1-1 → S1-2 → S1-3 → S2-1 → S2-2. Lát trên 6 giờ tách theo 10.5 (S1-2, S2-1, S5-3 mỗi lát thành 2–3 lượt).
+- **Khe Gemini:** S6a: GS06, GS07 → CL03 → CL01 kết thúc lớp, mục tiêu → CL04 + lối vào CL02 → CL05 → GS08 → GS09 → GS10 + CL06 → COM01, PH01, GS01. Khe 2: S7 AD10, AD05 → AD08 + điều hướng → AD09, WEB01–02 → AD02 → S6b COM02, COM03 → COM04 → PH10.
+- **Ước lượng sau cắt:** Codex ≈ 120–170 giờ-lát / 3 khe ≈ 40–57 giờ; Gemini ≈ 85 giờ-lát / 2 khe ≈ 43 giờ. Đường găng ≈ 14 + 57 + 28 ≈ 99 giờ: sát khung, không còn dư địa. Ở mốc giờ 40, Manager báo tiến độ cho Đính.
 
-| VÃ²ng | NgÆ°á»i rÃ  | NgÃ y | Káº¿t quáº£ |
+## Nhật ký rà
+
+| Vòng | Người rà | Ngày | Kết quả |
 |---|---|---|---|
-| 1 | Manager | 13/12/2026 | ThÃªm G13 (UC16 cháº¡m má»i mÃ´-Ä‘un), G14 (Ä‘iá»ƒm S thuá»™c `classes`), Æ°á»›c lÆ°á»£ng, giá»›i háº¡n má»—i lÆ°á»£t |
-| 2a | Kiáº¿n trÃºc sÆ° Ä‘á»™c láº­p (subagent) | 13/12/2026 | 5 cháº·n: chain ná»™i bá»™ vÃ  `worker_tasks` khÃ´ng ai lÃ m; má»™t handler má»—i sá»± kiá»‡n; `endClass` ngÆ°á»£c phá»¥ thuá»™c; UC12 phá»¥ thuá»™c S2; há»£p Ä‘á»“ng AI thiáº¿u context. 5 nÃªn sá»­a: embedding, chá»§ Ä‘iá»u hÆ°á»›ng mobile, hai chá»§ `classes/api`, viá»‡c theo lá»‹ch, lÃ¡t quÃ¡ lá»›n. ÄÃ£ Ä‘Æ°a vÃ o K1â€“K10, má»¥c 4, 5 |
-| 2b | PM (`docs/ai/acceptance/plan-review-round2.md`, nhÃ¡nh PM `bb26a51`) | 13/12/2026 | 5 cháº·n: UC03 Ä‘Ã£ cÃ³ (Ä‘áº¿m láº¡i 78); `evaluation_events` khÃ´ng ai ghi; thiáº¿u quyá»n cho Q7; P0 xáº¿p sau P1; cáº¯t P1 cáº§n ÄÃ­nh. 9 nÃªn sá»­a, 6 gá»£i Ã½. ÄÃ£ Ä‘Æ°a vÃ o má»¥c 1, 3 (K4, K5), 5, 6, 7, 8, 9 |
-| 3a | Codex (`docs/ai/reviews/plan-r3-codex.md`) | 13/12/2026 | K1 `ConfirmedLogs` sai chiá»u phá»¥ thuá»™c; nhiá»u thiáº¿u há»¥t há»£p Ä‘á»“ng (UC12, UC02, UC14, UC16, chá»‰ sá»‘); `lowTextPages`; trigger cháº·n xÃ³a; Æ°á»›c 165â€“235 giá»-lÃ¡t. ÄÃ£ Ä‘Æ°a vÃ o má»¥c 10 |
-| 3b | Gemini (`docs/ai/reviews/plan-r3-gemini.md`) | 13/12/2026 | Thiáº¿u há»¥t há»£p Ä‘á»“ng phÃ­a mÃ n (phiÃªn thiáº¿u `accountId`, lá»‹ch, nháº­t kÃ½, soáº¡n, há»— trá»£, quáº£n trá»‹); Expo web há»ng `expo-secure-store`, CORS; vÃ¹ng file mobile chÆ°a cÃ³ chá»§; thiáº¿u Ä‘áº·c táº£ web; Æ°á»›c 106â€“115 giá»-lÃ¡t. ÄÃ£ Ä‘Æ°a vÃ o má»¥c 10 |
-| Duyá»‡t | ÄÃ­nh | | |
+| 1 | Manager | 13/12/2026 | Thêm G13 (UC16 chạm mọi mô-đun), G14 (điểm S thuộc `classes`), ước lượng, giới hạn mỗi lượt |
+| 2a | Kiến trúc sư độc lập (subagent) | 13/12/2026 | 5 chặn: chain nội bộ và `worker_tasks` không ai làm; một handler mỗi sự kiện; `endClass` ngược phụ thuộc; UC12 phụ thuộc S2; hợp đồng AI thiếu context. 5 nên sửa: embedding, chủ điều hướng mobile, hai chủ `classes/api`, việc theo lịch, lát quá lớn. Đã đưa vào K1–K10, mục 4, 5 |
+| 2b | PM (`docs/ai/acceptance/plan-review-round2.md`, nhánh PM `bb26a51`) | 13/12/2026 | 5 chặn: UC03 đã có (đếm lại 78); `evaluation_events` không ai ghi; thiếu quyền cho Q7; P0 xếp sau P1; cắt P1 cần Đính. 9 nên sửa, 6 gợi ý. Đã đưa vào mục 1, 3 (K4, K5), 5, 6, 7, 8, 9 |
+| 3a | Codex (`docs/ai/reviews/plan-r3-codex.md`) | 13/12/2026 | K1 `ConfirmedLogs` sai chiều phụ thuộc; nhiều thiếu hụt hợp đồng (UC12, UC02, UC14, UC16, chỉ số); `lowTextPages`; trigger chặn xóa; ước 165–235 giờ-lát. Đã đưa vào mục 10 |
+| 3b | Gemini (`docs/ai/reviews/plan-r3-gemini.md`) | 13/12/2026 | Thiếu hụt hợp đồng phía màn (phiên thiếu `accountId`, lịch, nhật ký, soạn, hỗ trợ, quản trị); Expo web hỏng `expo-secure-store`, CORS; vùng file mobile chưa có chủ; thiếu đặc tả web; ước 106–115 giờ-lát. Đã đưa vào mục 10 |
+| Duyệt | Đính | 13/12/2026 | Duyệt kèm cách B, cắt P1 (FK-14) |
