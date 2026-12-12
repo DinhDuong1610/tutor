@@ -345,10 +345,12 @@ def test_a_refused_token_on_heartbeat_stops_the_task_and_the_worker(
     """Review of #357: a token revoked while a handler runs must stop the worker like any 401."""
     task_id = spring.add_task()
     next_task_id = spring.add_task()
-    spring.inject["heartbeatTask"] = [401]
     stopped = threading.Event()
 
     def until_stopped(task: ClaimedTask, file: IO[bytes] | None, context: TaskContext) -> Outcome:
+        # Inject only once the handler is running: a slow file request must not consume the 401 first.
+        with spring.lock:
+            spring.inject["heartbeatTask"] = [401]
         while not context.should_stop():
             time.sleep(0.01)
         stopped.set()
@@ -364,9 +366,9 @@ def test_a_refused_token_on_heartbeat_stops_the_task_and_the_worker(
     assert isinstance(worker.error, Fatal)
     assert stopped.is_set()
     ops = spring.ops()
-    assert ops[ops.index("heartbeatTask") :] == ["heartbeatTask"], "nothing sent after the 401"
+    refused = next(i for i, call in enumerate(spring.calls) if call.status == 401)
+    assert ops[refused:] == ["heartbeatTask"], "nothing sent after the 401"
     assert ops.count("claimTask") == 1
-    assert [call.status for call in spring.calls if call.operation == "heartbeatTask"] == [401]
     assert spring.tasks[task_id].result is None
     assert spring.tasks[next_task_id].state == "QUEUED"
 
