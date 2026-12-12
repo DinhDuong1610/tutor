@@ -45,12 +45,12 @@ try {
         $cliArgs = @('exec', '--dangerously-bypass-approvals-and-sandbox', '-C', $wt, '-o', $last)
         if ($Model) { $cliArgs += @('-m', $Model) }
         $cliArgs += '-'
-        Get-Content $promptFile -Raw -Encoding utf8 | & codex @args *>> $log
+        Get-Content $promptFile -Raw -Encoding utf8 | & codex @cliArgs *>> $log
     } else {
         $cliArgs = @('--yolo', '--skip-trust', '-o', 'text')
         if ($Model) { $cliArgs += @('-m', $Model) }
         $cliArgs += @('-p', 'Làm theo toàn bộ hướng dẫn trong khối stdin ở trên.')
-        Get-Content $promptFile -Raw -Encoding utf8 | & gemini @args 2>&1 | Tee-Object -FilePath $last | Out-File -Append -FilePath $log -Encoding utf8
+        Get-Content $promptFile -Raw -Encoding utf8 | & gemini @cliArgs 2>&1 | Tee-Object -FilePath $last | Out-File -Append -FilePath $log -Encoding utf8
     }
     $code = $LASTEXITCODE
 } finally {
