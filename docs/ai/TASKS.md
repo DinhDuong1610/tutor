@@ -1,24 +1,26 @@
 # Bảng việc
 
-Chỉ Claude (S0) sửa file này khi tích hợp. Agent của luồng ghi trạng thái chi tiết vào `docs/ai/streams/<luồng>.md`. Kế hoạch ở [PLAN-R0.md](PLAN-R0.md) (mục 10.6 là thứ tự lát theo phạm vi B, FK-14).
+Chỉ Claude (S0) sửa file này khi tích hợp. Agent của luồng ghi trạng thái chi tiết vào `docs/ai/streams/<luồng>.md`. Kế hoạch ở [PLAN-R0.md](PLAN-R0.md) (mục 5 và 10.6, phạm vi B, FK-14).
 
 Trạng thái: `chờ` · `đang làm` · `chờ gộp` · `đã gộp` · `vướng`.
 
-| Luồng | Agent | Nhánh | Worktree | Trạng thái | Ghi chú |
-|---|---|---|---|---|---|
-| S0 | Claude Manager | `chore/fork-baseline`, `dev` | `D:\IT\JOB\app\tutor` | đang làm | W0 xong phần code (hợp đồng vòng 4, chain nội bộ, CORS, Expo web, script demo); đang gộp W0 vào `dev` |
-| PM | Claude PM | `claude/pm-acceptance-50f51e` | do app tạo | chờ gộp | D01–D12 theo FK-14, rà vòng 4 (`6bec65d`, `eb4084d`); chưa gộp vào nhánh nền |
-| S1 | Codex | `feature/S1-materials-source` | `tutor-wt\S1` | đã gộp | Sửa heartbeat 401, kiểm upload; tiếp: S1-1 TX07 (dùng ClassAccess), cài `SupportOriginals`, worker gửi `lowTextPages` |
-| S2 | Codex | `feature/S2-planning-ai` | `tutor-wt\S2` | chờ | Lane C sau S1; migration `context_logs` (V27–V29), cài `RevocationImpact` |
-| S3 | Codex | `feature/S3-classes` | `tutor-wt\S3` | đã gộp | TX17–TX18 xong; tiếp: S3-1 bản chiếu `resultState` (K13) |
-| S4 | Codex | `feature/S4-learning` | `tutor-wt\S4` | đã gộp | TX21–TX23 nhật ký buổi |
-| S5 | Codex | `feature/S5-privacy` | `tutor-wt\S5` | chờ | Lane B; AD05 controller ở `privacy`, migration V40–V44 |
-| S6 | Gemini | `feature/S6-mobile` | `tutor-wt\S6` | đã gộp | GS06, GS07, tab học liệu; tiếp lane S6a |
-| S7 | Gemini | `feature/S7-web-admin` | `tutor-wt\S7` | đã gộp | AD06, AD07, 18 đặc tả W0-9 (chờ Manager duyệt) |
+Cập nhật 13/12/2026: **tạm dừng chờ hồi token** (Đính). Không lượt nào đang chạy; mọi nhánh đã gộp vào `dev` và đồng bộ.
 
-## Việc của S0 đang chờ
-- [ ] Cổng kiểm `dev` (backend toàn bộ) rồi đồng bộ mọi worktree về `dev`
-- [ ] Rà và duyệt 18 đặc tả W0-9 (`docs/design/ui/screens/`), trả lời câu hỏi S7
-- [ ] W0-8: `notification-codes.md`
-- [ ] Giao W1 theo PLAN-R0 mục 10.6
-- [ ] Đính: chọn nhà cung cấp AI và đặt khóa vào `.env` (trước giờ 64); điện thoại Android có Expo Go; cho phép push lên `origin`
+| Luồng | Agent | Khe | Đã gộp | Lát tiếp theo |
+|---|---|---|---|---|
+| S0 | Claude Manager | — | W0 xong | Xem "Việc của S0" |
+| PM | Claude PM | — | chưa (nhánh `claude/pm-acceptance-50f51e`, D01–D12 theo FK-14, `eb4084d`) | Chờ Đính cho gộp |
+| S1 | Codex | C | S1-1 phần TX15, worker `lowTextPages`, `planDraft` | Hoàn tất TX07 bằng `ClassAccess.lockClass` (đã có, `2d6073f`) → S1-2 |
+| S2 | Codex | C | — | Sau S1-3 (S2-1, S2-2) |
+| S3 | Codex | B | S3-1, S3-2 (TX19–TX20, UC04, K13) | S5-1. Còn nợ: `limit/cursor` cho `listClassGoals` (hợp đồng, S0); cổng đọc mục tiêu hiệu lực cho S2 |
+| S4 | Codex | A | S4-1, S4-2 | Phát `lesson-log.withdrawn.materials` (DECISIONS, câu hỏi S4); phát lại kết quả cũ cho bản chiếu K13 → S8-1 seed |
+| S5 | Codex | B | — | S5-1 sau S3 |
+| S6 | Gemini | S6a | GS06, GS07, CL03, CL01 kết thúc lớp/mục tiêu, CL04 + lối vào CL02 | CL05 → GS08 → GS09 |
+| S7 | Gemini | 2 | AD06, AD07 (bản đủ), AD10, AD05 | Proxy bản gốc chỉ PDF và text (DECISIONS, câu hỏi S7) → AD08, AD09, AD02 |
+
+## Việc của S0 khi làm tiếp
+- [ ] Giao lượt tiếp theo cho cả 5 khe theo cột "Lát tiếp theo".
+- [ ] Hợp đồng: `listClassGoals` thêm `limit/cursor`; khi S4 phát lại kết quả cũ thì đưa `Session.resultState` thành bắt buộc.
+- [ ] W0-8: `notification-codes.md`.
+- [ ] Đọc câu hỏi còn lại trong `docs/ai/streams/S6.md`, `S7.md`, `S3.md`.
+- [ ] Đính: nhà cung cấp AI và khóa trong `.env` (trước giờ 64); điện thoại Android có Expo Go; cho phép push; cho gộp nhánh PM.

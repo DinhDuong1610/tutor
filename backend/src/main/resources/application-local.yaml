@@ -1,6 +1,9 @@
 spring:
   flyway:
     enabled: true
+    # Migration numbers are handed out in bands per module (FK-09), so a lower number can arrive
+    # after a higher one already ran on this machine.
+    out-of-order: true
   # Mailpit from infra/compose.yaml. Messages stay on this machine: http://localhost:8025
   mail:
     host: 127.0.0.1

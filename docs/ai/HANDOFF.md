@@ -8,6 +8,12 @@ Cập nhật: 13/12/2026, Claude (S0).
 - `/internal/v1` có chain riêng (token băm SHA-256, `TB_INTERNAL_TOKEN_HASHES`); CORS cho Expo web; bản web của lưu phiên và chọn tệp; cổng `SupportOriginals`, `RevocationImpact`; `scripts/demo/up.ps1`, `down.ps1` (`f6d334c`).
 - `dev` = `chore/fork-baseline` + S3, S6, S7, S1 (S4 đã có trong nền). Đã sửa khi gộp: web gửi `audience` trên tin nhắn hỗ trợ; assertion AT04 tách buổi gốc và buổi học bù (theo ghi chú S3).
 
+## Lượt W1 đầu (13/12/2026)
+- Gộp vào `dev`: S1-1 (TX15, worker), S4-2 (sự kiện đánh giá buổi, K1, K13, lịch sử nhật ký), S3-2 (TX19–TX20, UC04, bản chiếu `resultState`), S6 (CL03, CL01, CL04), S7 (AD10, AD05, AD06–AD07 đủ). S0 thêm `ClassAccess.lockClass`; profile local bật Flyway `out-of-order` (dải số FK-09).
+- Cổng kiểm `dev`: backend 1133/1133; api-client 3, shared 22, mobile 731, web 218; worker ruff, mypy, pytest 71/71.
+- Lưu ý máy này: file kiểu route `mobile/.expo/types/router.d.ts` cũ làm typecheck hỏng sau khi gộp route mới; xóa file đó rồi chạy lại.
+- Đang tạm dừng chờ hồi token. Việc tiếp theo ở [TASKS.md](TASKS.md).
+
 ## Kết quả kiểm (13/12/2026)
 - Nhánh nền `f6d334c`: backend 1084/1084.
 - `dev` sau gộp: frontend lint, typecheck đạt; api-client 3, shared 22, mobile 695, web 183. Worker: ruff, mypy đạt, pytest 60/60. Backend: xem lượt cổng kiểm mới nhất trong `..\tutor-runs\dev-gate-backend2.log`.
