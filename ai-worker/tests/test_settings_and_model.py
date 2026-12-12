@@ -74,6 +74,7 @@ def claimed(**changes: Any) -> dict[str, Any]:
             "sha256": "0" * 64,
             "limits": {"maxPdfPages": 100, "maxCharacters": 200000},
         },
+        "planDraft": None,
     }
     body.update(changes)
     return body
@@ -85,6 +86,58 @@ def test_parses_a_claimed_extraction() -> None:
     assert task.fencing_token == 3
     assert task.extraction is not None
     assert task.extraction.limits.max_characters == 200000
+    assert task.plan_draft is None
+
+
+def test_parses_plan_draft_subject() -> None:
+    raw = {
+        "jobId": "0b6d2f3c-4e5a-4c1a-9f57-6f1c2b1e8a4d",
+        "provider": "configured",
+        "model": "configured-model",
+        "maxCostVnd": 1500,
+    }
+    task = parse_claimed_task(claimed(kind="PLAN_DRAFT", extraction=None, planDraft=raw))
+    assert task.extraction is None
+    assert task.plan_draft is not None
+    assert str(task.plan_draft.job_id) == raw["jobId"]
+    assert task.plan_draft.provider == "configured"
+    assert task.plan_draft.model == "configured-model"
+    assert task.plan_draft.max_cost_vnd == 1500
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        None,
+        {},
+        [],
+        {"jobId": "invalid"},
+        {"jobId": "0b6d2f3c-4e5a-4c1a-9f57-6f1c2b1e8a4d", "provider": "p", "model": "m", "maxCostVnd": True},
+        {"jobId": "0b6d2f3c-4e5a-4c1a-9f57-6f1c2b1e8a4d", "provider": "p", "model": "m", "maxCostVnd": 0},
+    ],
+)
+def test_refuses_invalid_plan_draft_subject(raw: Any) -> None:
+    with pytest.raises(ProtocolError):
+        parse_claimed_task(claimed(kind="PLAN_DRAFT", extraction=None, planDraft=raw))
+
+
+def test_requires_explicit_null_plan_draft_for_extraction() -> None:
+    body = claimed()
+    del body["planDraft"]
+    with pytest.raises(ProtocolError):
+        parse_claimed_task(body)
+
+
+def test_reports_low_text_pages_without_inventing_segments() -> None:
+    result = Extraction("v", 4, (Segment(1, "Trang 2", "x" * 50),), low_text_pages=(1, 3, 4))
+    body = extraction_body(2, result)
+    assert body["lowTextPages"] == [1, 3, 4]
+    assert body["extractedCharacters"] == 50
+    assert len(body["segments"]) == 1
+
+
+def test_docx_has_no_low_text_pages() -> None:
+    assert extraction_body(1, Extraction("v", None, (Segment(1, "a", "text"),)))["lowTextPages"] == []
 
 
 @pytest.mark.parametrize(
