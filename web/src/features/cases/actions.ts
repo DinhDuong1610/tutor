@@ -128,7 +128,8 @@ export async function appendSupportMessageAction(
         path: { caseId: input.caseId },
         header: { "Idempotency-Key": idempotencyKey, "If-Match": input.etag },
       },
-      body: parsed.data,
+      // Visible to the reporter until AD07 offers internal notes (contract SupportMessageInput.audience).
+      body: { ...parsed.data, audience: "REPORTER_AND_SUPPORT" },
     }),
   );
 }

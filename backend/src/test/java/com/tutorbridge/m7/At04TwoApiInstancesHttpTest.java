@@ -237,17 +237,20 @@ class At04TwoApiInstancesHttpTest extends IntegrationTest {
     }
 
     /**
-     * No class lacks a session of its accepted offer or has other than two bookings per session, and no
+     * No class lacks a session of its accepted offer, no session has other than two bookings, and no
      * session is without its class. Counts every class in the database, as AcceptOfferConcurrencyTest does.
+     * Make-up sessions (UC08, makeup_for_id set) are added later by valid schedule changes, so only the
+     * original sessions are compared with the offer; every session, make-up included, needs its two bookings.
      */
     private void assertNothingHalfMade() {
         assertThat(fixture.count("""
                 select count(*) from classes c
-                where (select count(*) from lesson_sessions s where s.class_id = c.id)
+                where (select count(*) from lesson_sessions s where s.class_id = c.id and s.makeup_for_id is null)
                       <> (select count(*) from offer_sessions o where o.offer_id = c.accepted_offer_id)
-                   or (select count(*) from resource_bookings b join lesson_sessions s on s.id = b.session_id
-                       where s.class_id = c.id)
-                      <> 2 * (select count(*) from offer_sessions o where o.offer_id = c.accepted_offer_id)
+                """)).isZero();
+        assertThat(fixture.count("""
+                select count(*) from lesson_sessions s
+                where (select count(*) from resource_bookings b where b.session_id = s.id) <> 2
                 """)).isZero();
         assertThat(fixture.count("""
                 select count(*) from lesson_sessions s

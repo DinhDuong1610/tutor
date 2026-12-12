@@ -183,6 +183,7 @@ describe("CaseMessagesPanel (AD07)", () => {
         caseId: CASE_ID,
         authorId: ASSIGNEE_ID,
         text: "Đã tiếp nhận phản ánh.",
+        audience: "REPORTER_AND_SUPPORT",
         createdAt: "2026-12-13T05:00:00Z",
       },
     });
@@ -212,6 +213,7 @@ describe("CaseMessagesPanel (AD07)", () => {
                 caseId: CASE_ID,
                 authorId: REPORTER_ID,
                 text: "Tài liệu buổi học bị lỗi trang 3.",
+                audience: "REPORTER_AND_SUPPORT",
                 createdAt: "2026-12-13T04:00:00Z",
               },
             ],
