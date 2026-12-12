@@ -97,9 +97,10 @@ public class MatchingRunService {
     private final TransactionOperations transactions;
     private final Clock clock;
     private final IdGenerator ids;
+    private final FunnelEvents evaluation;
 
     MatchingRunService(MatchingRepository runs, ResourceLocks locks, Parties parties, CommandReceipts receipts,
-            AuditEvents audit, TransactionOperations transactions, Clock clock, IdGenerator ids) {
+            AuditEvents audit, TransactionOperations transactions, Clock clock, IdGenerator ids, FunnelEvents evaluation) {
         this.runs = runs;
         this.locks = locks;
         this.parties = parties;
@@ -108,6 +109,7 @@ public class MatchingRunService {
         this.transactions = transactions;
         this.clock = clock;
         this.ids = ids;
+        this.evaluation=evaluation;
     }
 
     public Receipted<MatchingRun> create(Actor actor, UUID needId, IdempotencyKey key,
@@ -172,6 +174,8 @@ public class MatchingRunService {
             // or not. A replay returns above, so it never records a second one.
             audit.record(actor.accountId(), receipt.id(), FALLBACK_USED, "MATCHING_RUN", runId, "COMPLETED");
         }
+        var saved=runs.findRun(runId).orElseThrow();
+        evaluation.publish("matching.completed",actor.accountId(),needId,runId,input.mode()+"-v1",saved.status());
         receipts.succeed(receipt.id(), RESULT_TYPE, runId);
         // The answer is read back as getMatchingRun reads it, so both always say the same.
         return new Receipted<>(read(runs.findRun(runId).orElseThrow()), receipt.id());

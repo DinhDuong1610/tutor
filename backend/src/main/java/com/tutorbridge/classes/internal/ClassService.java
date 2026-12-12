@@ -34,7 +34,9 @@ public class ClassService {
 
     /** {@code Session}. */
     public record SessionView(UUID id, UUID classId, int ordinal, long revision, String state,
-            MatchingRunService.Window during, UUID makeupForId) {}
+            MatchingRunService.Window during, UUID makeupForId,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            String resultState) {}
 
     private final ClassRepository classes;
     private final Parties parties;
@@ -110,7 +112,7 @@ public class ClassService {
 
     private static SessionView session(ClassRepository.SessionRow row) {
         return new SessionView(row.id(), row.classId(), row.ordinal(), row.revision(), row.state(),
-                new MatchingRunService.Window(row.start(), row.end()), row.makeupForId());
+                new MatchingRunService.Window(row.start(), row.end()), row.makeupForId(), row.resultState());
     }
 
     /** The class's sessions by start time; the class is checked first, so a cursor reaches nothing else. */
@@ -139,7 +141,7 @@ public class ClassService {
     /** Checked when read, not kept: a parent who no longer owns the student reads nothing (INV-01). */
     private boolean isParty(Actor actor, ClassRepository.Row row) {
         return actor.role() == Actor.Role.TUTOR
-                ? row.tutorId().equals(actor.accountId())
+                ? row.tutorId().equals(actor.accountId()) && parties.isActiveTutor(actor.accountId())
                 : parties.isOwnStudent(actor.accountId(), row.studentId());
     }
 

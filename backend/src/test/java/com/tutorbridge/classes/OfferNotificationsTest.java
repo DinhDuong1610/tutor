@@ -49,11 +49,11 @@ class OfferNotificationsTest extends HttpTest {
         byType = handlers.stream().collect(Collectors.toMap(OutboxHandler::eventType, Function.identity()));
     }
 
-    /** Every event of this aggregate, handled twice each, as a worker restarted after handling would. */
+    /** Notification events only: evaluation events are consumed by learning, not this inbox. */
     private void deliverEventsOf(UUID aggregateId) throws Exception {
         List<ClaimedEvent> events = jdbc.sql("""
                 select id, aggregate_type, aggregate_id, event_type, payload::text as payload, dedupe_key, attempts
-                from outbox_events where aggregate_id = ? order by created_at
+                from outbox_events where aggregate_id = ? and aggregate_type in ('OFFER','CLASS') order by created_at
                 """).param(aggregateId).query(ClaimedEvent.class).list();
         assertThat(events).isNotEmpty();
         for (ClaimedEvent event : events) {
