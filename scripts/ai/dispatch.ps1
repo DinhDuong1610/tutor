@@ -49,6 +49,13 @@ Write-Output "[$stamp] $Agent $Stream start at $head0"
 # and the agent's stderr (banners, progress) is logged instead of stopping this script.
 $ErrorActionPreference = 'Continue'
 $modelArg = if ($Model) { "-m $Model" } else { '' }
+# JDK 25 cannot open its loopback pipe under the 8.3 short TEMP path of this machine
+# ("Unable to establish loopback connection" in Gradle): give agents a short temp folder.
+New-Item -ItemType Directory -Force 'C:\gtmp' | Out-Null
+$env:TEMP = 'C:\gtmp'
+$env:TMP = 'C:\gtmp'
+$jdk25 = Get-ChildItem (Join-Path $env:USERPROFILE '.gradle\jdks') -Directory -Filter '*25*' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($jdk25) { $env:JAVA_HOME = $jdk25.FullName }
 if ($Agent -eq 'antigravity') {
     # The hub file of the running Antigravity app gives the local address and CSRF token.
     $hub = Get-ChildItem (Join-Path $env:USERPROFILE '.gemini\antigravity\daemon') -Filter 'hub_*.json' |
