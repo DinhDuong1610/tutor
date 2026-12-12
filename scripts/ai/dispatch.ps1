@@ -28,9 +28,9 @@ $prompt = @"
 $preamble
 
 ---
-Luồng của bạn: $Stream. Worktree: $wt.
+Stream: $Stream. Worktree: $wt.
 
-## Việc được giao
+## Task from the Manager
 $Task
 "@
 $utf8 = New-Object System.Text.UTF8Encoding($false)
