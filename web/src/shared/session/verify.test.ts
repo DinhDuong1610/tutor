@@ -16,10 +16,12 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { verifyAdminSession } = await import("./verify");
+const { getAdminSessionView, verifyAdminSession } = await import("./verify");
 
 const ADMIN_SESSION = {
   sessionId: "5f0c2b9e-2a51-4a8e-9a43-6d1f0c2b9e10",
+  accountId: "11111111-1111-1111-1111-111111111111",
+  capabilities: ["VERIFY", "SUPPORT", "AUDIT"],
   role: "ADMIN",
   mfaVerifiedAt: "2026-11-21T03:00:00Z",
   idleExpiresAt: "2026-11-21T03:30:00Z",
@@ -54,6 +56,7 @@ describe("verifyAdminSession", () => {
     const fetch = answer(200);
 
     await expect(verifyAdminSession()).resolves.toBeUndefined();
+    await expect(getAdminSessionView()).resolves.toEqual(ADMIN_SESSION);
     const request = fetch.mock.calls[0][0];
     expect(request.method).toBe("GET");
     expect(new URL(request.url).pathname).toBe("/api/v1/admin/session");
