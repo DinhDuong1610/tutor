@@ -1,6 +1,6 @@
 # Tài liệu TutorBridge
 
-Điểm bắt đầu cho Đính, Huy và các agent. Cập nhật lần cuối: 04/12/2026.
+Điểm bắt đầu cho Đính, Huy và các agent. Cập nhật lần cuối: 11/12/2026.
 
 ## Trạng thái
 
@@ -21,13 +21,15 @@
 - #239: đo độ trễ thông báo p95 cùng bài thử tải NFR10/AT16, chờ máy chủ thử chung.
 - Sau Lát 1: #292, #312, #313, #314, #315.
 
-**Giai đoạn 2: Lát 2 của R0a (CR-016, Đính chọn 04/12/2026).** Nguồn, soạn thủ công, duyệt và công bố (UC10, UC11), AI tắt; dựng `ai-worker/` cho trích xuất tệp. Phạm vi ở [r0a-scope.md](context/r0a-scope.md#lát-2-nguồn-soạn-và-duyệt), kế hoạch ở [lat-2-ke-hoach.md](plan/lat-2-ke-hoach.md), Issue #325–#339, mốc M8–M11. Code Lát 2 chờ PR mở phạm vi (#324) merge.
+**Giai đoạn 2: Lát 2 của R0a (CR-016, Đính chọn 04/12/2026).** Nguồn, soạn thủ công, duyệt và công bố (UC10, UC11), AI tắt; dựng `ai-worker/` cho trích xuất tệp. Phạm vi ở [r0a-scope.md](context/r0a-scope.md#lát-2-nguồn-soạn-và-duyệt), kế hoạch ở [lat-2-ke-hoach.md](plan/lat-2-ke-hoach.md), Issue #325–#339, mốc M8–M11. Đang ở bước 1 (07–19/12/2026), mốc M8.
+- **Đã merge đến 11/12/2026:** mở phạm vi #324 (#340); thiết kế GS06–GS10, CL06 #325 (#351); hợp đồng tải nội dung học liệu và V23 #326 (#350); hợp đồng `/internal/v1` #327 (#355); khung `ai-worker/` #328 (#342); kho tệp dùng chung và luật bốn gói `materials` cho #330 (#356); ADR-0012 thư viện trích xuất cho #331 (#358).
+- **Đang mở:** client và vòng claim của worker #328 (#357); phía Spring của `/internal/v1` #329 (chờ Đính trả lời câu hỏi trên Issue); hợp đồng đoạn nguồn không dùng #352.
 
 | Nhóm | Nội dung | Vị trí | Trạng thái |
 |---|---|---|---|
 | 1 | Baseline và quyết định | `decisions/`, file này | Đã xác nhận; còn các mục OP |
 | 2 | Yêu cầu: PRD/SRS, quy tắc nghiệp vụ, UC | `baseline/` | Đã xác nhận |
-| 3 | Thiết kế: kiến trúc, F01–F06, giao dịch, ADR | `design/`, `decisions/adr/` | Đã xác nhận; hợp đồng `/internal/v1` làm khi tới F04 |
+| 3 | Thiết kế: kiến trúc, F01–F06, giao dịch, ADR | `design/`, `decisions/adr/` | Đã xác nhận; hợp đồng `/internal/v1` ở `contracts/internal-openapi.yaml` (#355) |
 | 4 | Context cho agent: `AGENTS.md`, bất biến, sơ đồ mô-đun, thuật ngữ, phạm vi Lát 1 | `context/`, `../AGENTS.md` | Đã xác nhận |
 | 5 | Playbook và skills | `playbooks/`, `handoff/`, `.claude/skills/`, `.agents/skills/` | Đã xác nhận |
 | 6 | Quy trình nhóm: Git, PR, review, CI, GitHub | `process/`, `../.github/`, `../.githooks/` | Đã xác nhận |
@@ -56,7 +58,7 @@ Tài liệu mới hơn không tự động thắng. Khi các nguồn đã xác n
 | [process/](process/git-workflow.md) | Quy trình Git, review, CI, thiết lập GitHub |
 | [plan/](plan/lat-1-ke-hoach.md) | Kế hoạch Lát 1: mốc, Issue, ước lượng; [bàn giao sau M0](plan/m0-ban-giao.md); [kế hoạch Lát 2](plan/lat-2-ke-hoach.md) |
 | [design/](design/README.md) | Kiến trúc, đường mở rộng, F01–F06, API, dữ liệu, UX-UI ([design/ui/](design/ui/README.md)) |
-| [decisions/adr/](decisions/adr/) | Quyết định kiến trúc ADR-0001 đến ADR-0011. Trạng thái từng ADR ghi ở đầu file; ADR-0011 đang đề xuất |
+| [decisions/adr/](decisions/adr/) | Quyết định kiến trúc ADR-0001 đến ADR-0012. Trạng thái từng ADR ghi ở đầu file; ADR-0011 đang đề xuất |
 | [appendix/g3_ky_thuat_v0_1/](appendix/g3_ky_thuat_v0_1/) | OpenAPI, từ điển dữ liệu, ERD, SQL, truy vết FR. Giữ nguyên bản, không sửa tay |
 | [evidence/](evidence/) | Kết quả kiểm chứng thực tế |
 | [source-docx/](source-docx/) | 8 tài liệu Word gốc, chỉ để đối chiếu |
