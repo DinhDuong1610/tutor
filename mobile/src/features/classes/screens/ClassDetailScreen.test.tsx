@@ -197,4 +197,20 @@ describe("CL01 Chi tiết lớp", () => {
     expect(onSessions).toHaveBeenCalledWith(CLASS_ID);
     expect(server.unexpected).toEqual([]);
   });
+
+  it("shows the Học liệu tab on tutor CL01 only and calls onMaterials when pressed", async () => {
+    server = mockApi({
+      "GET /classes/{classId}": () => json(200, CLASS),
+      "GET /classes/{classId}/sessions": () => page(SESSIONS),
+    });
+    const onMaterials = jest.fn();
+    await renderScreen(
+      <ClassDetailScreen classId={CLASS_ID} role="TUTOR" now={BEFORE_START} onBack={jest.fn()} onSessions={jest.fn()} onMaterials={onMaterials} />,
+      { session: fakeSession("TUTOR") },
+    );
+
+    expect(await screen.findByRole("tab", { name: "Tổng quan lớp" })).toBeSelected();
+    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Học liệu" })));
+    expect(onMaterials).toHaveBeenCalledWith(CLASS_ID);
+  });
 });

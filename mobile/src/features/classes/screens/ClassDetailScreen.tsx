@@ -9,6 +9,7 @@ import { CycleStrip } from "@/shared/ui/CycleStrip";
 import { PaperCard } from "@/shared/ui/PaperCard";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
+import { SegmentTabs } from "@/shared/ui/SegmentTabs";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, spacing, typography } from "@/shared/ui/theme";
@@ -27,6 +28,8 @@ type Props = {
   onBack: () => void;
   /** "Xem lịch lớp": CL02 of this class. */
   onSessions: (classId: string) => void;
+  /** Tutor only: switches to the "Học liệu" tab (GS06). */
+  onMaterials?: (classId: string) => void;
   /** The parent chose another child: the choice is kept and the screen leaves, as on CL02. */
   onOtherChild?: () => void;
   /** "Quản lý hồ sơ các con" in the switcher: PH02. */
@@ -80,14 +83,33 @@ function ParentDetail({ classId, onBack, onSessions, onOtherChild, onManageStude
   );
 }
 
-function TutorDetail({ classId, onBack, onSessions, now = new Date() }: Props) {
+function TutorDetail({ classId, onBack, onSessions, onMaterials, now = new Date() }: Props) {
   const cls = useClass(classId);
   const sessions = useSessions(classId);
   const data = cls.data && sessions.data ? { cls: cls.data, sessions: sessions.data } : undefined;
   return (
     <QueryScreen title="Chi tiết lớp" onBack={onBack} query={combine([cls, sessions], data)} placesStaleNotice>
       {(loaded, staleNotice) => (
-        <Detail cls={loaded.cls} sessions={loaded.sessions} now={now} staleNotice={staleNotice} onSessions={onSessions}>
+        <Detail
+          cls={loaded.cls}
+          sessions={loaded.sessions}
+          now={now}
+          staleNotice={staleNotice}
+          onSessions={onSessions}
+          tabs={
+            <SegmentTabs
+              label="Mục trong lớp"
+              tabs={[
+                { key: "overview", label: "Tổng quan lớp" },
+                { key: "materials", label: "Học liệu" },
+              ]}
+              selectedKey="overview"
+              onSelect={(tab) => {
+                if (tab === "materials") onMaterials?.(classId);
+              }}
+            />
+          }
+        >
           {/* OP-25 (#97): the tutor of the class sees the student's display name. */}
           <Field label="Học sinh" value={loaded.cls.studentDisplayName} />
         </Detail>
@@ -105,6 +127,7 @@ function Detail({
   now,
   staleNotice,
   switcher,
+  tabs,
   onSessions,
   children,
 }: {
@@ -113,6 +136,7 @@ function Detail({
   now: Date;
   staleNotice: ReactNode;
   switcher?: ReactNode;
+  tabs?: ReactNode;
   onSessions: (classId: string) => void;
   children: ReactNode;
 }) {
@@ -124,6 +148,7 @@ function Detail({
       <ScrollView contentContainerStyle={styles.content}>
         {switcher}
         <View style={styles.padded}>
+          {tabs}
           {staleNotice}
           {/* v2 agreement ticket (Figma 89:345, #278): the class's state and people on one paper card. */}
           <PaperCard>
