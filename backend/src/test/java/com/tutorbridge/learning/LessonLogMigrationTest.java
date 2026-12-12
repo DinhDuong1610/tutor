@@ -48,7 +48,19 @@ class LessonLogMigrationTest {
                         tstzrange(now()-interval '2 hours',now()-interval '30 minutes','[)'),?,now(),now(),now())
                     """).params(log,session,classId,tutor.id()).update();
             jdbc.sql("insert into lesson_log_heads(session_id,class_id,current_published_version_id) values (?,?,?)").params(session,classId,log).update();
+            Flyway.configure().dataSource(url,"tutorbridge_migrator",migrator).defaultSchema("public").target("35").load().migrate();
+            UUID event=UUID.randomUUID();
+            UUID evaluation=UUID.randomUUID();
+            jdbc.sql("insert into outbox_events(id,aggregate_type,aggregate_id,event_type,payload,dedupe_key) values (?,'SESSION',?,'evaluation.session.confirmed','{}',?)")
+                    .params(event,session,event.toString()).update();
+            jdbc.sql("""
+                    insert into evaluation_events(id,outbox_event_id,event_type,actor_pseudonym,subject_pseudonym,
+                        flow_version,object_version,outcome_code,occurred_at)
+                    values (?,?,'evaluation.session.confirmed','actor-test','session-test','v1','1','COMPLETED',now())
+                    """).params(evaluation,event).update();
             Flyway.configure().dataSource(url,"tutorbridge_migrator",migrator).defaultSchema("public").load().migrate();
+            jdbc.sql("delete from outbox_events where id=?").param(event).update();
+            assertThat(jdbc.sql("select outbox_event_id from evaluation_events where id=?").param(evaluation).query(UUID.class).single()).isEqualTo(event);
             assertThat(jdbc.sql("select professional_feedback from lesson_log_versions where id=?").param(log).query(String.class).single()).isEqualTo("Nhận xét thử");
             assertThat(jdbc.sql("select revision from lesson_log_versions where id=?").param(log).query(Long.class).single()).isEqualTo(1L);
             assertThat(jdbc.sql("select publication_student_id from lesson_log_versions where id=?").param(log).query(UUID.class).single()).isEqualTo(need.student().id());
