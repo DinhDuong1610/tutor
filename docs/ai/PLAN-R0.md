@@ -1,189 +1,174 @@
 # Kế hoạch triển khai R0 đến nghiệm thu
 
-Phiên bản: **v1 (nháp, đang rà)**. Thay [PLAN-100H](PLAN-100H.md) khi Đính duyệt. Chưa giao việc mới cho đến lúc đó (xem "Nhật ký rà").
+Phiên bản: **v2 (sau vòng rà 2, chờ vòng 3 và Đính duyệt)**. Thay [PLAN-100H](PLAN-100H.md) khi Đính duyệt. Chưa giao việc mới cho đến lúc đó. Năm lượt giao trước khi có kế hoạch (S1, S3, S4, S6, S7) chạy nốt trên nhánh riêng; chỉ gộp phần khớp kế hoạch này.
 
-## 1. Mục tiêu và tiêu chí xong của dự án
+## 1. Tiêu chí xong dự án
 
-Xong dự án khi đủ cả bốn điều sau:
-1. 12 luồng demo D01–D12 ([acceptance](acceptance/README.md)) chạy trọn trên backend thật, với giao diện mobile (Expo web hoặc Android) và web quản trị.
-2. PM có biên bản cho từng luồng trong `docs/evidence/`. Kết luận "Đạt" hoặc "Đạt phần đã chạy" (Q3), không còn lỗi S1, S2.
-3. Toàn bộ test tự động đạt trên nhánh tích hợp: backend `gradlew test`, frontend lint, typecheck, test, worker ruff, mypy, pytest.
-4. Có ảnh màn hình từng luồng cho báo cáo, đã gửi Đính theo từng giai đoạn.
+1. 12 luồng demo D01–D12 ([acceptance](acceptance/README.md)) chạy trọn trên backend thật, với mobile (Expo web; D01, D03, D07 chạy thêm một lần trên điện thoại qua Expo Go) và web quản trị.
+2. PM có biên bản cho từng luồng trong `docs/evidence/`, kết luận "Đạt" hoặc "Đạt có điều kiện". "Đạt phần đã chạy" chỉ dùng cho phần AI (Q3) và các mục Q4. Không còn lỗi S1, S2.
+3. Có bảng trạng thái AT01–AT20: đạt, không đạt, hay chưa nghiệm thu kèm lý do.
+4. Toàn bộ test tự động đạt trên `dev`: backend `gradlew test`, frontend lint, typecheck, test, worker ruff, mypy, pytest.
+5. Ảnh màn hình từng luồng (chỉ dữ liệu giả, không có mã xác minh, TOTP, token) đã gửi Đính theo giai đoạn.
 
-AI: chạy thật khi Đính đưa khóa. Thiếu khóa thì D04 và điểm S chỉ kiểm nhánh "AI tạm không dùng được" (FK-04, Q3).
+Xong dự án là xong đồ án, **chưa phải** đủ điều kiện phát hành R0 theo mục 11 của `08-nghiem-thu-backlog` (AT16, AT19 cần môi trường riêng).
+
+AI chạy thật khi Đính đưa khóa. D02 ở mức "Đạt phần đã chạy" cho tới khi có điểm S.
 
 ## 2. Hiện trạng đã kiểm (13/12/2026)
 
 | Hạng mục | Số liệu | Cách kiểm |
 |---|---|---|
-| Thao tác hợp đồng công khai | 132, đã có 51, **thiếu 81** | So `contracts/openapi.yaml` với controller |
-| Thao tác nội bộ worker (`internal-openapi.yaml`) | 5, phía Spring **chưa có cái nào**; worker Python đã có vòng nhận việc trích xuất | Tìm `"/internal"` trong backend |
-| Bảng dữ liệu | 86 bảng có sẵn (V1–V24) | Migration |
-| Màn mobile thiếu | 17: GS06–GS10, CL03–CL08, PH10, HS01, AUTH07, COM02–COM04 | `mobile/src/app` |
-| Màn web thiếu | 7: AD02, AD05–AD10 | `web/src/app` |
-| Đặc tả màn đã duyệt | GS06–GS10, CL06 có đặc tả và Figma; 11 màn còn lại chỉ có dòng mô tả trong `docs/design/03-man-hinh.md` | `docs/design/ui/screens/` |
-| Test nền | Frontend 825 đạt. **Backend toàn bộ chưa từng chạy trên bản fork** (trước đây vướng Docker, Gradle) | |
-| Môi trường | Docker chạy; Gradle chạy được khi `TEMP=C:\gtmp`; uv 0.11 (cần 0.13.9); không có Android; đã cài `react-native-web` cho mobile (chưa commit) | |
+| Thao tác công khai | 132; có 54; **thiếu 78** | So hợp đồng với controller, kể cả mapping dùng hằng (PM sửa vòng 2: UC03 tải minh chứng đã có) |
+| Thao tác nội bộ worker | 5 trong hợp đồng, phía Spring chưa có; chưa có filter chain `/internal/v1`, chưa có bảng `worker_tasks` | `SecurityConfig`, `internal-openapi.yaml:12-20` |
+| Hợp đồng AI nội bộ | PLAN_DRAFT: "context and result operations TBD" | `internal-openapi.yaml:14` |
+| Bảng | 86 (V1–V24); cần thêm `worker_tasks` (V25) | |
+| `evaluation_events` | Không có code nào ghi | Tìm trong backend |
+| Outbox | Mỗi loại sự kiện chỉ một handler | `OutboxDispatcher.java:39-40` |
+| Màn thiếu | Mobile 17, web 7; 11 màn mobile chưa có đặc tả | |
+| Môi trường | Docker chạy; Gradle cần `TEMP=C:\gtmp`; uv 0.11 (cần 0.13.9); không có Android; đã cài `react-native-web` (chưa commit) | |
 
-81 thao tác thiếu theo luồng:
+78 thao tác thiếu: S1 13 (TX07–TX09, đọc TX15 học liệu) + 5 nội bộ; S2 11 (TX10–TX14, `getPlanDraft`, `getPublication`) + nội bộ AI mới + 2 quản trị AI; S3 10 (TX17–TX20, UC04); S4 22 (TX21–TX29); S5 22 (UC14 14, UC16 4, UC02 4).
 
-| Luồng | Nhóm | Số |
-|---|---|---|
-| S1 | TX07 (3), TX08 (4), TX09 (1), đọc TX15 học liệu (5) + 5 thao tác nội bộ phía Spring | 13 + 5 |
-| S2 | TX10 (3), TX11 (2), TX12 (2), TX13 (1), TX14 (1), `getPlanDraft`, `getPublication` | 11 |
-| S3 | TX17 (2), TX18 (4), TX19 (1), TX20 (1), UC04 mục tiêu lớp (2) | 10 |
-| S4 | TX21–TX23 (6), TX24–TX28 (14), TX29 (2) | 22 |
-| S5 | UC14 (14), UC16 (4), UC02 (4), **UC03 tải minh chứng (3), kế hoạch cũ bỏ sót** | 25 |
+## 3. Quyết định kiến trúc chốt trong kế hoạch
 
-## 3. Lỗ hổng phải xử lý trước khi giao việc
-
-| # | Lỗ hổng | Ảnh hưởng | Cách xử lý đề xuất | Ai |
-|---|---|---|---|---|
-| G1 | Không có API lớp dùng chung: `classes/api` chỉ có `AcceptOffer` | Chặn S1, S2, S4 (S1, S4 đã báo chặn) | `ClassAccess` trong `classes/api`, file mới. S4 đang làm; gộp **trước mọi lát khác**, rồi S1, S2, S5 dùng lại | S4 → S0 gộp |
-| G2 | Hợp đồng nội bộ không có thao tác nộp kết quả AI (`PLAN_DRAFT` chỉ có trong enum) | D04 không chạy được | Thêm `submitPlanDraft` vào `internal-openapi.yaml`, theo ADR-0005 | S0 |
-| G3 | Hợp đồng không có thao tác quản trị cấu hình AI | AD08 (Q1) không có backend | Thêm `getAiPolicy`, `updateAiPolicy` (bật/tắt, nhà cung cấp, model, trần tiền; có audit; không nhận khóa bí mật) | S0 |
-| G4 | AD05 không có cách tìm tài khoản; chỉ có `lockAccount` theo id | AD05 chỉ vào được từ vụ việc | Đề xuất **không thêm API**: AD05 mở từ AD07 với tài khoản trong vụ việc. Phạm vi nhỏ nhất, đúng UC14 | Manager quyết, ghi DECISIONS |
-| G5 | Điểm S (UC05 bước 3): hợp đồng không có trường điểm, embedding chưa có | D02 phần S | Giữ thứ tự B, có nhãn "không dùng AI" (đúng ngoại lệ UC05) cho tới khi có khóa AI; S2 làm embedding sau D04 | S2, ưu tiên thấp |
-| G6 | Mã thông báo mới của từng mô-đun phải có câu chữ ở COM01 mobile | D12 thiếu chữ | Mỗi luồng backend ghi mã mới vào mục "Mã thông báo mới" của file luồng; S0 gom thành `docs/ai/notification-codes.md`; S6 làm câu chữ | S0, S6 |
-| G7 | Dữ liệu demo (Q6) chưa có | Chặn chạy tay W2 và nghiệm thu | `LocalSeed` từng mô-đun theo bảng vai trong acceptance README; một gói riêng sau khi các mô-đun có bảng dùng | S8 Codex |
-| G8 | Backend toàn bộ chưa chạy trên fork | Không biết nền có hỏng không | Chạy `gradlew test` trên `chore/fork-baseline` ngay | S0 |
-| G9 | uv cũ: test worker chưa chạy hợp lệ | Không kiểm được S1, S2 phần Python | Đính chạy `winget upgrade astral-sh.uv`, hoặc S0 cài uv bản mới vào thư mục người dùng | S0 |
-| G10 | Mobile không chạy trên web, không có Android | Không chụp được màn, PM không chạy tay được | Đã cài `react-native-web`; S0 kiểm Expo web chạy, commit. Thiếu thì hỏi Đính dùng điện thoại Expo Go | S0 |
-| G11 | S6 một mình 17 màn, 11 màn chưa có đặc tả | Nút thắt lớn nhất | Tách S6a (gia sư, lớp: GS06–GS10, CL03–CL08) và S6b (phụ huynh, học sinh, hỗ trợ: PH10, HS01, AUTH07, COM02–COM04). Màn chưa có đặc tả: Gemini viết đặc tả ngắn theo TEMPLATE trước, Manager duyệt, rồi mới code | S0 |
-| G13 | UC16 xóa dữ liệu chạm bảng của mọi mô-đun; UC14 `readSupportOriginal` cần API kiểm quyền tệp của `materials.access` | S5 phụ thuộc S1 và cần mã ở mô-đun khác | Theo module-map: `privacy` phát sự kiện qua outbox, mỗi mô-đun xử lý phần mình. S5 được thêm **file mới** `*/internal/PrivacyErasure*.java` ở mô-đun khác (như `ClassAccess`); `readSupportOriginal` làm sau khi S1 gộp | S5 |
-| G14 | Bảng embedding (`embedding_configs`, `tutor_profile_embeddings`, `need_version_embeddings`) thuộc `classes`, không thuộc `materials.planning` | Điểm S không phải việc của S2 | Điểm S chuyển cho S3 sau lát 2; vị trí gọi nhà cung cấp embedding chốt theo ADR-0005 ở vòng rà 2 | S0 |
-| G15 | Màn `tutor/evidence.tsx` đã có nhưng backend tải minh chứng (UC03) chưa có; README nghiệm thu ghi D01 "có backend" | D01 đánh giá sai | Sửa README nghiệm thu; S5 làm UC03 ở lát đầu | PM, S5 |
-| G12 | Giới hạn của gói Codex Plus, Gemini Pro (hạn mức theo cửa sổ giờ) | Agent dừng giữa chừng | Giao lát nhỏ, mỗi lát commit được; lượt bị cắt thì giao tiếp từ commit cuối | S0 |
+| # | Vấn đề | Quyết định | Nguồn rà |
+|---|---|---|---|
+| K1 | API dùng chung giữa mô-đun | S0 viết **interface** trước ở W0, chủ mô-đun cài đặt: `classes.api.ClassAccess` (quan hệ lớp, trạng thái lớp và buổi, khóa; S4 cài), `materials.planning.api.PublishedPlans` (bản soạn đã duyệt/công bố và đáp án riêng cho UC12; S2 cài), `learning.api.ConfirmedLogs` (nhật ký đã xác nhận cho bối cảnh soạn; S4 cài), `materials.access.api` kiểm quyền tệp cho `readSupportOriginal` (S1 cài) | KTS B4, PM N3 |
+| K2 | Một handler mỗi sự kiện | Sự kiện có nhiều bên nhận thì đặt tên theo bên nhận: `class.ended.learning`, `class.ended.materials`. UC16 không dùng outbox: `privacy` gọi thẳng `api` xóa của từng mô-đun qua `privacy_store_tasks` (privacy được phụ thuộc mọi mô-đun). S5 thêm file mới `<module>/api/*Erasure.java` và cài đặt trong `internal` | KTS B2 |
+| K3 | `endClass` ghi "close open assignments" nhưng `classes` không gọi `learning` | Đóng bài tập sau, qua `class.ended.learning` (S4 xử lý); `learning` kiểm trạng thái lớp qua `ClassAccess` mỗi lần ghi. S0 sửa mô tả hợp đồng | KTS B3 |
+| K4 | `evaluation_events` (bảng của `learning`) không ai ghi | `classes` (phễu ghép lớp, cả code Lát 1) và `materials.planning` (soạn, duyệt) phát sự kiện outbox `evaluation.*`; S4 viết handler ghi bảng | PM B2 |
+| K5 | Quyền xem tổng hợp AD02 (Q7) | Dùng capability `AUDIT` có sẵn, không thêm migration. Thay câu trả lời Q7 cũ | PM B3 |
+| K6 | AI nội bộ | W0 thêm vào `internal-openapi.yaml`: `ClaimedTask.planDraft` (provider và model lấy từ `ai_policies`), `getPlanDraftContext` (nguồn đã lọc, kiểm epoch), `submitPlanDraft`; kind `EMBEDDING`, `maxItems` 3, `submitEmbedding`. Công khai: `getAiPolicy`, `updateAiPolicy` (không nhận khóa bí mật, có audit) | KTS B5, S1 |
+| K7 | Embedding cho điểm S | Hàng đợi ở `materials.worker`; khi claim lấy việc qua `classes.api`, ghi vector qua `classes.api`. Matching chỉ đọc vector có sẵn, thiếu thì thứ tự B có nhãn. Làm cuối, khi có khóa | KTS S1 |
+| K8 | AD05 tìm tài khoản | Không thêm API; AD05 mở từ AD07 với tài khoản trong vụ việc | Manager vòng 1 |
+| K9 | Dải migration | S1 V25–V26 (`worker_tasks`), S2 V27–V29, S3 V30–V34, S4 V35–V39, S5 V40–V44, S0 V45+ | KTS B1 |
+| K10 | Việc chạy theo lịch | Mỗi việc thuộc lát của chủ, có test đồng hồ giả: nhắc 72 giờ (S4-1), hết hạn đổi lịch 48 giờ (S3-1), hết hạn quyền hỗ trợ 24 giờ (S5-2), quét lease/deadline/`TIMED_OUT` (S1-2 cho trích xuất, S2-1 cho AI), đặt lại `quota_counters` (S2-1), xử lý `privacy_store_tasks` (S5-3). W2 bật `tutorbridge.worker.enabled=true` | KTS S4 |
 
 ## 4. Luồng việc và vùng file
 
-| Luồng | Agent | Vùng file | Ghi chú |
-|---|---|---|---|
-| S0 | Claude Manager | `contracts/`, `packages/api-client`, file dùng chung backend (`SecurityConfig`, `ArchitectureTest`, `platform`), `docs/ai/`, gộp nhánh | Duy nhất sửa hợp đồng |
-| PM | Claude PM | `docs/ai/acceptance/`, `docs/evidence/` | |
-| S1 | Codex | `materials/source`, `materials/access`, `materials/worker`, `ai-worker/` phần trích xuất | |
-| S2 | Codex | `materials/planning`, `ai-worker/` phần AI, adapter nhà cung cấp | Sau S1 vì cùng `ai-worker` |
-| S3 | Codex | `classes/` trừ file `ClassAccess*` | |
-| S4 | Codex | `learning/`, `classes/api/ClassAccess*`, `classes/internal/ClassAccess*` | |
-| S5 | Codex | `privacy/`, phần lời mời và minh chứng của `identity/` | |
-| S8 | Codex | `*/internal/*Seed*.java`, `scripts/demo/` | Dữ liệu demo |
-| S6a | Gemini | `mobile/src/features/{materials,planning,schedule-changes,lesson-logs,assignments}`, route `mobile/src/app/tutor/**`, `parent/classes/**`, và `mobile/src/shared/**` | Chủ của component dùng chung và thanh điều hướng |
-| S6b | Gemini | `mobile/src/features/{progress,student,support,privacy,invitations}`, route `parent/**` còn lại, `student/**`, `(links)/invite*` | Cần component mới thì ghi yêu cầu cho S6a |
-| S7 | Gemini | `web/` | |
+| Luồng | Agent | Vùng file |
+|---|---|---|
+| S0 | Claude Manager | `contracts/`, `packages/api-client`, `platform/` (gồm `SecurityConfig`, chain nội bộ), `ArchitectureTest`, interface K1, `docs/ai/`, `scripts/`, gộp nhánh |
+| PM | Claude PM | `docs/ai/acceptance/`, `docs/evidence/` |
+| S1 | Codex | `materials/source`, `materials/access`, `materials/worker`, `ai-worker/` phần trích xuất |
+| S2 | Codex | `materials/planning`, phần AI của `materials/worker`, `ai-worker/` phần AI |
+| S3 | Codex | `classes/` (cả `classes/api/*` trừ `ClassAccess*`) |
+| S4 | Codex | `learning/`, `classes/api/ClassAccess*`, `classes/internal/ClassAccess*` |
+| S5 | Codex | `privacy/`, phần lời mời của `identity/`, file mới `*/api/*Erasure*`, `*/internal/*Erasure*` |
+| S8 | Codex | `*/internal/*Seed*.java`, `scripts/demo/` (trừ `up.ps1` của S0), kịch bản tải AT16 |
+| S6a | Gemini | `mobile/src/shared/**`, `features/{navigation,classes,notifications,materials,planning,schedule-changes,lesson-logs,assignments}`, mọi `_layout.tsx`, route `tutor/**`, `parent/classes/**` có sẵn |
+| S6b | Gemini | `features/{progress,student,support,privacy,invitations}`, file route **mới**: `parent/classes/[classId]/progress.tsx`, `parent/support/**`, `tutor/support/**`, `student/**` (trừ `_layout`), `(links)/invite*`. Lối vào từ màn có sẵn và component mới: ghi yêu cầu cho S6a |
+| S7 | Gemini | `web/` |
 
-Song song tối đa: 3 Codex, 2 Gemini. Hai luồng không bao giờ sửa cùng file.
+Tối đa 3 Codex và 2 Gemini cùng lúc. Hai luồng không sửa cùng file.
 
-## 5. Gói việc, phụ thuộc và thứ tự
+## 5. Gói việc và thứ tự
 
-### W0. Nền (giờ 0–6, S0 làm, chặn mọi giao việc mới)
+### W0. Nền (giờ 0–8; S0 làm; chặn giao lát mới, không chặn 5 lượt đang chạy)
 | Mã | Việc | Xong khi |
 |---|---|---|
-| W0-1 | Chạy toàn bộ backend test trên `chore/fork-baseline` (G8) | Có số đạt, hỏng thật; hỏng thì sửa hoặc ghi lại trước khi giao |
-| W0-2 | Nâng uv, chạy test worker (G9) | ruff, mypy, pytest đạt |
-| W0-3 | Expo web chạy, chụp được PH01 và GS01; commit gói `react-native-web` (G10) | Có ảnh |
-| W0-4 | Hợp đồng: `submitPlanDraft` (G2), `getAiPolicy` và `updateAiPolicy` (G3); sinh lại `api-client`; chạy test hợp đồng | `npm run generate:api` sạch, test đạt |
-| W0-5 | Gộp `ClassAccess` của S4 (G1) sau khi rà và chạy test | Có trên nhánh tích hợp |
-| W0-6 | Tạo nhánh tích hợp `dev` từ `chore/fork-baseline`; mọi worktree rebase | `dev` có W0-1..5 |
-| W0-7 | Đặc tả ngắn cho 11 màn chưa có đặc tả (G11): Gemini viết, Manager duyệt | 11 file trong `docs/design/ui/screens/` |
-| W0-8 | `notification-codes.md` khung (G6); quyết định G4, G5 ghi DECISIONS | |
+| W0-1 | Chạy toàn bộ backend test trên `chore/fork-baseline` | Có số thật. Hỏng mà quá 2 giờ chưa sửa xong thì ghi nợ, đi tiếp |
+| W0-2 | Nâng uv, chạy test worker | ruff, mypy, pytest đạt |
+| W0-3 | Expo web chạy, chụp PH01 và GS01; commit gói web | Có ảnh |
+| W0-4 | Hợp đồng theo K3, K6; sinh lại `api-client`; `InternalContractTest` và test hợp đồng đạt | |
+| W0-5 | Interface K1 (chỉ chữ ký và Javadoc); chain `/internal/v1` với token băm SHA-256 và cấu hình local | `ArchitectureTest` đạt |
+| W0-6 | `scripts/demo/up.ps1`: DB, `TEMP`, JDK, `bootRun` profile `local`, web và Expo web, để PM và Manager chạy giống nhau | |
+| W0-7 | Tạo `dev` từ `chore/fork-baseline` sau W0-1..6; mọi worktree rebase | |
+| W0-8 | `notification-codes.md`; ghi K1–K10 vào DECISIONS; báo Đính về D02 (G-5) | |
+| W0-9 | Đặc tả ngắn 11 màn chưa có đặc tả: Gemini viết, Manager duyệt. **Không chặn Codex**, chỉ chặn S6a, S6b từ thứ tự 3 | |
 
-### W1. Làm song song theo lát (giờ 6–60)
-Mỗi lát: một nhóm giao dịch, kèm test HTTP luồng chính, quyền (hai gia đình, người ngoài lớp), 412, replay, và test cạnh tranh nếu có khóa.
+### W1. Làm song song (giờ 8–64)
+Mỗi lát có: test HTTP luồng chính; quyền (hai gia đình, người ngoài lớp); 412; replay; **lớp đã kết thúc** (BR08) với S1, S2, S4; cạnh tranh nếu có khóa; thông báo (giao dịch thành công tạo đúng một, lỗi không tạo); việc chạy theo lịch của lát có test đồng hồ giả.
 
-Codex (tối đa 3 cùng lúc):
+Codex, ba khe:
 
-| Thứ tự | Lát | Phụ thuộc | Luồng demo |
-|---|---|---|---|
-| 1 | S4 UC09 TX21–TX23 | W0-5 | D06 |
-| 1 | S3 TX17–TX18 đổi lịch | — | D05 |
-| 1 | S1 TX07–TX09 + đọc TX15 + 5 thao tác nội bộ | W0-5 | D03 |
-| 2 | S3 TX19, TX20, UC04 mục tiêu | S3 lát 1 | D05 |
-| 2 | S4 UC12 TX24–TX28 | S4 lát 1 | D07 |
-| 3 | S2 TX10–TX14, `getPlanDraft`, `getPublication`, `submitPlanDraft`, AI policy, adapter | S1, W0-4 | D04 |
-| 3 | S5 UC03 tải minh chứng, UC14 (trừ `readSupportOriginal`) | S3 xong (nhường chỗ) | D01, D09 |
-| 4 | S4 UC13 TX29 | S4 lát 2 | D08 |
-| 4 | S5 UC16 (G13), UC02, `readSupportOriginal` | S5 lát 1, S1 | D10, D11, D09 |
-| 5 | S8 dữ liệu demo cho mọi mô-đun | các lát trên đã gộp | W2 |
-| 6 | S3 điểm S (embedding), khi có khóa AI (G14) | S3 lát 2, S2 adapter, khóa | D02 |
+| Khe | Lát nối tiếp |
+|---|---|
+| A | **S4-1** `ClassAccess` + UC09 TX21–TX23 + nhắc 72 giờ (đang chạy) → **S4-2** UC13 phần buổi + handler `evaluation.*` → **S8-1** seed `identity`, `classes`, `learning` (vai PH-A…L2, kể cả trạng thái khó tạo qua API) → **S4-3** UC12 TX24–TX28 + `class.ended.learning` (sau S2-2) → **S4-4** UC13 phần bài tập → **S8-2** seed `materials`, `privacy`, kịch bản tải AT16 |
+| B | **S3-1** TX17–TX18 + hết hạn 48 giờ (đang chạy) → **S3-2** TX19, TX20 (`class.ended.*`), UC04 mục tiêu, sự kiện `evaluation.*` của phễu → **S5-1** UC14 vụ việc, tin nhắn, phân công, chuyển trạng thái → **S5-2** UC14 quyền tạm 24 giờ, khóa tài khoản, kiểm toán, `readSupportOriginal` (sau S1-3) → **S5-3** UC16 + `*Erasure` (K2) + áp lại danh sách xóa sau khôi phục (AC-UC16-04) → **S5-4** UC02 lời mời → **S3-3** điểm S (K7, khi có khóa) |
+| C | **S1-1** TX07 + đọc TX15 học liệu → **S1-2** V25 `worker_tasks`, 5 thao tác nội bộ, TX08, quét lease → **S1-3** TX09 cấp, thu hồi, API kiểm quyền tệp → **S2-1** K6: AI policy, TX10–TX11, `getPlanDraftContext`, `submitPlanDraft`, adapter nhà cung cấp trong worker, hạn mức (NFR14, AT17), payload không có thông tin cá nhân (NFR07, AT12), quét `TIMED_OUT`, đặt lại hạn mức → **S2-2** TX12–TX14, `getPlanDraft`, `getPublication`, `PublishedPlans`, `evaluation.*` soạn/duyệt, `class.ended.materials` |
 
-Ước lượng công suất: lát Codex 3–6 thao tác mất 2–4 giờ kể cả test. 81 thao tác ≈ 22 lát ≈ 66 giờ-lát, 3 luồng song song ≈ 25–30 giờ thực, cộng giao lại và chờ hạn mức thì ≈ 40 giờ. Gemini: 24 màn × 1,5–2 giờ ≈ 40 giờ-màn, 2 luồng song song ≈ 20–25 giờ. Cả hai nằm trong W1 (54 giờ) nếu không bị chặn; dư địa chính dành cho giao lại.
+Gemini, hai khe:
 
-Giới hạn mỗi lượt giao: một lát, tối đa 6 giờ (`-TimeoutMinutes 360`), dừng nếu 45 phút không có tiến triển. Lượt hết giờ thì Manager đọc commit và giao tiếp phần còn lại.
-
-Gemini (tối đa 2 cùng lúc), làm theo hợp đồng và mock, không chờ backend:
-
-| Thứ tự | S6a | S6b hoặc S7 |
+| Thứ tự | Khe 1: S6a | Khe 2: S7 rồi S6b |
 |---|---|---|
 | 1 | GS06, GS07 (đang chạy) | S7 AD06, AD07 (đang chạy) |
-| 2 | CL03 đổi lịch | S7 AD10, AD05 |
-| 3 | CL04, CL05 nhật ký | S7 AD08, AD09, AD02 |
-| 4 | GS08, GS09, GS10, CL06 | S6b COM02, COM03, COM04 |
-| 5 | CL07, CL08 bài tập | S6b PH10, AUTH07, HS01 |
-| 6 | Câu chữ thông báo COM01 cho mã mới | |
+| 2 | W0-9 đặc tả 11 màn | S7 AD10, AD05 |
+| 3 | CL03 | S7 AD08, AD09, AD02 |
+| 4 | CL04, CL05 | S6b COM02, COM03, COM04 |
+| 5 | GS08, GS09, GS10, CL06 | S6b PH10 |
+| 6 | CL07, CL08 | S6b AUTH07, HS01 |
+| 7 | Lối vào cho màn S6b, câu chữ COM01 cho mã mới | |
 
-### W2. Nối và chạy thật (giờ 60–85)
-1. Nhánh `dev` đủ mọi lát; S8 seed chạy được bằng `bootRun` profile `local`.
-2. Mobile (Expo web) và web chạy với backend local. Mỗi luồng D01–D12: Manager chạy tay, sửa lỗi nối (giao lại cho đúng luồng), chụp ảnh gửi Đính.
-3. Có khóa AI: bật AI qua AD08, chạy D04 thật.
+Ước lượng: Codex 19 lát × 2–4 giờ, cộng 15% cho phần ngoài 78 thao tác (nội bộ, handler, việc theo lịch) ≈ 70 giờ-lát / 3 khe ≈ 24–30 giờ thực, cộng giao lại và chờ hạn mức ≈ 45 giờ. Gemini 24 màn + 11 đặc tả ≈ 45 giờ / 2 khe ≈ 25 giờ. Mỗi lượt giao tối đa 6 giờ, dừng nếu 45 phút không tiến triển; hết giờ thì giao tiếp từ commit cuối.
+
+### W2. Nối và chạy thật (giờ 64–85)
+1. `dev` đủ mọi lát; `scripts/demo/up.ps1` dựng môi trường với seed và `tutorbridge.worker.enabled=true`.
+2. Từng luồng D01–D12: Manager chạy tay trên Expo web và web quản trị, sửa lỗi nối (giao lại đúng luồng), chụp ảnh gửi Đính.
+3. D01, D03, D07 chạy thêm trên điện thoại qua Expo Go (nếu Đính có).
+4. Có khóa AI: bật qua AD08, chạy D04 thật.
 
 ### W3. Nghiệm thu (giờ 85–100)
-1. PM nghiệm thu D01–D12 theo `docs/ai/acceptance/`, ghi biên bản.
+1. PM nghiệm thu D01–D12, lập bảng AT01–AT20.
 2. Lỗi S1, S2 sửa ngay; S3 giao sửa nếu còn giờ.
-3. AT14, AT16, AT19, AC-UC15-04: chạy nếu còn giờ, không thì ghi "chưa nghiệm thu" (Q4).
+3. AT14, AT16, AT19 (phần đo RPO/RTO), AC-UC15-04: chạy nếu còn giờ, không thì ghi "chưa nghiệm thu".
 4. Gói ảnh, số liệu test và biên bản cho báo cáo.
 
 ## 6. Cổng kiểm mỗi lần gộp (Manager)
 
-1. Diff chỉ nằm trong vùng file của luồng; không sửa hợp đồng, migration ngoài dải, test cũ.
-2. Đối chiếu hợp đồng: đường dẫn, mã lỗi, header (`Idempotency-Key`, `If-Match`, `ETag`, `Cache-Control`).
-3. Manager tự chạy lại: backend `gradlew test` toàn bộ (không chỉ gói của luồng); frontend lint, typecheck, test; worker nếu đụng.
-4. Không có bí mật, dữ liệu trẻ thật, kết quả AI giả.
-5. File luồng đã cập nhật trạng thái thật.
-6. Gộp vào `dev`, rebase các worktree khác, giao lát tiếp.
-7. Lát có giao diện: chụp màn, gửi Đính kèm báo cáo tiến độ.
+1. Diff chỉ trong vùng file của luồng; không sửa hợp đồng, migration ngoài dải, test cũ.
+2. Đúng hợp đồng: đường dẫn, mã lỗi, header.
+3. Manager tự chạy lại: backend `gradlew test` toàn bộ (gồm `ArchitectureTest`, `InternalContractTest`); frontend lint, typecheck, test; worker nếu đụng.
+4. Có các ca test bắt buộc của W1 (quyền, 412, replay, lớp đã kết thúc, thông báo, việc theo lịch).
+5. Giao diện: có trạng thái chờ, rỗng, lỗi; nhãn trợ năng cho nút và ô nhập (AT14); so ảnh với Figma.
+6. Không bí mật, dữ liệu trẻ thật, kết quả AI giả.
+7. File luồng có trạng thái thật. Gộp vào `dev`, rebase worktree khác, giao lát tiếp.
+8. Lát có giao diện: chụp màn, gửi Đính kèm báo cáo tiến độ.
 
 ## 7. Ánh xạ nghiệm thu
 
-| Luồng demo | Gói backend | Màn | Sớm nhất nghiệm thu được |
+| Luồng | Backend | Màn | Phụ thuộc luồng khác |
 |---|---|---|---|
-| D01 | có + S5 UC03 tải minh chứng | có | W0 (phần đã có), W2 |
-| D02 | có (+ S2 điểm S) | có | W0 |
-| D03 | S1 | GS06, GS07 | W2 |
-| D04 | S2 + AD08 | GS08–GS10, CL06, AD08 | W2, AI thật khi có khóa |
-| D05 | S3 | CL03 | W2 |
-| D06 | S4 lát 1 | CL04, CL05 | W2 |
-| D07 | S4 lát 2 | CL07, CL08 | W2 |
-| D08 | S4 lát 3 | PH10, AD02 | W2 |
-| D09 | S5 lát 1 | COM02, COM03, AD05–AD07, AD10 | W2 |
-| D10 | S5 lát 2 | COM04, AD09 | W2 |
-| D11 | S5 lát 2 | AUTH07, HS01 | W2 |
-| D12 | mọi luồng | COM01 | W3 |
+| D01 | có | có | — |
+| D02 | có (+ S3-3 điểm S) | có | — |
+| D03 | S1-1..3 | GS06, GS07 | — |
+| D04 | S2-1, S2-2 | GS08–GS10, CL06, AD08 | D03 |
+| D05 | S3-1, S3-2 | CL03 | — |
+| D06 | S4-1 | CL04, CL05 | — |
+| D07 | S4-3 | CL07, CL08 | D04 |
+| D08 | S4-2, S4-4, sự kiện từ S2, S3 | PH10, AD02 | D06, D07 |
+| D09 | S5-1, S5-2 | COM02, COM03, AD05–AD07, AD10 | D03 (tệp gốc) |
+| D10 | S5-3 | COM04, AD09 | D05 (kết thúc lớp) |
+| D11 | S5-4 | AUTH07, HS01 | D04, D07 |
+| D12 | mọi luồng | COM01 | tất cả |
 
-## 8. Rủi ro và phương án cắt giảm
+## 8. Rủi ro và cắt giảm
 
 | Rủi ro | Dấu hiệu | Phương án |
 |---|---|---|
-| Codex chậm hơn ước lượng | Giờ 40 chưa xong thứ tự 1–3 | Cắt P1 trước: UC12 (D07), HS01, AUTH07, UC02 (D11); ghi "ngoài phạm vi lần này" |
-| Hết hạn mức gói | Agent dừng sớm, lượt trả về không có commit | Giao tiếp từ commit cuối; Claude nhận bớt lát nhỏ |
-| Không có khóa AI | Giờ 60 chưa có khóa | D04 nghiệm thu "Đạt phần đã chạy" |
-| Xung đột khi gộp | Hai luồng đụng file chung | Chỉ S0 sửa file chung; luồng ghi yêu cầu |
-| Gemini lệch thiết kế | Ảnh khác Figma | Manager so ảnh với `docs/design/ui/figma/` trước khi gộp |
+| Codex chậm | Giờ 40 chưa xong S4-1, S3-2, S1-3, S5-1 | **Manager đề xuất, Đính duyệt** cắt P1: UC12 (D07, phần bài tập của D08), HS01, AUTH07, UC02 (D11). Cắt P1 phải đổi tên lần phát hành (mục 11.1) |
+| Hết hạn mức gói | Lượt dừng không có commit | Giao tiếp từ commit cuối; Claude nhận lát nhỏ |
+| Không có khóa AI | Giờ 64 chưa có khóa | D04 và D02 "Đạt phần đã chạy" |
+| Xung đột khi gộp | Hai luồng đụng file chung | Chỉ S0 sửa file chung; interface K1 có trước |
+| Gemini lệch thiết kế | Ảnh khác Figma | So ảnh trước khi gộp |
 
 ## 9. Việc cần Đính
 
-| Việc | Khi nào cần |
+| Việc | Khi nào |
 |---|---|
-| Duyệt kế hoạch này | Trước khi giao việc mới |
-| Chọn nhà cung cấp AI, đặt khóa vào `.env` | Trước giờ 60 |
+| Duyệt kế hoạch này | Trước khi giao lát mới |
+| Chọn nhà cung cấp AI, đặt khóa vào `.env` | Trước giờ 64 |
 | Nâng uv (`winget upgrade astral-sh.uv`) nếu S0 không tự cài được | W0 |
-| Cho phép push lên `origin` | Khi muốn có bản trên GitHub |
-| Chốt bề mặt demo mobile: Expo web trên máy tính (đã cài) hay điện thoại thật qua Expo Go (Q5) | Trước W2 |
+| Có điện thoại Android cài Expo Go cho D01, D03, D07 không | Trước W2 |
+| Duyệt cắt P1 nếu đến mốc giờ 40 bị trễ | Khi xảy ra |
+| Cho phép push lên `origin` | Khi muốn |
 
 ## Nhật ký rà
 
 | Vòng | Người rà | Ngày | Kết quả |
 |---|---|---|---|
-| 1 | Manager tự rà | 13/12/2026 | Thêm G13 (UC16 chạm mọi mô-đun, `readSupportOriginal` cần S1), G14 (điểm S thuộc `classes`, không thuộc S2), G15 (UC03 thiếu backend dù có màn); ước lượng công suất và giới hạn mỗi lượt; câu hỏi bề mặt demo mobile. Kiểm: `SecurityConfig` mở endpoint qua `PublicEndpoints` của từng mô-đun và thông báo qua `OutboxHandler` của từng mô-đun, nên không có điểm nghẽn file chung ở hai chỗ này |
-| 2 | PM, kiến trúc sư độc lập | | |
+| 1 | Manager | 13/12/2026 | Thêm G13 (UC16 chạm mọi mô-đun), G14 (điểm S thuộc `classes`), ước lượng, giới hạn mỗi lượt |
+| 2a | Kiến trúc sư độc lập (subagent) | 13/12/2026 | 5 chặn: chain nội bộ và `worker_tasks` không ai làm; một handler mỗi sự kiện; `endClass` ngược phụ thuộc; UC12 phụ thuộc S2; hợp đồng AI thiếu context. 5 nên sửa: embedding, chủ điều hướng mobile, hai chủ `classes/api`, việc theo lịch, lát quá lớn. Đã đưa vào K1–K10, mục 4, 5 |
+| 2b | PM (`docs/ai/acceptance/plan-review-round2.md`, nhánh PM `bb26a51`) | 13/12/2026 | 5 chặn: UC03 đã có (đếm lại 78); `evaluation_events` không ai ghi; thiếu quyền cho Q7; P0 xếp sau P1; cắt P1 cần Đính. 9 nên sửa, 6 gợi ý. Đã đưa vào mục 1, 3 (K4, K5), 5, 6, 7, 8, 9 |
 | 3 | Codex, Gemini (khả thi) | | |
 | Duyệt | Đính | | |
