@@ -11,6 +11,8 @@ public interface ClassAccess {
             String scheduleState, long revision) {}
 
     ClassInfo readClass(Actor actor, UUID classId);
+    /** Locks the class row for the caller's transaction (e.g. TX07 counts versions under it). */
+    ClassInfo lockClass(Actor actor, UUID classId);
     SessionInfo readSession(Actor actor, UUID sessionId);
     SessionInfo lockSession(Actor actor, UUID sessionId);
 }

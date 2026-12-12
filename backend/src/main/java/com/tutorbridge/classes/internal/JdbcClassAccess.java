@@ -23,6 +23,10 @@ public class JdbcClassAccess implements ClassAccess {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public ClassInfo lockClass(Actor actor, UUID classId) { return classroom(actor,classId,true); }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public SessionInfo lockSession(Actor actor, UUID sessionId) { return session(actor,sessionId,true); }
 
     private ClassInfo classroom(Actor actor, UUID classId, boolean lock) {
