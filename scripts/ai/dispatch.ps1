@@ -1,14 +1,19 @@
 <#
 .SYNOPSIS
   Manager (Claude) gives one task to Codex or Gemini, run headless in the stream's worktree.
+  -Agent antigravity sends the task to Gemini inside the running Antigravity app (agentapi of its
+  language server) and waits for the report file the agent writes as its last step.
 .EXAMPLE
   ./scripts/ai/dispatch.ps1 -Agent codex -Stream S3 -Task "Implement TX17 ..."
+  ./scripts/ai/dispatch.ps1 -Agent antigravity -Stream S7 -Task "Build AD06 ..." -Model pro
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('codex', 'gemini')][string]$Agent,
+    [Parameter(Mandatory)][ValidateSet('codex', 'gemini', 'antigravity')][string]$Agent,
     [Parameter(Mandatory)][ValidatePattern('^S\d+$')][string]$Stream,
     [Parameter(Mandatory)][string]$Task,
     [string]$Model = '',
+    [int]$TimeoutMinutes = 360,
+    [int]$StallMinutes = 45,
     [string]$WorktreeRoot = 'D:\IT\JOB\app\tutor-wt',
     [string]$RunsRoot = 'D:\IT\JOB\app\tutor-runs'
 )
@@ -44,14 +49,49 @@ Write-Output "[$stamp] $Agent $Stream start at $head0"
 # and the agent's stderr (banners, progress) is logged instead of stopping this script.
 $ErrorActionPreference = 'Continue'
 $modelArg = if ($Model) { "-m $Model" } else { '' }
-if ($Agent -eq 'codex') {
-    $cmd = "codex exec --dangerously-bypass-approvals-and-sandbox -C `"$wt`" -o `"$last`" $modelArg - < `"$promptFile`" >> `"$log`" 2>&1"
+if ($Agent -eq 'antigravity') {
+    # The hub file of the running Antigravity app gives the local address and CSRF token.
+    $hub = Get-ChildItem (Join-Path $env:USERPROFILE '.gemini\antigravity\daemon') -Filter 'hub_*.json' |
+        Sort-Object LastWriteTime | Select-Object -Last 1
+    if (-not $hub) { throw 'Antigravity is not running (no hub file).' }
+    $hubInfo = Get-Content $hub.FullName -Raw | ConvertFrom-Json
+    $env:ANTIGRAVITY_LS_ADDRESS = "127.0.0.1:$($hubInfo.httpPort)"
+    $env:ANTIGRAVITY_CSRF_TOKEN = $hubInfo.csrfToken
+    $ls = Join-Path $env:LOCALAPPDATA 'Programs\antigravity\resources\bin\language_server.exe'
+    $done = "$base.done.md"
+    $agyModel = if ($Model) { $Model } else { 'pro' }
+    $message = "You are the frontend agent of the TutorBridge project, working for the Manager (Claude). " +
+        "Your working folder is $wt (a git worktree on its own branch). Run every shell command from that folder and edit files only inside it. " +
+        "First read the task file $promptFile (UTF-8) and follow every instruction in it. " +
+        "When the task is finished, or you are blocked, write your final report in Vietnamese to $done (UTF-8): what is done, commits, test commands and real results, questions for the Manager. Writing that file must be your last action."
+    $raw = cmd.exe /d /c "`"$ls`" agentapi new-conversation --model=$agyModel --title=`"TB $Stream $stamp`" `"$message`" 2>&1"
+    [IO.File]::AppendAllText($log, (($raw -join "`n") + "`n"), $utf8)
+    $conv = (($raw -join "`n") | ConvertFrom-Json).response.newConversation.conversationId
+    if (-not $conv) { throw "agentapi did not start a conversation: $raw" }
+    Write-Output "antigravity conversation $conv"
+    $convDb = Join-Path $env:USERPROFILE ".gemini\antigravity\conversations\$conv.db"
+    $t0 = Get-Date
+    $code = 1
+    while ($true) {
+        Start-Sleep -Seconds 20
+        if (Test-Path $done) { Start-Sleep -Seconds 5; Copy-Item $done $last -Force; $code = 0; break }
+        $elapsed = ((Get-Date) - $t0).TotalMinutes
+        if ($elapsed -gt $TimeoutMinutes) { [IO.File]::AppendAllText($log, "TIMEOUT after $TimeoutMinutes min`n", $utf8); $code = 124; break }
+        if ((Test-Path $convDb) -and $elapsed -gt $StallMinutes -and
+            ((Get-Date) - (Get-Item $convDb).LastWriteTime).TotalMinutes -gt $StallMinutes) {
+            [IO.File]::AppendAllText($log, "STALLED: no activity for $StallMinutes min, conversation $conv`n", $utf8); $code = 125; break
+        }
+    }
 } else {
-    $cmd = "cd /d `"$wt`" && gemini --yolo --skip-trust -o text $modelArg -p `"Follow every instruction in the stdin block above. Answer in Vietnamese.`" < `"$promptFile`" > `"$last`" 2>> `"$log`""
+    if ($Agent -eq 'codex') {
+        $cmd = "codex exec --dangerously-bypass-approvals-and-sandbox -C `"$wt`" -o `"$last`" $modelArg - < `"$promptFile`" >> `"$log`" 2>&1"
+    } else {
+        $cmd = "cd /d `"$wt`" && gemini --yolo --skip-trust -o text $modelArg -p `"Follow every instruction in the stdin block above. Answer in Vietnamese.`" < `"$promptFile`" > `"$last`" 2>> `"$log`""
+    }
+    cmd.exe /d /c $cmd
+    $code = $LASTEXITCODE
 }
-cmd.exe /d /c $cmd
-$code = $LASTEXITCODE
-if ($Agent -eq 'gemini' -and (Test-Path $last)) { [IO.File]::AppendAllText($log, [IO.File]::ReadAllText($last, $utf8), $utf8) }
+if ($Agent -ne 'codex' -and (Test-Path $last)) { [IO.File]::AppendAllText($log, [IO.File]::ReadAllText($last, $utf8), $utf8) }
 
 $head1 = (git -C $wt rev-parse --short HEAD)
 $commits = git -C $wt log --oneline "$head0..$head1"

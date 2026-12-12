@@ -6,14 +6,15 @@ Trạng thái: `chờ` · `đang làm` · `chờ gộp` · `đã gộp` · `vư�
 
 | Luồng | Agent | Nhánh | Worktree | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| S0 | Claude | `chore/fork-baseline` → `dev` | `D:\IT\JOB\app\tutor` | đang làm | Gộp #357, TB-352, #359, #360; tài liệu điều phối |
-| S1 | Claude | `feature/S1-materials-source` | `tutor-wt\S1` | chờ | Sau W0 |
-| S2 | Claude | `feature/S2-planning-ai` | `tutor-wt\S2` | chờ | Phần AI chờ chọn nhà cung cấp |
-| S3 | Codex | `feature/S3-classes` | `tutor-wt\S3` | chờ | |
-| S4 | Codex | `feature/S4-learning` | `tutor-wt\S4` | chờ | |
-| S5 | Codex | `feature/S5-privacy` | `tutor-wt\S5` | chờ | Bắt đầu khi S3 xong hoặc khi còn hạn mức |
-| S6 | Gemini | `feature/S6-mobile` | `tutor-wt\S6` | chờ | |
-| S7 | Gemini | `feature/S7-web-admin` | `tutor-wt\S7` | chờ | |
+| S0 | Claude Manager | `chore/fork-baseline` → `dev` | `D:\IT\JOB\app\tutor` | đang làm | Nền, tài liệu điều phối, `scripts/ai/dispatch.ps1` |
+| PM | Claude PM | `pm-acceptance` (worktree của phiên PM) | do app tạo | đang làm | Soạn tiêu chí nghiệm thu D1–D12 |
+| S1 | Codex | `feature/S1-materials-source` | `tutor-wt\S1` | đang làm | Lát 1: sửa ý rà #357, TX07 |
+| S2 | Codex | `feature/S2-planning-ai` | `tutor-wt\S2` | chờ | Sau S1; phần AI chờ chọn nhà cung cấp |
+| S3 | Codex | `feature/S3-classes` | `tutor-wt\S3` | đang làm | Lát 1: TX17–TX18 đổi lịch |
+| S4 | Codex | `feature/S4-learning` | `tutor-wt\S4` | đang làm | Lát 1: TX21–TX23 nhật ký buổi |
+| S5 | Codex | `feature/S5-privacy` | `tutor-wt\S5` | chờ | Khi một luồng Codex xong |
+| S6 | Gemini | `feature/S6-mobile` | `tutor-wt\S6` | vướng | Gemini CLI chưa đăng nhập; chờ link Figma |
+| S7 | Gemini | `feature/S7-web-admin` | `tutor-wt\S7` | vướng | Gemini CLI chưa đăng nhập |
 
 ## Việc của S0 đang chờ
 - [ ] Chạy test nền trên `chore/fork-baseline` (backend cần Docker, frontend cần `npm ci`, worker cần `uv`)
