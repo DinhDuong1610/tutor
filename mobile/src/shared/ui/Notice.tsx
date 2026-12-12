@@ -13,6 +13,7 @@ const TONES = {
 
 type Props = {
   tone: keyof typeof TONES;
+  title?: string;
   message: string;
   /** Usually a Button, such as "Thử lại". It keeps its own width instead of filling the row. */
   action?: ReactNode;
@@ -23,7 +24,7 @@ type Props = {
  * light surface. No colored side edge and no separate label line above the text
  * (`10-ra-soat-nen-08-11.md` P2, #95).
  */
-export function Notice({ tone, message, action }: Props) {
+export function Notice({ tone, title, message, action }: Props) {
   const t = TONES[tone];
   return (
     <View
@@ -33,6 +34,7 @@ export function Notice({ tone, message, action }: Props) {
     >
       <Icon name={t.icon} color={t.color} label={t.label} />
       <View style={styles.body}>
+        {title ? <Text style={styles.title}>{title}</Text> : null}
         <Text style={styles.message}>{message}</Text>
         {action ? <View style={styles.action}>{action}</View> : null}
       </View>
@@ -42,7 +44,8 @@ export function Notice({ tone, message, action }: Props) {
 
 const styles = StyleSheet.create({
   container: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, borderRadius: radius.md, padding: spacing.md },
-  body: { flex: 1, gap: spacing.sm },
+  body: { flex: 1, gap: spacing.xs },
+  title: { ...typography.bodyStrong, color: colors.text },
   message: { ...typography.body, color: colors.text },
-  action: { alignSelf: "flex-start" },
+  action: { alignSelf: "flex-start", marginTop: spacing.xs },
 });

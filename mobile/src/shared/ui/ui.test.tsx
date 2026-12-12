@@ -6,12 +6,14 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiError, UnknownOutcomeError } from "@/shared/api/errors";
 import { Button, buttonStyle } from "./Button";
 import { BrandMark } from "./BrandMark";
+import { Checkbox } from "./Checkbox";
 import { CommandStatus } from "./CommandStatus";
 import { CycleStrip } from "./CycleStrip";
 import { LinkButton } from "./LinkButton";
 import { SessionCard } from "./SessionCard";
 import { QueryScreen } from "./QueryScreen";
 import { SectionHeader } from "./SectionHeader";
+import { SegmentTabs } from "./SegmentTabs";
 import { NavigationBar, type NavigationTab } from "./NavigationBar";
 import { Notice } from "./Notice";
 import { PaperCard } from "./PaperCard";
@@ -561,5 +563,55 @@ describe("TimeChip (v2 GS04 90:580, #278)", () => {
     expect(chipOf("18:00–19:30, đang hiệu lực")).toMatchObject({ backgroundColor: colors.successSurface, borderColor: colors.success, borderRadius: radius.full });
     expect(chipOf("19:30–21:00, nháp, chưa xác nhận")).toMatchObject({ borderStyle: "dashed" });
     expect(chipOf("08:00–09:30, đã có buổi, không sửa ở đây")).toMatchObject({ backgroundColor: colors.primary });
+  });
+});
+
+describe("SegmentTabs and Checkbox (GS06, GS07)", () => {
+  it("marks the selected segment tab and calls onSelect", async () => {
+    const onSelect = jest.fn();
+    await render(
+      <SegmentTabs
+        tabs={[
+          { key: "overview", label: "Tổng quan lớp" },
+          { key: "materials", label: "Học liệu" },
+        ]}
+        selectedKey="materials"
+        onSelect={onSelect}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Học liệu" })).toBeSelected();
+    expect(screen.getByRole("tab", { name: "Tổng quan lớp" })).not.toBeSelected();
+    await fireEvent.press(screen.getByRole("tab", { name: "Tổng quan lớp" }));
+    expect(onSelect).toHaveBeenCalledWith("overview");
+  });
+
+  it("toggles Checkbox and reports disabled or error states", async () => {
+    const onToggle = jest.fn();
+    await render(<Checkbox label="Tôi xác nhận" checked={false} onToggle={onToggle} />);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Tôi xác nhận" }));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    const disabledToggle = jest.fn();
+    await render(<Checkbox label="Đã cấp" checked disabled onToggle={disabledToggle} error="Thiếu xác nhận" />);
+    const box = screen.getByRole("checkbox", { name: "Đã cấp" });
+    expect(box).toBeDisabled();
+    await fireEvent.press(box);
+    expect(disabledToggle).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Lỗi: Thiếu xác nhận");
+  });
+
+  it("renders optional subtitle and right badge on TopAppBar and title on Notice", async () => {
+    await render(
+      <>
+        <TopAppBar title="Đề cương" subtitle="PDF · Bản 1 · 9 đoạn" right={<StatusLabel label="Sẵn sàng" tone="success" icon="check_circle" />} onBack={() => undefined} />
+        <Notice tone="warning" title="3 trang gần như không có chữ" message="Trang 3, 7 và 9 có thể là ảnh scan." />
+      </>,
+    );
+
+    expect(screen.getByText("PDF · Bản 1 · 9 đoạn")).toBeOnTheScreen();
+    expect(screen.getByText("Sẵn sàng")).toBeOnTheScreen();
+    expect(screen.getByText("3 trang gần như không có chữ")).toBeOnTheScreen();
+    expect(screen.getByText("Trang 3, 7 và 9 có thể là ảnh scan.")).toBeOnTheScreen();
   });
 });
