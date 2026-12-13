@@ -1,6 +1,7 @@
 package com.tutorbridge.materials.worker.internal;
 
 import com.tutorbridge.platform.api.OutboxHandler;
+import com.tutorbridge.materials.planning.api.PlanTasks;
 import com.tutorbridge.platform.api.OutboxQueue.ClaimedEvent;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
@@ -18,13 +19,14 @@ class ExtractionTaskConfiguration {
     @Configuration(proxyBeanMethods=false)
     @ConditionalOnBooleanProperty("tutorbridge.worker.enabled")
     static class Schedule {
-        @Bean Runner extractionLeaseRunner(ExtractionTasks tasks) { return new Runner(tasks); }
+        @Bean Runner extractionLeaseRunner(ExtractionTasks tasks,PlanTasks plans) { return new Runner(tasks,plans); }
     }
     static class Runner {
         private final ExtractionTasks tasks;
-        Runner(ExtractionTasks tasks) { this.tasks=tasks; }
+        private final PlanTasks plans;
+        Runner(ExtractionTasks tasks,PlanTasks plans) { this.tasks=tasks; this.plans=plans; }
         @Scheduled(initialDelayString="${tutorbridge.worker.extraction-sweep.interval:PT10S}",
                 fixedDelayString="${tutorbridge.worker.extraction-sweep.interval:PT10S}")
-        void run() { tasks.sweep(); }
+        void run() { tasks.sweep(); plans.sweep(); }
     }
 }

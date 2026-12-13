@@ -6,6 +6,40 @@ Thứ tự (sau khi cắt P1, PLAN-R0 10.6): S6-prep chỉ `Checkbox`, `SegmentT
 
 ## Trạng thái
 
+Đã hoàn thành toàn bộ phạm vi R0-A của luồng **S6b** trên nhánh `feature/S6b-mobile-b` (không chạm file thuộc S6a, `shared/**`, `contracts/**`, `packages/api-client`, và đã cắt sạch P1 theo `PLAN-R0` mục 10.6):
+
+- **S6-prep (`Checkbox`, `SegmentTabs`)**: Dùng trực tiếp `Checkbox.tsx` và `SegmentTabs.tsx` đã có sẵn từ S6a trong `mobile/src/shared/ui/` (không chỉnh sửa `shared/ui/`).
+- **COM02** (`d4ea5fd`): `SupportListScreen` + routes `/parent/support` và `/tutor/support` gồm 2 tab `Vụ việc hỗ trợ` (`Tất cả` / `Đang mở` / `Đã xong`) và `Yêu cầu quyền học liệu` (`listPendingGrantRequests`, D09). Không hứa SLA; xử lý 403/404, 5xx + stale data.
+- **COM03** (`652eda0`, sửa ổn định test ở `e6f48f7`):
+  - `CreateSupportCaseScreen` (`/parent/support/new`, `/tutor/support/new`): hỗ trợ prefill `category` & `classId`, validation ≤ 2.000 ký tự giữ nguyên input, `Idempotency-Key` + retry giữ nguyên key khi `5xx`.
+  - `SupportCaseDetailScreen` (`/parent/support/[caseId]`, `/tutor/support/[caseId]`): phân biệt `Bạn` vs `Bộ phận hỗ trợ` theo `accountId`, lọc bỏ `INTERNAL_SUPPORT` (DECISIONS #57), gửi phản hồi kèm `If-Match` + `Idempotency-Key` + xử lý `412` giữ nguyên văn bản đang nhập, không cho người báo mở lại vụ việc (DECISIONS #58).
+  - `SupportGrantRequestScreen` (`/parent/support/grant-requests/[grantRequestId]`, `/tutor/support/grant-requests/[grantRequestId]`): chỉ chủ sở hữu nguồn duyệt `VIEW_ORIGINAL` ≤ 24 giờ qua `ConfirmSheet` với `If-Match`, từ chối có lý do, và thu hồi quyền tạm ngay lập tức; chặn `403`/`404` không rò dữ liệu (CR-006).
+- **COM04** (`41076b8`):
+  - `PrivacyScreen` (`/parent/privacy`, `/tutor/privacy`): phụ huynh xem hồ sơ con / tài khoản & số lớp hoạt động; gia sư xem học liệu `READY` + `listMaterialGrants` (bỏ qua `DELETED` và `403`/`404` học liệu không sở hữu). Luồng 2 bước `reauthenticate` (`purpose: "PRIVACY"`, không `Idempotency-Key`) → `ConfirmSheet` → `createPrivacyRequest` (`202` + `Idempotency-Key`, tái sử dụng token/key khi `5xx` `Thử lại`). Cảnh báo ảnh hưởng lớp hoạt động, bài soạn dẫn xuất và bản đã tải ngoài thiết bị (INV-42–43, INV-61–62).
+  - `PrivacyRequestDetailScreen` (`/parent/privacy/[requestId]`, `/tutor/privacy/[requestId]`): hiển thị trạng thái 6 kho dữ liệu (`PrivacyStoreProgress`), mã lỗi `FAILED`, các `PrivacyHold` (`HELD_MINIMAL`) và hạn sao lưu mã hóa; không bao giờ báo xóa xong khi chưa xong đủ 6 kho hoạt động (INV-62).
+- **PH10** (`635a021`):
+  - `ProgressScreen` + `ProgressMetricCard` + route `/parent/classes/[classId]/progress` (và sẵn chế độ `role="TUTOR"` ở component để S6a gắn route gia sư). Hiển thị riêng 6 nhóm `arrivedSessionCounts` (AC-UC13-01), tách riêng `notYetDueSessions`, thanh đổi kỳ `7 ngày qua` / `28 ngày qua` / `Toàn lớp` theo ngày `Asia/Ho_Chi_Minh`, ghi chú bắt buộc INV-71, `N = 0` hiện `"Không áp dụng"` không hiện `0%` (INV-70), `PARTIAL`/`NO_DATA`, gập/mở mục tiêu lớp, drill-down `sourceSessionIds`, đổi con qua `ClassChild`, ẩn hoàn toàn trường bài tập P1 (`FK-14`), và cô lập role `TUTOR` không gọi `/students` hay `/public-profile`.
+
+Kiểm tra gần nhất sau commit code cuối (`e6f48f7`):
+- `npm run lint --workspace @tutorbridge/mobile` (`expo lint`): pass (0 lỗi, 0 cảnh báo).
+- `npm run typecheck`: pass cả 4 workspace (`@tutorbridge/api-client`, `@tutorbridge/shared`, `@tutorbridge/mobile`, `@tutorbridge/web`).
+- `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2`: **89/89** test suites passed, **804/804** tests passed (trong đó 5 suite mới của S6b gồm `SupportListScreen.test.tsx` 7 test, `SupportCaseScreen.test.tsx` 6 test, `PrivacyScreen.test.tsx` 5 test, `ProgressScreen.test.tsx` 5 test, `support/navigation.test.tsx` 15 test). *(Ghi chú: lần chạy `npm test` mặc định không giới hạn worker trước đó đạt 82/89 suite, 7 suite bị timeout `5000ms`/`1000ms` do nghẽn CPU song song trên Windows — trong đó `SupportCaseScreen.test.tsx:229` đã được sửa race reload ở `e6f48f7`, và khi giới hạn `--maxWorkers=2` toàn bộ 89/89 suite pass).*
+
 ## Câu hỏi cho Manager
 
+1. **Route PH10 phía gia sư (`mobile/src/app/tutor/classes/[classId]/progress.tsx`)**: Theo `PLAN-R0` mục 4, nhánh `tutor/**` ngoài `tutor/support/**` và `tutor/privacy/**` thuộc S6a nên S6b chưa tạo file này mà đã cài sẵn nhánh `role="TUTOR"` trong `ProgressScreen`. S6a sẽ tự tạo route gia sư khi nối CL01 hay Manager muốn S6b tạo thêm trong một commit nối tiếp?
+2. **`ProgressMetricCard` (`UnifiedMetricStrip`)**: Hiện đặt tại `mobile/src/features/progress/components/ProgressMetricCard.tsx`. Khi hợp nhất, có muốn promote thành component dùng chung trong `mobile/src/shared/ui/` không?
+
 ## Cần từ luồng khác
+
+Nhờ **S6a** (chủ các màn hình sẵn có) nối các lối vào sau (S6b đã giữ nguyên các file này, không chỉnh sửa):
+
+1. **Menu Tài khoản** (`mobile/src/app/parent/account/index.tsx` và `mobile/src/app/tutor/account/index.tsx`, `AccountMenuScreen`):
+   - Thêm mục `"Yêu cầu hỗ trợ"` điều hướng tới `/parent/support` (phụ huynh) và `/tutor/support` (gia sư).
+   - Thêm mục `"Quyền dữ liệu và yêu cầu xóa"` điều hướng tới `/parent/privacy` (phụ huynh) và `/tutor/privacy` (gia sư).
+2. **CL01 Chi tiết lớp** (`mobile/src/features/classes/screens/ClassDetailScreen.tsx`, `mobile/src/app/parent/classes/[classId]/index.tsx`, `mobile/src/app/tutor/classes/[classId]/index.tsx`):
+   - Thêm lối vào `"Tiến trình học ›"` điều hướng tới `/parent/classes/[classId]/progress` (phụ huynh) và (sau khi S6a tạo `mobile/src/app/tutor/classes/[classId]/progress.tsx` bọc `<ProgressScreen classId={classId} role="TUTOR" ... />`) tới route tiến trình phía gia sư với `onOpenSession` trỏ về màn hình nhật ký buổi học của gia sư.
+3. **CL05 Xác nhận buổi học** (`mobile/src/app/parent/classes/[classId]/sessions/[sessionId]/confirm.tsx`, `ConfirmAttendanceScreen`):
+   - Truyền prop `onSupport` (đã khai báo sẵn trong `ConfirmAttendanceScreen.tsx`) để mở `/parent/support/new` với `{ category: "Tranh chấp buổi học", classId }` (`parent/support/new.tsx` đã đọc sẵn `category` & `classId` qua `useLocalSearchParams`).
+4. **COM01 Hộp thông báo** (`mobile/src/features/notifications/eventTitle.ts` và `mobile/src/features/notifications/screens/NotificationsScreen.tsx`):
+   - Bổ sung tiêu đề thông báo và mở rộng `Target` / `targetOf` cho các loại đối tượng `SUPPORT_CASE` (tới `/parent/support/[caseId]` hoặc `/tutor/support/[caseId]`), `SUPPORT_GRANT_REQUEST` (tới `/.../support/grant-requests/[grantRequestId]`), và `PRIVACY_REQUEST` (tới `/.../privacy/[requestId]`).

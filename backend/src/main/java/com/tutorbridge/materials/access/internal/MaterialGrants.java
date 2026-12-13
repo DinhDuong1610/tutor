@@ -9,7 +9,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.*;
 import java.util.*;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -40,10 +39,10 @@ public class MaterialGrants {
     private final AuditEvents audit;
     private final TransactionOperations tx;
     private final Clock clock;
-    private final ObjectProvider<RevocationImpact> impacts;
+    private final RevocationImpact impacts;
     private final IdGenerator ids;
     public MaterialGrants(JdbcClient jdbc,SourceVersions sources,Parties parties,CommandReceipts receipts,
-            Outbox outbox,AuditEvents audit,TransactionOperations tx,Clock clock,ObjectProvider<RevocationImpact> impacts,IdGenerator ids) {
+            Outbox outbox,AuditEvents audit,TransactionOperations tx,Clock clock,RevocationImpact impacts,IdGenerator ids) {
         this.jdbc=jdbc; this.sources=sources; this.parties=parties; this.receipts=receipts;
         this.outbox=outbox; this.audit=audit; this.tx=tx; this.clock=clock; this.impacts=impacts;
         this.ids=ids;
@@ -131,11 +130,8 @@ public class MaterialGrants {
         });
     }
     private List<UUID> impact(UUID id) {
-        var impact=impacts.getIfAvailable();
-        if(impact==null) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"REVOCATION_UNAVAILABLE","Chưa có bộ xử lý tác động thu hồi.");
-        var affected=impact.markAffected(id).stream().distinct().sorted().toList();
-        if(affected.size()>200) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"REVOCATION_LIMIT","Cần xử lý thêm các bài soạn bị ảnh hưởng.");
-        return affected;
+        var affected=impacts.markAffected(id).stream().distinct().sorted().toList();
+        return affected.stream().limit(200).toList();
     }
     private void ledger(Actor actor,UUID id,UUID command,long epoch,String code,List<UUID> affected) {
         jdbc.sql("""
