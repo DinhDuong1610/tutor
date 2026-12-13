@@ -17,7 +17,10 @@ public class AiPlanTasks implements PlanTasks {
     private final AiJobs jobs;
     private final SourceSegments segments;
     private final PlanningPrivacy privacy;
-    public AiPlanTasks(AiJobs jobs,SourceSegments segments,PlanningPrivacy privacy) { this.jobs=jobs; this.segments=segments; this.privacy=privacy; }
+    private final PlanVersions plans;
+    public AiPlanTasks(AiJobs jobs,SourceSegments segments,PlanningPrivacy privacy,PlanVersions plans) {
+        this.jobs=jobs; this.segments=segments; this.privacy=privacy; this.plans=plans;
+    }
     @Override public boolean owns(UUID id) {
         return jobs.jdbc.sql("select exists(select 1 from ai_jobs where id=?)").param(id).query(Boolean.class).single();
     }
@@ -79,6 +82,7 @@ public class AiPlanTasks implements PlanTasks {
             var context=payload(c,actor); var allowed=new HashMap<UUID,Segment>();
             for(var segment:context.sources()) allowed.put(segment.segmentId(),segment);
             if(input.activities().stream().mapToLong(Activity::minutes).sum()!=c.durationMinutes()) throw invalidOutput();
+            if(input.activities().stream().mapToLong(a->a.citedSegmentIds().size()).sum()>100) throw invalidOutput();
             for(var activity:input.activities()) if(new HashSet<>(activity.citedSegmentIds()).size()!=activity.citedSegmentIds().size()
                     || !allowed.keySet().containsAll(activity.citedSegmentIds())) throw invalidOutput();
             if(input.costVnd()>jobs.maxCost) throw invalidOutput();
@@ -109,6 +113,7 @@ public class AiPlanTasks implements PlanTasks {
                         """).params(jobs.ids.generateId(),version,segment.materialVersionId(),c.classId(),segmentId,activityId,text.substring(0,end)).update();
                 }
             }
+            plans.bump(plan); plans.event("draft.created",actor,plans.find(version));
             jobs.accounting.settle(id,row.token(),input.providerRequestId(),input.costVnd(),true);
             jobs.jdbc.sql("update ai_jobs set state='COMPLETED',result_plan_version_id=?,lease_until=null where id=?").params(version,id).update();
             jobs.outbox.publish("AI_JOB",id,"AI_JOB_ENDED",Map.of("state","COMPLETED","planVersionId",version),"ai-ended:"+id);

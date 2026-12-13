@@ -17,6 +17,8 @@ import org.springframework.test.web.servlet.ResultActions;
 class PlanVersionsHttpTest extends HttpTest {
     @Autowired AcceptOffer accept;
     @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+    @Autowired List<OutboxHandler> handlers;
+    @Autowired org.springframework.context.ApplicationContext context;
     Actor tutor,parent;
     UUID classId,session,source,segment;
     @BeforeEach void setup() {
@@ -86,6 +88,16 @@ class PlanVersionsHttpTest extends HttpTest {
         create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("SOURCE_SEGMENT_NOT_USABLE"));
         assertThat(jdbc.sql("select count(*) from plan_versions where class_id=?").param(classId).query(Integer.class).single()).isEqualTo(1);
+    }
+    @Test void AC_UC11_source_port_limit_never_mislabels_a_later_usable_segment_as_unusable() throws Exception {
+        jdbc.sql("""
+            insert into source_segments(id,material_version_id,class_id,ordinal,locator,text_content,usable)
+            select gen_random_uuid(),cast(? as uuid),cast(? as uuid),n,'Page '||n,'Synthetic algebra evidence',true from generate_series(2,201) n
+            """).params(source,classId).update();
+        UUID late=jdbc.sql("select id from source_segments where material_version_id=? and ordinal=201").param(source).query(UUID.class).single();
+        create(tutor,UUID.randomUUID().toString(),body(true).replace(segment.toString(),late.toString()).replace("Page 1","Page 201"))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("SOURCE_LOOKUP_UNAVAILABLE"));
+        assertThat(jdbc.sql("select count(*) from lesson_plans where class_id=?").param(classId).query(Integer.class).single()).isZero();
     }
     @Test void INV_42_43_removed_citation_keeps_dependency_and_revocation_blocks_read_and_replay() throws Exception {
         String key=UUID.randomUUID().toString(); UUID id=id(create(tutor,key,body(true)).andExpect(status().isCreated()));
@@ -204,7 +216,16 @@ class PlanVersionsHttpTest extends HttpTest {
             }));
             assertThat(locked.await(15,TimeUnit.SECONDS)).isTrue();
             Callable<Integer> command=()->publish(id,revision,UUID.randomUUID().toString()).andReturn().getResponse().getStatus();
-            var first=pool.submit(command); var second=pool.submit(command);
+            var anotherInstance=context.getAutowireCapableBeanFactory().createBean(com.tutorbridge.materials.planning.internal.PlanPublications.class);
+            assertThat(anotherInstance).isNotSameAs(context.getBean(com.tutorbridge.materials.planning.internal.PlanPublications.class));
+            var first=pool.submit(command);
+            var second=pool.submit(()->{
+                try {
+                    anotherInstance.publish(tutor,classId,session,new IdempotencyKey(UUID.randomUUID().toString()),
+                            new WritePrecondition.Expected(revision),new com.tutorbridge.materials.planning.internal.PlanPublications.Publish(id));
+                    return 200;
+                } catch(ApiException ex) { return ex.status().value(); }
+            });
             try { awaitWaiters(2); } finally { release.countDown(); }
             holder.get(15,TimeUnit.SECONDS);
             assertThat(List.of(first.get(15,TimeUnit.SECONDS),second.get(15,TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,412);
@@ -230,5 +251,66 @@ class PlanVersionsHttpTest extends HttpTest {
         assertThat(jdbc.sql("select count(*) from lesson_plans where class_id=?").param(classId).query(Integer.class).single()).isZero();
         assertThat(jdbc.sql("select count(*) from command_receipts where actor_id=? and idempotency_key=?").params(tutor.accountId(),key).query(Integer.class).single()).isZero();
         create(tutor,key,body(true)).andExpect(status().isCreated());
+    }
+    ResultActions revokeSource() throws Exception {
+        return mvc.perform(post("/api/v1/material-versions/"+source+"/revoke").with(sessions().as(tutor))
+                .header("If-Match","\"1\"").header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json")
+                .content("{\"reason\":\"Synthetic withdrawal\"}")).andExpect(Contract.matches());
+    }
+    void tutorOwnedSource() {
+        // UC10: R0 uploads belong to the tutor. The other fixtures exercise a grantee's reads.
+        jdbc.sql("update materials set owner_id=? where id=(select material_id from material_versions where id=?)")
+                .params(tutor.accountId(),source).update();
+    }
+    @Test void INV_43_TX09_real_revoke_after_publication_preserves_approved_content_and_blocks_all_projections() throws Exception {
+        tutorOwnedSource();
+        UUID published=id(create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isCreated()));
+        approve(published,1,UUID.randomUUID().toString(),review()).andExpect(status().isOk());
+        publish(published,planRevision(published),UUID.randomUUID().toString()).andExpect(status().isOk());
+        UUID draft=id(create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isCreated()));
+        revokeSource().andExpect(status().isOk()).andExpect(jsonPath("$.affectedPlanVersionIds",org.hamcrest.Matchers.hasItems(published.toString(),draft.toString())));
+        assertThat(jdbc.sql("select source_affected from plan_versions where id=?").param(draft).query(Boolean.class).single()).isTrue();
+        assertThat(jdbc.sql("select revision from plan_versions where id=?").param(published).query(Long.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("select cited_excerpt from plan_citations where plan_version_id=?").param(published).query(String.class).single()).isEqualTo("Synthetic algebra evidence");
+        publication(parent).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SOURCE_REVOKED"));
+        publication(tutor).andExpect(status().isConflict());
+        read(tutor,published).andExpect(status().isConflict());
+        read(tutor,draft).andExpect(status().isConflict());
+    }
+    @Test void TX09_TX14_real_revoke_and_publish_overlap_on_postgres_and_serialize_safely() throws Exception {
+        tutorOwnedSource();
+        UUID id=id(create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isCreated()));
+        approve(id,1,UUID.randomUUID().toString(),review()).andExpect(status().isOk()); long revision=planRevision(id);
+        var locked=new CountDownLatch(1); var release=new CountDownLatch(1);
+        try(var pool=Executors.newFixedThreadPool(3)) {
+            var holder=pool.submit(()->tx.executeWithoutResult(s->{
+                jdbc.sql("select id from classes where id=? for update").param(classId).query(UUID.class).single(); locked.countDown();
+                try { if(!release.await(30,TimeUnit.SECONDS)) throw new IllegalStateException("test lock timeout"); }
+                catch(InterruptedException ex) { throw new IllegalStateException(ex); }
+            }));
+            assertThat(locked.await(15,TimeUnit.SECONDS)).isTrue();
+            var publish=pool.submit(()->publish(id,revision,UUID.randomUUID().toString()).andReturn().getResponse().getStatus());
+            var revoke=pool.submit(()->revokeSource().andReturn().getResponse().getStatus());
+            try { awaitWaiters(2); } finally { release.countDown(); }
+            holder.get(15,TimeUnit.SECONDS); int result=publish.get(15,TimeUnit.SECONDS);
+            assertThat(result).isIn(200,409); assertThat(revoke.get(15,TimeUnit.SECONDS)).isEqualTo(200);
+            publication(parent).andExpect(result==200?status().isConflict():status().isNotFound());
+        }
+        assertThat(jdbc.sql("select state from material_versions where id=?").param(source).query(String.class).single()).isEqualTo("REVOKED");
+    }
+    @Test void UC15_publication_notification_deduplicates_and_evaluation_payload_has_no_private_content() throws Exception {
+        UUID id=id(create(tutor,UUID.randomUUID().toString(),body(false)).andExpect(status().isCreated()));
+        approve(id,1,UUID.randomUUID().toString(),review()).andExpect(status().isOk());
+        publish(id,planRevision(id),UUID.randomUUID().toString()).andExpect(status().isOk());
+        var event=jdbc.sql("""
+            select id,aggregate_type,aggregate_id,event_type,payload::text,dedupe_key,1 attempts from outbox_events where aggregate_id=? and event_type='PLAN_PUBLISHED'
+            """).param(id).query(OutboxQueue.ClaimedEvent.class).single();
+        var handler=handlers.stream().filter(h->h.eventType().equals("PLAN_PUBLISHED")).findFirst().orElseThrow();
+        handler.handle(event); handler.handle(event);
+        assertThat(jdbc.sql("select count(*) from notifications where recipient_id=? and event_id=?").params(parent.accountId(),event.id()).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select target_id from notifications where recipient_id=? and event_id=?").params(parent.accountId(),event.id()).query(UUID.class).single()).isEqualTo(session);
+        var events=jdbc.sql("select payload::text from outbox_events where aggregate_id=? and event_type like 'evaluation.plan.%'")
+                .param(UUID.fromString(com.jayway.jsonpath.JsonPath.read(read(tutor,id).andReturn().getResponse().getContentAsString(),"$.planId"))).query(String.class).list();
+        assertThat(events).hasSize(2).allSatisfy(p->assertThat(p).doesNotContain("Synthetic","Private",parent.accountId().toString(),tutor.accountId().toString()));
     }
 }

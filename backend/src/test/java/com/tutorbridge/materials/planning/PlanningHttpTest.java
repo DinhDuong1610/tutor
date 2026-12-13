@@ -29,6 +29,7 @@ class PlanningHttpTest extends HttpTest {
     @Autowired TransactionTemplate tx;
     @Autowired AcceptOffer accept;
     @Autowired PlanTasks tasks;
+    @Autowired List<OutboxHandler> handlers;
     Actor tutor,parent;
     UUID classId,session,goal,source,segment;
     String policy;
@@ -138,6 +139,9 @@ class PlanningHttpTest extends HttpTest {
         internal("POST",job,"/plan-draft",output(1)).andExpect(status().isNoContent());
         internal("POST",job,"/plan-draft",output(1).replace("Synthetic lesson","Changed lesson")).andExpect(status().isConflict());
         assertThat(jdbc.sql("select count(*) from plan_versions where class_id=? and origin='AI' and status='DRAFT'").param(classId).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from outbox_events where event_type='evaluation.plan.draft.created' and aggregate_id in (select id from lesson_plans where class_id=?)")
+                .param(classId).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select revision from lesson_plans where class_id=?").param(classId).query(Long.class).single()).isEqualTo(2);
         assertThat(jdbc.sql("select spent_vnd from budget_ledgers where policy_version=?").param(policy).query(Long.class).single()).isEqualTo(750);
         assertThat(jdbc.sql("select reserved_vnd from budget_ledgers where policy_version=?").param(policy).query(Long.class).single()).isZero();
         mvc.perform(get("/api/v1/ai-jobs/"+job).with(sessions().as(tutor))).andExpect(Contract.matches()).andExpect(status().isOk())
@@ -314,5 +318,34 @@ class PlanningHttpTest extends HttpTest {
         }
         assertThat(jdbc.sql("select count(*) from ai_attempts where job_id=?").param(job).query(Integer.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("select reserved_vnd from budget_ledgers where policy_version=?").param(policy).query(Long.class).single()).isEqualTo(3000);
+    }
+    @Test void INV_61_class_ended_event_cancels_running_AI_once_and_preserves_unknown_provider_cost() throws Exception {
+        UUID job=queued(); claim().andExpect(status().isOk());
+        jdbc.sql("update classes set status='ENDED',ended_at=now() where id=?").param(classId).update();
+        var handler=handlers.stream().filter(h->h.eventType().equals("class.ended.materials")).findFirst().orElseThrow();
+        var event=new OutboxQueue.ClaimedEvent(UUID.randomUUID(),"CLASS",classId,"class.ended.materials","{}","synthetic-event",1);
+        handler.handle(event); handler.handle(event);
+        assertThat(jdbc.sql("select state from ai_jobs where id=?").param(job).query(String.class).single()).isEqualTo("CANCELLED");
+        assertThat(jdbc.sql("select state from ai_attempts where job_id=?").param(job).query(String.class).single()).isEqualTo("UNKNOWN");
+        assertThat(jdbc.sql("select reserved_vnd from budget_ledgers where policy_version=?").param(policy).query(Long.class).single()).isEqualTo(3000);
+        assertThat(jdbc.sql("select count(*) from outbox_events where event_type='AI_JOB_ENDED' and aggregate_id=?").param(job).query(Integer.class).single()).isEqualTo(1);
+        internal("POST",job,"/plan-draft",output(1)).andExpect(status().isConflict());
+        assertThat(jdbc.sql("select count(*) from plan_versions where class_id=?").param(classId).query(Integer.class).single()).isZero();
+    }
+    @Test void TX11_rejects_AI_output_exceeding_public_draft_citation_limit_without_partial_writes() throws Exception {
+        UUID second=UUID.randomUUID(),third=UUID.randomUUID();
+        for(var entry:List.of(Map.entry(second,2),Map.entry(third,3))) jdbc.sql("""
+            insert into source_segments(id,material_version_id,class_id,ordinal,locator,text_content,usable) values (?,?,?,?,?,'Synthetic evidence',true)
+            """).params(entry.getKey(),source,classId,entry.getValue(),"Page "+entry.getValue()).update();
+        UUID job=queued(); claim().andExpect(status().isOk());
+        String activities=java.util.stream.IntStream.range(0,34).mapToObj(i->"""
+            {"kind":"PRACTICE","content":"Synthetic activity","minutes":%d,"citedSegmentIds":["%s","%s","%s"]}
+            """.formatted(i==33?24:2,segment,second,third)).collect(java.util.stream.Collectors.joining(","));
+        String result="""
+            {"fencingToken":1,"providerRequestId":"test-request","costVnd":750,"title":"Synthetic lesson","goal":"Synthetic goal","activities":[%s]}
+            """.formatted(activities);
+        internal("POST",job,"/plan-draft",result).andExpect(status().isUnprocessableContent());
+        assertThat(jdbc.sql("select count(*) from plan_versions where class_id=?").param(classId).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select state from ai_jobs where id=?").param(job).query(String.class).single()).isEqualTo("RUNNING");
     }
 }
