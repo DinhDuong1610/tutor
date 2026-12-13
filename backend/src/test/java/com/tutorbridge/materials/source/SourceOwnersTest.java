@@ -47,14 +47,14 @@ class SourceOwnersTest extends IntegrationTest {
     @ValueSource(strings = {"UPLOADING", "PROCESSING", "REVIEW", "READY", "FAILED", "REVOKED", "DELETED"})
     void AC_UC14_01_returns_current_owner_and_unfiltered_status(String state) {
         jdbc.sql("update material_versions set state=? where id=?").params(state, versionId).update();
-        var expected = new SourceOwners.Owner(versionId, sourceId, ownerId, state, classId);
+        var expected = new SourceOwners.Owner(versionId, sourceId, ownerId, state, classId, "UC14 synthetic fixture");
         assertThat(owners.of(List.of(versionId))).containsEntry(versionId, expected).hasSize(1);
         var locked = tx.execute(s -> owners.lock(versionId));
         assertThat(locked).contains(expected);
 
         UUID replacement = newAccount();
         jdbc.sql("update materials set owner_id=? where id=?").params(replacement, sourceId).update();
-        var current = new SourceOwners.Owner(versionId, sourceId, replacement, state, classId);
+        var current = new SourceOwners.Owner(versionId, sourceId, replacement, state, classId, "UC14 synthetic fixture");
         assertThat(owners.of(List.of(versionId))).containsEntry(versionId, current);
         var currentLocked = tx.execute(s -> owners.lock(versionId));
         assertThat(currentLocked).contains(current);
@@ -139,17 +139,26 @@ class SourceOwnersTest extends IntegrationTest {
                 assertThat(stateWriter.isDone()).isFalse();
                 assertThat(ownerWriter.isDone()).isFalse();
                 assertThat(owners.of(List.of(versionId)).get(versionId))
-                        .isEqualTo(new SourceOwners.Owner(versionId, sourceId, ownerId, "READY", classId));
+                        .isEqualTo(new SourceOwners.Owner(versionId, sourceId, ownerId, "READY", classId, "UC14 synthetic fixture"));
                 release.countDown();
                 holder.get(10, TimeUnit.SECONDS);
                 stateWriter.get(10, TimeUnit.SECONDS);
                 ownerWriter.get(10, TimeUnit.SECONDS);
                 assertThat(owners.of(List.of(versionId)).get(versionId))
-                        .isEqualTo(new SourceOwners.Owner(versionId, sourceId, replacement, "REVOKED", classId));
+                        .isEqualTo(new SourceOwners.Owner(versionId, sourceId, replacement, "REVOKED", classId, "UC14 synthetic fixture"));
             } finally {
                 release.countDown();
             }
         }
+    }
+
+    @Test void AC_UC10_03_returns_current_title_for_batch_and_lock() {
+        assertThat(owners.of(List.of(versionId)).get(versionId).title()).isEqualTo("UC14 synthetic fixture");
+        jdbc.sql("update materials set title=? where id=?").params("Updated citation title", sourceId).update();
+        assertThat(owners.of(List.of(versionId)).get(versionId).title()).isEqualTo("Updated citation title");
+        var locked = tx.execute(s -> owners.lock(versionId));
+        assertThat(locked).isPresent();
+        assertThat(locked.orElseThrow().title()).isEqualTo("Updated citation title");
     }
 
     private UUID version(int number) {

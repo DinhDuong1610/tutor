@@ -7,6 +7,9 @@ import com.tutorbridge.IntegrationTest;
 import com.tutorbridge.classes.OfferFixture;
 import com.tutorbridge.classes.api.AcceptOffer;
 import com.tutorbridge.materials.source.api.SourceSegments;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -102,6 +105,62 @@ class SourceSegmentsTest extends IntegrationTest {
     @ValueSource(ints = {Integer.MIN_VALUE, -1, 0, 201, Integer.MAX_VALUE})
     void TX11_invalid_limit_is_rejected(int limit) {
         assertThatIllegalArgumentException().isThrownBy(() -> segments.usable(versionId, 7, limit));
+    }
+
+    @Test void AC_UC10_03_find_reads_requested_ids_beyond_first_200_including_unusable() {
+        jdbc.sql("""
+                insert into source_segments(id,material_version_id,class_id,ordinal,locator,text_content,usable)
+                select gen_random_uuid(),?,?,n,'Section '||n,'Fixture '||n,true
+                from generate_series(1,200) n
+                """).params(versionId, classId).update();
+        UUID last = segment(versionId, 202, "Last", false);
+        UUID first = segment(versionId, 201, "First", true);
+        UUID foreign = segment(version(), 1, "Other version", true);
+        assertThat(segments.find(versionId, 7, List.of(last, foreign, UUID.randomUUID(), first, last)))
+                .containsExactly(new SourceSegments.Segment(first, "Section 201", "First"),
+                        new SourceSegments.Segment(last, "Section 202", "Last", false));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"UPLOADING", "PROCESSING", "REVIEW", "FAILED", "REVOKED", "DELETED"})
+    void AC_UC10_03_find_rejects_non_READY_versions(String state) {
+        UUID id = segment(versionId, 1, "Must not escape", true);
+        assertThat(segments.find(versionId, 7, List.of(id))).hasSize(1);
+        jdbc.sql("update material_versions set state=? where id=?").params(state, versionId).update();
+        assertThat(segments.find(versionId, 7, List.of(id))).isEmpty();
+    }
+
+    @Test void AC_UC10_03_find_checks_current_epoch_and_version() {
+        UUID id = segment(versionId, 1, "Current", true);
+        assertThat(segments.find(versionId, 6, List.of(id))).isEmpty();
+        assertThat(segments.find(versionId, 8, List.of(id))).isEmpty();
+        assertThat(segments.find(UUID.randomUUID(), 7, List.of(id))).isEmpty();
+        assertThat(segments.find(versionId, 7, List.of(id))).hasSize(1);
+        jdbc.sql("update material_versions set access_epoch=8 where id=?").param(versionId).update();
+        assertThat(segments.find(versionId, 7, List.of(id))).isEmpty();
+        assertThat(segments.find(versionId, 8, List.of(id))).hasSize(1);
+    }
+
+    @Test void AC_UC10_03_find_accepts_empty_and_200_ids_but_rejects_201_including_duplicates() {
+        assertThat(segments.find(versionId, 7, List.of())).isEmpty();
+        var ids = new ArrayList<UUID>();
+        for (int i = 1; i <= 200; i++) ids.add(segment(versionId, i, "Fixture " + i, true));
+        assertThat(segments.find(versionId, 7, ids)).extracting(SourceSegments.Segment::id)
+                .containsExactlyElementsOf(ids);
+        assertThat(segments.find(versionId, 7, Collections.nCopies(200, ids.getFirst()))).hasSize(1);
+        ids.add(UUID.randomUUID());
+        assertThatIllegalArgumentException().isThrownBy(() -> segments.find(versionId, 7, ids));
+        assertThatIllegalArgumentException().isThrownBy(() ->
+                segments.find(versionId, 7, Collections.nCopies(201, ids.getFirst())));
+    }
+
+    @Test void AC_UC10_03_find_caps_Unicode_text_without_changing_storage() {
+        String unicode = "\uD83D\uDE00".repeat(20000);
+        UUID id = segment(versionId, 1, unicode + "tail", false);
+        assertThat(segments.find(versionId, 7, List.of(id)))
+                .containsExactly(new SourceSegments.Segment(id, "Section 1", unicode, false));
+        assertThat(jdbc.sql("select text_content from source_segments where id=?")
+                .param(id).query(String.class).single()).isEqualTo(unicode + "tail");
     }
 
     private UUID version() {
