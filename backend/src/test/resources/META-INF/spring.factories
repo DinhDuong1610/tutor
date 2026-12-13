@@ -1,0 +1,2 @@
+org.springframework.test.context.ContextCustomizerFactory=com.tutorbridge.privacy.ErasureTestContextFactory
+org.springframework.context.ApplicationContextInitializer=com.tutorbridge.privacy.ErasureTestApplicationInitializer
