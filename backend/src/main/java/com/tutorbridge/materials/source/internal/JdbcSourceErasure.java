@@ -14,6 +14,10 @@ class JdbcSourceErasure implements SourceErasure {
     private final SourceOwners owners;
     private final JdbcClient jdbc;
     JdbcSourceErasure(SourceOwners owners, JdbcClient jdbc) { this.owners=owners; this.jdbc=jdbc; }
+    @Override public java.util.List<UUID> versionIds(UUID after, int limit) {
+        return jdbc.sql("select id from material_versions where (cast(:after as uuid) is null or id>:after) order by id limit :limit")
+                .param("after",after).param("limit",Math.clamp(limit,1,200)).query(UUID.class).list();
+    }
     @Override
     @Transactional(propagation=Propagation.MANDATORY)
     public Optional<Block> reapplySourceBlock(UUID id, long minimumEpoch) {

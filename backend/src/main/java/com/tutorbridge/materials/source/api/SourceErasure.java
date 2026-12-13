@@ -5,6 +5,8 @@ import java.util.UUID;
 
 /** Trusted UC16 restore gate; callers verify a durable ledger before invoking it in isolation. */
 public interface SourceErasure {
+    /** Trusted restore scan, including revoked and deleted versions. */
+    java.util.List<UUID> versionIds(UUID after, int limit);
     record Block(UUID versionId, long epoch, String state) {}
     /**
      * Reapplies the source tombstone and minimum ledger epoch in the caller's transaction.

@@ -11,6 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 class JdbcIdentityErasure implements IdentityErasure {
     private final JdbcClient jdbc;
     JdbcIdentityErasure(JdbcClient jdbc) { this.jdbc=jdbc; }
+    @Override public java.util.List<UUID> accountIds(UUID after, int limit) {
+        return jdbc.sql("select id from accounts where (cast(:after as uuid) is null or id>:after) order by id limit :limit")
+                .param("after",after).param("limit",Math.clamp(limit,1,200)).query(UUID.class).list();
+    }
     @Override
     @Transactional(propagation=Propagation.MANDATORY)
     public boolean reapplyAccountBlock(UUID id) {
