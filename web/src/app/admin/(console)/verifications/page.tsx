@@ -19,7 +19,7 @@ export default function VerificationsPage({ searchParams }: PageProps<"/admin/ve
   return (
     <AdminPage title="Xác minh gia sư">
       <p className="text-muted-foreground">Chỉ hiện hồ sơ được giao cho bạn. Mở một hồ sơ để thẩm định đúng phiên bản đã gửi.</p>
-      <Suspense fallback={<p className="text-muted-foreground">Đang tải…</p>}>
+      <Suspense fallback={<p role="status" className="text-muted-foreground">Đang tải…</p>}>
         <Queue searchParams={searchParams} />
       </Suspense>
     </AdminPage>
@@ -42,7 +42,19 @@ async function Queue({ searchParams }: Pick<PageProps<"/admin/verifications">, "
       {result.status !== "ok" ? (
         <StateMessage result={result} />
       ) : result.data.items.length === 0 ? (
-        <EmptyState message="Không có hồ sơ nào được giao cho bạn." />
+        <EmptyState
+          message="Không có hồ sơ nào được giao cho bạn."
+          action={
+            filter !== null ? (
+              <Link
+                href="/admin/verifications?status=all"
+                className="self-start rounded-md border px-3 py-1.5 text-sm font-medium text-primary"
+              >
+                Xem tất cả
+              </Link>
+            ) : undefined
+          }
+        />
       ) : (
         <>
           <div className="overflow-x-auto rounded-lg border">
@@ -76,7 +88,7 @@ async function Queue({ searchParams }: Pick<PageProps<"/admin/verifications">, "
                       <td className="px-3 py-2">
                         <Link
                           href={`/admin/verifications/${v.id}`}
-                          aria-label={`Mở hồ sơ ${code}`}
+                          aria-label={`${v.status === "PENDING" && !v.superseded ? "Mở" : "Xem"} hồ sơ ${code}`}
                           className="font-medium text-primary underline-offset-4 hover:underline"
                         >
                           {v.status === "PENDING" && !v.superseded ? "Mở" : "Xem"}

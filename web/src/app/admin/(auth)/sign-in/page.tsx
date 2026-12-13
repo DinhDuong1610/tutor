@@ -13,7 +13,19 @@ function reasonOf(raw: string | string[] | undefined): SignInReason {
 // searchParams is request data, so it is read inside Suspense (cacheComponents), as the console layout does.
 export default function AdminSignInPage({ searchParams }: PageProps<"/admin/sign-in">) {
   return (
-    <Suspense>
+    <Suspense
+      fallback={
+        <main className="flex min-h-dvh items-center bg-muted px-4">
+          <section className="mx-auto flex w-full max-w-md flex-col gap-4 rounded-lg bg-background p-6">
+            <p className="text-sm text-muted-foreground">TutorBridge, quản trị</p>
+            <h1 className="text-2xl font-semibold">Đăng nhập quản trị</h1>
+            <p role="status" className="text-muted-foreground">
+              Đang tải…
+            </p>
+          </section>
+        </main>
+      }
+    >
       <SignIn searchParams={searchParams} />
     </Suspense>
   );

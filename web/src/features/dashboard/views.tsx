@@ -124,7 +124,7 @@ export async function EvaluationOverviewView({ searchParams }: { searchParams: E
           <h2 className="text-lg font-semibold">{metricLabelOf(metrics.metric)}</h2>
           <StatusLabel label={completeness.label} tone={completeness.tone} />
         </div>
-        <dl className="grid grid-cols-[14rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[14rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Kỳ báo cáo (giờ Việt Nam)</dt>
           <dd className="tabular-nums">{`${formatDateTime(metrics.from)} – ${formatDateTime(metrics.to)}`}</dd>
           <dt className="text-muted-foreground">Chốt số liệu lúc (asOf)</dt>

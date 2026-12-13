@@ -68,7 +68,7 @@ export async function AiPolicyView() {
 
       <section className="flex flex-col gap-3 rounded-lg border bg-background p-4">
         <h2 className="text-lg font-semibold">Tình trạng vận hành và ngân sách theo phiên bản chính sách</h2>
-        <dl className="grid grid-cols-[14rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[14rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Phiên bản chính sách</dt>
           <dd className="font-mono break-all">{policy.version}</dd>
           <dt className="text-muted-foreground">Nhà cung cấp</dt>
@@ -90,7 +90,7 @@ export async function AiPolicyView() {
 
       <section className="flex flex-col gap-3 rounded-lg border bg-background p-4">
         <h2 className="text-lg font-semibold">Hạn mức cấu hình máy chủ (tối thiểu 1)</h2>
-        <dl className="grid grid-cols-[14rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[14rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Giới hạn lớp / ngày</dt>
           <dd className="tabular-nums">{`${policy.classDayLimit.toLocaleString("vi-VN")} lượt`}</dd>
           <dt className="text-muted-foreground">Giới hạn gia sư / ngày</dt>
