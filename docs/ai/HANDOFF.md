@@ -42,5 +42,5 @@ cd ai-worker; $env:UV_SYSTEM_CERTS=1; uv sync --locked; uv run pytest
   - S2-1: file chưa commit trong worktree S2 (planning, AI policy, V27, V28). Chưa test.
   - S5-2: 2 commit `485b1dd`, `3d41da7`. Chưa gộp `52263c1` (`AccountStatus`) vào nhánh S5.
   - S4: sửa test `LessonLogPolicyTest` cho cô lập, đang chạy lúc ghi.
-  - S6 (Gemini): làm tiếp CL05, GS08, GS09 từ 31 file chưa commit.
+  - S6 (Gemini): giao 2 lần, cả 2 lần đứng 45 phút không làm gì (mã 125). Không có commit mới; 31 file vẫn chưa commit. Có thể Antigravity hết hạn mức hoặc bị treo.
 - Test web AD01 `sign-in-form` chập chờn khi máy nặng tải (chạy riêng thì đạt 17/17): S7 làm cho ổn định ở lượt sau.
