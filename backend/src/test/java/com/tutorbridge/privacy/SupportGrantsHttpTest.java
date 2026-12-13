@@ -1,0 +1,266 @@
+package com.tutorbridge.privacy;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.tutorbridge.Contract;
+import com.tutorbridge.Concurrently;
+import com.tutorbridge.HttpTest;
+import com.tutorbridge.PostgresTestSupport;
+import com.tutorbridge.classes.OfferFixture;
+import com.tutorbridge.classes.api.AcceptOffer;
+import com.tutorbridge.platform.api.Actor;
+import java.util.UUID;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.sql.DriverManager;
+import java.time.Duration;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
+
+class SupportGrantsHttpTest extends HttpTest {
+    @Autowired TransactionTemplate tx;
+    @Autowired AcceptOffer accept;
+    Actor owner, support, other, manager;
+    UUID caseId, requestId, grantId, versionId;
+    static final String REASON = "{\"reason\":\"Lý do thử nghiệm\"}";
+
+    @BeforeEach void setup() {
+        var f = new OfferFixture(jdbc, tx);
+        var n = f.need(f.student()); var t = f.tutor();
+        UUID classId = accept.accept(t.id(), f.offer(n, t), 1, key()).id();
+        owner = new Actor(t.id(), Actor.Role.TUTOR, UUID.randomUUID());
+        support = staff("SUPPORT"); other = staff("SUPPORT"); manager = staff("MANAGE_SUPPORT");
+        UUID materialId = UUID.randomUUID(); versionId = UUID.randomUUID();
+        jdbc.sql("insert into materials(id,class_id,owner_id,title) values (?,?,?,'Test source')")
+                .params(materialId, classId, owner.accountId()).update();
+        jdbc.sql("""
+                insert into material_versions(id,material_id,class_id,version,object_key,media_type,size_bytes,sha256,
+                  state,created_at,expires_at,filename,permission_basis)
+                values (?,?,?,1,?,'application/pdf',10,repeat('0',64),'UPLOADING',now(),now()+interval '60 seconds','test.pdf','Test basis')
+                """).params(versionId, materialId, classId, key()).update();
+        caseId = UUID.randomUUID(); requestId = UUID.randomUUID(); grantId = UUID.randomUUID();
+        jdbc.sql("""
+                insert into support_cases(id,reporter_id,class_id,assignee_id,state,category,description)
+                values (?,?,?,?,'IN_PROGRESS','CLASS','Test support')
+                """).params(caseId, n.student().parentId(), classId, support.accountId()).update();
+        jdbc.sql("""
+                insert into support_grant_requests(id,case_id,requester_id,material_version_id,purpose,requested_until,state)
+                values (?,?,?,?,'Test purpose',now()+interval '20 hours','PENDING')
+                """).params(requestId, caseId, support.accountId(), versionId).update();
+    }
+
+    @AfterEach void cleanup() {
+        for (var actor : new Actor[]{support, other, manager})
+            jdbc.sql("update admin_assignments set revoked_at=now() where account_id=? and revoked_at is null")
+                    .param(actor.accountId()).update();
+    }
+
+    void approve(boolean expired) {
+        jdbc.sql("update support_grant_requests set state='APPROVED' where id=?").param(requestId).update();
+        jdbc.sql("""
+                insert into support_access_grants(id,request_id,grantee_id,approved_by,capability,granted_at,expires_at)
+                values (?,?,?,?,'VIEW_ORIGINAL',now()-interval '2 hours',
+                """ + (expired ? "now()-interval '1 hour')" : "now()+interval '1 hour')"))
+                .params(grantId, requestId, support.accountId(), owner.accountId()).update();
+    }
+
+    @Test void AC_UC14_01_grant_metadata_is_scoped_and_each_read_is_audited() throws Exception {
+        approve(false);
+        for (var actor : new Actor[]{owner, support})
+            request(actor, get(grantPath())).andExpect(status().isOk()).andExpect(header().string("ETag", "\"1\""))
+                    .andExpect(jsonPath("$.capability").value("VIEW_ORIGINAL"))
+                    .andExpect(jsonPath("$.objectKey").doesNotExist()).andExpect(jsonPath("$.purpose").doesNotExist());
+        request(other, get(grantPath())).andExpect(status().isNotFound());
+        request(manager, get(grantPath())).andExpect(status().isNotFound());
+        request(newActor(Actor.Role.TUTOR), get(grantPath())).andExpect(status().isNotFound());
+        request(null, get(grantPath())).andExpect(status().isUnauthorized());
+        assertThat(audits(grantId)).isEqualTo(2);
+        jdbc.sql("update support_cases set assignee_id=? where id=?").params(other.accountId(), caseId).update();
+        request(other, get(grantPath())).andExpect(status().isOk());
+        revokeCapability(support);
+        request(support, get(grantPath())).andExpect(status().isNotFound());
+        jdbc.sql("update accounts set status='LOCKED' where id=?").param(owner.accountId()).update();
+        request(owner, get(grantPath())).andExpect(status().isNotFound());
+    }
+
+    @Test void AC_UC14_03_cancel_replays_once_saves_reason_and_checks_current_assignment() throws Exception {
+        String k = key();
+        String operation = cancel(support, k, 1, REASON).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("CANCELLED"))
+                .andExpect(header().string("ETag", "\"2\"" )).andReturn().getResponse().getHeader("X-Operation-Id");
+        cancel(support, k, 1, REASON).andExpect(status().isOk());
+        cancel(support, k, 1, "{\"reason\":\"Other reason\"}").andExpect(status().isConflict());
+        cancel(support, key(), 1, REASON).andExpect(status().isPreconditionFailed());
+        cancel(support, key(), 2, REASON).andExpect(status().isConflict());
+        assertThat(audits(requestId)).isEqualTo(1);
+        assertThat(jdbc.sql("select decision_reason from support_grant_requests where id=?")
+                .param(requestId).query(String.class).single()).isEqualTo("Lý do thử nghiệm");
+        jdbc.sql("update support_cases set assignee_id=? where id=?").params(other.accountId(), caseId).update();
+        cancel(support, k, 1, REASON).andExpect(status().isNotFound());
+        cancel(other, key(), 2, REASON).andExpect(status().isNotFound());
+        request(support, get("/api/v1/operations/" + operation)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultId").isEmpty()).andExpect(jsonPath("$.resultType").isEmpty());
+    }
+
+    @Test void AC_UC14_03_cancel_rejects_other_roles_headers_and_nonpending_requests() throws Exception {
+        for (var actor : new Actor[]{owner, other, manager})
+            cancel(actor, key(), 1, REASON).andExpect(status().isNotFound());
+        request(support, post(cancelPath()).contentType(MediaType.APPLICATION_JSON).content(REASON))
+                .andExpect(status().isBadRequest());
+        request(support, post(cancelPath()).header("Idempotency-Key", key()).contentType(MediaType.APPLICATION_JSON).content(REASON))
+                .andExpect(status().isPreconditionRequired());
+        cancel(support, key(), 1, "{\"reason\":\" \"}").andExpect(status().isUnprocessableContent());
+        approve(false);
+        cancel(support, key(), 1, REASON).andExpect(status().isConflict());
+        assertThat(audits(requestId)).isZero();
+    }
+
+    @Test void AC_UC14_01_grantor_revoke_is_receipted_audited_and_preserves_first_reason() throws Exception {
+        approve(false); String k = key();
+        for (var actor : new Actor[]{support, other, manager, newActor(Actor.Role.TUTOR)})
+            revoke(actor, key(), 1, REASON).andExpect(status().isNotFound());
+        revoke(owner, k, 1, REASON).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("SUCCEEDED"))
+                .andExpect(header().string("ETag", "\"2\""));
+        revoke(owner, k, 1, REASON).andExpect(status().isOk());
+        revoke(owner, k, 1, "{\"reason\":\"Other\"}").andExpect(status().isConflict());
+        revoke(owner, key(), 1, REASON).andExpect(status().isPreconditionFailed());
+        revoke(owner, key(), 2, REASON).andExpect(status().isConflict());
+        assertThat(audits(grantId)).isEqualTo(1);
+        assertThat(jdbc.sql("select revocation_reason from support_access_grants where id=?")
+                .param(grantId).query(String.class).single()).isEqualTo("Lý do thử nghiệm");
+        request(support, get(grantPath() + "/original")).andExpect(status().isNotFound());
+    }
+
+    @Test void AC_UC14_01_original_fails_closed_until_source_authorization_is_available() throws Exception {
+        approve(false);
+        request(support, get(grantPath() + "/original")).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("SUPPORT_SOURCE_UNAVAILABLE"));
+        for (var actor : new Actor[]{owner, other, manager})
+            request(actor, get(grantPath() + "/original")).andExpect(status().isNotFound());
+        assertThat(audits(grantId)).isZero();
+    }
+
+    @Test void AC_UC14_01_expired_grant_rejects_original_before_source_or_storage() throws Exception {
+        approve(true);
+        request(support, get(grantPath() + "/original")).andExpect(status().isNotFound());
+        assertThat(audits(grantId)).isZero();
+    }
+
+    @Test void AC_UC14_01_reassignment_and_capability_revocation_block_original() throws Exception {
+        approve(false);
+        jdbc.sql("update support_cases set assignee_id=? where id=?").params(other.accountId(), caseId).update();
+        request(support, get(grantPath() + "/original")).andExpect(status().isNotFound());
+        request(other, get(grantPath() + "/original")).andExpect(status().isNotFound());
+        jdbc.sql("update support_cases set assignee_id=? where id=?").params(support.accountId(), caseId).update();
+        revokeCapability(support);
+        request(support, get(grantPath() + "/original")).andExpect(status().isNotFound());
+    }
+
+    @Test void AC_UC14_01_resolved_cases_block_original_without_erasing_grant_history() throws Exception {
+        approve(false);
+        jdbc.sql("update support_cases set state='RESOLVED',resolution='Test result' where id=?").param(caseId).update();
+        request(support, get(grantPath() + "/original")).andExpect(status().isNotFound());
+        request(support, get(grantPath())).andExpect(status().isOk()).andExpect(jsonPath("$.revokedAt").isEmpty());
+    }
+
+    @Test void AC_UC14_01_future_grants_do_not_authorize_original_reads() throws Exception {
+        jdbc.sql("update support_grant_requests set state='APPROVED' where id=?").param(requestId).update();
+        jdbc.sql("""
+                insert into support_access_grants(id,request_id,grantee_id,approved_by,capability,granted_at,expires_at)
+                values (?,?,?,?,'VIEW_ORIGINAL',now()+interval '1 hour',now()+interval '2 hours')
+                """).params(grantId, requestId, support.accountId(), owner.accountId()).update();
+        request(support, get(grantPath() + "/original")).andExpect(status().isNotFound());
+    }
+
+    @Test void AC_UC14_03_revoke_requires_headers_and_current_grantor_account_on_replay() throws Exception {
+        approve(false);
+        request(owner, delete(grantPath()).contentType(MediaType.APPLICATION_JSON).content(REASON))
+                .andExpect(status().isBadRequest());
+        request(owner, delete(grantPath()).header("Idempotency-Key", key()).contentType(MediaType.APPLICATION_JSON).content(REASON))
+                .andExpect(status().isPreconditionRequired());
+        request(null, get(grantPath() + "/original")).andExpect(status().isUnauthorized());
+        String k = key();
+        revoke(owner, k, 1, REASON).andExpect(status().isOk());
+        jdbc.sql("update accounts set status='LOCKED' where id=?").param(owner.accountId()).update();
+        revoke(owner, k, 1, REASON).andExpect(status().isNotFound());
+        assertThat(audits(grantId)).isEqualTo(1);
+    }
+
+    @Test void AC_UC14_03_competing_cancel_commands_have_one_committed_decision() throws Exception {
+        var results = race(i -> cancel(support, key(), 1, REASON).andReturn().getResponse().getStatus());
+        assertThat(results).containsExactlyInAnyOrder(200, 412);
+        assertThat(audits(requestId)).isEqualTo(1);
+    }
+
+    @Test void AC_UC14_03_competing_revoke_commands_have_one_committed_decision() throws Exception {
+        approve(false);
+        var results = race(i -> revoke(owner, key(), 1, REASON).andReturn().getResponse().getStatus());
+        assertThat(results).containsExactlyInAnyOrder(200, 412);
+        assertThat(audits(grantId)).isEqualTo(1);
+    }
+
+    private List<Integer> race(Concurrently.Indexed<Integer> command) throws Exception {
+        List<CompletableFuture<Integer>> results;
+        try (var connection = DriverManager.getConnection(PostgresTestSupport.jdbcUrl(),
+                "tutorbridge_app", PostgresTestSupport.APP_PASSWORD)) {
+            connection.setAutoCommit(false);
+            try (var lock = connection.prepareStatement("select id from support_cases where id=? for update")) {
+                lock.setObject(1, caseId); lock.executeQuery();
+            }
+            results = List.of(submit(command, 0), submit(command, 1));
+            // Observe two real connections waiting on the held case row before releasing either.
+            await().atMost(Duration.ofSeconds(10)).pollInterval(Duration.ofMillis(20)).until(() ->
+                    jdbc.sql("""
+                            select count(*) from pg_stat_activity where wait_event_type='Lock'
+                            and query like 'select * from support_cases where id=%for update%'
+                            """).query(Integer.class).single() >= 2);
+            connection.commit();
+        }
+        return List.of(results.getFirst().get(10, TimeUnit.SECONDS), results.getLast().get(10, TimeUnit.SECONDS));
+    }
+
+    private CompletableFuture<Integer> submit(Concurrently.Indexed<Integer> command, int index) {
+        return Concurrently.supply(() -> {
+            try { return command.call(index); }
+            catch (Exception e) { throw new IllegalStateException(e); }
+        });
+    }
+
+    private String grantPath() { return "/api/v1/support/grants/" + grantId; }
+    private String cancelPath() { return "/api/v1/support/grant-requests/" + requestId + "/cancel"; }
+    private ResultActions cancel(Actor actor, String k, long revision, String body) throws Exception {
+        return request(actor, post(cancelPath()).header("Idempotency-Key", k).header("If-Match", "\"" + revision + "\"")
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+    private ResultActions revoke(Actor actor, String k, long revision, String body) throws Exception {
+        return request(actor, delete(grantPath()).header("Idempotency-Key", k).header("If-Match", "\"" + revision + "\"")
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+    private ResultActions request(Actor actor, MockHttpServletRequestBuilder builder) throws Exception {
+        if (actor != null) builder.with(sessions().as(actor));
+        return mvc.perform(builder).andExpect(Contract.matches());
+    }
+    private Actor staff(String capability) {
+        var actor = newActor(Actor.Role.ADMIN);
+        jdbc.sql("insert into admin_assignments(account_id,capability,granted_by) values (?,?,?)")
+                .params(actor.accountId(), capability, actor.accountId()).update();
+        return actor;
+    }
+    private void revokeCapability(Actor actor) {
+        jdbc.sql("update admin_assignments set revoked_at=now() where account_id=? and revoked_at is null")
+                .param(actor.accountId()).update();
+    }
+    private int audits(UUID id) {
+        return jdbc.sql("select count(*) from audit_events where object_id=?").param(id).query(Integer.class).single();
+    }
+    private static String key() { return UUID.randomUUID().toString(); }
+}

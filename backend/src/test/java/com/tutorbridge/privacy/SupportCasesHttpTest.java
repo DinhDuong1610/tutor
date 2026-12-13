@@ -205,7 +205,7 @@ class SupportCasesHttpTest extends HttpTest {
         request(support,get("/api/v1/support/cases?queue=UNASSIGNED")).andExpect(status().isForbidden());
         request(manager,get("/api/v1/support/cases?queue=ASSIGNED_TO_ME")).andExpect(status().isForbidden());
         request(support,get("/api/v1/support/cases/"+theirs)).andExpect(status().isNotFound());
-        request(manager,get("/api/v1/support/cases/"+theirs)).andExpect(status().isNotFound());
+        request(manager,get("/api/v1/support/cases/"+theirs)).andExpect(status().isOk());
         revoke(support,"SUPPORT");
         request(support,get("/api/v1/support/cases/"+mine)).andExpect(status().isNotFound());
     }

@@ -50,7 +50,7 @@ public class SupportService {
         return new Receipted<>(get(actor,id),receipt.id());
     }
 
-    public Case get(Actor actor, UUID id) { return accessible(actor,id,false,false); }
+    public Case get(Actor actor, UUID id) { return accessible(actor,id,false,true); }
 
     public Page<Case> list(Actor actor, String queue, String state, UUID assigneeId, String cursor, Integer limit) {
         if (queue!=null && !Set.of("MINE","ASSIGNED_TO_ME","UNASSIGNED","ALL").contains(queue)) throw invalid();
