@@ -93,8 +93,7 @@ export function NotificationsScreen({
   const resolveTarget = useResolveNotificationTarget();
   // The notification of the last mark, so a retry after an unknown outcome goes to the same one.
   const [markedId, setMarkedId] = useState<string | null>(null);
-  const [markedTarget, setMarkedTarget] = useState<Target | null>(null);
-  const [pendingResolve, setPendingResolve] = useState<NotificationTargetRef | null>(null);
+  const markedTargetRef = useRef<Target | null>(null);
 
   const handlers: Handlers = {
     onOpenClass,
@@ -116,10 +115,8 @@ export function NotificationsScreen({
   });
 
   const navigateResolved = useCallback((ref: NotificationTargetRef) => {
-    setPendingResolve(ref);
     resolveTarget.mutate(ref, {
       onSuccess: (resolved) => {
-        setPendingResolve(null);
         switch (resolved.kind) {
           case "scheduleChange":
             latestHandlers.current.onOpenScheduleChange?.({
@@ -159,17 +156,18 @@ export function NotificationsScreen({
 
   const confirmed = markRead.state === "confirmed";
   useEffect(() => {
-    if (!confirmed || !markedTarget) return;
-    const target = markedTarget;
-    setMarkedTarget(null);
+    if (!confirmed) return;
+    const target = markedTargetRef.current;
+    if (!target) return;
+    markedTargetRef.current = null;
     openTarget(target);
-  }, [confirmed, markedTarget, openTarget]);
+  }, [confirmed, openTarget]);
 
   function open(notification: Notification) {
     resolveTarget.reset();
-    setPendingResolve(null);
     const target = targetOf(notification);
     if (notification.read) {
+      markedTargetRef.current = null;
       if (markRead.state === "unknown") markRead.reset();
       // Already read: nothing to mark, only the screen to open.
       if (target) openTarget(target);
@@ -177,6 +175,7 @@ export function NotificationsScreen({
     }
     if (markRead.state === "unknown") {
       if (notification.id === markedId) {
+        markedTargetRef.current = target;
         void markRead.retry();
         return;
       }
@@ -185,7 +184,7 @@ export function NotificationsScreen({
       markRead.reset();
     }
     setMarkedId(notification.id);
-    setMarkedTarget(target);
+    markedTargetRef.current = target;
     void markRead.submit(notification.id);
   }
 
@@ -206,6 +205,7 @@ export function NotificationsScreen({
     >
       {(data) => {
         const items = data.pages.flatMap((page) => page.items);
+        const retryRef = resolveTarget.variables;
         return (
           <ScrollView contentContainerStyle={styles.list}>
             {lostAccess ? (
@@ -221,8 +221,8 @@ export function NotificationsScreen({
                     : "Không tải được dữ liệu. Kiểm tra kết nối rồi thử lại."
                 }
                 action={
-                  pendingResolve ? (
-                    <Button variant="secondary" title="Thử lại" onPress={() => navigateResolved(pendingResolve)} />
+                  retryRef ? (
+                    <Button variant="secondary" title="Thử lại" onPress={() => navigateResolved(retryRef)} />
                   ) : undefined
                 }
               />
