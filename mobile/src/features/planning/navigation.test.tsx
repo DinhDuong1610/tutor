@@ -100,6 +100,49 @@ describe("GS08 and GS09 tutor routes", () => {
         draft = { ...draft!, ...body, revision };
         return withEtag(200, draft, `"${revision}"`);
       },
+      "POST /plan-versions/{planVersionId}/approve": () => {
+        revision += 1;
+        draft = { ...draft!, state: "APPROVED", revision, planRevision: 2 };
+        return withEtag(200, draft, `"${revision}"`);
+      },
+      "POST /classes/{classId}/sessions/{sessionId}/publication": () =>
+        withEtag(
+          200,
+          {
+            planId: draft!.planId,
+            planVersionId: draft!.id,
+            classId: CLASS_ID,
+            sessionId: SESSION_ID,
+            publicationRevision: 2,
+            origin: draft!.origin,
+            title: draft!.title,
+            goal: draft!.goal,
+            activities: draft!.activities,
+            homework: draft!.homework,
+            citations: [],
+            publishedAt: "2026-12-18T13:15:00Z",
+          },
+          '"2"',
+        ),
+      "GET /classes/{classId}/sessions/{sessionId}/publication": () =>
+        withEtag(
+          200,
+          {
+            planId: draft!.planId,
+            planVersionId: draft!.id,
+            classId: CLASS_ID,
+            sessionId: SESSION_ID,
+            publicationRevision: 2,
+            origin: draft!.origin,
+            title: draft!.title,
+            goal: draft!.goal,
+            activities: draft!.activities,
+            homework: draft!.homework,
+            citations: [],
+            publishedAt: "2026-12-18T13:15:00Z",
+          },
+          '"2"',
+        ),
     });
 
     await renderRouter("./src/app", { initialUrl: `/tutor/classes/${CLASS_ID}/sessions` });
@@ -113,10 +156,11 @@ describe("GS08 and GS09 tutor routes", () => {
     await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/draft`));
     expect(await screen.findByDisplayValue("Bình phương một tổng")).toBeOnTheScreen();
 
-    // Edit activity 1
+    // Edit activity 1 (adjust to 90 min to match class duration for GS10 review)
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Sửa hoạt động 1 ›" })));
     expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/activities/1`);
-    await fireEvent.changeText(await screen.findByLabelText("Nội dung hoạt động"), "Ôn và chứng minh công thức.");
+    await fireEvent.changeText(await screen.findByLabelText("Thời lượng (phút)"), "90");
+    await fireEvent.changeText(screen.getByLabelText("Nội dung hoạt động"), "Ôn và chứng minh công thức.");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Lưu hoạt động" })));
     await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/draft`));
     expect(await screen.findByText("Ôn và chứng minh công thức.")).toBeOnTheScreen();
@@ -128,6 +172,13 @@ describe("GS08 and GS09 tutor routes", () => {
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Lưu bài tập & đáp án" })));
     await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/draft`));
     expect(await screen.findByText("Làm bài 5 SGK.")).toBeOnTheScreen();
+
+    // GS09 -> GS10 review -> approve & publish
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem lại để duyệt ›" })));
+    await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/review`));
+    expect(await screen.findByText("Đạt 4/4")).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Duyệt và công bố ›" })));
+    expect(await screen.findByText("Đã công bố cho buổi 1.")).toBeOnTheScreen();
   });
 
   it("navigates from GS07 revocation -> affected draft in GS09 -> source segment viewer -> remove citation", async () => {
