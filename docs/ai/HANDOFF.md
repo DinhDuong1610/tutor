@@ -44,3 +44,23 @@ cd ai-worker; $env:UV_SYSTEM_CERTS=1; uv sync --locked; uv run pytest
   - S4: sửa test `LessonLogPolicyTest` cho cô lập, đang chạy lúc ghi.
   - S6 (Gemini): giao 2 lần, cả 2 lần đứng 45 phút không làm gì (mã 125). Không có commit mới; 31 file vẫn chưa commit. Có thể Antigravity hết hạn mức hoặc bị treo.
 - Test web AD01 `sign-in-form` chập chờn khi máy nặng tải (chạy riêng thì đạt 17/17): S7 làm cho ổn định ở lượt sau.
+
+## 13/12/2026 tối: Codex hết credit lần 2
+- Đã có trên `dev`:
+  - S1: `SourceOwners`, `SourceSegments`.
+  - S2-1: TX10–TX11.
+  - S3: `AccountClasses`.
+  - S4: S8-1 seed và S8-2 seed học liệu.
+  - S6a: CL05, GS07–GS10, CL06.
+  - S6b: COM02–COM04, PH10.
+  - S0:
+    - V45 điền `resultState` và đổi trường thành bắt buộc.
+    - `ClassGoals.effective`.
+    - `USE_AI` không còn ngầm cho chủ nguồn.
+    - Sửa hợp đồng `readSupportOriginal`.
+- Chưa gộp hoặc còn dở:
+  - S5: AD05 xong; S5-3 (UC16) dở, có file chưa commit trong worktree S5 (V51, test context).
+  - S2-2 và kịch bản kiểm luồng demo (lane A): xem log trong `tutor-runs`.
+  - S6a (Gemini): lối vào cho S6b, GS07, COM01, PH01, GS01.
+- Gemini chỉ chạy được một hội thoại mỗi lúc: giao S6a và S6b lần lượt, không song song.
+- Môi trường local cần `TB_ERASURE_LEDGER_KEY` trong `.env` khi S5 được gộp; thiếu khóa thì health báo DOWN.
