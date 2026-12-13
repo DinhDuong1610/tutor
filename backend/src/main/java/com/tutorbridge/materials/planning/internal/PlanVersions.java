@@ -203,13 +203,10 @@ public class PlanVersions {
         if(old!=null && old!=epoch) throw PreparationContexts.conflict("SOURCE_REVOKED");
     }
     private SourceSegments.Segment segment(UUID source,long epoch,UUID segment) {
-        var available=segments.usable(source,epoch,200);
-        return available.stream().filter(s->s.id().equals(segment)).findFirst().orElseThrow(()->{
-            // This retrieval port cannot distinguish a later usable segment from an excluded one.
-            if(available.size()==200) return new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"SOURCE_LOOKUP_UNAVAILABLE",
-                    "Chưa thể kiểm tra đoạn nguồn này. Vui lòng thử lại sau.");
-            return invalid("SOURCE_SEGMENT_NOT_USABLE");
-        });
+        var found=segments.find(source,epoch,List.of(segment)).stream()
+                .filter(s->s.id().equals(segment)).findFirst().orElseThrow(()->invalid("PLAN_CITATION_INVALID"));
+        if(!found.usable()) throw invalid("SOURCE_SEGMENT_NOT_USABLE");
+        return found;
     }
     private void content(UUID id,UUID classId,Input input,Map<UUID,Long> deps) {
         deps.forEach((source,epoch)->jdbc.sql("insert into plan_dependencies(plan_version_id,material_version_id,class_id,source_epoch) values (?,?,?,?)")
