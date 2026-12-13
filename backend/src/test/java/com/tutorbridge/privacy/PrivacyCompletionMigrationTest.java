@@ -36,6 +36,12 @@ class PrivacyCompletionMigrationTest {
                     """).param(request).update();
             Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator).defaultSchema("public").load().migrate();
             jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(request).update();
+            assertThat(jdbc.sql("select count(*) from information_schema.tables where table_schema='tutorbridge' "
+                    +"and table_name in ('privacy_creation_intents','privacy_request_sources','privacy_request_classes')")
+                    .query(Integer.class).single()).isEqualTo(3);
+            assertThat(jdbc.sql("select count(*) from information_schema.columns where table_schema='tutorbridge' "
+                    +"and table_name='privacy_store_tasks' and column_name in ('lease_until','retry_at')")
+                    .query(Integer.class).single()).isEqualTo(2);
             assertThat(jdbc.sql("select revision from privacy_requests where id=?").param(request).query(Long.class).single()).isEqualTo(2);
             assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
             jdbc.sql("update privacy_store_tasks set state='SUCCEEDED',completed_at=now(),evidence_ref='Synthetic proof' where request_id=?")
