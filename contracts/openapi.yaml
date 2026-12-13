@@ -8361,7 +8361,7 @@ paths:
       summary: revokeSupportAccess
       tags:
       - UC14
-      x-authorization: grantor or authorized revoker
+      x-authorization: grantor, the grantee SUPPORT (gives it up), or MANAGE_SUPPORT
       x-transaction: UC14
       description: Next read checks grant expiry/revoke and source ACL; no cached
         bypass
@@ -9198,10 +9198,13 @@ paths:
                 type: string
                 const: private, no-store
           content:
-            application/octet-stream:
+            application/pdf:
               schema:
                 type: string
                 format: binary
+            text/plain:
+              schema:
+                type: string
       security:
       - bearerAuth: []
       - cookieAuth: []
