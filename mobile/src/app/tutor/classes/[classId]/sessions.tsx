@@ -25,6 +25,12 @@ export default function TutorClassSessionsRoute() {
           params: { classId, sessionId },
         })
       }
+      onPreparePlan={(sessionId) =>
+        router.push({
+          pathname: "/tutor/classes/[classId]/plans/new",
+          params: { classId, sessionId },
+        })
+      }
     />
   );
 }

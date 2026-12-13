@@ -40,6 +40,10 @@ type Props = {
   onSessionChange?: (sessionId: string) => void;
   /** Tutor only: opens CL04 lesson log for a started session. */
   onSessionLog?: (sessionId: string) => void;
+  /** Parent only: opens CL05 attendance confirmation for a started session. */
+  onConfirmAttendance?: (sessionId: string) => void;
+  /** Tutor only: opens GS08 preparation context for a future session. */
+  onPreparePlan?: (sessionId: string) => void;
   /**
    * The parent chose another child in the switcher: the choice is kept and the screen leaves, since the class
    * belongs to one child (Đính, #260 review, 28/11/2026); the parent route opens that child's class list.
@@ -68,6 +72,7 @@ function ParentSessions({
   onBack,
   onScheduleChanges,
   onSessionChange,
+  onConfirmAttendance,
   onOtherChild,
   onManageStudents,
   now = new Date(),
@@ -91,6 +96,7 @@ function ParentSessions({
           staleNotice={staleNotice}
           onScheduleChanges={onScheduleChanges}
           onSessionChange={onSessionChange}
+          onConfirmAttendance={onConfirmAttendance}
           onOtherChild={onOtherChild}
           onManageStudents={onManageStudents}
         />
@@ -105,6 +111,7 @@ function TutorSessions({
   onScheduleChanges,
   onSessionChange,
   onSessionLog,
+  onPreparePlan,
   now = new Date(),
 }: Props) {
   const cls = useClass(classId);
@@ -122,6 +129,7 @@ function TutorSessions({
           onScheduleChanges={onScheduleChanges}
           onSessionChange={onSessionChange}
           onSessionLog={onSessionLog}
+          onPreparePlan={onPreparePlan}
         />
       )}
     </QueryScreen>
@@ -137,6 +145,8 @@ function Week({
   onScheduleChanges,
   onSessionChange,
   onSessionLog,
+  onConfirmAttendance,
+  onPreparePlan,
   onOtherChild,
   onManageStudents,
 }: {
@@ -148,6 +158,8 @@ function Week({
   onScheduleChanges?: (classId: string) => void;
   onSessionChange?: (sessionId: string) => void;
   onSessionLog?: (sessionId: string) => void;
+  onConfirmAttendance?: (sessionId: string) => void;
+  onPreparePlan?: (sessionId: string) => void;
   onOtherChild?: () => void;
   onManageStudents?: () => void;
 }) {
@@ -213,6 +225,14 @@ function Week({
           onSessionLog={(sessionId) => {
             setOpen(null);
             onSessionLog?.(sessionId);
+          }}
+          onConfirmAttendance={(sessionId) => {
+            setOpen(null);
+            onConfirmAttendance?.(sessionId);
+          }}
+          onPreparePlan={(sessionId) => {
+            setOpen(null);
+            onPreparePlan?.(sessionId);
           }}
           onClose={() => setOpen(null)}
         />
@@ -293,6 +313,8 @@ function SessionSheet({
   look,
   onSessionChange,
   onSessionLog,
+  onConfirmAttendance,
+  onPreparePlan,
   onClose,
 }: {
   session: Session;
@@ -307,6 +329,8 @@ function SessionSheet({
   look: SessionLook;
   onSessionChange: (sessionId: string) => void;
   onSessionLog: (sessionId: string) => void;
+  onConfirmAttendance?: (sessionId: string) => void;
+  onPreparePlan?: (sessionId: string) => void;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -316,6 +340,8 @@ function SessionSheet({
   const canRescheduleOrCancel = !ended && session.state === "SCHEDULED" && !started;
   const canMakeup = !ended && (session.state === "CANCELLED" || session.state === "ABSENT");
   const canOpenLog = !parent && started && session.state !== "CANCELLED";
+  const canConfirmAttendance = parent && started && session.state !== "CANCELLED";
+  const canPreparePlan = !parent && !ended && session.state === "SCHEDULED" && !started;
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -337,11 +363,21 @@ function SessionSheet({
           ) : canMakeup ? (
             <Button title="Đề nghị học bù" onPress={() => onSessionChange(session.id)} />
           ) : null}
+          {canPreparePlan && onPreparePlan ? (
+            <Button variant="secondary" title="Soạn bài cho buổi" onPress={() => onPreparePlan(session.id)} />
+          ) : null}
           {canOpenLog ? (
             <Button
               variant="secondary"
               title={ended ? "Xem nhật ký buổi học" : "Nhật ký chuyên môn"}
               onPress={() => onSessionLog(session.id)}
+            />
+          ) : null}
+          {canConfirmAttendance && onConfirmAttendance ? (
+            <Button
+              variant={canMakeup ? "secondary" : "primary"}
+              title="Xác nhận tham gia buổi"
+              onPress={() => onConfirmAttendance(session.id)}
             />
           ) : null}
           <Button variant="secondary" title="Đóng" onPress={onClose} />

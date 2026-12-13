@@ -8,6 +8,14 @@ export type SourceSegment = components["schemas"]["SourceSegment"];
 export type Grant = components["schemas"]["Grant"];
 export type GrantCapability = Grant["capability"];
 export type GrantAudience = Grant["audience"];
+export type RevocationReasonCode = components["schemas"]["ReasonInput"]["reasonCode"];
+
+export const REVOCATION_REASON_OPTIONS: readonly { value: RevocationReasonCode; label: string }[] = [
+  { value: "OTHER", label: "Lý do khác" },
+  { value: "NOT_AVAILABLE", label: "Không còn phù hợp" },
+  { value: "DECLINED", label: "Không đồng ý dùng tiếp" },
+  { value: "PARENT_CANCELLED", label: "Phụ huynh yêu cầu ngưng" },
+];
 
 /** TX07: at most 20 versions in UPLOADING, PROCESSING, REVIEW, READY per class. */
 export const MAX_ACTIVE_MATERIALS = 20;

@@ -25,6 +25,12 @@ export default function ParentClassSessionsRoute() {
           params: { classId, sessionId },
         })
       }
+      onConfirmAttendance={(sessionId) =>
+        router.push({
+          pathname: "/parent/classes/[classId]/sessions/[sessionId]/confirm",
+          params: { classId, sessionId },
+        })
+      }
       onOtherChild={otherChild}
       onManageStudents={() => router.push("/parent/account/students")}
     />

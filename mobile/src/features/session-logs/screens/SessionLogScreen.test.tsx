@@ -333,7 +333,6 @@ describe("CL04 Nhật ký chuyên môn của gia sư (SessionLogScreen)", () => 
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [PAST_SESSION], nextCursor: null }),
       "GET /sessions/{sessionId}/lesson-log-versions": () => json(200, { items: [], nextCursor: null }),
-      "GET /operations": () => json(404, { code: "OPERATION_NOT_FOUND" }),
       "POST /sessions/{sessionId}/lesson-log-versions": (req) => {
         attempts += 1;
         if (attempts === 1) {

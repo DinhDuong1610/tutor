@@ -64,7 +64,7 @@ describe("GS07 Nguồn và quyền học liệu", () => {
   async function renderDetail(
     previewFile = jest.fn<Promise<void>, [Parameters<PreviewMaterialFile>[0]]>(async () => undefined),
   ) {
-    const handlers = { onBack: jest.fn(), onOpenGrant: jest.fn(), previewFile };
+    const handlers = { onBack: jest.fn(), onOpenGrant: jest.fn(), onOpenPlan: jest.fn(), previewFile };
     await renderScreen(
       <MaterialDetailScreen classId={CLASS_ID} materialVersionId={VERSION_ID} {...handlers} />,
       { session: fakeSession("TUTOR") },
@@ -200,6 +200,7 @@ describe("GS07 Nguồn và quyền học liệu", () => {
       },
     ];
 
+    const AFFECTED_PLAN_ID = "77777777-7777-4777-8777-777777777777";
     server = mockApi({
       "GET /material-versions/{materialVersionId}": () =>
         withEtag(200, makeVersion({ state, mediaType: "application/pdf", pageCount: 12 }), '"3"'),
@@ -207,17 +208,22 @@ describe("GS07 Nguồn và quyền học liệu", () => {
         json(200, { items: state === "READY" ? grants : [], nextCursor: null }),
       "POST /material-versions/{materialVersionId}/revoke": async (req) => {
         expect(req.headers.get("If-Match")).toBe('"3"');
-        expect(await req.json()).toEqual({ reasonCode: "OTHER" });
+        expect(await req.json()).toEqual({ reasonCode: "NOT_AVAILABLE" });
         state = "REVOKED";
         return withEtag(
           200,
-          { materialVersionId: VERSION_ID, newAccessEpoch: 2, derivativesBlocked: true },
+          {
+            materialVersionId: VERSION_ID,
+            newAccessEpoch: 2,
+            derivativesBlocked: true,
+            affectedPlanVersionIds: [AFFECTED_PLAN_ID],
+          },
           '"4"',
         );
       },
     });
 
-    const { onOpenGrant } = await renderDetail();
+    const { onOpenGrant, onOpenPlan } = await renderDetail();
 
     expect(await screen.findByText("Sẵn sàng")).toBeOnTheScreen();
     expect(await screen.findByText("2 người")).toBeOnTheScreen();
@@ -231,9 +237,15 @@ describe("GS07 Nguồn và quyền học liệu", () => {
 
     await press("Thu hồi phiên bản");
     const sheet = screen.getByRole("header", { name: "Thu hồi phiên bản này?" }).parent!;
+    expect(within(sheet).getByRole("radio", { name: "Lý do khác" })).toBeChecked();
+    await act(async () => fireEvent.press(within(sheet).getByRole("radio", { name: "Không còn phù hợp" })));
     await act(async () => fireEvent.press(within(sheet).getByRole("button", { name: "Thu hồi phiên bản" })));
 
     expect(await screen.findByText("Đã thu hồi phiên bản này.")).toBeOnTheScreen();
+    expect(screen.getByText("Bài soạn bị ảnh hưởng")).toBeOnTheScreen();
+    expect(screen.getByText("1 bài")).toBeOnTheScreen();
+    await press("Mở bài soạn bị ảnh hưởng 1");
+    expect(onOpenPlan).toHaveBeenCalledWith(AFFECTED_PLAN_ID);
     expect(screen.getByText("Tệp đã tải trước đó")).toBeOnTheScreen();
     expect(screen.getByText("Bản phụ huynh đã tải về máy trước khi thu hồi không xóa được")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Cấp quyền ›" })).toBeNull();

@@ -176,7 +176,6 @@ export function useProposeScheduleChange(classId: string) {
           body: input,
         }),
       ),
-    { commandType: "PROPOSE_SCHEDULE_CHANGE" },
   );
   const created = command.state === "confirmed" ? command.result : undefined;
   useEffect(() => {
@@ -199,7 +198,6 @@ export function useCancelFutureSession(classId: string, sessionId: string) {
           body: { reason },
         }),
       ),
-    { commandType: "CANCEL_FUTURE_SESSION" },
   );
   const cancelled = command.state === "confirmed";
   useEffect(() => {
@@ -238,7 +236,6 @@ export function useAcceptScheduleChange(classId: string, requestId: string) {
           body: { acceptUnchanged: true },
         }),
       ),
-    { commandType: "ACCEPT_SCHEDULE_CHANGE" },
   );
   useScheduleChangeInvalidate(classId, requestId, command.state === "confirmed" ? command.result : undefined);
   return command;
@@ -254,7 +251,6 @@ export function useRejectScheduleChange(classId: string, requestId: string) {
           body: { reason },
         }),
       ),
-    { commandType: "REJECT_SCHEDULE_CHANGE" },
   );
   useScheduleChangeInvalidate(classId, requestId, command.state === "confirmed" ? command.result : undefined);
   return command;
@@ -270,7 +266,6 @@ export function useWithdrawScheduleChange(classId: string, requestId: string) {
           body: { reason },
         }),
       ),
-    { commandType: "CANCEL_SCHEDULE_CHANGE" },
   );
   useScheduleChangeInvalidate(classId, requestId, command.state === "confirmed" ? command.result : undefined);
   return command;
@@ -287,7 +282,6 @@ export function useEndClass(classId: string) {
           body: { reason },
         }),
       ),
-    { commandType: "END_CLASS" },
   );
   const ended = command.state === "confirmed";
   useEffect(() => {
@@ -321,7 +315,6 @@ export function useProposeClassGoal(classId: string) {
           body: { goal },
         }),
       ),
-    { commandType: "PROPOSE_CLASS_GOAL" },
   );
   const proposed = command.state === "confirmed";
   useEffect(() => {
@@ -352,7 +345,6 @@ export function useDecideClassGoal(classId: string) {
           body: { decision },
         }),
       ),
-    { commandType: "DECIDE_CLASS_GOAL" },
   );
   const decided = command.state === "confirmed";
   useEffect(() => {
