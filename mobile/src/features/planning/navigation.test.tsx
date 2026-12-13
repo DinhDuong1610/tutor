@@ -33,6 +33,7 @@ const FUTURE_SESSION = {
   revision: 1,
   state: "SCHEDULED" as const,
   resultState: "UPCOMING" as const,
+  makeupForId: null,
   during: { start: "2030-11-20T11:00:00Z", end: "2030-11-20T12:30:00Z" },
 };
 

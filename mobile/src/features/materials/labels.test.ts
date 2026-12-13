@@ -107,5 +107,25 @@ describe("materials labels", () => {
     const fallbackOnly = groupMaterialGrants([], { includeOwnerFallback: true });
     expect(fallbackOnly).toHaveLength(1);
     expect(fallbackOnly[0].title).toBe("Bạn (gia sư)");
+    expect(fallbackOnly[0].capabilities.has("USE_AI")).toBe(false);
+
+    const ownerAndTutorAi = groupMaterialGrants(
+      [
+        { ...base, id: "g4", audience: "OWNER", capability: "USE_AI" },
+        { ...base, id: "g5", audience: "CLASS_TUTOR", capability: "USE_AI" },
+      ],
+      { includeOwnerFallback: true },
+    );
+    expect(ownerAndTutorAi).toHaveLength(2);
+    expect(ownerAndTutorAi[0]).toMatchObject({
+      audience: "OWNER",
+      title: "Bạn (gia sư)",
+      detail: "Người tải · xem, tải về, dùng để soạn bài · Dùng cho AI",
+    });
+    expect(ownerAndTutorAi[1]).toMatchObject({
+      audience: "CLASS_TUTOR",
+      title: "Gia sư của lớp",
+      detail: "Dùng cho AI",
+    });
   });
 });

@@ -40,6 +40,7 @@ const SESSIONS = [
     revision: 1,
     state: "SCHEDULED" as const,
     resultState: "COMPLETED" as const,
+    makeupForId: null,
     during: { start: "2026-11-18T11:00:00Z", end: "2026-11-18T12:30:00Z" },
   },
   {
@@ -49,6 +50,7 @@ const SESSIONS = [
     revision: 1,
     state: "SCHEDULED" as const,
     resultState: "DISPUTED" as const,
+    makeupForId: null,
     during: { start: "2026-11-23T11:00:00Z", end: "2026-11-23T12:30:00Z" },
   },
   {
@@ -58,6 +60,7 @@ const SESSIONS = [
     revision: 1,
     state: "SCHEDULED" as const,
     resultState: "UPCOMING" as const,
+    makeupForId: null,
     during: { start: "2026-11-25T11:00:00Z", end: "2026-11-25T12:30:00Z" },
   },
 ];

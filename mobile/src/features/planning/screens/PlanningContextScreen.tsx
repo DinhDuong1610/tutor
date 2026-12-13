@@ -72,10 +72,7 @@ type Props = {
 };
 
 function isUpcomingSession(session: Session): boolean {
-  return (
-    session.state === "SCHEDULED" &&
-    (session.resultState === undefined || session.resultState === "UPCOMING")
-  );
+  return session.state === "SCHEDULED" && session.resultState === "UPCOMING";
 }
 
 export function PlanningContextScreen({

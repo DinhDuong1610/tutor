@@ -52,6 +52,8 @@ const SESSION = {
   ordinal: 1,
   revision: 1,
   state: "SCHEDULED",
+  resultState: "UPCOMING",
+  makeupForId: null,
   during: { start: "2030-11-20T11:00:00Z", end: "2030-11-20T12:30:00Z" },
 };
 
@@ -194,17 +196,17 @@ describe("GS06 and GS07 routes and tutor class Học liệu tab", () => {
       "POST /material-versions/{materialVersionId}/grants": async (req) => {
         const body = (await req.json()) as { audience: Grant["audience"]; capability: Grant["capability"] };
         const created: Grant = {
-          id: "g-1",
+          id: `g-${grants.length + 1}`,
           materialVersionId: VERSION_ID,
           audience: body.audience,
           capability: body.capability,
-          accessEpoch: 2,
+          accessEpoch: grants.length + 2,
           accountId: null,
           expiresAt: null,
         };
-        grants = [created];
-        version = { ...version!, revision: 4 };
-        return withEtag(201, created, '"4"');
+        grants = [...grants, created];
+        version = { ...version!, revision: version!.revision + 1 };
+        return withEtag(201, created, `"${version.revision}"`);
       },
     });
 
@@ -242,11 +244,13 @@ describe("GS06 and GS07 routes and tutor class Học liệu tab", () => {
     await waitFor(() => expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/materials/${VERSION_ID}/grant`));
 
     await act(async () => fireEvent.press(await screen.findByRole("checkbox", { name: /Đọc bài soạn công bố/ })));
+    await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: /Dùng cho AI \(người tải nguồn\)/ })));
     await fireEvent.changeText(screen.getByLabelText("Căn cứ cấp quyền"), "Phụ huynh đã đồng ý.");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Cấp quyền ›" })));
 
     await waitFor(() => expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/materials/${VERSION_ID}`));
     expect(await screen.findByText("Phụ huynh của lớp")).toBeOnTheScreen();
     expect(screen.getByText("Đọc bài soạn công bố · Không tải về")).toBeOnTheScreen();
+    expect(screen.getByText("Đã bật dùng cho AI")).toBeOnTheScreen();
   });
 });

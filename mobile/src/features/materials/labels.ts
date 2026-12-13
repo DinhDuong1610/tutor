@@ -108,15 +108,9 @@ export function failureReason(code: string | null): string {
 }
 
 /**
- * Error codes a backend may return when the class already has 20 active material versions (#330).
- * Checked alongside the client-side count; confirmed against S1 when #330 lands.
+ * Error code returned when the class already has 20 active material versions (`MaterialUploads.java`).
  */
-export const MATERIAL_LIMIT_CODES = new Set([
-  "MATERIAL_LIMIT_REACHED",
-  "MATERIAL_VERSION_LIMIT_EXCEEDED",
-  "MATERIAL_QUOTA_EXCEEDED",
-  "TOO_MANY_MATERIALS",
-]);
+export const MATERIAL_LIMIT_CODES = new Set(["MATERIAL_LIMIT_REACHED"]);
 
 /** GS07: joins low-text PDF page numbers with commas and "và"; past 10 pages truncates cleanly. */
 export function formatPageList(pages: readonly number[]): string {
@@ -137,12 +131,18 @@ export type AudienceGrantSummary = {
 
 export function summarizeCapabilities(audience: GrantAudience, capabilities: ReadonlySet<GrantCapability>): string {
   if (audience === "OWNER") {
-    return "Người tải · xem, tải về, dùng để soạn bài";
+    return capabilities.has("USE_AI")
+      ? "Người tải · xem, tải về, dùng để soạn bài · Dùng cho AI"
+      : "Người tải · xem, tải về, dùng để soạn bài";
   }
   const parts: string[] = [];
   if (capabilities.has("READ_DERIVATIVE")) parts.push("Đọc bài soạn công bố");
   if (capabilities.has("VIEW_ORIGINAL")) parts.push("Xem tệp gốc");
-  parts.push(capabilities.has("DOWNLOAD_ORIGINAL") ? "Tải tệp gốc" : "Không tải về");
+  if (capabilities.has("DOWNLOAD_ORIGINAL")) {
+    parts.push("Tải tệp gốc");
+  } else if (audience === "CLASS_MEMBERS" || capabilities.has("VIEW_ORIGINAL")) {
+    parts.push("Không tải về");
+  }
   if (capabilities.has("USE_AI")) parts.push("Dùng cho AI");
   return parts.join(" · ");
 }
@@ -191,7 +191,8 @@ export function groupMaterialGrants(
     });
     byKey.delete("OWNER");
   } else if (options.includeOwnerFallback) {
-    const fallback = new Set<GrantCapability>(["VIEW_ORIGINAL", "DOWNLOAD_ORIGINAL", "USE_AI", "READ_DERIVATIVE"]);
+    // USE_AI is never auto-granted, even to the owner (DECISIONS.md S0/S6).
+    const fallback = new Set<GrantCapability>(["VIEW_ORIGINAL", "DOWNLOAD_ORIGINAL", "READ_DERIVATIVE"]);
     rows.push({
       key: "OWNER",
       audience: "OWNER",

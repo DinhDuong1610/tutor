@@ -294,6 +294,16 @@ function DetailBody({
 
   if (version.state === "READY") {
     const grantRows = groupMaterialGrants(grants, { includeOwnerFallback: true });
+    const aiAudiences = new Set(grants.filter((g) => g.capability === "USE_AI").map((g) => g.audience));
+    const hasAiGrant = aiAudiences.size > 0;
+    const aiSummary =
+      aiAudiences.has("OWNER") && aiAudiences.has("CLASS_TUTOR")
+        ? "Người tải và gia sư của lớp có thể dùng nguồn này để tạo nháp bằng AI."
+        : aiAudiences.has("OWNER")
+          ? "Bạn (người tải) có thể dùng nguồn này để tạo nháp bằng AI."
+          : aiAudiences.has("CLASS_TUTOR")
+            ? "Gia sư của lớp có thể dùng nguồn này để tạo nháp bằng AI."
+            : "Nguồn này đã được cấp quyền dùng cho AI.";
     const stale = revoke.state === "failed" && revoke.error?.kind === "stale";
     const busy = revoke.state === "sending";
     const blocked = busy || revoke.state === "unknown" || stale;
@@ -318,14 +328,24 @@ function DetailBody({
           </PaperCard>
 
           <SectionHeader title="Dùng cho AI" />
-          <PaperCard style={styles.mutedCard}>
+          <PaperCard style={hasAiGrant ? styles.cardList : styles.mutedCard}>
             <View style={styles.grantRow}>
-              <View style={styles.neutralBadge}>
-                <Icon name="schedule" color={colors.textMuted} size={18} />
+              <View style={hasAiGrant ? styles.successBadge : styles.neutralBadge}>
+                <Icon
+                  name={hasAiGrant ? "check_circle" : "schedule"}
+                  color={hasAiGrant ? colors.success : colors.textMuted}
+                  size={18}
+                />
               </View>
               <View style={styles.grantBody}>
-                <Text style={styles.rowTitle}>AI đang tắt</Text>
-                <Text style={styles.rowSub}>Lát này chưa dùng AI. Soạn bài thủ công vẫn dùng được nguồn này.</Text>
+                <Text style={styles.rowTitle}>
+                  {hasAiGrant ? "Đã bật dùng cho AI" : "Chưa bật dùng cho AI"}
+                </Text>
+                <Text style={styles.rowSub}>
+                  {hasAiGrant
+                    ? aiSummary
+                    : "Cần bấm “Cấp quyền ›” để bật quyền Dùng cho AI cho người tải hoặc gia sư của lớp. Soạn bài thủ công vẫn dùng được nguồn này."}
+                </Text>
               </View>
             </View>
           </PaperCard>
@@ -430,7 +450,10 @@ function DetailBody({
         />
         {affectedPlanIds && affectedPlanIds.length > 0 ? (
           <>
-            <SectionHeader title="Bài soạn bị ảnh hưởng" meta={`${affectedPlanIds.length} bài`} />
+            <SectionHeader
+              title="Bài soạn bị ảnh hưởng"
+              meta={affectedPlanIds.length >= 200 ? "200+ bài" : `${affectedPlanIds.length} bài`}
+            />
             <PaperCard style={styles.cardList}>
               {affectedPlanIds.map((planId, index) => (
                 <Pressable
@@ -453,6 +476,9 @@ function DetailBody({
                 </Pressable>
               ))}
             </PaperCard>
+            {affectedPlanIds.length >= 200 ? (
+              <Notice tone="info" message="Đang hiển thị 200 bài đầu tiên và các bài khác bị ảnh hưởng." />
+            ) : null}
           </>
         ) : affectedPlanIds !== null ? (
           <PaperCard style={styles.mutedCard}>

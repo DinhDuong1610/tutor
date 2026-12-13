@@ -132,7 +132,7 @@ describe("GS07 Nguồn và quyền học liệu", () => {
 
     await press("Xác nhận dùng nguồn ›");
     expect(await screen.findByText("Sẵn sàng")).toBeOnTheScreen();
-    expect(await screen.findByText("AI đang tắt")).toBeOnTheScreen();
+    expect(await screen.findByText("Chưa bật dùng cho AI")).toBeOnTheScreen();
   });
 
   it("shows lowTextPages warning on PDF REVIEW above 'ĐOẠN NGUỒN' and moves 'Mở tệp gốc' up without blocking confirmation", async () => {
@@ -293,5 +293,51 @@ describe("GS07 Nguồn và quyền học liệu", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Xác nhận dùng nguồn ›" })).toBeEnabled());
     await press("Xác nhận dùng nguồn ›");
     expect(await screen.findByText("Sẵn sàng")).toBeOnTheScreen();
+  });
+
+  it("shows enabled AI grant summary when OWNER or CLASS_TUTOR has USE_AI, and shows 'và các bài khác' at 200 affected plans", async () => {
+    let state: MaterialVersion["state"] = "READY";
+    const ownerAiGrant: Grant = {
+      id: "g-ai-owner",
+      materialVersionId: VERSION_ID,
+      audience: "OWNER",
+      capability: "USE_AI",
+      accessEpoch: 1,
+      accountId: null,
+      expiresAt: null,
+    };
+    const twoHundredIds = Array.from({ length: 200 }, (_, i) => `77777777-7777-4777-8777-${String(i).padStart(12, "0")}`);
+
+    server = mockApi({
+      "GET /material-versions/{materialVersionId}": () => withEtag(200, makeVersion({ state }), '"3"'),
+      "GET /material-versions/{materialVersionId}/grants": () =>
+        json(200, { items: state === "READY" ? [ownerAiGrant] : [], nextCursor: null }),
+      "POST /material-versions/{materialVersionId}/revoke": () => {
+        state = "REVOKED";
+        return withEtag(
+          200,
+          {
+            materialVersionId: VERSION_ID,
+            newAccessEpoch: 2,
+            derivativesBlocked: true,
+            affectedPlanVersionIds: twoHundredIds,
+          },
+          '"4"',
+        );
+      },
+    });
+
+    await renderDetail();
+
+    expect(await screen.findByText("Đã bật dùng cho AI")).toBeOnTheScreen();
+    expect(screen.getByText("Bạn (người tải) có thể dùng nguồn này để tạo nháp bằng AI.")).toBeOnTheScreen();
+    expect(screen.getByText("Người tải · xem, tải về, dùng để soạn bài · Dùng cho AI")).toBeOnTheScreen();
+
+    await press("Thu hồi phiên bản");
+    const sheet = screen.getByRole("header", { name: "Thu hồi phiên bản này?" }).parent!;
+    await act(async () => fireEvent.press(within(sheet).getByRole("button", { name: "Thu hồi phiên bản" })));
+
+    expect(await screen.findByText("200+ bài")).toBeOnTheScreen();
+    expect(screen.getByText("Đang hiển thị 200 bài đầu tiên và các bài khác bị ảnh hưởng.")).toBeOnTheScreen();
   });
 });

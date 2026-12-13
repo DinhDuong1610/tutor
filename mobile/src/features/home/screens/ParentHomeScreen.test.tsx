@@ -169,6 +169,8 @@ describe("PH01 Trang chủ phụ huynh", () => {
       ordinal: 1,
       revision: 1,
       state: "SCHEDULED",
+      resultState: "UPCOMING",
+      makeupForId: null,
       during: { start: `${date}T11:00:00Z`, end: `${date}T12:30:00Z` },
     });
     const item = (n: number, tutorId: string, date: string | null, state = "ACTIVE") => {

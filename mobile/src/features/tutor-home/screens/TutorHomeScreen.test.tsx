@@ -159,6 +159,8 @@ describe("GS01 Trang chủ gia sư", () => {
         ordinal: 1,
         revision: 1,
         state: "SCHEDULED",
+        resultState: "UPCOMING",
+        makeupForId: null,
         during: { start: `${date}T11:00:00Z`, end: `${date}T12:30:00Z` },
       },
     });
