@@ -50,7 +50,9 @@ function hitSlopSpan(node: JsonNode, keys: ["top", "bottom"] | ["left", "right"]
   if (typeof raw === "number") return raw * 2;
   if (raw && typeof raw === "object") {
     const slop = raw as Record<string, unknown>;
-    return (typeof slop[keys[0]] === "number" ? slop[keys[0]] : 0) + (typeof slop[keys[1]] === "number" ? slop[keys[1]] : 0);
+    const first = slop[keys[0]];
+    const second = slop[keys[1]];
+    return (typeof first === "number" ? first : 0) + (typeof second === "number" ? second : 0);
   }
   return 0;
 }
