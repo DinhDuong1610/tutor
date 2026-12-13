@@ -42,9 +42,21 @@ public class PrivacyRequestsRepository {
                         rs.getTimestamp("review_at").toInstant(),rs.getTimestamp("notified_at").toInstant())).optional();
     }
 
-    int activeHolds(UUID requestId) {
-        return jdbc.sql("select count(*) from privacy_minimal_holds where request_id=? and released_at is null")
-                .param(requestId).query(Integer.class).single();
+    boolean hasClasses(UUID id) {
+        return jdbc.sql("select exists(select 1 from privacy_request_classes where request_id=?)")
+                .param(id).query(Boolean.class).single();
+    }
+    boolean contentPurged(UUID id) {
+        return jdbc.sql("select exists(select 1 from privacy_store_tasks where request_id=? and store='DB_CONTENT' and state='SUCCEEDED')")
+                .param(id).query(Boolean.class).single();
+    }
+    boolean contentHeld(UUID id) {
+        return jdbc.sql("select exists(select 1 from privacy_store_tasks where request_id=? and store='DB_CONTENT' and state='HELD_MINIMAL')")
+                .param(id).query(Boolean.class).single();
+    }
+    int totalHolds(UUID id) {
+        return jdbc.sql("select count(*) from privacy_minimal_holds where request_id=?")
+                .param(id).query(Integer.class).single();
     }
     boolean hasRunningStore(UUID id) {
         return jdbc.sql("select exists(select 1 from privacy_store_tasks where request_id=? and state='RUNNING')")
@@ -52,12 +64,21 @@ public class PrivacyRequestsRepository {
     }
 
     void addHold(UUID id, UUID requestId, UUID operator, String scope, String reason, Instant review, Instant now) {
+        // A new decision supersedes previous decisions without losing their audit history.
+        jdbc.sql("update privacy_minimal_holds set released_at=? where request_id=? and released_at is null")
+                .params(now.atOffset(ZoneOffset.UTC),requestId).update();
         jdbc.sql("""
                 insert into privacy_minimal_holds(id,request_id,approved_by,minimal_scope,reason,created_at,review_at,notified_at)
                 values (?,?,?,?,?,?,?,?)
                 """).params(id,requestId,operator,scope,reason,now.atOffset(ZoneOffset.UTC),review.atOffset(ZoneOffset.UTC),
                         now.atOffset(ZoneOffset.UTC)).update();
         jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(requestId).update();
+        // Reconcile a store completed while lapse purging was disabled and its decision had expired.
+        jdbc.sql("""
+                update privacy_store_tasks set state='PENDING',attempts=0,evidence_ref=null,completed_at=null
+                where request_id=? and store='DB_CONTENT' and state='HELD_MINIMAL'
+                  and exists(select 1 from privacy_requests r where r.id=request_id and r.state in ('PURGING','PARTIAL_FAILURE'))
+                """).param(requestId).update();
     }
 
     Page<Head> list(UUID requester, String state, String scope, String cursor, Integer limit) {

@@ -20,7 +20,8 @@ class PrivacyCompletionMigrationTest {
             db.start();
             Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator)
                     .defaultSchema("public").target("45").load().migrate();
-            var jdbc=JdbcClient.create(new DriverManagerDataSource(db.getJdbcUrl()+"&currentSchema=tutorbridge,public","tutorbridge_app",app));
+            var dataSource=new DriverManagerDataSource(db.getJdbcUrl()+"&currentSchema=tutorbridge,public","tutorbridge_app",app);
+            var jdbc=JdbcClient.create(dataSource);
             UUID account=UUID.randomUUID(),request=UUID.randomUUID(),ledger=UUID.randomUUID();
             jdbc.sql("insert into accounts(id,role,status) values (?,'PARENT','ACTIVE')").param(account).update();
             jdbc.sql("insert into deletion_ledger(id,subject_type,subject_digest,requested_at,active_due_at) "
@@ -53,6 +54,18 @@ class PrivacyCompletionMigrationTest {
                     insert into privacy_minimal_holds(id,request_id,approved_by,minimal_scope,reason,review_at,notified_at)
                     values (?,?,?,'Synthetic dispute metadata','Synthetic hold',now()+interval '1 day',now())
                     """).params(hold,request,account).update();
+            // A live hold alone cannot justify retention without an actual class scope.
+            assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            var fixture=new com.tutorbridge.classes.OfferFixture(jdbc,new org.springframework.transaction.support.TransactionTemplate(
+                    new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource)));
+            var student=fixture.student(); var tutor=fixture.tutor(); var need=fixture.need(student);
+            UUID offer=fixture.offer(need,tutor), classroom=UUID.randomUUID();
+            jdbc.sql("insert into classes(id,originating_need_id,accepted_offer_id,student_id,tutor_id,status,duration_minutes,price_vnd_session) "
+                    +"values (?,?,?,?,?,'WAITING',90,150000)").params(classroom,need.id(),offer,student.id(),tutor.id()).update();
+            jdbc.sql("insert into privacy_request_classes values (?,?)").params(request,classroom).update();
+            jdbc.sql("update privacy_store_tasks set state='HELD_MINIMAL' where request_id=? and store='CACHE'").param(request).update();
+            assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            jdbc.sql("update privacy_store_tasks set state='SUCCEEDED' where request_id=? and store='CACHE'").param(request).update();
             jdbc.sql("update privacy_store_tasks set evidence_ref=null where request_id=? and store='DB_CONTENT'").param(request).update();
             assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
             jdbc.sql("update privacy_store_tasks set evidence_ref='Synthetic hold evidence' where request_id=? and store='DB_CONTENT'")
@@ -65,6 +78,12 @@ class PrivacyCompletionMigrationTest {
             jdbc.sql("update privacy_requests set state='CLOSED',closed_at=now(),backup_expires_at=now()-interval '1 second' where id=?")
                     .param(request).update();
             assertThat(jdbc.sql("select state from privacy_requests where id=?").param(request).query(String.class).single()).isEqualTo("CLOSED");
+            jdbc.sql("update privacy_minimal_holds set created_at=now()-interval '2 days',review_at=now()-interval '1 second' where id=?")
+                    .param(hold).update();
+            // Existing completion may outlive its hold with lapse purging disabled; metadata remains writable.
+            jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(request).update();
+            assertThat(jdbc.sql("select state from privacy_requests where id=?").param(request).query(String.class).single()).isEqualTo("CLOSED");
+            assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
             jdbc.sql("update privacy_minimal_holds set released_at=now() where id=?").param(hold).update();
             assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }
