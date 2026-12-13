@@ -82,10 +82,14 @@ function findSuspenseFallback(node: ReactNode): ReactNode | null {
 
 describe("Admin console navigation and loading shells", () => {
   it("shows navigation links gated by AdminSessionView.capabilities", async () => {
-    stubApi(() => json(200, {}), ["VERIFY", "SUPPORT", "AUDIT"]);
+    stubApi(() => json(200, {}), ["VERIFY", "SUPPORT", "CONFIGURE_AI", "PRIVACY", "AUDIT"]);
     const allNav = render(await AdminConsoleNav());
+    expect(screen.getByRole("link", { name: "Tổng quan đánh giá" }).getAttribute("href")).toBe("/admin/overview");
     expect(screen.getByRole("link", { name: "Xác minh gia sư" }).getAttribute("href")).toBe("/admin/verifications");
     expect(screen.getByRole("link", { name: "Vụ việc hỗ trợ" }).getAttribute("href")).toBe("/admin/cases");
+    expect(screen.getByRole("link", { name: "Hạn chế tài khoản" }).getAttribute("href")).toBe("/admin/accounts");
+    expect(screen.getByRole("link", { name: "Cấu hình AI" }).getAttribute("href")).toBe("/admin/ai-policy");
+    expect(screen.getByRole("link", { name: "Thu hồi và xóa dữ liệu" }).getAttribute("href")).toBe("/admin/privacy");
     expect(screen.getByRole("link", { name: "Nhật ký kiểm toán" }).getAttribute("href")).toBe("/admin/audit");
     allNav.unmount();
 
@@ -93,17 +97,35 @@ describe("Admin console navigation and loading shells", () => {
     const supportNav = render(await AdminConsoleNav());
     expect(screen.queryByRole("link", { name: "Xác minh gia sư" })).toBeNull();
     expect(screen.getByRole("link", { name: "Vụ việc hỗ trợ" }).getAttribute("href")).toBe("/admin/cases");
+    expect(screen.getByRole("link", { name: "Hạn chế tài khoản" }).getAttribute("href")).toBe("/admin/accounts");
+    expect(screen.queryByRole("link", { name: "Cấu hình AI" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Thu hồi và xóa dữ liệu" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Nhật ký kiểm toán" })).toBeNull();
     supportNav.unmount();
 
+    stubApi(() => json(200, {}), ["CONFIGURE_AI"]);
+    const aiNav = render(await AdminConsoleNav());
+    expect(screen.getByRole("link", { name: "Cấu hình AI" }).getAttribute("href")).toBe("/admin/ai-policy");
+    expect(screen.queryByRole("link", { name: "Vụ việc hỗ trợ" })).toBeNull();
+    aiNav.unmount();
+
+    stubApi(() => json(200, {}), ["PRIVACY"]);
+    const privacyNav = render(await AdminConsoleNav());
+    expect(screen.getByRole("link", { name: "Thu hồi và xóa dữ liệu" }).getAttribute("href")).toBe("/admin/privacy");
+    expect(screen.queryByRole("link", { name: "Cấu hình AI" })).toBeNull();
+    privacyNav.unmount();
+
     stubApi(() => json(200, {}), ["AUDIT"]);
     render(await AdminConsoleNav());
+    expect(screen.getByRole("link", { name: "Tổng quan đánh giá" }).getAttribute("href")).toBe("/admin/overview");
     expect(screen.queryByRole("link", { name: "Vụ việc hỗ trợ" })).toBeNull();
     expect(screen.getByRole("link", { name: "Nhật ký kiểm toán" }).getAttribute("href")).toBe("/admin/audit");
   });
 
   it("picks defaultAdminHomePath based on the session capabilities", () => {
     expect(defaultAdminHomePath({ capabilities: ["AUDIT"] })).toBe("/admin/audit");
+    expect(defaultAdminHomePath({ capabilities: ["CONFIGURE_AI"] })).toBe("/admin/ai-policy");
+    expect(defaultAdminHomePath({ capabilities: ["PRIVACY"] })).toBe("/admin/privacy");
     expect(defaultAdminHomePath({ capabilities: ["SUPPORT"] })).toBe("/admin/cases");
     expect(defaultAdminHomePath({ capabilities: ["MANAGE_SUPPORT"] })).toBe("/admin/cases");
     expect(defaultAdminHomePath({ capabilities: ["VERIFY", "SUPPORT", "AUDIT"] })).toBe("/admin/verifications");
@@ -304,6 +326,9 @@ describe("AD07 CaseDetailView and Grant views", () => {
     );
     expect(screen.getByRole("link", { name: /Xem \/ hạn chế chủ nguồn/ }).getAttribute("href")).toBe(
       `/admin/accounts/${OWNER_ID}?caseId=${CASE_ID}`,
+    );
+    expect(screen.getByRole("link", { name: "Mở AD05 nhập mã thành viên lớp" }).getAttribute("href")).toBe(
+      `/admin/accounts?caseId=${CASE_ID}`,
     );
 
     // Grant list backed by listCaseGrantRequests
