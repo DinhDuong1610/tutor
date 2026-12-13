@@ -9,7 +9,7 @@
 #>
 param(
     [Parameter(Mandatory)][ValidateSet('codex', 'gemini', 'antigravity')][string]$Agent,
-    [Parameter(Mandatory)][ValidatePattern('^S\d+$')][string]$Stream,
+    [Parameter(Mandatory)][ValidatePattern('^S\d+b?$')][string]$Stream,
     [Parameter(Mandatory)][string]$Task,
     [string]$Model = '',
     [int]$TimeoutMinutes = 360,

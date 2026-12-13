@@ -106,6 +106,14 @@ class MaterialReadHttpTest extends HttpTest {
         read(tutor,detail()).andExpect(status().isOk()).andExpect(jsonPath("$.capabilities.viewOriginal").value(false));
     }
 
+    @Test void owner_gets_use_ai_only_from_an_explicit_owner_grant() throws Exception {
+        jdbc.sql("update material_versions set state='READY',teacher_reviewed_at=now(),extracted_characters=100,pdf_pages=1 where id=?").param(versionId).update();
+        Actor owner=tutor; // material() makes the tutor the owner
+        read(owner,detail()).andExpect(status().isOk()).andExpect(jsonPath("$.capabilities.useAi").value(false));
+        grant(versionId,"USE_AI","OWNER",null);
+        read(owner,detail()).andExpect(status().isOk()).andExpect(jsonPath("$.capabilities.useAi").value(true));
+    }
+
     @Test void INV_61_ended_class_keeps_owner_and_explicit_original_grant_but_disables_ai() throws Exception {
         jdbc.sql("update material_versions set state='REVIEW',extracted_characters=100,pdf_pages=1 where id=?").param(versionId).update();
         grant(versionId,"USE_AI","CLASS_MEMBERS",null);

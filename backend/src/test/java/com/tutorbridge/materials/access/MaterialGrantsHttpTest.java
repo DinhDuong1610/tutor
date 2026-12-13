@@ -143,12 +143,16 @@ class MaterialGrantsHttpTest extends HttpTest {
         list(tutor,"").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
     }
     @Test void TX14_lock_and_epoch_checks_reject_stale_and_current_revoked_source() throws Exception {
-        tx.executeWithoutResult(s->access.lockAndCheck(tutor,version,1,MaterialAccess.Capability.USE_AI));
-        assertThatThrownBy(()->tx.executeWithoutResult(s->access.lockAndCheck(parent,version,1,MaterialAccess.Capability.READ_DERIVATIVE))).isInstanceOf(ApiException.class);
-        grant(UUID.randomUUID().toString(),1,"READ_DERIVATIVE").andExpect(status().isCreated());
-        tx.executeWithoutResult(s->access.lockAndCheck(parent,version,2,MaterialAccess.Capability.READ_DERIVATIVE));
-        revoke(UUID.randomUUID().toString(),2).andExpect(status().isOk());
-        assertThatThrownBy(()->tx.executeWithoutResult(s->access.lockAndCheck(tutor,version,3,MaterialAccess.Capability.USE_AI))).isInstanceOf(ApiException.class);
+        // USE_AI is never implied for the owner: it needs an explicit OWNER grant (DECISIONS, S0 13/12/2026).
+        assertThatThrownBy(()->tx.executeWithoutResult(s->access.lockAndCheck(tutor,version,1,MaterialAccess.Capability.USE_AI))).isInstanceOf(ApiException.class);
+        write(tutor,"POST","/grants",UUID.randomUUID().toString(),1,
+                "{\"audience\":\"OWNER\",\"capability\":\"USE_AI\",\"basis\":\"Synthetic owner consent\"}").andExpect(status().isCreated());
+        tx.executeWithoutResult(s->access.lockAndCheck(tutor,version,2,MaterialAccess.Capability.USE_AI));
+        assertThatThrownBy(()->tx.executeWithoutResult(s->access.lockAndCheck(parent,version,2,MaterialAccess.Capability.READ_DERIVATIVE))).isInstanceOf(ApiException.class);
+        grant(UUID.randomUUID().toString(),2,"READ_DERIVATIVE").andExpect(status().isCreated());
+        tx.executeWithoutResult(s->access.lockAndCheck(parent,version,3,MaterialAccess.Capability.READ_DERIVATIVE));
+        revoke(UUID.randomUUID().toString(),3).andExpect(status().isOk());
+        assertThatThrownBy(()->tx.executeWithoutResult(s->access.lockAndCheck(tutor,version,4,MaterialAccess.Capability.USE_AI))).isInstanceOf(ApiException.class);
     }
     @Test void INV_04_support_opens_pdf_refuses_docx_deleted_and_missing_bytes() throws Exception {
         assertThat(originals.open(UUID.randomUUID())).isEmpty();
