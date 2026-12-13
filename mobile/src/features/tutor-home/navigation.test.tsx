@@ -1,4 +1,4 @@
-import { renderRouter, screen, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { clearStore, fakeSession, storeSession, storedSession } from "@/shared/test/session";
 import { preloadRoutes } from "@/shared/test/preloadRoutes";
@@ -49,5 +49,82 @@ describe("GS01 with the session", () => {
 
     expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
     await waitFor(() => expect(storedSession()).toBeUndefined());
+  });
+
+  it("opens CL01 from 'Lớp đang phụ trách' on GS01 even with no upcoming session (#205)", async () => {
+    const CLASS = {
+      id: "3e0f7c61-5d84-4dba-8d76-900000000001",
+      studentId: "0b7c4f3e-2a51-4a8e-9a43-6d1f0c2b9e10",
+      studentDisplayName: "Minh An",
+      tutorId: "2d9e6b50-4c73-4caf-9c65-8f3b2e4d1032",
+      revision: 1,
+      state: "ACTIVE",
+      priceVndSession: 375000,
+      durationMinutes: 90,
+      effectiveGoalVersionId: "4f108d72-6e95-4ecb-9e87-a14d406f3254",
+      goal: "Củng cố hằng đẳng thức.",
+    };
+    server = mockApi({
+      "GET /me/tutor-profile": () => problem(404, "NOT_FOUND", "Không tìm thấy"),
+      "GET /me/tutor-profile/verification": () => problem(404, "NOT_FOUND", "Không tìm thấy"),
+      "GET /me/tutor-calendar": () => problem(404, "NOT_FOUND", "Không tìm thấy"),
+      "GET /me/classes": () => json(200, { items: [{ class: CLASS, nextSession: null }], nextCursor: null }),
+      "GET /me/offers": () => json(200, { items: [], nextCursor: null }),
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
+      "GET /classes/{classId}": () => json(200, CLASS),
+      "GET /classes/{classId}/sessions": () => json(200, { items: [], nextCursor: null }),
+    });
+    storeSession(fakeSession("TUTOR"));
+    await renderRouter("./src/app", { initialUrl: "/tutor" });
+
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lớp" })));
+
+    expect(await screen.findByText(CLASS.goal)).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/tutor/classes/${CLASS.id}`);
+    expect(server.unexpected).toEqual([]);
+  });
+
+  it("opens GS04 from 'Cập nhật lịch rảnh' on GS01 when open availability exists (#205)", async () => {
+    const PROFILE = {
+      id: "4d2a9c1e-7b3f-4e8a-9c21-5f6e7d8c9b10",
+      version: 1,
+      revision: 1,
+      status: "APPROVED",
+      description: "Dạy Toán 8 theo từng bước.",
+      experienceMonths: 24,
+      rateVnd60: 250000,
+    };
+    const CALENDAR = {
+      id: "7a5d2f4b-0e6c-4b1d-8f54-8c9b0a1f2e43",
+      version: 1,
+      timezone: "Asia/Ho_Chi_Minh",
+      windows: [{ start: "2030-11-24T11:00:00Z", end: "2030-11-24T13:00:00Z", kind: "AVAILABLE" }],
+    };
+    server = mockApi({
+      "GET /me/tutor-profile": () => json(200, PROFILE),
+      "GET /me/tutor-profile/verification": () =>
+        json(200, {
+          id: "5e3b0d2f-8c4a-4f9b-8d32-6a7f8e9d0c21",
+          profileVersionId: PROFILE.id,
+          profileVersion: 1,
+          state: "VERIFIED",
+          scope: "Toán 8, đại số",
+          reason: null,
+          decidedAt: "2026-11-21T08:00:00Z",
+          approvedVersion: 1,
+        }),
+      "GET /me/tutor-calendar": () => json(200, CALENDAR),
+      "GET /me/classes": () => json(200, { items: [], nextCursor: null }),
+      "GET /me/offers": () => json(200, { items: [], nextCursor: null }),
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
+    });
+    storeSession(fakeSession("TUTOR"));
+    await renderRouter("./src/app", { initialUrl: "/tutor" });
+
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Cập nhật lịch rảnh" })));
+
+    expect(await screen.findByRole("header", { name: "Lịch rảnh" })).toBeOnTheScreen();
+    expect(screen).toHavePathname("/tutor/calendar");
+    expect(server.unexpected).toEqual([]);
   });
 });

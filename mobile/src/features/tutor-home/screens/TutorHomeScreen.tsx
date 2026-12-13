@@ -3,6 +3,7 @@
 // mới" (Đính, 01/12/2026); thanh tab ở #205.
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Icon } from "@/shared/ui/Icon";
+import { LinkButton } from "@/shared/ui/LinkButton";
 import { PaperCard } from "@/shared/ui/PaperCard";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
@@ -12,8 +13,9 @@ import { UpcomingSessions } from "@/features/classes/components/UpcomingSessions
 import { HomeNotifications } from "@/features/notifications/components/HomeNotifications";
 import { useReceivedOffers } from "@/features/offers/api";
 import { useTutorHome } from "../api";
+import { AssignedClasses } from "../components/AssignedClasses";
 import { NoTaskCard, OfferTaskCard, TaskCard } from "../components/TaskCard";
-import { deriveTutorHome, type TaskTarget, type Visibility } from "../derive";
+import { deriveTutorHome, hasOpenAvailability, type TaskTarget, type Visibility } from "../derive";
 
 type Props = {
   onOpen: (target: TaskTarget) => void;
@@ -21,6 +23,8 @@ type Props = {
   onNotifications: () => void;
   /** CL02 of a class, from "Buổi sắp tới" (Đính, #14 Q1, 01/12/2026). */
   onClassSessions: (classId: string) => void;
+  /** CL01 of a class, from "Lớp đang phụ trách" (#205). */
+  onOpenClass?: (classId: string) => void;
   /** GS05 for a received offer, from "Việc cần làm" (#14 Q2). */
   onOpenOffer: (offerId: string) => void;
   /** For tests; the screen uses the device clock otherwise. */
@@ -31,6 +35,7 @@ export function TutorHomeScreen({
   onOpen,
   onNotifications,
   onClassSessions,
+  onOpenClass,
   onOpenOffer,
   now = () => new Date(),
 }: Props) {
@@ -50,7 +55,13 @@ export function TutorHomeScreen({
     >
       {(data) => {
         const { tasks, visibility, visibilityFirst } = deriveTutorHome(data, now());
-        const listing = <Listing visibility={visibility} />;
+        const listing = (
+          <Listing
+            visibility={visibility}
+            showCalendarLink={hasOpenAvailability(data.calendar, now())}
+            onOpenCalendar={() => onOpen("calendar")}
+          />
+        );
         return (
           <ScrollView contentContainerStyle={styles.content}>
             {/* No API returns the tutor's own name yet (TB-14 Q2), so the greeting is the one PH01 uses. */}
@@ -73,6 +84,7 @@ export function TutorHomeScreen({
             ) : null}
             {/* Figma 23:618: after "Việc cần làm", before "Hồ sơ khi phụ huynh tìm". */}
             <UpcomingSessions role="TUTOR" query={classes} onSessions={onClassSessions} />
+            <AssignedClasses query={classes} onOpenClass={onOpenClass} />
             {/* No GS01 frame draws it; placed as on PH01, after the sessions (Đính, #14 Q2). */}
             <HomeNotifications role="TUTOR" onNotifications={onNotifications} />
             {visibilityFirst ? null : listing}
@@ -84,7 +96,15 @@ export function TutorHomeScreen({
 }
 
 /** Block "Hồ sơ khi phụ huynh tìm": always says why parents cannot find the tutor yet (GS01, Phải thấy). */
-function Listing({ visibility }: { visibility: Visibility }) {
+function Listing({
+  visibility,
+  showCalendarLink,
+  onOpenCalendar,
+}: {
+  visibility: Visibility;
+  showCalendarLink: boolean;
+  onOpenCalendar: () => void;
+}) {
   return (
     <View style={styles.section}>
       <SectionHeader title="Hồ sơ khi phụ huynh tìm" />
@@ -97,6 +117,7 @@ function Listing({ visibility }: { visibility: Visibility }) {
         ) : null}
         {/* "Chưa xuất hiện" reads as a missing step, so it is muted; the other two state facts. */}
         <Text style={visibility.kind === "hidden" ? styles.muted : styles.text}>{visibility.message}</Text>
+        {showCalendarLink ? <LinkButton title="Cập nhật lịch rảnh" align="start" onPress={onOpenCalendar} /> : null}
       </PaperCard>
     </View>
   );
