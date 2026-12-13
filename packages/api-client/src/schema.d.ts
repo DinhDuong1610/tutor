@@ -12183,7 +12183,10 @@ export interface operations {
     };
     listClassGoals: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
             header?: never;
             path: {
                 classId: string;

@@ -114,6 +114,8 @@ paths:
       - $ref: '#/components/parameters/TaskId'
       - $ref: '#/components/parameters/FencingToken'
       responses:
+        '400':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Original bytes
           content:
