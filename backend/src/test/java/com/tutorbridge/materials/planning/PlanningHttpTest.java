@@ -137,6 +137,12 @@ class PlanningHttpTest extends HttpTest {
                 .andExpect(jsonPath("$.classGoal").isString()).andExpect(jsonPath("$.tutorId").doesNotExist());
         internal("POST",job,"/plan-draft",output(1)).andExpect(status().isNoContent());
         internal("POST",job,"/plan-draft",output(1)).andExpect(status().isNoContent());
+        UUID draft=jdbc.sql("select id from plan_versions where class_id=? and origin='AI'").param(classId).query(UUID.class).single();
+        String sourceTitle=jdbc.sql("select m.title from materials m join material_versions v on v.material_id=m.id where v.id=?")
+                .param(source).query(String.class).single();
+        assertThat(sourceTitle).isNotBlank();
+        mvc.perform(get("/api/v1/plan-versions/"+draft).with(sessions().as(tutor))).andExpect(Contract.matches())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.citations[0].materialTitle").value(sourceTitle));
         internal("POST",job,"/plan-draft",output(1).replace("Synthetic lesson","Changed lesson")).andExpect(status().isConflict());
         assertThat(jdbc.sql("select count(*) from plan_versions where class_id=? and origin='AI' and status='DRAFT'").param(classId).query(Integer.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("select count(*) from outbox_events where event_type='evaluation.plan.draft.created' and aggregate_id in (select id from lesson_plans where class_id=?)")

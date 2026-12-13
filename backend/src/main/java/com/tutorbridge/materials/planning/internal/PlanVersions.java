@@ -141,14 +141,16 @@ public class PlanVersions {
     }
     List<Citation> citations(Row r,Map<UUID,Long> deps) {
         var citations=new ArrayList<Citation>();
+        var metadata=owners.of(deps.keySet());
         for(var c:jdbc.sql("""
             select c.material_version_id,c.segment_id,c.cited_excerpt,a.ordinal from plan_citations c
             left join plan_activities a on a.id=c.activity_id where c.plan_version_id=? order by c.id
             """).param(r.id()).query((rs,n)->new Citation(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),"","",rs.getString(3),
                     rs.getObject(4,Integer.class))).list()) {
             var seg=segment(c.materialVersionId(),deps.get(c.materialVersionId()),c.segmentId());
-            // The source port does not yet expose a title. Empty means unknown, never a guessed label.
-            citations.add(new Citation(c.materialVersionId(),c.segmentId(),"",seg.locator(),c.excerpt(),c.activityOrdinal()));
+            var owner=metadata.get(c.materialVersionId());
+            if(owner==null || !owner.classId().equals(r.classId())) throw invalid("PLAN_SOURCE_CLASS_MISMATCH");
+            citations.add(new Citation(c.materialVersionId(),c.segmentId(),owner.title(),seg.locator(),c.excerpt(),c.activityOrdinal()));
         }
         return citations;
     }
@@ -201,13 +203,10 @@ public class PlanVersions {
         if(old!=null && old!=epoch) throw PreparationContexts.conflict("SOURCE_REVOKED");
     }
     private SourceSegments.Segment segment(UUID source,long epoch,UUID segment) {
-        var available=segments.usable(source,epoch,200);
-        return available.stream().filter(s->s.id().equals(segment)).findFirst().orElseThrow(()->{
-            // This retrieval port cannot distinguish a later usable segment from an excluded one.
-            if(available.size()==200) return new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"SOURCE_LOOKUP_UNAVAILABLE",
-                    "Chưa thể kiểm tra đoạn nguồn này. Vui lòng thử lại sau.");
-            return invalid("SOURCE_SEGMENT_NOT_USABLE");
-        });
+        var found=segments.find(source,epoch,List.of(segment)).stream()
+                .filter(s->s.id().equals(segment)).findFirst().orElseThrow(()->invalid("PLAN_CITATION_INVALID"));
+        if(!found.usable()) throw invalid("SOURCE_SEGMENT_NOT_USABLE");
+        return found;
     }
     private void content(UUID id,UUID classId,Input input,Map<UUID,Long> deps) {
         deps.forEach((source,epoch)->jdbc.sql("insert into plan_dependencies(plan_version_id,material_version_id,class_id,source_epoch) values (?,?,?,?)")

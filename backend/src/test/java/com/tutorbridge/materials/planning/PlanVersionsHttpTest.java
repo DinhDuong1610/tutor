@@ -83,20 +83,53 @@ class PlanVersionsHttpTest extends HttpTest {
     @Test void AC_UC11_01_citations_must_be_usable_same_source_and_exact_locator() throws Exception {
         UUID id=id(create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isCreated()));
         read(tutor,id).andExpect(status().isOk()).andExpect(jsonPath("$.citations[0].excerpt").value("Synthetic algebra evidence"));
+        read(tutor,id).andExpect(status().isOk()).andExpect(jsonPath("$.citations[0].materialTitle").value("Synthetic source"));
         create(tutor,UUID.randomUUID().toString(),body(true).replace("Page 1","Page 2")).andExpect(status().isUnprocessableContent());
         jdbc.sql("update source_segments set usable=false where id=?").param(segment).update();
         create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("SOURCE_SEGMENT_NOT_USABLE"));
         assertThat(jdbc.sql("select count(*) from plan_versions where class_id=?").param(classId).query(Integer.class).single()).isEqualTo(1);
     }
-    @Test void AC_UC11_source_port_limit_never_mislabels_a_later_usable_segment_as_unusable() throws Exception {
+    @Test void AC_UC11_citation_title_comes_from_current_source_metadata_not_client_input() throws Exception {
+        UUID id=id(create(tutor,UUID.randomUUID().toString(),body(true).replace("Synthetic source","Untrusted title"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.citations[0].materialTitle").value("Synthetic source")));
+        jdbc.sql("update materials set title='Updated source title' where id=(select material_id from material_versions where id=?)")
+                .param(source).update();
+        read(tutor,id).andExpect(status().isOk()).andExpect(jsonPath("$.citations[0].materialTitle").value("Updated source title"));
+    }
+    @Test void AC_UC11_01_citation_after_first_200_segments_supports_full_publication_lifecycle() throws Exception {
         jdbc.sql("""
             insert into source_segments(id,material_version_id,class_id,ordinal,locator,text_content,usable)
             select gen_random_uuid(),cast(? as uuid),cast(? as uuid),n,'Page '||n,'Synthetic algebra evidence',true from generate_series(2,201) n
             """).params(source,classId).update();
         UUID late=jdbc.sql("select id from source_segments where material_version_id=? and ordinal=201").param(source).query(UUID.class).single();
-        create(tutor,UUID.randomUUID().toString(),body(true).replace(segment.toString(),late.toString()).replace("Page 1","Page 201"))
-                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("SOURCE_LOOKUP_UNAVAILABLE"));
+        String cited=body(true).replace(segment.toString(),late.toString()).replace("Page 1","Page 201");
+        UUID id=id(create(tutor,UUID.randomUUID().toString(),cited).andExpect(status().isCreated()));
+        read(tutor,id).andExpect(status().isOk()).andExpect(jsonPath("$.citations[0].segmentId").value(late.toString()));
+        update(id,1,UUID.randomUUID().toString(),cited).andExpect(status().isOk());
+        approve(id,2,UUID.randomUUID().toString(),review()).andExpect(status().isOk());
+        publish(id,planRevision(id),UUID.randomUUID().toString()).andExpect(status().isOk());
+        publication(parent).andExpect(status().isOk()).andExpect(jsonPath("$.citations[0].locator").value("Page 201"));
+        jdbc.sql("update source_segments set usable=false where id=?").param(late).update();
+        create(tutor,UUID.randomUUID().toString(),cited).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("SOURCE_SEGMENT_NOT_USABLE"));
+        assertThat(jdbc.sql("select count(*) from plan_versions where class_id=?").param(classId).query(Integer.class).single()).isEqualTo(1);
+    }
+    @Test void AC_UC11_01_missing_or_other_source_segment_is_invalid_and_rolls_back() throws Exception {
+        create(tutor,UUID.randomUUID().toString(),body(true).replace(segment.toString(),UUID.randomUUID().toString()))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("PLAN_CITATION_INVALID"));
+        UUID otherSource=UUID.randomUUID(),foreign=UUID.randomUUID();
+        jdbc.sql("""
+            insert into material_versions(id,material_id,class_id,version,object_key,media_type,size_bytes,sha256,state,
+                teacher_reviewed_at,extracted_characters,pdf_pages,created_at,expires_at,filename,permission_basis)
+            select ?,material_id,class_id,2,? ,media_type,size_bytes,sha256,state,
+                teacher_reviewed_at,extracted_characters,pdf_pages,created_at,expires_at,filename,permission_basis
+            from material_versions where id=?
+            """).params(otherSource,otherSource.toString(),source).update();
+        jdbc.sql("insert into source_segments(id,material_version_id,class_id,ordinal,locator,text_content,usable) values (?,?,?,1,'Page 1','Synthetic algebra evidence',true)")
+                .params(foreign,otherSource,classId).update();
+        create(tutor,UUID.randomUUID().toString(),body(true).replace(segment.toString(),foreign.toString()))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("PLAN_CITATION_INVALID"));
         assertThat(jdbc.sql("select count(*) from lesson_plans where class_id=?").param(classId).query(Integer.class).single()).isZero();
     }
     @Test void INV_42_43_removed_citation_keeps_dependency_and_revocation_blocks_read_and_replay() throws Exception {
