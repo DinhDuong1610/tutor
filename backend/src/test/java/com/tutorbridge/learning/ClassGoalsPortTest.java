@@ -17,4 +17,12 @@ class ClassGoalsPortTest extends LessonLogTestSupport {
         assertThat(goals.effectiveGoal(classId)).contains(effective);
         assertThat(goals.effectiveGoal(UUID.randomUUID())).isEmpty();
     }
+
+    @Test void effective_carries_the_version_id_for_pinning() {
+        UUID versionId=jdbc.sql("select id from class_goal_versions where class_id=? and status='EFFECTIVE'")
+                .param(classId).query(UUID.class).single();
+        assertThat(goals.effective(classId)).get().extracting(ClassGoals.Goal::versionId).isEqualTo(versionId);
+        assertThat(goals.effective(classId).orElseThrow().text()).isEqualTo(goals.effectiveGoal(classId).orElseThrow());
+        assertThat(goals.effective(UUID.randomUUID())).isEmpty();
+    }
 }
