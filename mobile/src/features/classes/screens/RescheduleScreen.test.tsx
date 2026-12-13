@@ -30,6 +30,7 @@ const makeSession = (overrides: Partial<Session> = {}): Session => ({
   classId: CLASS_ID,
   ordinal: 1,
   revision: 2,
+  resultState: "UPCOMING",
   makeupForId: null,
   state: "SCHEDULED",
   during: { start: "2026-11-25T11:00:00Z", end: "2026-11-25T12:30:00Z" },

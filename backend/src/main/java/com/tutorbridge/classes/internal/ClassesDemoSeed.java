@@ -1,0 +1,83 @@
+package com.tutorbridge.classes.internal;
+
+import com.tutorbridge.platform.api.LocalSeed;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.context.annotation.Profile;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
+import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+@Component @Profile("local") @Order(20)
+@ConditionalOnBooleanProperty("tutorbridge.demo-seed.enabled")
+public class ClassesDemoSeed implements LocalSeed {
+    private final JdbcClient jdbc;
+    private final Clock clock;
+    public ClassesDemoSeed(JdbcClient jdbc, Clock clock) { this.jdbc=jdbc; this.clock=clock; }
+    private static UUID id(String key) { return UUID.nameUUIDFromBytes(("tutorbridge-demo-v1:"+key).getBytes(StandardCharsets.UTF_8)); }
+    @Override public void seed() {
+        OffsetDateTime now=clock.instant().atOffset(ZoneOffset.UTC).withNano(0);
+        for (String key:List.of("A1","A2","B1","GS-1","GS-2","GS-3","GS-4")) {
+            String kind=key.startsWith("GS") ? "TUTOR" : "STUDENT";
+            jdbc.sql("insert into calendars(id,owner_kind,owner_id,version,effective) values (?,?,?,1,true) on conflict do nothing")
+                    .params(id(key+"-calendar"),kind,id(key)).update();
+            jdbc.sql("insert into availability_windows(id,calendar_id,during,kind) values (?,?,tstzrange(?,?,'[)'),'AVAILABLE') on conflict do nothing")
+                    .params(id(key+"-window"),id(key+"-calendar"),now.minusDays(30),now.plusDays(60)).update();
+        }
+        classroom("L1","A1","GS-1",now);
+        classroom("L2","B1","GS-2",now.plusHours(2));
+        classroom("L-END","A2","GS-1",now.plusHours(4));
+    }
+    private void classroom(String key,String student,String tutor,OffsetDateTime now) {
+        if (jdbc.sql("select count(*) from classes where id=?").param(id(key)).query(Integer.class).single()>0) return;
+        OffsetDateTime first=now.minusDays(21).withMinute(0).withSecond(0);
+        // Each seven-day block has exactly two slots; use original accepted terms, not API clock shortcuts.
+        jdbc.sql("insert into learning_needs(id,student_id,status) values (?,?,'CLOSED') on conflict do nothing")
+                .params(id(key+"-need"),id(student)).update();
+        jdbc.sql("""
+                insert into need_versions(id,need_id,version,goal,budget_vnd_session,duration_minutes,frequency,start_date,confirmed_at,student_calendar_id)
+                values (?,?,1,'[DEMO] Practice grade eight algebra',200000,90,2,?,?,?) on conflict do nothing
+                """).params(id(key+"-need-version"),id(key+"-need"),first.atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate(),first.minusDays(1),id(student+"-calendar")).update();
+        jdbc.sql("update learning_needs set current_version_id=? where id=? and current_version_id is null")
+                .params(id(key+"-need-version"),id(key+"-need")).update();
+        jdbc.sql("insert into matching_runs(id,need_version_id,mode,algorithm_version,config_version,status,expires_at) values (?,?,'B','DEMO-v1','DEMO-v1','COMPLETED',?) on conflict do nothing")
+                .params(id(key+"-run"),id(key+"-need-version"),first).update();
+        jdbc.sql("""
+                insert into class_offers(id,need_id,need_version_id,tutor_id,profile_id,tutor_calendar_id,student_calendar_id,run_id,state,
+                    goal_snapshot,duration_minutes,frequency,cycle_start_date,rate_vnd_60,price_vnd_session,sent_at,expires_at,concluded_at)
+                values (?,?,?,?,?,?,?,?,'ACCEPTED','[DEMO] Practice grade eight algebra',90,2,?,100000,150000,?,?,?) on conflict do nothing
+                """).params(id(key+"-offer"),id(key+"-need"),id(key+"-need-version"),id(tutor),id(tutor+"-profile"),
+                        id(tutor+"-calendar"),id(student+"-calendar"),id(key+"-run"),first.atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate(),first.minusHours(24),first,first.minusHours(1)).update();
+        for (int i=1;i<=8;i++) {
+            OffsetDateTime start=first.plusDays(((i-1)/2)*7+((i-1)%2)*3);
+            jdbc.sql("insert into offer_sessions(offer_id,ordinal,during) values (?,?,tstzrange(?,?,'[)')) on conflict do nothing")
+                    .params(id(key+"-offer"),i,start,start.plusMinutes(90)).update();
+        }
+        boolean ended=key.equals("L-END");
+        jdbc.sql("""
+                insert into classes(id,originating_need_id,accepted_offer_id,student_id,tutor_id,status,duration_minutes,price_vnd_session,ended_at)
+                values (?,?,?,?,?,?,90,150000,?) on conflict do nothing
+                """).params(id(key),id(key+"-need"),id(key+"-offer"),id(student),id(tutor),ended ? "ENDED" : "ACTIVE",ended ? clock.instant().atOffset(ZoneOffset.UTC) : null).update();
+        jdbc.sql("""
+                insert into class_goal_versions(id,class_id,version,goal,status,proposed_by,parent_approved_at,tutor_approved_at)
+                values (?,?,1,'[DEMO] Practice grade eight algebra','EFFECTIVE',?,?,?) on conflict do nothing
+                """).params(id(key+"-goal"),id(key),id(tutor),first.minusHours(1),first.minusHours(1)).update();
+        for (int i=1;i<=8;i++) {
+            OffsetDateTime start=first.plusDays(((i-1)/2)*7+((i-1)%2)*3);
+            boolean cancelled=ended && start.toInstant().isAfter(clock.instant());
+            jdbc.sql("insert into lesson_sessions(id,class_id,ordinal,during,state,result_state) values (?,?,?,tstzrange(?,?,'[)'),?,?) on conflict do nothing")
+                    .params(id(key+"-session-"+i),id(key),i,start,start.plusMinutes(90),cancelled ? "CANCELLED" : "SCHEDULED",
+                            cancelled ? "CANCELLED" : "UPCOMING").update();
+        }
+        if (ended) jdbc.sql("""
+                insert into class_end_records(class_id,actor_id,reason,ended_at,ended_revision,command_id,cancelled_future_sessions)
+                values (?,?,'[DEMO] Synthetic ended class',?,1,?,
+                    (select count(*) from lesson_sessions where class_id=? and state='CANCELLED')) on conflict do nothing
+                """).params(id(key),id(tutor),clock.instant().atOffset(ZoneOffset.UTC),id(key+"-end-command"),id(key)).update();
+    }
+}

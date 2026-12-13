@@ -33,6 +33,7 @@ const PAST_SESSION: Session = {
   classId: CLASS_ID,
   ordinal: 1,
   revision: 1,
+  resultState: "UPCOMING",
   makeupForId: null,
   state: "SCHEDULED",
   during: { start: "2026-11-18T11:00:00Z", end: "2026-11-18T12:30:00Z" },
@@ -332,7 +333,6 @@ describe("CL04 Nhật ký chuyên môn của gia sư (SessionLogScreen)", () => 
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [PAST_SESSION], nextCursor: null }),
       "GET /sessions/{sessionId}/lesson-log-versions": () => json(200, { items: [], nextCursor: null }),
-      "GET /operations": () => json(404, { code: "OPERATION_NOT_FOUND" }),
       "POST /sessions/{sessionId}/lesson-log-versions": (req) => {
         attempts += 1;
         if (attempts === 1) {

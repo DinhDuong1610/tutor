@@ -23,7 +23,7 @@ function settle<T>(attempt: Promise<T>): Promise<T | undefined> {
  */
 function rethrowAsCommandOutcome(error: unknown): never {
   if (error instanceof ApiError && error.problem.status >= 500) {
-    throw new UnknownOutcomeError(error);
+    throw new UnknownOutcomeError(error, error.operationId);
   }
   throw error;
 }
@@ -48,25 +48,33 @@ function failedReceipt(errorCode: string | null): ApiError {
 }
 
 /**
- * After an unknown outcome, asks the server what became of the command (findCommandStatus, TX16, #75;
- * Đính, 30/11/2026) before saying "Chưa rõ kết quả":
+ * After an unknown outcome, asks the server what became of the command:
+ * - Prefer `GET /operations/{operationId}` (`getCommandStatus`) when the server already sent `X-Operation-Id`.
+ * - Fall back to `GET /operations?idempotencyKey&commandType` only when a legacy caller passed `commandType`.
  * - SUCCEEDED: sends again with the same key and input. The server answers from the receipt without running
  *   the command twice (INV-20), so the screen gets the first result as if nothing had been lost.
  * - FAILED: a known failure with the stored code; the next submit uses a new key.
- * - PROCESSING, not found (404 OPERATION_NOT_FOUND: never committed, or still running) or a lookup that
- *   fails itself: the outcome stays unknown, with "Thử lại" on the same key as before. A lookup that answers
- *   401 is passed on, so the session ends as for any other request.
+ * - PROCESSING, 404 OPERATION_NOT_FOUND, or a lookup that fails itself: keeps the outcome unknown so the user
+ *   can retry safely with the same `Idempotency-Key`. A 401 ends the session as usual.
  */
 async function resolveUnknown<TResult>(
   unknown: UnknownOutcomeError,
-  commandType: string,
-  idempotencyKey: string,
   resend: () => Promise<TResult>,
+  lookup: { operationId?: string; commandType?: string; idempotencyKey: string },
 ): Promise<TResult> {
   let status;
   try {
-    status = await call(api.GET("/operations", { params: { query: { idempotencyKey, commandType } } }));
+    if (lookup.operationId) {
+      status = await call(api.GET("/operations/{operationId}", { params: { path: { operationId: lookup.operationId } } }));
+    } else if (lookup.commandType) {
+      status = await call(
+        api.GET("/operations", { params: { query: { idempotencyKey: lookup.idempotencyKey, commandType: lookup.commandType } } }),
+      );
+    } else {
+      throw unknown;
+    }
   } catch (error) {
+    if (error === unknown) throw unknown;
     // A 401 ends the session like any other answer (watchSessionEnd), instead of hiding as "Chưa rõ kết quả"
     // with the old token kept (Codex, #289). Any other failed lookup leaves the outcome unknown.
     if (error instanceof ApiError && error.kind === "session-expired") throw error;
@@ -85,7 +93,8 @@ async function resolveUnknown<TResult>(
  *   the first result instead of running the command twice.
  * - After a confirmed or failed answer the next `submit` uses a new key: the server keeps the
  *   failed receipt, and the same key with corrected input would be rejected as reused.
- * - With `options.commandType`, an unknown outcome is first looked up on the server (#75).
+ * - When an unknown outcome carries `X-Operation-Id`, looks up `GET /operations/{operationId}` without
+ *   hardcoding `commandType`.
  */
 export function useCommand<TInput, TResult>(
   send: (input: TInput, idempotencyKey: string) => Promise<TResult>,
@@ -93,6 +102,7 @@ export function useCommand<TInput, TResult>(
 ) {
   const key = useRef<string | null>(null);
   const lastInput = useRef<TInput | null>(null);
+  const operationIdRef = useRef<string | null>(null);
 
   const mutation = useMutation<TResult, Error, { input: TInput; key: string }>({
     mutationFn: async ({ input, key: idempotencyKey }) => {
@@ -100,17 +110,21 @@ export function useCommand<TInput, TResult>(
       try {
         return await attempt();
       } catch (error) {
-        // Only a command with a receipt (an Idempotency-Key and a known commandType) can be looked up.
-        if (!(error instanceof UnknownOutcomeError) || !options) throw error;
-        const { commandType } = options;
-        const type = typeof commandType === "function" ? commandType(input) : commandType;
-        return resolveUnknown(error, type, idempotencyKey, attempt);
+        if (!(error instanceof UnknownOutcomeError)) throw error;
+        const operationId = error.operationId ?? operationIdRef.current ?? undefined;
+        if (operationId) operationIdRef.current = operationId;
+        const rawType = options?.commandType;
+        const commandType = typeof rawType === "function" ? rawType(input) : rawType;
+        if (!operationId && !commandType) throw error;
+        const outcomeError = error.operationId || !operationId ? error : new UnknownOutcomeError(error.cause, operationId);
+        return resolveUnknown(outcomeError, attempt, { operationId, commandType, idempotencyKey });
       }
     },
     retry: false,
     onSettled: (_data, error) => {
       if (!(error instanceof UnknownOutcomeError)) {
         key.current = null;
+        operationIdRef.current = null;
       }
     },
   });
@@ -134,6 +148,7 @@ export function useCommand<TInput, TResult>(
   const reset = useCallback(() => {
     key.current = null;
     lastInput.current = null;
+    operationIdRef.current = null;
     mutation.reset();
   }, [mutation]);
 

@@ -3,14 +3,15 @@ import { useEffect } from "react";
 import { TooManyPagesError } from "@/features/classes/api";
 import { api } from "@/shared/api/client";
 import { useCommand } from "@/shared/api/command";
-import { call, callWithEtag } from "@/shared/api/errors";
-import type { AttendanceDecision, LogInput, LogVersion } from "./labels";
+import { ApiError, call, callWithEtag } from "@/shared/api/errors";
+import type { AttendanceDecision, AttendanceInput, LogInput, LogVersion } from "./labels";
 
 const PAGE_LIMIT = 50;
 const MAX_PAGES = 10;
 
 export const lessonLogVersionsKey = (sessionId: string) => ["lesson-logs", sessionId, "versions"] as const;
 export const currentLessonLogKey = (sessionId: string) => ["lesson-logs", sessionId, "current"] as const;
+export const optionalCurrentLessonLogKey = (sessionId: string) => ["lesson-logs", sessionId, "current", "optional"] as const;
 export const lessonLogVersionKey = (logVersionId: string) => ["lesson-logs", "version", logVersionId] as const;
 export const attendanceDecisionsKey = (sessionId: string) => ["lesson-logs", sessionId, "decisions"] as const;
 
@@ -47,6 +48,32 @@ export function useCurrentLessonLog(sessionId: string, enabled: boolean) {
           params: { path: { sessionId } },
         }),
       ),
+  });
+}
+
+export type OptionalLessonLog =
+  | { kind: "unpublished" }
+  | { kind: "published"; data: LogVersion; etag: string };
+
+/** `getCurrentLessonLog` for CL05: treats HTTP 404 (not yet published) as `"unpublished"` rather than an error. */
+export function useOptionalCurrentLessonLog(sessionId: string) {
+  return useQuery({
+    queryKey: optionalCurrentLessonLogKey(sessionId),
+    queryFn: async (): Promise<OptionalLessonLog> => {
+      try {
+        const res = await callWithEtag(
+          api.GET("/sessions/{sessionId}/lesson-log", {
+            params: { path: { sessionId } },
+          }),
+        );
+        return { kind: "published", data: res.data, etag: res.etag };
+      } catch (error) {
+        if (error instanceof ApiError && error.problem.status === 404) {
+          return { kind: "unpublished" };
+        }
+        throw error;
+      }
+    },
   });
 }
 
@@ -113,7 +140,6 @@ export function useCreateLessonLogDraft(sessionId: string) {
         }),
       );
     },
-    { commandType: "CREATE_LESSON_LOG_DRAFT" },
   );
   const created = command.state === "confirmed" ? command.result : undefined;
   useEffect(() => {
@@ -138,7 +164,6 @@ export function useUpdateLessonLogDraft(sessionId: string) {
           body: input,
         }),
       ),
-    { commandType: "UPDATE_LESSON_LOG_DRAFT" },
   );
   const updated = command.state === "confirmed" ? command.result : undefined;
   useEffect(() => {
@@ -163,7 +188,6 @@ export function usePublishLessonLog(classId: string, sessionId: string) {
           body: { logVersionId, professionalReviewConfirmed: true },
         }),
       ),
-    { commandType: "PUBLISH_LESSON_LOG" },
   );
   const published = command.state === "confirmed" ? command.result : undefined;
   useEffect(() => {
@@ -174,9 +198,55 @@ export function usePublishLessonLog(classId: string, sessionId: string) {
       attendanceDecisionsKey(sessionId),
       (prev) => prev ?? [],
     );
+    void queryClient.invalidateQueries({ queryKey: optionalCurrentLessonLogKey(sessionId) });
     void queryClient.invalidateQueries({ queryKey: lessonLogVersionsKey(sessionId) });
     void queryClient.invalidateQueries({ queryKey: attendanceDecisionsKey(sessionId) });
     void queryClient.invalidateQueries({ queryKey: ["classes", classId, "sessions"] });
   }, [published, classId, sessionId, queryClient]);
+  return command;
+}
+
+/** TX22 `respondToLessonLog` (`PARENT` only, `If-Match` targets the log head revision). */
+export function useRespondToLessonLog(classId: string, sessionId: string) {
+  const queryClient = useQueryClient();
+  const command = useCommand(
+    (
+      {
+        headEtag,
+        logVersionId,
+        decision,
+        note,
+      }: {
+        headEtag: string;
+        logVersionId: string;
+        decision: AttendanceInput["decision"];
+        note?: string;
+      },
+      key: string,
+    ): Promise<{ data: AttendanceDecision; etag: string }> =>
+      callWithEtag(
+        api.POST("/sessions/{sessionId}/attendance-decisions", {
+          params: { path: { sessionId }, header: { "Idempotency-Key": key, "If-Match": headEtag } },
+          body: {
+            logVersionId,
+            decision,
+            ...(note !== undefined ? { note } : {}),
+          },
+        }),
+      ),
+  );
+  const decided = command.state === "confirmed" ? command.result : undefined;
+  useEffect(() => {
+    if (!decided) return;
+    queryClient.setQueryData<AttendanceDecision[]>(
+      attendanceDecisionsKey(sessionId),
+      (prev) => [decided.data, ...(prev ?? []).filter((item) => item.id !== decided.data.id)],
+    );
+    void queryClient.invalidateQueries({ queryKey: optionalCurrentLessonLogKey(sessionId) });
+    void queryClient.invalidateQueries({ queryKey: currentLessonLogKey(sessionId) });
+    void queryClient.invalidateQueries({ queryKey: lessonLogVersionsKey(sessionId) });
+    void queryClient.invalidateQueries({ queryKey: attendanceDecisionsKey(sessionId) });
+    void queryClient.invalidateQueries({ queryKey: ["classes", classId, "sessions"] });
+  }, [decided, classId, sessionId, queryClient]);
   return command;
 }

@@ -27,6 +27,7 @@ const SESSION: Session = {
   classId: CLASS_ID,
   ordinal: 2,
   revision: 4,
+  resultState: "UPCOMING",
   makeupForId: null,
   state: "SCHEDULED",
   during: { start: "2026-11-25T11:00:00Z", end: "2026-11-25T12:30:00Z" },
@@ -45,7 +46,6 @@ describe("CL03 Hủy buổi tương lai (CancelSessionScreen)", () => {
     server = mockApi({
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [SESSION], nextCursor: null }),
-      "GET /operations": () => json(404, { code: "OPERATION_NOT_FOUND" }),
       "POST /sessions/{sessionId}/cancel": async (req) => {
         attempts += 1;
         keys.push(req.headers.get("Idempotency-Key"));

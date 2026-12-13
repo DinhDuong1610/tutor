@@ -32,16 +32,6 @@ const CAPABILITIES: readonly { capability: GrantCapability; label: string; hint:
     label: "Đọc bài soạn công bố",
     hint: "Cần quyền này để dùng học liệu khi soạn và công bố bài cho phụ huynh xem.",
   },
-  {
-    capability: "VIEW_ORIGINAL",
-    label: "Xem tệp gốc và đoạn nguồn",
-    hint: "Cho phép phụ huynh mở xem tệp gốc qua ứng dụng, không tải về máy.",
-  },
-  {
-    capability: "DOWNLOAD_ORIGINAL",
-    label: "Tải tệp gốc về máy",
-    hint: "Bản phụ huynh đã tải về máy trước khi thu hồi không xóa được.",
-  },
 ];
 
 export function MaterialGrantScreen({ classId, materialVersionId, onBack, onDone }: Props) {
@@ -224,7 +214,7 @@ function GrantFormBody({
         {staleNotice}
         <Notice
           tone="info"
-          message="Chọn quyền cấp cho phụ huynh của lớp. Quyền đọc bài soạn công bố độc lập với quyền xem hoặc tải tệp gốc."
+          message="Ở giai đoạn này chỉ cấp quyền đọc bài soạn công bố cho phụ huynh của lớp. Cần quyền này trước khi soạn bài hoặc công bố bài có trích từ học liệu."
         />
 
         <SectionHeader title="Quyền cho phụ huynh của lớp" />

@@ -79,6 +79,7 @@ class LessonLogEventsTest extends LessonLogTestSupport {
         assertThat(events("session.result.classes")).hasSize(1);
         assertThat(events("lesson-log.confirmed.materials")).isEmpty();
         assertThat(events("evaluation.session.confirmed")).isEmpty();
+        assertThat(events("lesson-log.withdrawn.materials")).isEmpty();
     }
 
     @Test void INV_53_absence_emits_result_and_evaluation_without_ai_summary() throws Exception {
@@ -91,6 +92,29 @@ class LessonLogEventsTest extends LessonLogTestSupport {
         assertThat(JsonPath.<String>read(events("session.result.classes").getLast().payload(),"$.resultState")).isEqualTo("ABSENT");
         assertThat(JsonPath.<String>read(events("evaluation.session.confirmed").getFirst().payload(),"$.outcomeCode")).isEqualTo("ABSENT");
         assertThat(events("lesson-log.confirmed.materials")).isEmpty();
+    }
+
+    @Test void AC_UC09_03_new_publication_withdraws_previous_version_once_and_errors_do_not() throws Exception {
+        String old=draft();
+        publish(old,1,key()).andExpect(status().isOk());
+        respond(parent,old,2,key(),"AGREE").andExpect(status().isOk());
+        String next=JsonPath.read(request(tutor,post("/api/v1/sessions/"+session+"/lesson-log-versions")
+                .header("Idempotency-Key",key()).header("If-Match","\"3\"")
+                .contentType(MediaType.APPLICATION_JSON).content(INPUT)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(),"$.id");
+        publish(next,2,key()).andExpect(status().isPreconditionFailed());
+        assertThat(events("lesson-log.withdrawn.materials")).isEmpty();
+        String k=key();
+        publish(next,3,k).andExpect(status().isOk());
+        publish(next,3,k).andExpect(status().isOk());
+        var withdrawn=events("lesson-log.withdrawn.materials");
+        assertThat(withdrawn).hasSize(1);
+        assertThat(JsonPath.<String>read(withdrawn.getFirst().payload(),"$.logVersionId")).isEqualTo(old);
+        assertThat(JsonPath.<java.util.Map<String,Object>>read(withdrawn.getFirst().payload(),"$")).containsOnlyKeys("sessionId","logVersionId","occurredAt");
+        String dispute=key();
+        respond(parent,next,4,dispute,"DISPUTE").andExpect(status().isOk());
+        respond(parent,next,4,dispute,"DISPUTE").andExpect(status().isOk());
+        assertThat(events("lesson-log.withdrawn.materials")).hasSize(2);
     }
 
     List<ClaimedEvent> events(String type) {

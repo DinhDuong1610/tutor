@@ -32,8 +32,10 @@ import {
   MATERIAL_STATE_LABELS,
   materialSubtitle,
   mediaLabel,
+  REVOCATION_REASON_OPTIONS,
   type Grant,
   type MaterialVersion,
+  type RevocationReasonCode,
   type SourceSegment,
 } from "../labels";
 import { previewOriginalFile, type PreviewMaterialFile } from "../openOriginal";
@@ -44,6 +46,8 @@ type Props = {
   onBack: () => void;
   /** Opens the grant sub-screen ("Cấp quyền ›"). */
   onOpenGrant: () => void;
+  /** Opens an affected plan draft after revoking this material (GS09). */
+  onOpenPlan?: (planVersionId: string) => void;
   /** Tests pass a fake previewer so native File/preview is not required. */
   previewFile?: PreviewMaterialFile;
 };
@@ -55,6 +59,7 @@ export function MaterialDetailScreen({
   materialVersionId,
   onBack,
   onOpenGrant,
+  onOpenPlan,
   previewFile = previewOriginalFile,
 }: Props) {
   const versionQuery = useMaterialVersion(materialVersionId);
@@ -121,6 +126,7 @@ export function MaterialDetailScreen({
           }}
           onBack={onBack}
           onOpenGrant={onOpenGrant}
+          onOpenPlan={onOpenPlan}
           previewFile={previewFile}
         />
       )}
@@ -138,6 +144,7 @@ function DetailBody({
   onReload,
   onBack,
   onOpenGrant,
+  onOpenPlan,
   previewFile,
 }: {
   classId: string;
@@ -149,6 +156,7 @@ function DetailBody({
   onReload: () => Promise<boolean>;
   onBack: () => void;
   onOpenGrant: () => void;
+  onOpenPlan?: (planVersionId: string) => void;
   previewFile: PreviewMaterialFile;
 }) {
   const version = revision.data;
@@ -159,6 +167,8 @@ function DetailBody({
 
   const [openSegmentId, setOpenSegmentId] = useState<string | null>(null);
   const [askingRevoke, setAskingRevoke] = useState(false);
+  const [revokeReasonCode, setRevokeReasonCode] = useState<RevocationReasonCode>("OTHER");
+  const [revokedPlanIds, setRevokedPlanIds] = useState<readonly string[] | null>(null);
 
   const reloadRef = useRef(onReload);
   useEffect(() => {
@@ -178,6 +188,7 @@ function DetailBody({
     setUsability.reset();
     markReady.reset();
     revoke.reset();
+    setRevokeReasonCode("OTHER");
     setAskingRevoke(false);
   };
 
@@ -358,12 +369,41 @@ function DetailBody({
           busy={busy}
           confirmDisabled={revoke.state === "unknown" || stale}
           onConfirm={() => {
-            void revoke.submit({ etag: revision.etag, reasonCode: "OTHER" }).then((res) => {
-              if (res) setAskingRevoke(false);
+            void revoke.submit({ etag: revision.etag, reasonCode: revokeReasonCode }).then((res) => {
+              if (res) {
+                setRevokedPlanIds(res.data.affectedPlanVersionIds);
+                setAskingRevoke(false);
+              }
             });
           }}
-          onCancel={() => setAskingRevoke(false)}
+          onCancel={() => {
+            if (revoke.state !== "unknown") setRevokeReasonCode("OTHER");
+            setAskingRevoke(false);
+          }}
         >
+          <View style={styles.reasonWrap}>
+            <Text style={styles.rowTitle}>Lý do thu hồi</Text>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Lý do thu hồi" style={styles.reasonList}>
+              {REVOCATION_REASON_OPTIONS.map((option) => {
+                const selected = revokeReasonCode === option.value;
+                const reasonDisabled = busy || revoke.state === "unknown" || stale;
+                return (
+                  <Pressable
+                    key={option.value}
+                    accessibilityRole="radio"
+                    accessibilityLabel={option.label}
+                    accessibilityState={{ checked: selected, disabled: reasonDisabled }}
+                    disabled={reasonDisabled}
+                    onPress={() => setRevokeReasonCode(option.value)}
+                    style={[styles.reasonOption, selected && styles.reasonSelected, reasonDisabled && !selected && styles.reasonDisabled]}
+                  >
+                    {selected ? <Icon name="check" color={colors.onPrimary} size={16} /> : null}
+                    <Text style={[styles.reasonText, selected && styles.reasonTextSelected]}>{option.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
           {stale ? (
             <Notice
               tone="warning"
@@ -379,6 +419,7 @@ function DetailBody({
   }
 
   if (version.state === "REVOKED") {
+    const affectedPlanIds = revoke.result?.data.affectedPlanVersionIds ?? revokedPlanIds;
     return (
       <ScrollView contentContainerStyle={styles.scrollPlain}>
         {staleNotice}
@@ -387,6 +428,45 @@ function DetailBody({
           title="Đã thu hồi phiên bản này."
           message="Không ai mở, tải hay dùng nguồn này để soạn bài được nữa. Bài soạn đã công bố có dùng nguồn này bị ẩn cho tới khi bạn bỏ nguồn rồi công bố lại."
         />
+        {affectedPlanIds && affectedPlanIds.length > 0 ? (
+          <>
+            <SectionHeader title="Bài soạn bị ảnh hưởng" meta={`${affectedPlanIds.length} bài`} />
+            <PaperCard style={styles.cardList}>
+              {affectedPlanIds.map((planId, index) => (
+                <Pressable
+                  key={planId}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Mở bài soạn bị ảnh hưởng ${index + 1}`}
+                  disabled={!onOpenPlan}
+                  onPress={() => onOpenPlan?.(planId)}
+                  style={({ pressed }) => [
+                    styles.affectedRow,
+                    index < affectedPlanIds.length - 1 && styles.rowDivider,
+                    pressed && onOpenPlan && styles.originalPressed,
+                  ]}
+                >
+                  <View style={styles.grantBody}>
+                    <Text style={styles.rowTitle}>Bài soạn #{index + 1}</Text>
+                    <Text style={styles.rowSub}>Đã ẩn với phụ huynh · Cần bỏ nguồn rồi công bố lại</Text>
+                  </View>
+                  {onOpenPlan ? <Text style={styles.openText}>Mở ›</Text> : null}
+                </Pressable>
+              ))}
+            </PaperCard>
+          </>
+        ) : affectedPlanIds !== null ? (
+          <PaperCard style={styles.mutedCard}>
+            <View style={styles.grantRow}>
+              <View style={styles.neutralBadge}>
+                <Icon name="info" color={colors.textMuted} size={18} />
+              </View>
+              <View style={styles.grantBody}>
+                <Text style={styles.rowTitle}>Bài soạn bị ảnh hưởng</Text>
+                <Text style={styles.rowSub}>Chưa có bài soạn nào dùng phiên bản học liệu này</Text>
+              </View>
+            </View>
+          </PaperCard>
+        ) : null}
         <PaperCard style={styles.mutedCard}>
           <View style={styles.grantRow}>
             <View style={styles.neutralBadge}>
@@ -618,6 +698,28 @@ const styles = StyleSheet.create({
   readyActions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   revokeWrap: { flexGrow: 1, flexBasis: 120 },
   grantWrap: { flexGrow: 1, flexBasis: 120 },
+  reasonWrap: { gap: spacing.xs },
+  reasonList: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  reasonOption: {
+    flexGrow: 1,
+    flexBasis: 132,
+    minHeight: minTouchSize,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+  },
+  reasonSelected: { borderColor: colors.primary, backgroundColor: colors.primary },
+  reasonDisabled: { backgroundColor: colors.surface },
+  reasonText: { ...typography.caption, color: colors.text, flexShrink: 1, textAlign: "center" },
+  reasonTextSelected: { ...typography.label, color: colors.onPrimary },
+  affectedRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm, minHeight: minTouchSize },
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: `${colors.text}66` },
   modalFill: { flex: 1 },
   sheet: { gap: spacing.md, padding: spacing.md, maxHeight: "80%", borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, backgroundColor: colors.background },

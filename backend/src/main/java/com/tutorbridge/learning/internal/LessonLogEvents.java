@@ -36,10 +36,25 @@ class LessonLogEvents {
     }
 
     void result(SessionInfo scope, UUID log, long revision, ResultState result, Instant at) {
-        outbox.publish("SESSION",scope.sessionId(),"session.result.classes",Map.of(
-                "sessionId",scope.sessionId(),"classId",scope.classroom().classId(),"logVersionId",log,
-                "headRevision",revision,"resultState",result.name(),"occurredAt",at),
-                "session-result:"+scope.sessionId()+":"+revision);
+        result(scope,log,revision,result.name(),at,"session-result:"+scope.sessionId()+":"+revision);
+    }
+    void result(SessionInfo scope, UUID log, long revision, String result, Instant at, String dedupe) {
+        // S3 orders by occurredAt. Keep it strictly monotonic even with a fixed/coarse clock.
+        Instant emittedAt=jdbc.sql("""
+                update lesson_log_heads set result_replayed=true,result_event_at=greatest(cast(? as timestamptz),
+                    result_event_at + interval '1 microsecond') where session_id=? returning result_event_at
+                """).params(java.sql.Timestamp.from(at),scope.sessionId()).query(java.sql.Timestamp.class).single().toInstant();
+        var payload=new java.util.LinkedHashMap<String,Object>();
+        payload.put("sessionId",scope.sessionId()); payload.put("classId",scope.classroom().classId());
+        payload.put("logVersionId",log); payload.put("headRevision",revision);
+        payload.put("resultState",result); payload.put("occurredAt",emittedAt);
+        outbox.publish("SESSION",scope.sessionId(),"session.result.classes",payload, dedupe);
+    }
+
+    void withdrawn(UUID session, UUID log, long revision, Instant at) {
+        outbox.publish("SESSION",session,"lesson-log.withdrawn.materials",Map.of(
+                "sessionId",session,"logVersionId",log,"occurredAt",at),
+                "lesson-log-withdrawn:"+session+":"+revision);
     }
 
     void attendance(SessionInfo scope, Version log, Actor actor, AttendanceDecision decision, long revision) {

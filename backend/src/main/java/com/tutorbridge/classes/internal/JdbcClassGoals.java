@@ -19,4 +19,12 @@ class JdbcClassGoals implements ClassGoals {
         return jdbc.sql("select goal from class_goal_versions where class_id = ? and status = 'EFFECTIVE'")
                 .param(classId).query(String.class).optional();
     }
+
+    @Override
+    public Optional<Goal> effective(UUID classId) {
+        return jdbc.sql("select id, goal from class_goal_versions where class_id = ? and status = 'EFFECTIVE'")
+                .param(classId)
+                .query((rs, n) -> new Goal(rs.getObject("id", UUID.class), rs.getString("goal")))
+                .optional();
+    }
 }
