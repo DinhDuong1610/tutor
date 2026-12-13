@@ -52,24 +52,30 @@ public class MaterialsDemoSeed implements LocalSeed {
     // RuntimeServices wraps LocalSeed in a TX. Suspend it before invoking upload/storage services.
     @Override @Transactional(propagation=Propagation.NOT_SUPPORTED)
     public void seed() {
-        UUID versionId=id("L1-material-gs1:2");
+        seedSource("L1", "GS-1", "gs1");
+        seedSource("L2", "GS-2", "gs2");
+    }
+
+    private void seedSource(String classKey, String tutorKey, String sourceKey) {
+        String prefix=classKey+"-material-"+sourceKey;
+        UUID versionId=id(prefix+":2");
         if (jdbc.sql("select exists(select 1 from material_versions where id=?)")
                 .param(versionId).query(Boolean.class).single()) return;
         var sequence=new AtomicInteger();
         // Same production upload service, with stable IDs for this fixture only.
         var uploads=new MaterialUploads(jdbc,classes,receipts,tx,store,reads,outbox,clock,
-                () -> id("L1-material-gs1:"+sequence.incrementAndGet()));
-        var tutor=new Actor(id("GS-1"),Actor.Role.TUTOR,id("GS-1-demo-material-session"));
+                () -> id(prefix+":"+sequence.incrementAndGet()));
+        var tutor=new Actor(id(tutorKey),Actor.Role.TUTOR,id(tutorKey+"-demo-material-session"));
         try {
             byte[] bytes=document();
             String sha=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
             String media="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-            var ticket=uploads.create(tutor,id("L1"),key("create"),new MaterialUploads.Input(
-                    "demo-algebra.docx",media,bytes.length,sha,"[DEMO] GS-1 algebra practice",
+            var ticket=uploads.create(tutor,id(classKey),key(prefix,"create"),new MaterialUploads.Input(
+                    "demo-algebra.docx",media,bytes.length,sha,"[DEMO] "+tutorKey+" algebra practice",
                     "[DEMO] Original synthetic text authored for local demonstration only"));
             if (!ticket.row().id().equals(versionId)) throw new IllegalStateException("Unexpected demo source ID");
-            uploads.put(tutor,versionId,key("bytes"),media,sha,new ByteArrayInputStream(bytes));
-            uploads.complete(tutor,versionId,key("complete"),1,sha);
+            uploads.put(tutor,versionId,key(prefix,"bytes"),media,sha,new ByteArrayInputStream(bytes));
+            uploads.complete(tutor,versionId,key(prefix,"complete"),1,sha);
             // Extract the actual uploaded document, never substitute text unrelated to its bytes.
             String text=extract(extraction.file(versionId));
             tx.executeWithoutResult(s -> {
@@ -79,7 +85,7 @@ public class MaterialsDemoSeed implements LocalSeed {
                 extraction.extracted(versionId,"demo-docx-jdk-v1",null,text.codePointCount(0,text.length()),
                         List.of(),List.of(new ExtractionSources.Segment(1,"[DEMO] Paragraph 1",text)));
             });
-            segments.ready(tutor,versionId,key("ready"),reads.get(tutor,versionId).revision(),true,true);
+            segments.ready(tutor,versionId,key(prefix,"ready"),reads.get(tutor,versionId).revision(),true,true);
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
         } catch (NoSuchAlgorithmException ex) {
@@ -87,8 +93,8 @@ public class MaterialsDemoSeed implements LocalSeed {
         }
     }
 
-    private static IdempotencyKey key(String step) {
-        return new IdempotencyKey("demo-v1-L1-gs1-material-"+step);
+    private static IdempotencyKey key(String prefix,String step) {
+        return new IdempotencyKey("demo-v1-"+prefix.replace("-material-","-")+"-material-"+step);
     }
 
     private static byte[] document() throws IOException {

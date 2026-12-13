@@ -32,25 +32,27 @@ public class MaterialGrantsDemoSeed implements LocalSeed {
         String previous=TraceContext.current();
         if (previous==null) org.slf4j.MDC.put(TraceContext.MDC_KEY,UUID.randomUUID().toString().replace("-",""));
         try {
-            seedGrants();
+            seedGrants("L1", "GS-1", "gs1");
+            seedGrants("L2", "GS-2", "gs2");
         } finally {
             if (previous==null) org.slf4j.MDC.remove(TraceContext.MDC_KEY);
         }
     }
 
-    private void seedGrants() {
-        UUID version=id("L1-material-gs1:2");
-        var actor=new Actor(id("GS-1"),Actor.Role.TUTOR,id("GS-1-demo-material-session"));
+    private void seedGrants(String classKey,String tutorKey,String sourceKey) {
+        String prefix="demo-v1-"+classKey+"-"+sourceKey;
+        UUID version=id(classKey+"-material-"+sourceKey+":2");
+        var actor=new Actor(id(tutorKey),Actor.Role.TUTOR,id(tutorKey+"-demo-material-session"));
         var source=sources.owned(actor,version,true);
         // Epoch also protects against regranting after the grant/receipt has been cleaned up.
         if (!source.state().equals("READY") || source.epoch()!=1) return;
         if (jdbc.sql("select exists(select 1 from material_grants where material_version_id=?)")
                 .param(version).query(Boolean.class).single()) return;
         org.slf4j.LoggerFactory.getLogger(MaterialGrantsDemoSeed.class).info("Applying initial demo material grants");
-        grants.grant(actor,version,new IdempotencyKey("demo-v1-L1-gs1-ai-owner"),source.revision(),
+        grants.grant(actor,version,new IdempotencyKey(prefix+"-ai-owner"),source.revision(),
                 new MaterialGrants.Input(MaterialGrants.Audience.OWNER,null,MaterialGrants.Capability.USE_AI,
                         "[DEMO] Owner explicitly permits AI use of this authored demonstration source",null));
-        grants.grant(actor,version,new IdempotencyKey("demo-v1-L1-gs1-derivative-members"),source.revision()+1,
+        grants.grant(actor,version,new IdempotencyKey(prefix+"-derivative-members"),source.revision()+1,
                 new MaterialGrants.Input(MaterialGrants.Audience.CLASS_MEMBERS,null,MaterialGrants.Capability.READ_DERIVATIVE,
                         "[DEMO] Class members may read derivatives; original access is separate",null));
     }

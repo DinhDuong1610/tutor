@@ -11,7 +11,6 @@ import com.tutorbridge.classes.internal.ClassesDemoSeed;
 import com.tutorbridge.identity.internal.*;
 import com.tutorbridge.materials.access.internal.MaterialGrants;
 import com.tutorbridge.materials.access.internal.MaterialGrantsDemoSeed;
-import com.tutorbridge.materials.access.api.RevocationImpact;
 import com.tutorbridge.materials.source.api.ExtractionSources;
 import com.tutorbridge.materials.source.api.SourceVersions;
 import com.tutorbridge.materials.source.internal.*;
@@ -39,14 +38,12 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 /** Own PostgreSQL: committed fixture must not affect shared reminder/evaluation tests. */
-@Import(MaterialsDemoSeedTest.EmptyPlanning.class)
+@Import(MaterialsDemoSeedTest.DemoConfiguration.class)
 @SpringBootTest
 @AutoConfigureMockMvc
 class MaterialsDemoSeedTest {
     @TestConfiguration(proxyBeanMethods=false)
-    static class EmptyPlanning {
-        // Planning is not implemented in this baseline; this fixture has no plans to invalidate.
-        @Bean RevocationImpact noDemoPlans() { return version -> List.of(); }
+    static class DemoConfiguration {
         @Bean @Primary TestSessions demoSessions() { return new TestSessions(); }
     }
     static final String MIGRATOR_PASSWORD=UUID.randomUUID().toString();
@@ -116,44 +113,56 @@ class MaterialsDemoSeedTest {
         var seed=new MaterialsDemoSeed(jdbc,classes,receipts,tx,guarded,reads,outbox,clock,extraction,segments);
         var grantSeed=new MaterialGrantsDemoSeed(grants,sources,jdbc);
         seed.seed();
+        for (int index=1; index<=2; index++) {
+            var owner=new Actor(id("GS-"+index),Actor.Role.TUTOR,UUID.randomUUID());
+            assertThat(reads.get(owner,id("L"+index+"-material-gs"+index+":2")).capabilities().useAi()).isFalse();
+        }
         tx.executeWithoutResult(s->grantSeed.seed());
-        UUID version=id("L1-material-gs1:2");
-        var tutor=new Actor(id("GS-1"),Actor.Role.TUTOR,UUID.randomUUID());
-        var view=reads.get(tutor,version);
-        assertThat(view.state()).isEqualTo("READY");
-        assertThat(view.segmentCount()).isEqualTo(1);
-        assertThat(segments.list(tutor,version,null,20).page().items().getFirst().text())
-                .startsWith("[DEMO] Original algebra exercise");
-        assertThat(extraction.file(version)).startsWith((byte)'P',(byte)'K');
-        assertThat(jdbc.sql("select audience||':'||capability from material_grants where material_version_id=?")
-                .param(version).query(String.class).list()).containsExactlyInAnyOrder("OWNER:USE_AI","CLASS_MEMBERS:READ_DERIVATIVE");
-        String before=snapshot();
-        seed.seed(); tx.executeWithoutResult(s->grantSeed.seed());
-        assertThat(snapshot()).isEqualTo(before);
-        for (String role:List.of("PH-A","PH-B","GS-2","QT-HT")) {
-            var actor=new Actor(id(role),role.startsWith("PH")?Actor.Role.PARENT:role.startsWith("GS")?Actor.Role.TUTOR:Actor.Role.ADMIN,UUID.randomUUID());
-            mvc.perform(get("/api/v1/material-versions/"+version).with(sessions.as(actor)))
-                    .andExpect(status().is(role.equals("PH-A")?200:404)).andExpect(Contract.matches());
-            mvc.perform(get("/api/v1/material-versions/"+version+"/original?disposition=inline").with(sessions.as(actor)))
-                    .andExpect(status().isNotFound()).andExpect(Contract.matches());
+        for (int index=1; index<=2; index++) {
+            String classKey="L"+index;
+            String tutorKey="GS-"+index;
+            String parentKey=index==1?"PH-A":"PH-B";
+            UUID version=id(classKey+"-material-gs"+index+":2");
+            var tutor=new Actor(id(tutorKey),Actor.Role.TUTOR,UUID.randomUUID());
+            var view=reads.get(tutor,version);
+            assertThat(view.state()).isEqualTo("READY");
+            assertThat(view.segmentCount()).isEqualTo(1);
+            assertThat(segments.list(tutor,version,null,20).page().items().getFirst().text())
+                    .startsWith("[DEMO] Original algebra exercise");
+            assertThat(extraction.file(version)).startsWith((byte)'P',(byte)'K');
+            assertThat(jdbc.sql("select audience||':'||capability from material_grants where material_version_id=?")
+                    .param(version).query(String.class).list()).containsExactlyInAnyOrder("OWNER:USE_AI","CLASS_MEMBERS:READ_DERIVATIVE");
+            assertThat(view.capabilities().useAi()).isTrue();
+            String before=snapshot();
+            seed.seed(); tx.executeWithoutResult(s->grantSeed.seed());
+            assertThat(snapshot()).isEqualTo(before);
+            for (String role:List.of("PH-A","PH-B",index==1?"GS-2":"GS-1","QT-HT")) {
+                var actor=new Actor(id(role),role.startsWith("PH")?Actor.Role.PARENT:role.startsWith("GS")?Actor.Role.TUTOR:Actor.Role.ADMIN,UUID.randomUUID());
+                mvc.perform(get("/api/v1/material-versions/"+version).with(sessions.as(actor)))
+                        .andExpect(status().is(role.equals(parentKey)?200:404)).andExpect(Contract.matches());
+                mvc.perform(get("/api/v1/material-versions/"+version+"/original?disposition=inline").with(sessions.as(actor)))
+                        .andExpect(status().isNotFound()).andExpect(Contract.matches());
+            }
+            var parent=new Actor(id(parentKey),Actor.Role.PARENT,UUID.randomUUID());
+            assertThat(reads.get(parent,version).capabilities()).isEqualTo(new MaterialReads.Capabilities(false,false,false,true));
+            var aiGrant=grants.list(tutor,version,null,20).body().items().stream()
+                    .filter(g->g.capability()==MaterialGrants.Capability.USE_AI).findFirst().orElseThrow();
+            org.slf4j.MDC.put(TraceContext.MDC_KEY,UUID.randomUUID().toString());
+            try {
+                grants.revokeGrant(tutor,version,aiGrant.id(),new IdempotencyKey(UUID.randomUUID().toString()),
+                        view.revision(),"[DEMO] Test owner withdraws AI permission");
+            } finally {
+                org.slf4j.MDC.remove(TraceContext.MDC_KEY);
+            }
+            // Retention must not make this fixture regrant permissions.
+            jdbc.sql("delete from command_receipts where actor_id=?").param(tutor.accountId()).update();
+            String revoked=snapshot();
+            seed.seed(); tx.executeWithoutResult(s->grantSeed.seed());
+            assertThat(snapshot()).isEqualTo(revoked);
+            assertThat(reads.get(tutor,version).capabilities().useAi()).isFalse();
+            assertThat(reads.get(tutor,version).capabilities().readDerivative()).isTrue();
+            assertThat(grants.list(tutor,version,null,20).body().items()).noneMatch(g->g.capability()==MaterialGrants.Capability.USE_AI);
         }
-        var parent=new Actor(id("PH-A"),Actor.Role.PARENT,UUID.randomUUID());
-        assertThat(reads.get(parent,version).capabilities()).isEqualTo(new MaterialReads.Capabilities(false,false,false,true));
-        var aiGrant=grants.list(tutor,version,null,20).body().items().stream()
-                .filter(g->g.capability()==MaterialGrants.Capability.USE_AI).findFirst().orElseThrow();
-        org.slf4j.MDC.put(TraceContext.MDC_KEY,UUID.randomUUID().toString());
-        try {
-            grants.revokeGrant(tutor,version,aiGrant.id(),new IdempotencyKey(UUID.randomUUID().toString()),
-                    view.revision(),"[DEMO] Test owner withdraws AI permission");
-        } finally {
-            org.slf4j.MDC.remove(TraceContext.MDC_KEY);
-        }
-        // Retention must not make this fixture regrant permissions.
-        jdbc.sql("delete from command_receipts where actor_id=?").param(tutor.accountId()).update();
-        String revoked=snapshot();
-        seed.seed(); tx.executeWithoutResult(s->grantSeed.seed());
-        assertThat(snapshot()).isEqualTo(revoked);
-        assertThat(grants.list(tutor,version,null,20).body().items()).noneMatch(g->g.capability()==MaterialGrants.Capability.USE_AI);
         assertThat(jdbc.sql("select count(*) from worker_tasks").query(Integer.class).single()).isZero();
         assertThat(jdbc.sql("select count(*) from plan_versions").query(Integer.class).single()).isZero();
         assertThat(jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single()).isZero();
