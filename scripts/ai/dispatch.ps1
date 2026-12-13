@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Manager (Claude) gives one task to Codex or Gemini, run headless in the stream's worktree.
   -Agent antigravity sends the task to Gemini inside the running Antigravity app (agentapi of its
@@ -98,8 +98,23 @@ if ($Agent -eq 'antigravity') {
     } else {
         $cmd = "cd /d `"$wt`" && gemini --yolo --skip-trust -o text $modelArg -p `"Follow every instruction in the stdin block above. Answer in Vietnamese.`" < `"$promptFile`" > `"$last`" 2>> `"$log`""
     }
-    cmd.exe /d /c $cmd
-    $code = $LASTEXITCODE
+    # codex exec can stay alive after writing its last message; watch it instead of blocking.
+    $proc = Start-Process cmd.exe -ArgumentList '/d', '/c', $cmd -NoNewWindow -PassThru
+    $null = $proc.Handle; $doneAt = $null; $code = $null
+    while (-not $proc.WaitForExit(30000)) {
+        if ($Agent -eq 'codex' -and (Test-Path $last) -and (Get-Item $last).Length -gt 0) {
+            if (-not $doneAt) { $doneAt = Get-Date }
+            elseif (((Get-Date) - $doneAt).TotalMinutes -ge 2) {
+                [IO.File]::AppendAllText($log, "FINISHED-HUNG: last message written, process did not exit; stopped`n", $utf8)
+                & taskkill.exe /PID $proc.Id /T /F | Out-Null; break
+            }
+        }
+        if ((Test-Path $log) -and ((Get-Date) - (Get-Item $log).LastWriteTime).TotalMinutes -gt $StallMinutes) {
+            [IO.File]::AppendAllText($log, "STALLED: no output for $StallMinutes min; stopped`n", $utf8)
+            & taskkill.exe /PID $proc.Id /T /F | Out-Null; $code = 125; break
+        }
+    }
+    if ($null -eq $code) { $code = if ($doneAt) { 0 } else { $proc.ExitCode } }
 }
 if ($Agent -ne 'codex' -and (Test-Path $last)) { [IO.File]::AppendAllText($log, [IO.File]::ReadAllText($last, $utf8), $utf8) }
 

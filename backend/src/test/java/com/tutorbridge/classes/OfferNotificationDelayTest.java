@@ -69,7 +69,7 @@ class OfferNotificationDelayTest extends HttpTest {
                 assertThat(fx.count("select count(*) from notifications where recipient_id = ? and target_id = ?",
                         s.candidate().tutor().id(), offer)).isOne();
                 assertThat(fx.count(
-                        "select count(*) from outbox_events where aggregate_id = ? and delivered_at is not null",
+                        "select count(*) from outbox_events where aggregate_id = ? and event_type = 'OFFER_SENT' and delivered_at is not null",
                         offer)).isOne();
             });
 
