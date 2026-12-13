@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -127,15 +127,15 @@ describe("COM03 CreateSupportCaseScreen", () => {
     const tooLong = "a".repeat(2001);
     const input = screen.getByLabelText("Mô tả sự cố (1–2.000 ký tự)");
     await fireEvent.changeText(input, tooLong);
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Gửi yêu cầu hỗ trợ" })));
+    await fireEvent.press(screen.getByRole("button", { name: "Gửi yêu cầu hỗ trợ" }));
 
     expect(await screen.findByText("Lỗi: Mô tả tối đa 2.000 ký tự.")).toBeOnTheScreen();
     expect(input).toHaveDisplayValue(tooLong);
     expect(server.requests.filter((r) => r.method === "POST")).toHaveLength(0);
 
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: /Lớp Toán 8 · Minh An/ })));
+    await fireEvent.press(screen.getByRole("radio", { name: /Lớp Toán 8 · Minh An/ }));
     await fireEvent.changeText(input, "Trang 2 công thức bị thiếu dấu ngoặc.");
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Gửi yêu cầu hỗ trợ" })));
+    await fireEvent.press(screen.getByRole("button", { name: "Gửi yêu cầu hỗ trợ" }));
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(CASE_ID));
     const post = server.requests.find((r) => r.method === "POST")!;
@@ -169,10 +169,10 @@ describe("COM03 CreateSupportCaseScreen", () => {
       screen.getByLabelText("Mô tả sự cố (1–2.000 ký tự)"),
       "Không mở được lịch tuần tới.",
     );
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Gửi yêu cầu hỗ trợ" })));
+    await fireEvent.press(screen.getByRole("button", { name: "Gửi yêu cầu hỗ trợ" }));
 
     expect(await screen.findByText(/Chưa rõ kết quả/)).toBeOnTheScreen();
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Thử lại" })));
+    await fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith(CASE_ID));
     const posts = server.requests.filter((r) => r.method === "POST");
@@ -218,13 +218,16 @@ describe("COM03 SupportCaseDetailScreen", () => {
 
     const replyBox = screen.getByLabelText("Thêm phản hồi (1–2.000 ký tự)");
     await fireEvent.changeText(replyBox, "Buổi học thứ 3 ngày 18/11.");
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Gửi phản hồi" })));
+    await fireEvent.press(screen.getByRole("button", { name: "Gửi phản hồi" }));
 
     expect(await screen.findByText(/Vụ việc hoặc yêu cầu quyền tạm đã thay đổi/)).toBeOnTheScreen();
     expect(replyBox).toHaveDisplayValue("Buổi học thứ 3 ngày 18/11.");
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Tải lại" })));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Gửi phản hồi" })));
+    await fireEvent.press(screen.getByRole("button", { name: "Tải lại" }));
+    await waitFor(() =>
+      expect(screen.queryByText(/Vụ việc hoặc yêu cầu quyền tạm đã thay đổi/)).toBeNull(),
+    );
+    await fireEvent.press(screen.getByRole("button", { name: "Gửi phản hồi" }));
 
     expect(await screen.findByText("Đã gửi phản hồi.")).toBeOnTheScreen();
     const posts = server.requests.filter((r) => r.method === "POST");
@@ -307,11 +310,11 @@ describe("COM03 SupportGrantRequestScreen (D09 temporary access 24h & revoke)", 
     expect(screen.getByText("VIEW_ORIGINAL (chỉ xem tại chỗ bản gốc)")).toBeOnTheScreen();
 
     // Select +4 hours duration
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "+4 giờ" })));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Cấp quyền tạm ›" })));
+    await fireEvent.press(screen.getByRole("radio", { name: "+4 giờ" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Cấp quyền tạm ›" }));
     expect(screen.getByRole("header", { name: "Cấp quyền tạm đọc học liệu?" })).toBeOnTheScreen();
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Cấp quyền tạm" })));
+    await fireEvent.press(screen.getByRole("button", { name: "Cấp quyền tạm" }));
     expect(await screen.findByText(/Đã cấp quyền tạm đến/)).toBeOnTheScreen();
 
     const approveReq = server.requests.find(
@@ -329,9 +332,9 @@ describe("COM03 SupportGrantRequestScreen (D09 temporary access 24h & revoke)", 
       screen.getByLabelText("Lý do thu hồi (1–500 ký tự)"),
       "Đã hoàn tất kiểm tra.",
     );
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Thu hồi quyền tạm" })));
+    await fireEvent.press(screen.getByRole("button", { name: "Thu hồi quyền tạm" }));
     expect(screen.getByRole("header", { name: "Thu hồi quyền tạm ngay?" })).toBeOnTheScreen();
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Thu hồi quyền" })));
+    await fireEvent.press(screen.getByRole("button", { name: "Thu hồi quyền" }));
 
     expect(await screen.findByText("Đã thu hồi quyền tạm.")).toBeOnTheScreen();
     const revokeReq = server.requests.find((r) => r.method === "DELETE")!;
