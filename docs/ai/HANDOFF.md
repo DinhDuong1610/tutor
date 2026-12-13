@@ -34,3 +34,13 @@ $env:TEMP='C:\gtmp'; $env:TMP='C:\gtmp'; backend\gradlew.bat -p backend test
 npm ci; npm run lint; npm run typecheck; npm test
 cd ai-worker; $env:UV_SYSTEM_CERTS=1; uv sync --locked; uv run pytest
 ```
+
+## 13/12/2026 chiều: Codex hết credit
+- Codex báo "Your workspace is out of credits" (S5 lúc 14:25, S2 dừng cùng lúc). Đính cần nạp credit thì các luồng backend mới chạy tiếp.
+- Đã có trên `dev`: S1 (TX07, worker PDF/DOCX, TX09), S7 (AD08, AD05 tra cứu, AD09, AD02), các cổng `AdminCapabilities` và `AccountStatus`, `scripts/verify.ps1`, giới hạn bộ nhớ Gradle, các quyết định câu hỏi S1/S5.
+- Còn dở, chưa gộp:
+  - S2-1: file chưa commit trong worktree S2 (planning, AI policy, V27, V28). Chưa test.
+  - S5-2: 2 commit `485b1dd`, `3d41da7`. Chưa gộp `52263c1` (`AccountStatus`) vào nhánh S5.
+  - S4: sửa test `LessonLogPolicyTest` cho cô lập, đang chạy lúc ghi.
+  - S6 (Gemini): làm tiếp CL05, GS08, GS09 từ 31 file chưa commit.
+- Test web AD01 `sign-in-form` chập chờn khi máy nặng tải (chạy riêng thì đạt 17/17): S7 làm cho ổn định ở lượt sau.
