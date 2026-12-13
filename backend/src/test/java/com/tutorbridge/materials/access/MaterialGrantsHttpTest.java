@@ -28,7 +28,7 @@ class MaterialGrantsHttpTest extends HttpTest {
     }
     @TestConfiguration(proxyBeanMethods=false)
     static class Impact {
-        @Bean TestImpact impact() { return new TestImpact(); }
+        @Bean @org.springframework.context.annotation.Primary TestImpact impact() { return new TestImpact(); }
     }
     static class TestImpact implements RevocationImpact {
         boolean fail;
