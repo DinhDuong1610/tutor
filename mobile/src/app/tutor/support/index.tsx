@@ -12,6 +12,16 @@ export default function TutorSupportListRoute() {
       role="TUTOR"
       initialTab={initialTab}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/tutor/account"))}
+      onCreateCase={() => router.push("/tutor/support/new")}
+      onOpenCase={(caseId) =>
+        router.push({ pathname: "/tutor/support/[caseId]", params: { caseId } })
+      }
+      onOpenGrantRequest={(grantRequestId) =>
+        router.push({
+          pathname: "/tutor/support/grant-requests/[grantRequestId]",
+          params: { grantRequestId },
+        })
+      }
     />
   );
 }

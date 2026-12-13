@@ -12,6 +12,16 @@ export default function ParentSupportListRoute() {
       role="PARENT"
       initialTab={initialTab}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/parent/account"))}
+      onCreateCase={() => router.push("/parent/support/new")}
+      onOpenCase={(caseId) =>
+        router.push({ pathname: "/parent/support/[caseId]", params: { caseId } })
+      }
+      onOpenGrantRequest={(grantRequestId) =>
+        router.push({
+          pathname: "/parent/support/grant-requests/[grantRequestId]",
+          params: { grantRequestId },
+        })
+      }
     />
   );
 }
