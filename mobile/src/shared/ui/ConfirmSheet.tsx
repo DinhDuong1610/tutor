@@ -33,7 +33,7 @@ export function ConfirmSheet({ visible, title, message, confirmTitle, onConfirm,
       <View style={styles.backdrop}>
         <Pressable style={styles.fill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={cancel} />
         <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
-          <View style={styles.handle} />
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.handle} />
           <Text accessibilityRole="header" style={styles.title}>
             {title}
           </Text>

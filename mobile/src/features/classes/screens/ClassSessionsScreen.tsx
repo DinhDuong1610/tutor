@@ -363,7 +363,7 @@ function SessionSheet({
       <View style={styles.backdrop}>
         <Pressable style={styles.fill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={onClose} />
         <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
-          <View style={styles.handle} />
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.handle} />
           <Text accessibilityRole="header" style={styles.sheetTitle}>{`Buổi ${session.ordinal} trên ${total}`}</Text>
           <StatusLabel {...SHEET_LABELS[look]} />
           <Field label="Thời gian" value={`${weekdayName(day)}, ${fullDate(day)}, ${timeRange(session)} (giờ Việt Nam)`} />
@@ -418,6 +418,7 @@ function TextAction({ title, onPress, disabled }: { title: string; onPress: () =
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={title}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -447,7 +448,7 @@ const styles = StyleSheet.create({
   },
   weekLabel: { ...typography.bodyStrong, color: colors.text, textAlign: "center" },
   weekButtons: { flexDirection: "row", justifyContent: "space-between" },
-  action: { minHeight: minTouchSize, justifyContent: "center", paddingHorizontal: spacing.sm, borderRadius: radius.sm },
+  action: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", paddingHorizontal: spacing.sm, borderRadius: radius.sm },
   actionPressed: { backgroundColor: colors.accentSurface },
   actionText: { ...typography.label, color: colors.primary },
   actionDisabled: { color: colors.textMuted },

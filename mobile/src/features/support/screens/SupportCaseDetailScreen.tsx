@@ -81,6 +81,8 @@ export function SupportCaseDetailScreen({ caseId, onBack, onOpenGrantRequest }: 
           hasMoreMessages={Boolean(messagesQuery.hasNextPage)}
           loadingMoreMessages={messagesQuery.isFetchingNextPage}
           onLoadMoreMessages={() => void messagesQuery.fetchNextPage()}
+          grantRequestsError={grantRequestsQuery.isError}
+          onRetryGrants={() => void grantRequestsQuery.refetch()}
           staleNotice={staleNotice}
           onReload={async () => {
             const [cRes, mRes] = await Promise.all([
@@ -106,6 +108,8 @@ function CaseDetailBody({
   hasMoreMessages,
   loadingMoreMessages,
   onLoadMoreMessages,
+  grantRequestsError,
+  onRetryGrants,
   staleNotice,
   onReload,
   onOpenGrantRequest,
@@ -118,6 +122,8 @@ function CaseDetailBody({
   hasMoreMessages: boolean;
   loadingMoreMessages: boolean;
   onLoadMoreMessages: () => void;
+  grantRequestsError: boolean;
+  onRetryGrants: () => void;
   staleNotice: React.ReactNode;
   onReload: () => Promise<boolean>;
   onOpenGrantRequest?: (grantRequestId: string) => void;
@@ -174,6 +180,14 @@ function CaseDetailBody({
             <SectionHeader title="Kết quả từ bộ phận hỗ trợ" />
             <Notice tone="success" message={supportCase.resolution} />
           </>
+        ) : null}
+
+        {grantRequestsError ? (
+          <Notice
+            tone="warning"
+            message="Không tải được danh sách yêu cầu quyền tạm."
+            action={<Button variant="secondary" title="Thử lại" onPress={onRetryGrants} />}
+          />
         ) : null}
 
         {grantRequests.length > 0 ? (

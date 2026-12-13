@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   divided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
   dayHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   dayName: { ...typography.bodyStrong, color: colors.text, flexShrink: 1 },
-  addLink: { minHeight: minTouchSize, justifyContent: "center", paddingHorizontal: spacing.sm },
+  addLink: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", paddingHorizontal: spacing.sm },
   addText: { ...typography.label, color: colors.primary },
   none: { ...typography.caption, color: colors.textMuted },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },

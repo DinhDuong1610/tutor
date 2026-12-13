@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "./Icon";
-import { colors, radius, shadows, spacing, typography } from "./theme";
+import { colors, minTouchSize, radius, shadows, spacing, typography } from "./theme";
 
 /** Variants of `03` "Thẻ lịch buổi học" that a class shows. An offer's sessions use `ProposedSessionCard` (PH08). */
 export type SessionCardVariant = "scheduled" | "past" | "cancelled";
@@ -122,6 +122,7 @@ const styles = StyleSheet.create({
   proposedDay: { ...typography.heading, color: colors.primary, fontVariant: ["tabular-nums"] },
   proposedTime: { ...typography.heading, color: colors.text, fontVariant: ["tabular-nums"] },
   card: {
+    minHeight: minTouchSize,
     overflow: "hidden",
     borderRadius: radius.lg,
     borderWidth: 1,

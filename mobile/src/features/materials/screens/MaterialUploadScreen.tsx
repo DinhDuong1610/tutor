@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
   fileBody: { flex: 1, gap: 2 },
   fileName: { ...typography.bodyStrong, color: colors.text },
   fileDetail: { ...typography.caption, color: colors.textMuted },
-  changeButton: { minHeight: minTouchSize, justifyContent: "center", paddingHorizontal: spacing.sm, borderRadius: radius.sm },
+  changeButton: { minHeight: minTouchSize, minWidth: minTouchSize, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm, borderRadius: radius.sm },
   changePressed: { backgroundColor: colors.surface },
   changeText: { ...typography.label, color: colors.primary },
   footerRow: { flexDirection: "row", gap: spacing.sm },

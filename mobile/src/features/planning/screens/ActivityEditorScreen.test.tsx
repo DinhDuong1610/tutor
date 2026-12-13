@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { PixelRatio } from "react-native";
 import type { MaterialVersion, SourceSegment } from "@/features/materials/labels";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -95,6 +96,7 @@ describe("GS09 ActivityEditorScreen", () => {
     );
 
     await screen.findByLabelText("Thời lượng (phút)");
+    assertMobileA11y();
     await fireEvent.changeText(screen.getByLabelText("Thời lượng (phút)"), "150");
     await press("Lưu hoạt động");
     expect(await screen.findByText("Lỗi: Thời lượng hoạt động từ 0 đến 120 phút.")).toBeOnTheScreen();

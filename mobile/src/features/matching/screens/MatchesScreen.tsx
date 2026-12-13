@@ -117,8 +117,8 @@ function Matches({
   if (run.state === "sending") {
     return (
       <Body header={header}>
-        <View style={styles.loading}>
-          <ActivityIndicator size="large" color={colors.primary} />
+        <View style={styles.loading} accessibilityLiveRegion="polite">
+          <ActivityIndicator accessibilityLabel="Đang tìm gia sư phù hợp" size="large" color={colors.primary} />
           <Text style={styles.loadingText}>Đang tìm gia sư phù hợp…</Text>
         </View>
       </Body>
@@ -332,6 +332,6 @@ const styles = StyleSheet.create({
   name: { ...typography.bodyStrong, color: colors.text, flex: 1 },
   labels: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm + spacing.xs, rowGap: spacing.xs },
   reasons: { gap: spacing.xs },
-  link: { minHeight: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
+  link: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
   linkText: { ...typography.label, color: colors.primary },
 });

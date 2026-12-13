@@ -551,7 +551,7 @@ function DisputeSheet({
           accessibilityViewIsModal
           style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
         >
-          <View style={styles.handle} />
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.handle} />
           <Text accessibilityRole="header" style={styles.sheetTitle}>
             Báo điểm khác biệt
           </Text>

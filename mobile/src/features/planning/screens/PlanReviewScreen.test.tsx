@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { PixelRatio } from "react-native";
 import type { MaterialVersion } from "@/features/materials/labels";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -197,9 +198,10 @@ describe("GS10 Duyệt và công bố bài soạn", () => {
 
     const { onOpenPublication } = await renderReview();
 
-    expect(await screen.findByText("Duyệt bài: Rút gọn phân thức")).toBeOnTheScreen();
+    expect(await screen.findByText("Đạt 4/4")).toBeOnTheScreen();
+    expect(screen.getByText("Duyệt bài: Rút gọn phân thức")).toBeOnTheScreen();
     expect(screen.getByText("Buổi 3 · Thứ 2, 21/12 · Bản 1")).toBeOnTheScreen();
-    expect(screen.getByText("Đạt 4/4")).toBeOnTheScreen();
+    assertMobileA11y();
     expect(screen.getByText("Tổng thời gian 90/90 phút")).toBeOnTheScreen();
     expect(screen.getByText("2 nguồn còn quyền")).toBeOnTheScreen();
     expect(screen.getByText("Đề cương chương 1 · Bài tập phân thức")).toBeOnTheScreen();

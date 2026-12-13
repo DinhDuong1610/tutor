@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { PixelRatio } from "react-native";
 import type { MaterialVersion } from "@/features/materials/labels";
 import { SelectedStudentProvider } from "@/features/students/selection";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -132,10 +133,11 @@ describe("CL06 PublishedLessonScreen", () => {
       { session: fakeSession("PARENT") },
     );
 
-    expect(await screen.findByText("Rút gọn phân thức")).toBeOnTheScreen();
+    expect(await screen.findByText("“Học sinh rút gọn được phân thức có dùng hằng đẳng thức.”")).toBeOnTheScreen();
+    expect(screen.getByText("Rút gọn phân thức")).toBeOnTheScreen();
     expect(screen.getByText("Buổi 3 · Thứ 2, 21/12 · 90 phút")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })).toBeOnTheScreen();
-    expect(screen.getByText("“Học sinh rút gọn được phân thức có dùng hằng đẳng thức.”")).toBeOnTheScreen();
+    assertMobileA11y();
     expect(screen.getByText("Mục tiêu buổi · Có hỗ trợ AI")).toBeOnTheScreen();
     expect(screen.getByText("90 phút")).toBeOnTheScreen();
     expect(screen.getByText("Ôn lại")).toBeOnTheScreen();
@@ -173,8 +175,8 @@ describe("CL06 PublishedLessonScreen", () => {
       { session: fakeSession("TUTOR") },
     );
 
-    expect(await screen.findByText("Rút gọn phân thức")).toBeOnTheScreen();
-    expect(screen.getByText("Mục tiêu buổi · Gia sư tự biên soạn")).toBeOnTheScreen();
+    expect(await screen.findByText("Mục tiêu buổi · Gia sư tự biên soạn")).toBeOnTheScreen();
+    expect(screen.getByText("Rút gọn phân thức")).toBeOnTheScreen();
     expect(screen.getAllByText("Gia sư tự biên soạn").length).toBe(2);
     expect(screen.getByText("Chưa có")).toBeOnTheScreen();
     expect(screen.getByText("Buổi học này chưa giao bài tập về nhà.")).toBeOnTheScreen();
@@ -222,8 +224,8 @@ describe("CL06 PublishedLessonScreen", () => {
       { session: fakeSession("TUTOR") },
     );
 
-    expect(await screen.findByText("Rút gọn phân thức")).toBeOnTheScreen();
-    expect(screen.getByText("Ôn lại 3 hằng đẳng thức đáng nhớ.")).toBeOnTheScreen();
+    expect(await screen.findByText("Ôn lại 3 hằng đẳng thức đáng nhớ.")).toBeOnTheScreen();
+    expect(screen.getByText("Rút gọn phân thức")).toBeOnTheScreen();
 
     // Source becomes revoked -> invalidate query and verify no stale lesson content remains visible
     revoked = true;

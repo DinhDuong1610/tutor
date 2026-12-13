@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import type { Need } from "@/features/needs/api";
 import { SelectedStudentProvider } from "@/features/students/selection";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -389,5 +390,27 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     await press("Đổi con. Đang xem Minh An, lớp 8");
     await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Lan Chi. Lớp 8." })));
     expect(onOtherChild).toHaveBeenCalled();
+  });
+
+  it("AT14 exposes loading status label and accessible controls", async () => {
+    let resolveRun: (res: Response) => void = () => undefined;
+    server = mockApi({
+      "GET /needs/{needId}": () => withEtag(need()),
+      "GET /students": students,
+      "POST /needs/{needId}/matching-runs": () => new Promise((resolve) => (resolveRun = resolve)),
+    });
+    await renderMatches();
+    await screen.findByText(`Tìm gia sư cho nhu cầu "${GOAL}"`);
+    assertMobileA11y();
+
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: "Xem danh sách lọc theo điều kiện" }));
+    });
+    expect(screen.getByLabelText("Đang tìm gia sư phù hợp")).toBeOnTheScreen();
+    assertMobileA11y();
+
+    await act(async () => resolveRun(json(202, run([]))));
+    expect(await screen.findByText("Chưa có gia sư đáp ứng đủ điều kiện.")).toBeOnTheScreen();
+    assertMobileA11y();
   });
 });

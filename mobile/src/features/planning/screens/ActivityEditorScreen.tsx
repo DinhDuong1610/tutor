@@ -446,7 +446,7 @@ function SourcePickerModalBody({
         accessibilityViewIsModal
         style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
       >
-        <View style={styles.handle} />
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.handle} />
         <Text accessibilityRole="header" style={styles.sheetTitle}>
           {selectedMaterial ? selectedMaterial.title : "Chọn học liệu gắn nguồn"}
         </Text>
@@ -476,6 +476,7 @@ function SourcePickerModalBody({
                           key={segment.id}
                           accessibilityRole="button"
                           accessibilityLabel={`Gắn đoạn ${segment.locator}`}
+                          accessibilityState={{ disabled: alreadyAttached }}
                           disabled={alreadyAttached}
                           onPress={() => onPick(selectedMaterial, segment)}
                           style={[styles.pickerOption, alreadyAttached && styles.pickerDisabled]}

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -272,5 +273,36 @@ describe("SupportListScreen (COM02)", () => {
     const desc = screen.getByText(longDescription);
     expect(desc.props.numberOfLines).toBe(3);
     expect(screen.getByRole("button", { name: "Tạo yêu cầu hỗ trợ ›" })).toBeOnTheScreen();
+    assertMobileA11y();
   });
+
+  it("shows empty notice and 5xx retry on grants tab while passing AT14", async () => {
+    let grantAttempts = 0;
+    server = mockApi({
+      "GET /support/cases": () => json(200, { items: [], nextCursor: null }),
+      "GET /support/grant-requests": () => {
+        grantAttempts += 1;
+        if (grantAttempts <= 3) {
+          return problem(503, "UNAVAILABLE", "Hệ thống đang bận.");
+        }
+        return json(200, { items: [], nextCursor: null });
+      },
+    });
+
+    await renderScreen(<SupportListScreen role="TUTOR" onBack={() => undefined} />, {
+      session: fakeSession("TUTOR"),
+    });
+
+    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Yêu cầu quyền học liệu" })));
+    expect(
+      await screen.findByText("Không tải được dữ liệu. Kiểm tra kết nối rồi thử lại.", {}, { timeout: 10_000 }),
+    ).toBeOnTheScreen();
+    assertMobileA11y();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Thử lại" })));
+    expect(
+      await screen.findByText("Chưa có yêu cầu quyền tạm xem học liệu nào đang chờ bạn duyệt."),
+    ).toBeOnTheScreen();
+    assertMobileA11y();
+  }, 20_000);
 });

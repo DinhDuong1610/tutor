@@ -63,6 +63,7 @@ describe("QueryScreen", () => {
     await render(wrap(<Probe load={() => new Promise((r) => (resolve = r))} />));
 
     expect(screen.getByRole("header", { name: "Hồ sơ các con" })).toBeOnTheScreen();
+    expect(screen.getByLabelText("Đang tải")).toBeOnTheScreen();
     expect(screen.getByText("Đang tải…")).toBeOnTheScreen();
 
     await act(async () => resolve(["Minh"]));

@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { SelectedStudentProvider } from "@/features/students/selection";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -203,6 +204,7 @@ describe("CL01 Mục tiêu lớp học (ClassGoalsScreen)", () => {
     });
 
     expect(await screen.findByText("Chưa có lịch sử phiên bản mục tiêu nào.")).toBeOnTheScreen();
+    assertMobileA11y();
     await fireEvent.changeText(screen.getByLabelText("Mục tiêu mới (20–2.000 ký tự)"), PROPOSED_GOAL);
     await press("Gửi đề xuất mục tiêu");
 
