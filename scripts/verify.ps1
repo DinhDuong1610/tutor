@@ -45,7 +45,7 @@ if ($Backend) {
         if ($jdk) { $env:JAVA_HOME = $jdk.FullName }
     }
     $b = Join-Path $root 'backend'
-    & (Join-Path $b 'gradlew.bat') -p $b test --console=plain *> $log
+    cmd /d /c "call `"$(Join-Path $b 'gradlew.bat')`" -p `"$b`" test --console=plain > `"$log`" 2>&1"
     $code = $LASTEXITCODE
     $t = 0; $f = 0; $bad = @()
     foreach ($x in Get-ChildItem (Join-Path $b 'build\test-results\test') -Filter 'TEST-*.xml' -ErrorAction SilentlyContinue) {
