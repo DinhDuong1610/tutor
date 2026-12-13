@@ -2,13 +2,53 @@ import Link from "next/link";
 import { loadWithEtag } from "@/shared/api/result";
 import { adminApi } from "@/shared/api/server";
 import { hasCapability, UUID_RE } from "@/shared/lib/admin";
-import { getAdminSessionView } from "@/shared/session/verify";
+import { getAdminSessionView, verifyAdminSession } from "@/shared/session/verify";
 import { AdminPage, StateMessage } from "@/shared/ui/admin-page";
 import { Notice } from "@/shared/ui/notice";
 import { StatusLabel } from "@/shared/ui/status-label";
+import { AccountLookupForm } from "./account-lookup-form";
 import { AccountRestrictionForm } from "./account-restriction-form";
 import { lockAccountAction, unlockAccountAction } from "./actions";
 import { accountRoleLabel, accountStatusOf, shortCode } from "./status";
+
+function AccountBackLinks({ validCaseId }: { validCaseId?: string }) {
+  return (
+    <div className="flex flex-wrap gap-4">
+      {validCaseId ? (
+        <Link href={`/admin/cases/${validCaseId}`} className="text-primary underline-offset-4 hover:underline">
+          {`← Về vụ việc ${shortCode(validCaseId)}`}
+        </Link>
+      ) : null}
+      <Link href="/admin/cases" className="text-primary underline-offset-4 hover:underline">
+        ← Danh sách vụ việc
+      </Link>
+    </div>
+  );
+}
+
+/** AD05 lookup server view: verifies admin session and exposes account UUID lookup for class members. */
+export async function AccountLookupView({ caseIdParam }: { caseIdParam?: string }) {
+  await verifyAdminSession();
+  const validCaseId = caseIdParam && UUID_RE.test(caseIdParam.trim()) ? caseIdParam.trim() : undefined;
+  const invalidCaseParam = Boolean(caseIdParam && caseIdParam.trim().length > 0 && !validCaseId);
+
+  return (
+    <AdminPage title="Hạn chế tài khoản">
+      <AccountBackLinks validCaseId={validCaseId} />
+      {invalidCaseParam ? (
+        <Notice
+          tone="warning"
+          message="Mã vụ việc trên đường dẫn không đúng định dạng UUID nên chưa được điền sẵn."
+        />
+      ) : null}
+      <Notice
+        tone="info"
+        message="Không có danh sách thành viên lớp toàn cục. Với thành viên lớp liên quan trong vụ việc, nhập mã tài khoản (UUID) bên dưới để máy chủ (getAdminAccountView) tự kiểm tra quyền và quan hệ lớp."
+      />
+      <AccountLookupForm caseId={validCaseId} />
+    </AdminPage>
+  );
+}
 
 /** AD05 server view: verifies admin session and loads AdminAccountView with ETag for If-Match. */
 export async function AccountRestrictionView({
@@ -22,17 +62,14 @@ export async function AccountRestrictionView({
   const validCaseId = caseIdParam && UUID_RE.test(caseIdParam.trim()) ? caseIdParam.trim() : undefined;
   const invalidCaseParam = Boolean(caseIdParam && caseIdParam.trim().length > 0 && !validCaseId);
 
-  const navLinks = (
-    <div className="flex flex-wrap gap-4">
-      {validCaseId ? (
-        <Link href={`/admin/cases/${validCaseId}`} className="text-primary underline-offset-4 hover:underline">
-          {`← Về vụ việc ${shortCode(validCaseId)}`}
-        </Link>
-      ) : null}
-      <Link href="/admin/cases" className="text-primary underline-offset-4 hover:underline">
-        ← Danh sách vụ việc
-      </Link>
-    </div>
+  const navLinks = <AccountBackLinks validCaseId={validCaseId} />;
+  const switchLookup = (
+    <AccountLookupForm
+      key={accountId}
+      caseId={validCaseId}
+      heading="Kiểm tra hoặc mở tài khoản khác trong lớp liên quan"
+      hint="Nhập UUID thành viên lớp liên quan (phụ huynh hoặc gia sư). Máy chủ tự kiểm tra tài khoản đó có thuộc lớp của vụ việc không."
+    />
   );
 
   if (!UUID_RE.test(accountId)) {
@@ -40,6 +77,7 @@ export async function AccountRestrictionView({
       <AdminPage title="Hạn chế tài khoản">
         {navLinks}
         <StateMessage result={{ status: "not-found" }} />
+        {switchLookup}
       </AdminPage>
     );
   }
@@ -55,6 +93,7 @@ export async function AccountRestrictionView({
       <AdminPage title="Hạn chế tài khoản">
         {navLinks}
         <StateMessage result={result} />
+        {switchLookup}
       </AdminPage>
     );
   }
@@ -126,6 +165,8 @@ export async function AccountRestrictionView({
         lockAction={lockAccountAction}
         unlockAction={unlockAccountAction}
       />
+
+      {switchLookup}
     </AdminPage>
   );
 }
