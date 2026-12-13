@@ -95,7 +95,9 @@ GRANT EXECUTE ON FUNCTION privacy_scrub_class_data(uuid) TO tutorbridge_app;
 CREATE OR REPLACE FUNCTION guard_privacy_completion() RETURNS trigger
 LANGUAGE plpgsql SET search_path=tutorbridge,pg_temp AS $$
 BEGIN
- IF NEW.state IN ('ACTIVE_STORES_PURGED','CLOSED') AND (
+ -- Revalidate retention when entering completion, not when updating an already closed request.
+ IF (TG_OP='INSERT' OR NEW.state IS DISTINCT FROM OLD.state)
+ AND NEW.state IN ('ACTIVE_STORES_PURGED','CLOSED') AND (
    (SELECT count(*) FROM privacy_store_tasks WHERE request_id=NEW.id
      AND state IN ('SUCCEEDED','HELD_MINIMAL')
      AND completed_at IS NOT NULL AND evidence_ref IS NOT NULL AND length(trim(evidence_ref))>0)<>6

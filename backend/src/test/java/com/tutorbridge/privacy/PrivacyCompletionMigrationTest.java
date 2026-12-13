@@ -78,6 +78,12 @@ class PrivacyCompletionMigrationTest {
             jdbc.sql("update privacy_requests set state='CLOSED',closed_at=now(),backup_expires_at=now()-interval '1 second' where id=?")
                     .param(request).update();
             assertThat(jdbc.sql("select state from privacy_requests where id=?").param(request).query(String.class).single()).isEqualTo("CLOSED");
+            jdbc.sql("update privacy_minimal_holds set created_at=now()-interval '2 days',review_at=now()-interval '1 second' where id=?")
+                    .param(hold).update();
+            // Existing completion may outlive its hold with lapse purging disabled; metadata remains writable.
+            jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(request).update();
+            assertThat(jdbc.sql("select state from privacy_requests where id=?").param(request).query(String.class).single()).isEqualTo("CLOSED");
+            assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
             jdbc.sql("update privacy_minimal_holds set released_at=now() where id=?").param(hold).update();
             assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }
