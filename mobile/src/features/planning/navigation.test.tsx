@@ -173,12 +173,20 @@ describe("GS08 and GS09 tutor routes", () => {
     await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/draft`));
     expect(await screen.findByText("Làm bài 5 SGK.")).toBeOnTheScreen();
 
-    // GS09 -> GS10 review -> approve & publish
+    // GS09 -> GS10 review -> approve & publish -> CL06 tutor published lesson
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem lại để duyệt ›" })));
     await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/review`));
     expect(await screen.findByText("Đạt 4/4")).toBeOnTheScreen();
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Duyệt và công bố ›" })));
     expect(await screen.findByText("Đã công bố cho buổi 1.")).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem bài soạn đã công bố ›" })));
+    await waitFor(() =>
+      expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/sessions/${SESSION_ID}/lesson`),
+    );
+    expect(await screen.findByText("Bình phương một tổng")).toBeOnTheScreen();
+    expect(screen.getByText("Làm bài 5 SGK.")).toBeOnTheScreen();
+    expect(server.requests.map((r) => new URL(r.url).pathname)).not.toContain("/api/v1/students");
   });
 
   it("navigates from GS07 revocation -> affected draft in GS09 -> source segment viewer -> remove citation", async () => {
@@ -285,5 +293,81 @@ describe("GS08 and GS09 tutor routes", () => {
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Bỏ nguồn 1" })));
     expect(await screen.findByText("Chưa có trích dẫn nguồn học liệu nào trong bản nháp này.")).toBeOnTheScreen();
+  });
+
+  it("opens CL06 published lesson from parent CL02 and navigates back to class list on child switch", async () => {
+    storeSession(fakeSession("PARENT"));
+    const MINH = { id: CLASS.studentId, displayName: "Minh An", grade: 8, revision: 1, shortGoal: "" };
+    const NGOC = { id: "7c2e9a14-3b6d-4f8e-a1c5-2d4b6e8f0a13", displayName: "Bảo Ngọc", grade: 8, revision: 1, shortGoal: "" };
+
+    server = mockApi({
+      "GET /classes/{classId}": () => json(200, CLASS),
+      "GET /classes/{classId}/sessions": () => json(200, { items: [FUTURE_SESSION], nextCursor: null }),
+      "GET /students": () => json(200, { items: [MINH, NGOC], nextCursor: null }),
+      "GET /tutors/{tutorId}/public-profile": () => json(404, {}),
+      "GET /me/classes": () => json(200, { items: [], nextCursor: null }),
+      "GET /classes/{classId}/materials": () =>
+        json(200, {
+          items: [
+            {
+              id: VERSION_ID,
+              classId: CLASS_ID,
+              materialId: MATERIAL_ID,
+              version: 1,
+              revision: 1,
+              accessEpoch: 1,
+              title: "Đề cương chương 1",
+              state: "READY",
+              capabilities: { viewOriginal: true, downloadOriginal: true, useAi: true, readDerivative: true },
+              failureCode: null,
+              mediaType: "application/pdf",
+              pageCount: 5,
+              segmentCount: 3,
+              lowTextPages: [],
+            },
+          ],
+          nextCursor: null,
+        }),
+      "GET /classes/{classId}/sessions/{sessionId}/publication": () =>
+        json(200, {
+          planId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          planVersionId: PLAN_V1_ID,
+          classId: CLASS_ID,
+          sessionId: SESSION_ID,
+          publicationRevision: 1,
+          origin: "AI",
+          title: "Hằng đẳng thức đáng nhớ",
+          goal: "Phân tích đa thức dùng 3 hằng đẳng thức.",
+          activities: [{ ordinal: 1, kind: "PRACTICE", content: "Làm bài tập nhóm 1.", minutes: 90 }],
+          homework: "Làm bài 1, 2 SGK.",
+          privateDraftAnswer: "Đáp án riêng không hiển thị cho phụ huynh.",
+          citations: [
+            {
+              materialVersionId: VERSION_ID,
+              locator: "Trang 1 · Đoạn 1",
+            },
+          ],
+          publishedAt: "2026-12-18T13:15:00Z",
+        }),
+    });
+
+    await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}/sessions` });
+
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: /Buổi 1 trên 1/ })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Bài soạn buổi học" })));
+    await waitFor(() =>
+      expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions/${SESSION_ID}/lesson`),
+    );
+
+    expect(await screen.findByText("Hằng đẳng thức đáng nhớ")).toBeOnTheScreen();
+    expect(await screen.findByText("Làm bài tập nhóm 1.")).toBeOnTheScreen();
+    expect(screen.getByText("Làm bài 1, 2 SGK.")).toBeOnTheScreen();
+    expect(screen.queryByText(/Đáp án riêng/)).toBeNull();
+
+    await act(async () =>
+      fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })),
+    );
+    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
+    await waitFor(() => expect(screen).toHavePathname("/parent/classes"));
   });
 });

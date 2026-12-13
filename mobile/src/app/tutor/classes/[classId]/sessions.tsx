@@ -31,6 +31,12 @@ export default function TutorClassSessionsRoute() {
           params: { classId, sessionId },
         })
       }
+      onViewLesson={(sessionId) =>
+        router.push({
+          pathname: "/tutor/classes/[classId]/sessions/[sessionId]/lesson",
+          params: { classId, sessionId },
+        })
+      }
     />
   );
 }

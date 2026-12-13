@@ -23,6 +23,12 @@ export default function TutorPlanReviewRoute() {
         })
       }
       onOpenDraft={goDraft}
+      onOpenPublication={(classId, sessionId) =>
+        router.push({
+          pathname: "/tutor/classes/[classId]/sessions/[sessionId]/lesson",
+          params: { classId, sessionId },
+        })
+      }
     />
   );
 }
