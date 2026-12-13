@@ -41,6 +41,8 @@ public class PrivacyHoldsService {
         if (receipt.replay()) return new Receipted<>(new Result(requests.hold(receipt.resultId()).orElseThrow(PrivacyHoldsService::missing),
                 request.revision()),receipt.id());
         if (request.revision()!=expected.version()) throw WritePrecondition.stale();
+        if (requests.hasRunningStore(id))
+            throw new ApiException(HttpStatus.CONFLICT,"PRIVACY_HOLD_STATE_CONFLICT","Một kho đang được xử lý. Vui lòng thử lại sau.");
         Instant now=clock.instant();
         if (!input.reviewAt().isAfter(now) || input.reviewAt().isAfter(now.plusSeconds(30L*86400))) throw invalid();
         // A hold cannot resurrect purged content or create an unbounded collection in the wire report.

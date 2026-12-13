@@ -16,7 +16,16 @@ import org.springframework.web.bind.annotation.*;
 class PrivacyRequestsController {
     private final PrivacyRequestsService requests;
     private final PrivacyHoldsService holds;
-    PrivacyRequestsController(PrivacyRequestsService requests, PrivacyHoldsService holds) { this.requests=requests; this.holds=holds; }
+    private final com.tutorbridge.privacy.internal.PrivacyCreationService creation;
+    PrivacyRequestsController(PrivacyRequestsService requests, PrivacyHoldsService holds,
+            com.tutorbridge.privacy.internal.PrivacyCreationService creation) { this.requests=requests; this.holds=holds; this.creation=creation; }
+    @PostMapping("/api/v1/privacy/requests")
+    ResponseEntity<?> create(@AuthenticationPrincipal Actor actor, IdempotencyKey key,
+            @RequestBody com.tutorbridge.privacy.internal.PrivacyCreationService.Input input) {
+        var result=creation.create(actor,key,input);
+        return ResponseEntity.status(202).eTag(Etag.of(result.value().revision()))
+                .header(Receipted.HEADER,result.operationId().toString()).body(result.value());
+    }
     @PostMapping("/api/v1/admin/privacy/{requestId}/hold")
     ResponseEntity<?> hold(@AuthenticationPrincipal Actor actor, @PathVariable UUID requestId,
             IdempotencyKey key, WritePrecondition.Expected expected, @RequestBody PrivacyHoldsService.Input input) {

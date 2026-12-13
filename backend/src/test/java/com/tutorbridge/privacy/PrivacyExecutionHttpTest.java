@@ -1,0 +1,275 @@
+package com.tutorbridge.privacy;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import com.tutorbridge.*;
+import com.tutorbridge.classes.OfferFixture;
+import com.tutorbridge.classes.api.AcceptOffer;
+import com.tutorbridge.platform.api.*;
+import com.tutorbridge.privacy.internal.PrivacyPurgeService;
+import java.util.UUID;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@org.springframework.context.annotation.Import(PrivacyExecutionHttpTest.TimeConfiguration.class)
+class PrivacyExecutionHttpTest extends HttpTest {
+    static class TestClock extends java.time.Clock {
+        volatile java.time.Duration lag=java.time.Duration.ZERO;
+        @Override public java.time.Instant instant() { return java.time.Instant.now().minus(lag); }
+        @Override public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+        @Override public java.time.Clock withZone(java.time.ZoneId zone) { return java.time.Clock.offset(java.time.Clock.system(zone),lag.negated()); }
+    }
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods=false)
+    static class TimeConfiguration {
+        @org.springframework.context.annotation.Bean @org.springframework.context.annotation.Primary
+        TestClock erasureClock() { return new TestClock(); }
+    }
+    @Autowired TestClock testClock;
+    private static final String STORAGE=java.nio.file.Path.of("build","test-privacy-execution",UUID.randomUUID().toString()).toAbsolutePath().toString();
+    @org.springframework.test.context.DynamicPropertySource
+    static void storage(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        registry.add("tutorbridge.materials.storage.dir",() -> STORAGE);
+    }
+    @Autowired TransactionTemplate tx;
+    @Autowired AcceptOffer accept;
+    @Autowired PrivacyPurgeService purge;
+    @Autowired com.tutorbridge.privacy.internal.PrivacyCreationService creation;
+    @Autowired @org.springframework.beans.factory.annotation.Qualifier("materialObjectStore") ObjectStore store;
+    Actor owner,parent;
+    UUID classroom,source,plan;
+    String objectKey;
+    @AfterEach void removeTestRequests() {
+        if (owner==null) return;
+        tx.executeWithoutResult(s -> {
+            var ids=jdbc.sql("select id from privacy_requests where requester_id=?").param(owner.accountId()).query(UUID.class).list();
+            for (var id:ids) {
+                UUID ledger=jdbc.sql("select deletion_ledger_id from privacy_requests where id=?").param(id).query(UUID.class).single();
+                for (String table:java.util.List.of("privacy_request_sources","privacy_request_classes","privacy_store_tasks","privacy_minimal_holds"))
+                    jdbc.sql("delete from "+table+" where request_id=?").param(id).update();
+                jdbc.sql("delete from privacy_ledger_exports where deletion_ledger_id=?").param(ledger).update();
+                jdbc.sql("delete from privacy_requests where id=?").param(id).update();
+                jdbc.sql("delete from deletion_ledger where id=?").param(ledger).update();
+            }
+            jdbc.sql("delete from privacy_creation_intents where requester_id=?").param(owner.accountId()).update();
+        });
+    }
+    @BeforeEach void fixture() throws Exception {
+        testClock.lag=java.time.Duration.ZERO;
+        var f=new OfferFixture(jdbc,tx); var student=f.student(); var tutor=f.tutor();
+        classroom=accept.accept(tutor.id(),f.offer(f.need(student),tutor),1,UUID.randomUUID().toString()).id();
+        owner=new Actor(tutor.id(),Actor.Role.TUTOR,UUID.randomUUID());
+        parent=new Actor(student.parentId(),Actor.Role.PARENT,UUID.randomUUID());
+        source=UUID.randomUUID(); objectKey=UUID.randomUUID().toString(); UUID material=UUID.randomUUID();
+        jdbc.sql("insert into materials(id,class_id,owner_id,title) values (?,?,?,'Synthetic erasure source')")
+                .params(material,classroom,owner.accountId()).update();
+        jdbc.sql("""
+                insert into material_versions(id,material_id,class_id,version,object_key,media_type,size_bytes,sha256,
+                state,created_at,expires_at,filename,permission_basis)
+                values (?,?,?,1,?,'application/pdf',10,repeat('0',64),'UPLOADING',now(),now()+interval '60 seconds','test.pdf','Synthetic')
+                """).params(source,material,classroom,objectKey).update();
+        try(var staged=store.stage(new java.io.ByteArrayInputStream("%PDF-test".getBytes(StandardCharsets.UTF_8)),10)) { staged.commit(objectKey); }
+    }
+    private String token(Actor actor) throws Exception {
+        String token=UUID.randomUUID().toString();
+        String digest=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
+        jdbc.sql("insert into auth_challenges(id,account_id,purpose,token_digest,expires_at) values (?,?,'REAUTH',?,now()+interval '5 minutes')")
+                .params(UUID.randomUUID(),actor.accountId(),digest).update();
+        return token;
+    }
+    private ResultActions create(Actor actor,String scope,UUID subject,String token,String key) throws Exception {
+        return mvc.perform(post("/api/v1/privacy/requests").with(sessions().as(actor)).header("Idempotency-Key",key)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"scope\":\""+scope+"\",\"subjectId\":\""+subject+"\",\"reauthToken\":\""+token+"\"}"))
+                .andExpect(Contract.matches());
+    }
+    private UUID createSource() throws Exception {
+        var result=create(owner,"MATERIAL_VERSION",source,token(owner),UUID.randomUUID().toString())
+                .andExpect(status().isAccepted()).andReturn();
+        return UUID.fromString(com.jayway.jsonpath.JsonPath.read(result.getResponse().getContentAsString(),"$.id"));
+    }
+    @Test void AC_UC16_01_reauth_is_owned_fresh_single_use_and_student_is_out_of_scope() throws Exception {
+        create(parent,"MATERIAL_VERSION",source,token(parent),UUID.randomUUID().toString()).andExpect(status().isNotFound());
+        create(owner,"ACCOUNT",parent.accountId(),token(owner),UUID.randomUUID().toString()).andExpect(status().isNotFound());
+        create(owner,"STUDENT",UUID.randomUUID(),token(owner),UUID.randomUUID().toString()).andExpect(status().isUnprocessableContent());
+        create(owner,"MATERIAL_VERSION",source,"invalid",UUID.randomUUID().toString()).andExpect(status().isUnprocessableContent());
+        create(owner,"MATERIAL_VERSION",source,token(parent),UUID.randomUUID().toString()).andExpect(status().isUnprocessableContent());
+        String expired=token(owner);
+        jdbc.sql("update auth_challenges set created_at=now()-interval '10 minutes',expires_at=now()-interval '5 minutes' where account_id=?")
+                .param(owner.accountId()).update();
+        create(owner,"MATERIAL_VERSION",source,expired,UUID.randomUUID().toString()).andExpect(status().isUnprocessableContent());
+        assertThat(jdbc.sql("select state from material_versions where id=?").param(source).query(String.class).single()).isEqualTo("UPLOADING");
+    }
+    @Test void AC_UC16_01_create_blocks_source_and_replays_without_storing_reauth_secret() throws Exception {
+        String token=token(owner), key=UUID.randomUUID().toString();
+        var first=create(owner,"MATERIAL_VERSION",source,token,key).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.stores.length()").value(6)).andReturn().getResponse();
+        create(owner,"MATERIAL_VERSION",source,token,key).andExpect(status().isAccepted())
+                .andExpect(content().json(first.getContentAsString()));
+        create(owner,"ACCOUNT",owner.accountId(),token,key).andExpect(status().isConflict());
+        create(owner,"ACCOUNT",owner.accountId(),token,UUID.randomUUID().toString()).andExpect(status().isUnprocessableContent());
+        assertThat(jdbc.sql("select state from material_versions where id=?").param(source).query(String.class).single()).isEqualTo("REVOKED");
+        assertThat(jdbc.sql("select state from command_receipts where actor_id=? and command_type='CREATE_PRIVACY_REQUEST'")
+                .param(owner.accountId()).query(String.class).single()).isEqualTo("SUCCEEDED");
+        assertThat(jdbc.sql("select row_to_json(i)::text from privacy_creation_intents i where requester_id=?")
+                .param(owner.accountId()).query(String.class).single()).doesNotContain(token);
+    }
+    @Test void AC_UC16_04_six_real_stores_purge_then_wait_for_backup_and_close_once() throws Exception {
+        UUID id=createSource();
+        assertThat(purge.sweep()).isGreaterThanOrEqualTo(6);
+        assertThat(store.exists(objectKey)).isFalse();
+        assertThat(jdbc.sql("select count(*) from privacy_store_tasks where request_id=? and state='SUCCEEDED' and evidence_ref is not null")
+                .param(id).query(Integer.class).single()).isEqualTo(6);
+        assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
+        purge.sweep(); assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
+        jdbc.sql("update privacy_requests set backup_expires_at=now()-interval '1 second' where id=?").param(id).update();
+        testClock.lag=java.time.Duration.ofDays(2);
+        purge.sweep(); assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
+        testClock.lag=java.time.Duration.ZERO;
+        purge.sweep(); purge.sweep(); assertThat(state(id)).isEqualTo("CLOSED");
+        assertThat(jdbc.sql("select count(*) from notifications where target_id=? and template_code='privacy.closed'")
+                .param(id).query(Integer.class).single()).isEqualTo(1);
+    }
+    @Test void AC_UC16_account_ends_classes_releases_bookings_and_revokes_sessions_atomically() throws Exception {
+        UUID session=UUID.randomUUID();
+        jdbc.sql("insert into auth_sessions(id,account_id,token_digest,expires_at) values (?,?,?,now()+interval '1 day')")
+                .params(session,owner.accountId(),UUID.randomUUID().toString()).update();
+        jdbc.sql("update accounts set display_name='Synthetic tutor' where id=?").param(owner.accountId()).update();
+        var response=create(owner,"ACCOUNT",owner.accountId(),token(owner),UUID.randomUUID().toString()).andExpect(status().isAccepted()).andReturn().getResponse();
+        UUID id=UUID.fromString(com.jayway.jsonpath.JsonPath.read(response.getContentAsString(),"$.id"));
+        assertThat(jdbc.sql("select status from accounts where id=?").param(owner.accountId()).query(String.class).single()).isEqualTo("DELETED");
+        assertThat(jdbc.sql("select status from classes where id=?").param(classroom).query(String.class).single()).isEqualTo("ENDED");
+        assertThat(jdbc.sql("select revoked_at is not null from auth_sessions where id=?").param(session).query(Boolean.class).single()).isTrue();
+        assertThat(jdbc.sql("select count(*) from resource_bookings b join lesson_sessions s on s.id=b.session_id where s.class_id=? and b.active")
+                .param(classroom).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from outbox_events where aggregate_id=? and event_type in ('CLASS_ENDED','class.ended.learning','class.ended.materials')")
+                .param(classroom).query(Integer.class).single()).isEqualTo(3);
+        purge.sweep();
+        assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
+        assertThat(jdbc.sql("select display_name is null from accounts where id=?").param(owner.accountId()).query(Boolean.class).single()).isTrue();
+        assertThat(jdbc.sql("select count(*) from class_end_records where class_id=? and cancelled_future_sessions>0")
+                .param(classroom).query(Integer.class).single()).isEqualTo(1);
+    }
+    @Test void AC_UC16_K12_approved_content_is_scrubbed_only_through_a_leased_request() throws Exception {
+        UUID lesson=jdbc.sql("select id from lesson_sessions where class_id=? order by id limit 1").param(classroom).query(UUID.class).single();
+        UUID head=UUID.randomUUID(),version=UUID.randomUUID(),segment=UUID.randomUUID(),activity=UUID.randomUUID();
+        jdbc.sql("insert into lesson_plans(id,class_id,session_id) values (?,?,?)").params(head,classroom,lesson).update();
+        jdbc.sql("""
+                insert into plan_versions(id,plan_id,class_id,version,origin,status,title,goal,created_by)
+                values (?,?,?,1,'MANUAL','DRAFT','Synthetic title','Synthetic private goal',?)
+                """).params(version,head,classroom,owner.accountId()).update();
+        int duration=jdbc.sql("select duration_minutes from classes where id=?").param(classroom).query(Integer.class).single();
+        jdbc.sql("insert into plan_activities(id,plan_version_id,class_id,ordinal,kind,content,minutes) values (?,?,?,1,'PRACTICE','Synthetic activity',?)")
+                .params(activity,version,classroom,duration).update();
+        jdbc.sql("insert into source_segments(id,material_version_id,class_id,ordinal,locator,text_content) values (?,?,?,1,'p1','Synthetic extracted content')")
+                .params(segment,source,classroom).update();
+        jdbc.sql("insert into plan_dependencies values (?,?,?,1)").params(version,source,classroom).update();
+        jdbc.sql("insert into plan_citations(id,plan_version_id,material_version_id,class_id,segment_id,activity_id,cited_excerpt) values (?,?,?,?,?,?,'Synthetic citation')")
+                .params(UUID.randomUUID(),version,source,classroom,segment,activity).update();
+        jdbc.sql("insert into private_plan_answers values (?,?,'Synthetic secret answer')").params(version,classroom).update();
+        jdbc.sql("update plan_versions set status='APPROVED',approved_by=?,approved_at=now(),warnings_resolved=true where id=?")
+                .params(owner.accountId(),version).update();
+        assertThatThrownBy(() -> jdbc.sql("update plan_versions set goal='Changed' where id=?").param(version).update())
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        UUID id=createSource();
+        assertThatThrownBy(() -> jdbc.sql("select privacy_scrub_plans(?)").param(id).query(Integer.class).single())
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        jdbc.sql("update privacy_requests set state='PURGING' where id=?").param(id).update();
+        jdbc.sql("update privacy_store_tasks set state='RUNNING',attempts=1,lease_until=now()+interval '2 minutes' where request_id=? and store='DERIVATIVES'")
+                .param(id).update();
+        assertThat(jdbc.sql("select privacy_scrub_plans(?)").param(id).query(Integer.class).single()).isEqualTo(1);
+        jdbc.sql("update privacy_store_tasks set state='PENDING',lease_until=null where request_id=? and store='DERIVATIVES'").param(id).update();
+        purge.sweep(); assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
+        assertThat(jdbc.sql("select goal from plan_versions where id=?").param(version).query(String.class).single()).isEqualTo("[erased]");
+        assertThat(jdbc.sql("select count(*) from private_plan_answers where plan_version_id=?").param(version).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from plan_citations where plan_version_id=?").param(version).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from source_segments where material_version_id=?").param(source).query(Integer.class).single()).isZero();
+        assertThatThrownBy(() -> jdbc.sql("update plan_versions set title='Changed' where id=?").param(version).update())
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+    @Test void AC_UC16_04_failed_object_store_retries_without_unblocking_or_fabricating_evidence() throws Exception {
+        UUID id=createSource();
+        jdbc.sql("update material_versions set object_key=? where id=?").params("../invalid-"+source,source).update();
+        purge.sweep(); assertThat(state(id)).isEqualTo("PARTIAL_FAILURE");
+        assertThat(jdbc.sql("select state from privacy_store_tasks where request_id=? and store='OBJECTS_AND_VERSIONS'")
+                .param(id).query(String.class).single()).isEqualTo("FAILED");
+        assertThat(jdbc.sql("select evidence_ref is null from privacy_store_tasks where request_id=? and store='OBJECTS_AND_VERSIONS'")
+                .param(id).query(Boolean.class).single()).isTrue();
+        jdbc.sql("update material_versions set object_key=? where id=?").params(objectKey,source).update();
+        jdbc.sql("update privacy_store_tasks set retry_at=now()-interval '1 second' where request_id=? and state='FAILED'").param(id).update();
+        purge.sweep(); assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
+        assertThat(store.exists(objectKey)).isFalse();
+    }
+    @Test void AC_UC16_04_a_failed_final_commit_resumes_from_the_accepted_intent_without_reauth_secret() throws Exception {
+        var input=new com.tutorbridge.privacy.internal.PrivacyCreationService.Input("MATERIAL_VERSION",source,token(owner));
+        // The existing audit API refuses a missing trace. Failure occurs after all final transaction writes.
+        assertThat(TraceContext.current()).isNull();
+        assertThatThrownBy(() -> creation.create(owner,new IdempotencyKey(UUID.randomUUID().toString()),input))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("trace id");
+        UUID id=jdbc.sql("select id from privacy_creation_intents where subject_id=?").param(source).query(UUID.class).single();
+        assertThat(jdbc.sql("select count(*) from privacy_requests where id=?").param(id).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select state from material_versions where id=?").param(source).query(String.class).single()).isEqualTo("UPLOADING");
+        jdbc.sql("delete from command_receipts where id=(select command_id from privacy_creation_intents where id=?)").param(id).update();
+        purge.sweep();
+        assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
+        assertThat(jdbc.sql("select count(*) from audit_events where object_id=? and event_type='PRIVACY_REQUEST_CREATED'")
+                .param(id).query(Integer.class).single()).isEqualTo(1);
+    }
+    @Test void AC_UC16_01_duplicate_commands_really_wait_on_postgres_and_commit_one_request() throws Exception {
+        String secret=token(owner),key=UUID.randomUUID().toString();
+        java.util.List<java.util.concurrent.CompletableFuture<Integer>> calls;
+        try(var connection=java.sql.DriverManager.getConnection(PostgresTestSupport.jdbcUrl(),"tutorbridge_app",PostgresTestSupport.APP_PASSWORD)) {
+            connection.setAutoCommit(false);
+            try(var statement=connection.prepareStatement("select id from classes where id=? for update")) {
+                statement.setObject(1,classroom); statement.executeQuery();
+            }
+            calls=java.util.List.of(Concurrently.supply(() -> concurrentCreate(secret,key)),Concurrently.supply(() -> concurrentCreate(secret,key)));
+            org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(20)).until(() ->
+                    jdbc.sql("select count(*) from pg_stat_activity where wait_event_type='Lock' "
+                            +"and query like 'select student_id,tutor_id,status,revision from classes where id=%for update%'")
+                            .query(Integer.class).single()>=2);
+            connection.commit();
+        }
+        assertThat(java.util.List.of(calls.getFirst().get(30,java.util.concurrent.TimeUnit.SECONDS),calls.getLast().get(30,java.util.concurrent.TimeUnit.SECONDS)))
+                .containsExactly(202,202);
+        assertThat(jdbc.sql("select count(*) from privacy_requests where subject_id=?").param(source).query(Integer.class).single()).isEqualTo(1);
+    }
+    private int concurrentCreate(String token,String key) {
+        try { return create(owner,"MATERIAL_VERSION",source,token,key).andReturn().getResponse().getStatus(); }
+        catch(Exception e) { throw new RuntimeException(e); }
+    }
+    @Test void AC_UC16_04_retries_are_bounded_and_expired_final_lease_never_reports_success() throws Exception {
+        UUID id=createSource();
+        jdbc.sql("update material_versions set object_key=? where id=?").params("../invalid-"+source,source).update();
+        for (int attempt=1;attempt<=3;attempt++) {
+            purge.sweep();
+            assertThat(jdbc.sql("select attempts from privacy_store_tasks where request_id=? and store='OBJECTS_AND_VERSIONS'")
+                    .param(id).query(Integer.class).single()).isEqualTo(attempt);
+            jdbc.sql("update privacy_store_tasks set retry_at=now()-interval '1 second' where request_id=? and state='FAILED'").param(id).update();
+        }
+        purge.sweep();
+        assertThat(state(id)).isEqualTo("PARTIAL_FAILURE");
+        jdbc.sql("update privacy_store_tasks set state='RUNNING',attempts=3,lease_until=now()-interval '1 second' where request_id=? and store='OBJECTS_AND_VERSIONS'")
+                .param(id).update();
+        purge.sweep();
+        assertThat(jdbc.sql("select state from privacy_store_tasks where request_id=? and store='OBJECTS_AND_VERSIONS'")
+                .param(id).query(String.class).single()).isEqualTo("FAILED");
+        assertThat(state(id)).isEqualTo("PARTIAL_FAILURE");
+        assertThat(store.exists(objectKey)).isTrue();
+    }
+    @Test void AC_UC16_04_minimal_hold_pauses_physical_deletion_without_reopening_access() throws Exception {
+        UUID id=createSource();
+        jdbc.sql("insert into privacy_minimal_holds(id,request_id,approved_by,minimal_scope,reason,review_at,notified_at) "
+                +"values (?,?,?,'Synthetic minimum','Synthetic dispute',now()+interval '1 day',now())")
+                .params(UUID.randomUUID(),id,owner.accountId()).update();
+        purge.sweep();
+        assertThat(state(id)).isEqualTo("BLOCKED_PENDING_PURGE"); assertThat(store.exists(objectKey)).isTrue();
+        assertThat(jdbc.sql("select state from material_versions where id=?").param(source).query(String.class).single()).isEqualTo("REVOKED");
+    }
+    private String state(UUID id) { return jdbc.sql("select state from privacy_requests where id=?").param(id).query(String.class).single(); }
+}

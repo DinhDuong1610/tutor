@@ -46,6 +46,10 @@ public class PrivacyRequestsRepository {
         return jdbc.sql("select count(*) from privacy_minimal_holds where request_id=? and released_at is null")
                 .param(requestId).query(Integer.class).single();
     }
+    boolean hasRunningStore(UUID id) {
+        return jdbc.sql("select exists(select 1 from privacy_store_tasks where request_id=? and state='RUNNING')")
+                .param(id).query(Boolean.class).single();
+    }
 
     void addHold(UUID id, UUID requestId, UUID operator, String scope, String reason, Instant review, Instant now) {
         jdbc.sql("""

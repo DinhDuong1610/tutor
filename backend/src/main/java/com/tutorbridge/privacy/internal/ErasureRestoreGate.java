@@ -18,6 +18,11 @@ public final class ErasureRestoreGate implements SmartInitializingSingleton, org
     public ErasureRestoreGate(IdentityErasure identity, SourceErasure sources, TransactionTemplate tx, Environment environment) {
         restore=new ErasureRestore(identity,sources,tx); this.environment=environment;
     }
+    @org.springframework.beans.factory.annotation.Autowired
+    public ErasureRestoreGate(IdentityErasure identity, SourceErasure sources,
+            com.tutorbridge.classes.api.ClassesErasure classes,TransactionTemplate tx,Environment environment) {
+        restore=new ErasureRestore(identity,sources,classes,tx); this.environment=environment;
+    }
     @Override public void afterSingletonsInstantiated() {
         ready=false;
         try {
@@ -38,6 +43,14 @@ public final class ErasureRestoreGate implements SmartInitializingSingleton, org
     public ErasureLedger ledger() {
         if (!ready()) throw new IllegalStateException("Erasure restoration is not ready");
         return ledger;
+    }
+    public String append(String type,java.util.UUID subject,java.time.Instant at) {
+        try { return ledger().append(type,subject,at); }
+        catch (RuntimeException e) {
+            ready=false;
+            throw new com.tutorbridge.platform.api.ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                    "ERASURE_LEDGER_UNAVAILABLE","Sổ xóa chưa sẵn sàng. Vui lòng kiểm tra lại trạng thái yêu cầu.");
+        }
     }
     public Runnable guard(Runnable task) { return () -> { if (ready()) task.run(); }; }
 }

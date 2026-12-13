@@ -52,4 +52,20 @@ class ErasureLedgerTest {
                     .isInstanceOf(IllegalStateException.class);
         } finally { TransactionSynchronizationManager.setActualTransactionActive(false); }
     }
+    @Test void AC_UC16_04_ledger_failure_after_startup_closes_health_traffic_and_jobs() throws Exception {
+        var gate=new com.tutorbridge.privacy.internal.ErasureRestoreGate(
+                org.mockito.Mockito.mock(com.tutorbridge.identity.api.IdentityErasure.class),
+                org.mockito.Mockito.mock(com.tutorbridge.materials.source.api.SourceErasure.class),
+                new org.springframework.transaction.support.TransactionTemplate(),
+                new org.springframework.mock.env.MockEnvironment().withProperty("TB_ERASURE_LEDGER_KEY",key())
+                        .withProperty("tutorbridge.privacy.erasure-ledger-dir",directory.toString()));
+        gate.afterSingletonsInstantiated(); assertThat(gate.ready()).isTrue();
+        Files.writeString(directory.resolve("ledger.v1"),"tampered\n");
+        assertThatThrownBy(() -> gate.append("ACCOUNT",UUID.randomUUID(),Instant.now()))
+                .isInstanceOf(com.tutorbridge.platform.api.ApiException.class);
+        assertThat(gate.ready()).isFalse();
+        assertThat(gate.health().getStatus().getCode()).isEqualTo("DOWN");
+        var called=new java.util.concurrent.atomic.AtomicBoolean(); gate.guard(() -> called.set(true)).run();
+        assertThat(called.get()).isFalse();
+    }
 }

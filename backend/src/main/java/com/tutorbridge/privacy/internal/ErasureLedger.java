@@ -44,6 +44,17 @@ public final class ErasureLedger {
     /** Receipt is returned only after force(true). A crash before DB commit leaves a safe tombstone. */
     public String append(String type, UUID subject, Instant at) {
         outsideTransaction();
+        for (int attempt=0;;attempt++) {
+            try { return appendLocked(type,subject,at); }
+            catch (java.nio.channels.OverlappingFileLockException e) {
+                if (attempt>=500) throw new IllegalStateException("Erasure ledger is busy");
+                try { Thread.sleep(10); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw invalid(); }
+            }
+        }
+    }
+
+    private String appendLocked(String type,UUID subject,Instant at) {
         try {
             Files.createDirectories(file.getParent());
             try (var channel=FileChannel.open(file,StandardOpenOption.CREATE,StandardOpenOption.READ,StandardOpenOption.WRITE);
