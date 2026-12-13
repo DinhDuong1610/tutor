@@ -24,7 +24,7 @@ Tổng 86 bảng.
 
 **learning:** `lesson_log_versions`, `lesson_log_heads`, `attendance_decisions`, `confirmation_reminders`, `assignments`, `assignment_versions`, `assignment_private_answers`, `assignment_answer_releases`, `submission_attempts`, `submission_attachments`, `submission_review_versions`, `evaluation_events`
 
-**privacy:** `support_cases`, `support_messages`, `support_case_events`, `support_grant_requests`, `support_access_grants`, `privacy_requests`, `privacy_store_tasks`, `privacy_minimal_holds`, `privacy_ledger_exports`, `deletion_ledger`
+**privacy:** `support_cases`, `support_messages`, `support_case_events`, `support_grant_requests`, `support_access_grants`, `privacy_requests`, `privacy_store_tasks`, `privacy_minimal_holds`, `privacy_ledger_exports`, `deletion_ledger`, `privacy_creation_intents`, `privacy_request_sources`, `privacy_request_classes`
 
 **platform:** `command_receipts`, `outbox_events`, `notifications`, `audit_events`
 
