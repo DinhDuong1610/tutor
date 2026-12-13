@@ -2051,9 +2051,29 @@ export interface paths {
         put?: never;
         /**
          * holdMinimalPrivacyData
-         * @description Review <=30days; notify requester; no restore of user access
+         * @description Review <=30days; notify requester; no restore of user access. Past reviewAt the hold stays until assigned PRIVACY releases it or holds again (FK-15).
          */
         post: operations["holdMinimalPrivacyData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/privacy/{requestId}/holds/{holdId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * releaseMinimalPrivacyHold
+         * @description A person decides at or after review; a hold never lapses by itself. Releasing resumes purge of the held part; notify requester; audit.
+         */
+        post: operations["releaseMinimalPrivacyHold"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3979,6 +3999,11 @@ export interface components {
             reviewAt: string;
             /** Format: date-time */
             notifiedAt: string;
+            /**
+             * Format: date-time
+             * @description Set when assigned PRIVACY releases the hold; purge of the held part resumes.
+             */
+            releasedAt?: string | null;
         };
         AuditRecord: {
             /** Format: uuid */
@@ -11520,6 +11545,54 @@ export interface operations {
         responses: {
             /** @description Authorized committed result; no credentials in ordinary DTOs */
             201: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    /** @description Strong aggregate revision where applicable */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyHold"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            412: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    releaseMinimalPrivacyHold: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Random key, 16–128 characters; scoped to actor and command; keep receipts at least 7 days. Same key + different canonical payload -> 409. Missing -> 400 IDEMPOTENCY_KEY_REQUIRED; out of range -> 422 IDEMPOTENCY_KEY_INVALID (CR-014). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description Strong ETag returned by the target resource. Missing -> 428; stale -> 412. Reauthorize then check known receipt before precondition on replay. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                requestId: string;
+                holdId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Authorized committed result; no credentials in ordinary DTOs */
+            200: {
                 headers: {
                     "Cache-Control"?: "private, no-store";
                     /** @description Strong aggregate revision where applicable */

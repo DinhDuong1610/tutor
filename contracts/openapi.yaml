@@ -8616,7 +8616,7 @@ paths:
       - UC16
       x-authorization: assigned PRIVACY
       x-transaction: UC16
-      description: Review <=30days; notify requester; no restore of user access
+      description: Review <=30days; notify requester; no restore of user access. Past reviewAt the hold stays until assigned PRIVACY releases it or holds again (FK-15).
       parameters:
       - name: requestId
         in: path
@@ -8673,6 +8673,86 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PrivacyHoldInput'
+  /admin/privacy/{requestId}/holds/{holdId}/release:
+    post:
+      operationId: releaseMinimalPrivacyHold
+      summary: releaseMinimalPrivacyHold
+      tags:
+      - UC16
+      x-authorization: assigned PRIVACY
+      x-transaction: UC16
+      description: A person decides at or after review; a hold never lapses by itself. Releasing
+        resumes purge of the held part; notify requester; audit.
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: holdId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '428':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Authorized committed result; no credentials in ordinary DTOs
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+            ETag:
+              schema:
+                type: string
+              description: Strong aggregate revision where applicable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyHold'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 2000
+              required:
+              - reason
   /admin/audit:
     get:
       operationId: listAuditEvents
@@ -14495,6 +14575,12 @@ components:
           maxLength: 2000
         reviewAt: *id001
         notifiedAt: *id001
+        releasedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Set when assigned PRIVACY releases the hold; purge of the held part resumes.
       required:
       - id
       - requestId
