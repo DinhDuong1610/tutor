@@ -41,7 +41,7 @@ public class JdbcUsableSourceSegments implements SourceSegments {
         }
         if (segmentIds.isEmpty()) return List.of();
         return jdbc.sql("""
-                select s.id, s.locator, left(s.text_content, 20000) as text_content
+                select s.id, s.locator, left(s.text_content, 20000) as text_content, s.usable
                 from source_segments s
                 join material_versions v on v.id = s.material_version_id
                 where v.id = :versionId and v.state = 'READY' and v.access_epoch = :epoch
@@ -51,7 +51,7 @@ public class JdbcUsableSourceSegments implements SourceSegments {
                 """)
                 .param("versionId", sourceVersionId).param("epoch", epoch).param("ids", segmentIds)
                 .query((rs, n) -> new Segment(rs.getObject("id", UUID.class),
-                        rs.getString("locator"), rs.getString("text_content")))
+                        rs.getString("locator"), rs.getString("text_content"), rs.getBoolean("usable")))
                 .list();
     }
 
