@@ -83,11 +83,19 @@ class PlanVersionsHttpTest extends HttpTest {
     @Test void AC_UC11_01_citations_must_be_usable_same_source_and_exact_locator() throws Exception {
         UUID id=id(create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isCreated()));
         read(tutor,id).andExpect(status().isOk()).andExpect(jsonPath("$.citations[0].excerpt").value("Synthetic algebra evidence"));
+        read(tutor,id).andExpect(status().isOk()).andExpect(jsonPath("$.citations[0].materialTitle").value("Synthetic source"));
         create(tutor,UUID.randomUUID().toString(),body(true).replace("Page 1","Page 2")).andExpect(status().isUnprocessableContent());
         jdbc.sql("update source_segments set usable=false where id=?").param(segment).update();
         create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("SOURCE_SEGMENT_NOT_USABLE"));
         assertThat(jdbc.sql("select count(*) from plan_versions where class_id=?").param(classId).query(Integer.class).single()).isEqualTo(1);
+    }
+    @Test void AC_UC11_citation_title_comes_from_current_source_metadata_not_client_input() throws Exception {
+        UUID id=id(create(tutor,UUID.randomUUID().toString(),body(true).replace("Synthetic source","Untrusted title"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.citations[0].materialTitle").value("Synthetic source")));
+        jdbc.sql("update materials set title='Updated source title' where id=(select material_id from material_versions where id=?)")
+                .param(source).update();
+        read(tutor,id).andExpect(status().isOk()).andExpect(jsonPath("$.citations[0].materialTitle").value("Updated source title"));
     }
     @Test void AC_UC11_source_port_limit_never_mislabels_a_later_usable_segment_as_unusable() throws Exception {
         jdbc.sql("""
