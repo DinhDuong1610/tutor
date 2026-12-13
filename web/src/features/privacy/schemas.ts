@@ -60,3 +60,13 @@ export const retryStoresSchema = z.object({
     .max(500, "Lý do tối đa 500 ký tự."),
 });
 export type RetryStoresForm = z.infer<typeof retryStoresSchema>;
+
+/** Server and client schema for releaseMinimalPrivacyHold (reason: 1..2000 chars). */
+export const releaseHoldSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, "Nhập lý do giải phóng giữ tối thiểu (1–2.000 ký tự).")
+    .max(2000, "Lý do tối đa 2.000 ký tự."),
+});
+export type ReleaseHoldForm = z.infer<typeof releaseHoldSchema>;

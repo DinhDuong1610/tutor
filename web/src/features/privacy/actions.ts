@@ -5,14 +5,23 @@ import { adminApi } from "@/shared/api/server";
 import { UUID_RE } from "@/shared/lib/admin";
 import {
   holdMinimalPayloadSchema,
+  releaseHoldSchema,
   retryStoresSchema,
   type HoldMinimalPayload,
+  type ReleaseHoldForm,
   type RetryStoresForm,
 } from "./schemas";
 import type { PrivacyHold, PrivacyRequest } from "./status";
 
 export type HoldMinimalActionInput = HoldMinimalPayload & { requestId: string; etag: string };
 export type HoldMinimalAnswer = ActionResult<PrivacyHold>;
+
+export type ReleaseHoldActionInput = ReleaseHoldForm & {
+  requestId: string;
+  holdId: string;
+  etag: string;
+};
+export type ReleaseHoldAnswer = ActionResult<PrivacyHold>;
 
 export type RetryStoresActionInput = RetryStoresForm & { requestId: string; etag: string };
 export type RetryStoresAnswer = ActionResult<PrivacyRequest>;
@@ -73,6 +82,36 @@ export async function retryPrivacyStoresAction(
     (await adminApi()).POST("/admin/privacy/{requestId}/retry", {
       params: {
         path: { requestId: input.requestId },
+        header: {
+          "Idempotency-Key": idempotencyKey,
+          "If-Match": input.etag.trim(),
+        },
+      },
+      body: parsed.data,
+    }),
+  );
+}
+
+/**
+ * releaseMinimalPrivacyHold (UC16, AD09, FK-15): releases a minimal-scope hold after review
+ * with required reason, Idempotency-Key, and If-Match; purge of the held part resumes.
+ */
+export async function releaseMinimalPrivacyHoldAction(
+  input: ReleaseHoldActionInput,
+  idempotencyKey: string,
+): Promise<ReleaseHoldAnswer> {
+  if (!UUID_RE.test(input.requestId) || !UUID_RE.test(input.holdId) || input.etag.trim().length === 0) {
+    return INVALID_ANSWER;
+  }
+  const parsed = releaseHoldSchema.safeParse({ reason: input.reason });
+  if (!parsed.success) {
+    return INVALID_ANSWER;
+  }
+
+  return runCommand(
+    (await adminApi()).POST("/admin/privacy/{requestId}/holds/{holdId}/release", {
+      params: {
+        path: { requestId: input.requestId, holdId: input.holdId },
         header: {
           "Idempotency-Key": idempotencyKey,
           "If-Match": input.etag.trim(),

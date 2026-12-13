@@ -5,10 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   HoldMinimalActionInput,
   HoldMinimalAnswer,
+  ReleaseHoldActionInput,
+  ReleaseHoldAnswer,
   RetryStoresActionInput,
   RetryStoresAnswer,
 } from "./actions";
 import { PrivacyHoldForm } from "./privacy-hold-form";
+import { PrivacyReleaseHoldForm } from "./privacy-release-hold-form";
 import { PrivacyRetryForm } from "./privacy-retry-form";
 import { toVietnamDatetimeLocal } from "./status";
 
@@ -182,6 +185,123 @@ describe("PrivacyRetryForm (AD09 retryPrivacyStores)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
     expect(await screen.findByText(/Đã đưa các kho lỗi vào hàng chờ thử lại \(trạng thái: Đang xóa các kho, phiên bản 5\)\./)).toBeTruthy();
     expect(action.mock.calls[1][1]).toBe(action.mock.calls[0][1]);
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("PrivacyReleaseHoldForm (AD09 releaseMinimalPrivacyHold, FK-15)", () => {
+  type ReleaseAction = (input: ReleaseHoldActionInput, key: string) => Promise<ReleaseHoldAnswer>;
+
+  it("opens on 'Giải phóng', requires reason, submits with Idempotency-Key & If-Match, and refreshes on confirm", async () => {
+    const action = vi.fn<ReleaseAction>().mockResolvedValue({
+      state: "confirmed",
+      data: {
+        id: HOLD_ID,
+        requestId: REQUEST_ID,
+        minimalScope: "Chỉ giữ nhật ký buổi học.",
+        reason: "Tranh chấp đã chốt.",
+        reviewAt: "2026-12-13T05:00:00Z",
+        notifiedAt: "2026-12-12T05:00:00Z",
+        releasedAt: "2026-12-14T03:30:00Z",
+      },
+    });
+
+    render(<PrivacyReleaseHoldForm requestId={REQUEST_ID} holdId={HOLD_ID} etag='"3"' action={action} />);
+
+    expect(screen.queryByLabelText("Lý do giải phóng giữ tối thiểu")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Giải phóng" }));
+
+    const reasonInput = screen.getByLabelText("Lý do giải phóng giữ tối thiểu");
+    expect(document.activeElement).toBe(reasonInput);
+
+    await userEvent.click(screen.getByRole("button", { name: "Hủy" }));
+    expect(screen.queryByLabelText("Lý do giải phóng giữ tối thiểu")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Giải phóng" }));
+    await userEvent.click(screen.getByRole("button", { name: "Giải phóng giữ tối thiểu" }));
+    expect(await screen.findByText("Lỗi: Nhập lý do giải phóng giữ tối thiểu (1–2.000 ký tự).")).toBeTruthy();
+    expect(action).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Lý do giải phóng giữ tối thiểu"), {
+      target: { value: "Đã hoàn tất đối soát tranh chấp." },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Giải phóng giữ tối thiểu" }));
+
+    expect(
+      await screen.findByText(/Đã giải phóng giữ tối thiểu 22222222 lúc 10:30 14\/12\/2026/),
+    ).toBeTruthy();
+    expect(action.mock.calls[0][0]).toEqual({
+      requestId: REQUEST_ID,
+      holdId: HOLD_ID,
+      etag: '"3"',
+      reason: "Đã hoàn tất đối soát tranh chấp.",
+    });
+    expect(action.mock.calls[0][1]).toMatch(/^[0-9a-f]{32}$/);
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  });
+
+  it("handles 409 conflict, 412 stale ETag lock with reload, and 5xx unknown retry with same key", async () => {
+    const action = vi
+      .fn<ReleaseAction>()
+      .mockResolvedValueOnce({
+        state: "failed",
+        title: "Giữ tối thiểu này đã được giải phóng trước đó.",
+        fields: {},
+        kind: "conflict",
+        code: "PRIVACY_HOLD_ALREADY_RELEASED",
+      })
+      .mockResolvedValueOnce({
+        state: "failed",
+        title: "Bản cũ.",
+        fields: {},
+        kind: "stale",
+        code: "VERSION_CONFLICT",
+      })
+      .mockResolvedValueOnce({ state: "unknown" })
+      .mockResolvedValueOnce({
+        state: "confirmed",
+        data: {
+          id: HOLD_ID,
+          requestId: REQUEST_ID,
+          minimalScope: "Chỉ giữ nhật ký.",
+          reason: "Tranh chấp.",
+          reviewAt: "2026-12-13T05:00:00Z",
+          notifiedAt: "2026-12-12T05:00:00Z",
+          releasedAt: "2026-12-14T04:00:00Z",
+        },
+      });
+
+    const view = render(<PrivacyReleaseHoldForm requestId={REQUEST_ID} holdId={HOLD_ID} etag='"1"' action={action} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Giải phóng" }));
+    fireEvent.change(screen.getByLabelText("Lý do giải phóng giữ tối thiểu"), {
+      target: { value: "Giải phóng phần dữ liệu đang giữ." },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Giải phóng giữ tối thiểu" }));
+    expect(await screen.findByText("Giữ tối thiểu này đã được giải phóng trước đó.")).toBeTruthy();
+    expect((screen.getByLabelText("Lý do giải phóng giữ tối thiểu") as HTMLTextAreaElement).value).toBe(
+      "Giải phóng phần dữ liệu đang giữ.",
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Giải phóng giữ tối thiểu" }));
+    expect(await screen.findByText(/Dữ liệu đã thay đổi từ lúc bạn mở/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Giải phóng giữ tối thiểu" }) as HTMLButtonElement).disabled).toBe(true);
+
+    view.rerender(<PrivacyReleaseHoldForm requestId={REQUEST_ID} holdId={HOLD_ID} etag='"2"' action={action} />);
+    await waitFor(() =>
+      expect((screen.getByRole("button", { name: "Giải phóng giữ tối thiểu" }) as HTMLButtonElement).disabled).toBe(false),
+    );
+    expect((screen.getByLabelText("Lý do giải phóng giữ tối thiểu") as HTMLTextAreaElement).value).toBe(
+      "Giải phóng phần dữ liệu đang giữ.",
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Giải phóng giữ tối thiểu" }));
+    expect(await screen.findByText(/Chưa rõ kết quả/)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText(/Đã giải phóng giữ tối thiểu 22222222/)).toBeTruthy();
+    expect(action.mock.calls[3][1]).toBe(action.mock.calls[2][1]);
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 });

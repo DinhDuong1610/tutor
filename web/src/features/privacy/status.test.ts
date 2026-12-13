@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultHoldReviewLocal,
+  isPrivacyHoldOverdue,
+  isPrivacyHoldReleased,
+  privacyHoldStatusOf,
   privacyListHref,
   privacyRequestStatusOf,
   privacyScopeFilterOf,
@@ -8,6 +11,7 @@ import {
   privacyStateFilterOf,
   privacyStoreLabel,
   privacyStoreStatusOf,
+  summarizeHolds,
   summarizeStores,
   vietnamDatetimeLocalToIso,
 } from "./status";
@@ -65,5 +69,30 @@ describe("AD09 privacy status helpers", () => {
     const diff = Date.parse(iso30!) - now;
     expect(diff).toBeGreaterThan(29 * 24 * 60 * 60 * 1000);
     expect(diff).toBeLessThan(30 * 24 * 60 * 60 * 1000);
+  });
+
+  it("tracks active, overdue, and released minimal holds without auto-lapse", () => {
+    const now = Date.parse("2026-12-14T10:00:00Z");
+    const active = { reviewAt: "2026-12-20T10:00:00Z", releasedAt: null };
+    const overdue = { reviewAt: "2026-12-14T09:59:00Z", releasedAt: null };
+    const released = { reviewAt: "2026-12-10T10:00:00Z", releasedAt: "2026-12-14T08:00:00Z" };
+
+    expect(isPrivacyHoldReleased(active)).toBe(false);
+    expect(isPrivacyHoldReleased(released)).toBe(true);
+
+    expect(isPrivacyHoldOverdue(active, now)).toBe(false);
+    expect(isPrivacyHoldOverdue(overdue, now)).toBe(true);
+    expect(isPrivacyHoldOverdue(released, now)).toBe(false);
+
+    expect(privacyHoldStatusOf(active, now)).toEqual({ label: "Đang giữ tối thiểu", tone: "info" });
+    expect(privacyHoldStatusOf(overdue, now)).toEqual({ label: "Quá hạn rà lại", tone: "warning" });
+    expect(privacyHoldStatusOf(released, now)).toEqual({ label: "Đã giải phóng", tone: "neutral" });
+
+    expect(summarizeHolds([active, overdue, released], now)).toEqual({
+      total: 3,
+      active: 2,
+      overdue: 1,
+      released: 1,
+    });
   });
 });

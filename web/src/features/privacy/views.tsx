@@ -8,13 +8,20 @@ import { getAdminSessionView, verifyAdminSession } from "@/shared/session/verify
 import { AdminPage, EmptyState, StateMessage } from "@/shared/ui/admin-page";
 import { Notice } from "@/shared/ui/notice";
 import { StatusLabel } from "@/shared/ui/status-label";
-import { holdMinimalPrivacyDataAction, retryPrivacyStoresAction } from "./actions";
+import {
+  holdMinimalPrivacyDataAction,
+  releaseMinimalPrivacyHoldAction,
+  retryPrivacyStoresAction,
+} from "./actions";
 import { PrivacyHoldForm } from "./privacy-hold-form";
+import { PrivacyReleaseHoldForm } from "./privacy-release-hold-form";
 import { PrivacyRetryForm } from "./privacy-retry-form";
 import {
   defaultHoldReviewLocal,
+  isPrivacyHoldReleased,
   PRIVACY_SCOPE_FILTERS,
   PRIVACY_STATE_FILTERS,
+  privacyHoldStatusOf,
   privacyListHref,
   privacyRequestStatusOf,
   privacyScopeFilterOf,
@@ -23,6 +30,7 @@ import {
   privacyStoreLabel,
   privacyStoreStatusOf,
   shortCode,
+  summarizeHolds,
   summarizeStores,
   type PrivacyScopeFilter,
   type PrivacyStateFilter,
@@ -159,6 +167,7 @@ export async function PrivacyQueueView({
                 {result.data.items.map((req) => {
                   const status = privacyRequestStatusOf(req.state);
                   const summary = summarizeStores(req.stores);
+                  const holdSummary = summarizeHolds(req.holds);
                   const code = shortCode(req.id);
                   return (
                     <tr key={req.id} className="border-t align-top">
@@ -185,6 +194,11 @@ export async function PrivacyQueueView({
                         ) : null}
                         {summary.held > 0 ? (
                           <span className="block text-warning">{`${summary.held} giữ tối thiểu`}</span>
+                        ) : null}
+                        {holdSummary.overdue > 0 ? (
+                          <span className="block font-medium text-warning">
+                            {holdSummary.overdue > 1 ? `Quá hạn rà lại (${holdSummary.overdue})` : "Quá hạn rà lại"}
+                          </span>
                         ) : null}
                       </td>
                       <td className="px-3 py-2">
@@ -222,6 +236,7 @@ export async function PrivacyQueueView({
 /** AD09 detail server view: verifies admin session and loads PrivacyRequest with ETag for hold/retry. */
 export async function PrivacyRequestDetailView({ requestId }: { requestId: string }) {
   const session = await getAdminSessionView();
+  const canPrivacy = hasCapability(session, "PRIVACY");
   const canAudit = hasCapability(session, "AUDIT");
 
   const back = (
@@ -258,8 +273,10 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
   const code = shortCode(req.id);
   const status = privacyRequestStatusOf(req.state);
   const summary = summarizeStores(req.stores);
+  const holdSummary = summarizeHolds(req.holds);
   const hasFailedStore = summary.failed > 0 || req.state === "PARTIAL_FAILURE";
-  const hasMinimalHold = req.holds.length > 0 || summary.held > 0;
+  const hasMinimalHold = holdSummary.active > 0 || summary.held > 0;
+  const hasOverdueHold = holdSummary.overdue > 0;
   const defaultReviewLocal = defaultHoldReviewLocal(14);
 
   return (
@@ -297,6 +314,13 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
         <Notice
           tone="warning"
           message="Đang giữ tối thiểu phần dữ liệu có căn cứ. Quyền truy cập của người dùng không được khôi phục."
+        />
+      ) : null}
+
+      {hasOverdueHold ? (
+        <Notice
+          tone="warning"
+          message="Có quyết định giữ tối thiểu đã quá hạn rà lại. Dữ liệu vẫn được giữ nguyên cho tới khi nhân sự PRIVACY giải phóng hoặc đặt quyết định giữ tối thiểu mới."
         />
       ) : null}
 
@@ -368,22 +392,48 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
           <EmptyState message="Chưa có quyết định giữ tối thiểu nào cho yêu cầu này." />
         ) : (
           <ul className="flex flex-col gap-3">
-            {req.holds.map((hold) => (
-              <li key={hold.id} className="flex flex-col gap-2 rounded-lg border bg-background p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-sm font-medium">{`Giữ tối thiểu ${shortCode(hold.id)}`}</span>
-                  <span className="text-sm text-muted-foreground tabular-nums">
-                    {`Rà lại trước ${formatDateTime(hold.reviewAt)} · Thông báo lúc ${formatDateTime(hold.notifiedAt)}`}
-                  </span>
-                </div>
-                <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[12rem_minmax(0,1fr)]">
-                  <dt className="text-muted-foreground">Phạm vi giữ tối thiểu</dt>
-                  <dd className="break-words whitespace-pre-line">{hold.minimalScope}</dd>
-                  <dt className="text-muted-foreground">Lý do</dt>
-                  <dd className="break-words whitespace-pre-line">{hold.reason}</dd>
-                </dl>
-              </li>
-            ))}
+            {req.holds.map((hold) => {
+              const holdCode = shortCode(hold.id);
+              const holdStatus = privacyHoldStatusOf(hold);
+              const released = isPrivacyHoldReleased(hold);
+              return (
+                <li key={hold.id} className="flex flex-col gap-3 rounded-lg border bg-background p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span id={`hold-id-${hold.id}`} className="font-mono text-sm font-medium">
+                        {`Giữ tối thiểu ${holdCode}`}
+                      </span>
+                      <StatusLabel label={holdStatus.label} tone={holdStatus.tone} />
+                    </div>
+                    <span className="text-sm text-muted-foreground tabular-nums">
+                      {`Thông báo lúc ${formatDateTime(hold.notifiedAt)}`}
+                    </span>
+                  </div>
+                  <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[12rem_minmax(0,1fr)]">
+                    <dt className="text-muted-foreground">Ngày rà lại</dt>
+                    <dd className="tabular-nums">{formatDateTime(hold.reviewAt)}</dd>
+                    {released && hold.releasedAt ? (
+                      <>
+                        <dt className="text-muted-foreground">Thời điểm giải phóng</dt>
+                        <dd className="tabular-nums">{formatDateTime(hold.releasedAt)}</dd>
+                      </>
+                    ) : null}
+                    <dt className="text-muted-foreground">Phạm vi giữ tối thiểu</dt>
+                    <dd className="break-words whitespace-pre-line">{hold.minimalScope}</dd>
+                    <dt className="text-muted-foreground">Lý do</dt>
+                    <dd className="break-words whitespace-pre-line">{hold.reason}</dd>
+                  </dl>
+                  {!released && canPrivacy ? (
+                    <PrivacyReleaseHoldForm
+                      requestId={req.id}
+                      holdId={hold.id}
+                      etag={etag}
+                      action={releaseMinimalPrivacyHoldAction}
+                    />
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
