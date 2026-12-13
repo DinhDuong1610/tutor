@@ -11,15 +11,38 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 class PrivacyCompletionMigrationTest {
-    @Test void AC_UC16_04_V50_upgrade_preserves_writers_and_requires_six_evidenced_stores_and_valid_hold() {
+    @Test void AC_UC16_04_V55_fresh_install_preserves_evidence_constraints_and_explicit_release() throws Exception {
+        verifyMigration(false);
+    }
+    @Test void AC_UC16_04_V55_upgrade_from_V54_preserves_data_and_old_writers() throws Exception {
+        verifyMigration(true);
+    }
+    private void verifyMigration(boolean upgradeFrom54) throws Exception {
         String migrator=UUID.randomUUID().toString(),app=UUID.randomUUID().toString();
         try (var db=new PostgreSQLContainer(DockerImageName.parse("pgvector/pgvector:pg17").asCompatibleSubstituteFor("postgres"))
                 .withEnv("TB_MIGRATOR_PASSWORD",migrator).withEnv("TB_APP_PASSWORD",app)
                 .withCopyFileToContainer(MountableFile.forHostPath("../infra/db-init/01-roles.sh",0755),
                         "/docker-entrypoint-initdb.d/01-roles.sh")) {
             db.start();
-            Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator)
-                    .defaultSchema("public").target("45").load().migrate();
+            if (upgradeFrom54) {
+                var previous=java.nio.file.Files.createTempDirectory("s5-before-v55-");
+                try {
+                    try (var migrations=java.nio.file.Files.list(java.nio.file.Path.of("src/main/resources/db/migration"))) {
+                        for (var migration:migrations.filter(f -> java.nio.file.Files.isRegularFile(f) && !f.getFileName().toString().startsWith("V55__")).toList())
+                            java.nio.file.Files.copy(migration,previous.resolve(migration.getFileName()));
+                    }
+                    Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator)
+                            .defaultSchema("public").locations("filesystem:"+previous).load().migrate();
+                } finally {
+                    try (var files=java.nio.file.Files.list(previous)) {
+                        for (var file:files.toList()) java.nio.file.Files.delete(file);
+                    }
+                    java.nio.file.Files.delete(previous);
+                }
+            } else {
+                Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator)
+                        .defaultSchema("public").target("45").load().migrate();
+            }
             var dataSource=new DriverManagerDataSource(db.getJdbcUrl()+"&currentSchema=tutorbridge,public","tutorbridge_app",app);
             var jdbc=JdbcClient.create(dataSource);
             UUID account=UUID.randomUUID(),request=UUID.randomUUID(),ledger=UUID.randomUUID();
@@ -35,6 +58,11 @@ class PrivacyCompletionMigrationTest {
                     select ?,store,'PENDING' from unnest(array['DB_CONTENT','OBJECTS_AND_VERSIONS','SEGMENTS',
                     'RETRIEVAL_INDEX','CACHE','DERIVATIVES']) store
                     """).param(request).update();
+            UUID hold=UUID.randomUUID();
+            jdbc.sql("""
+                    insert into privacy_minimal_holds(id,request_id,approved_by,minimal_scope,reason,review_at,notified_at)
+                    values (?,?,?,'Synthetic dispute metadata','Synthetic hold',now()+interval '1 day',now())
+                    """).params(hold,request,account).update();
             Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator).defaultSchema("public").load().migrate();
             jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(request).update();
             assertThat(jdbc.sql("select count(*) from information_schema.tables where table_schema='tutorbridge' "
@@ -49,11 +77,6 @@ class PrivacyCompletionMigrationTest {
                     .param(request).update();
             jdbc.sql("update privacy_store_tasks set state='HELD_MINIMAL' where request_id=? and store='DB_CONTENT'").param(request).update();
             assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
-            UUID hold=UUID.randomUUID();
-            jdbc.sql("""
-                    insert into privacy_minimal_holds(id,request_id,approved_by,minimal_scope,reason,review_at,notified_at)
-                    values (?,?,?,'Synthetic dispute metadata','Synthetic hold',now()+interval '1 day',now())
-                    """).params(hold,request,account).update();
             // A live hold alone cannot justify retention without an actual class scope.
             assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
             var fixture=new com.tutorbridge.classes.OfferFixture(jdbc,new org.springframework.transaction.support.TransactionTemplate(
@@ -80,10 +103,11 @@ class PrivacyCompletionMigrationTest {
             assertThat(jdbc.sql("select state from privacy_requests where id=?").param(request).query(String.class).single()).isEqualTo("CLOSED");
             jdbc.sql("update privacy_minimal_holds set created_at=now()-interval '2 days',review_at=now()-interval '1 second' where id=?")
                     .param(hold).update();
-            // Existing completion may outlive its hold with lapse purging disabled; metadata remains writable.
+            // FK-15: overdue holds remain valid evidence until explicitly released.
             jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(request).update();
             assertThat(jdbc.sql("select state from privacy_requests where id=?").param(request).query(String.class).single()).isEqualTo("CLOSED");
-            assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+            complete(jdbc,request);
+            jdbc.sql("update privacy_requests set state='PURGING' where id=?").param(request).update();
             jdbc.sql("update privacy_minimal_holds set released_at=now() where id=?").param(hold).update();
             assertThatThrownBy(() -> complete(jdbc,request)).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }

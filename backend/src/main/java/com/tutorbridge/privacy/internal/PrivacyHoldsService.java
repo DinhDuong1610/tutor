@@ -59,6 +59,28 @@ public class PrivacyHoldsService {
         receipts.succeed(receipt.id(),"PRIVACY_HOLD",holdId);
         return new Receipted<>(new Result(requests.hold(holdId).orElseThrow(),request.revision()+1),receipt.id());
     }
+    public record ReleaseInput(String reason) {}
+    @Transactional
+    public Receipted<Result> release(Actor actor, UUID id, UUID holdId, IdempotencyKey key,
+            WritePrecondition.Expected expected, ReleaseInput input) {
+        require(actor);
+        var request=requests.lock(id).orElseThrow(PrivacyHoldsService::missing);
+        require(actor);
+        var hold=requests.hold(holdId).filter(h -> h.requestId().equals(id)).orElseThrow(PrivacyHoldsService::missing);
+        if (input.reason()==null || input.reason().isBlank() || input.reason().length()>2000) throw invalid();
+        var receipt=receipts.begin(actor.accountId(),"RELEASE_MINIMAL_PRIVACY_HOLD",key.value(),
+                Map.of("requestId",id,"holdId",holdId,"revision",expected.version(),"input",input));
+        require(actor);
+        if (receipt.replay()) return new Receipted<>(new Result(hold,request.revision()),receipt.id());
+        if (request.revision()!=expected.version()) throw WritePrecondition.stale();
+        if (hold.releasedAt()!=null || requests.hasRunningStore(id))
+            throw new ApiException(HttpStatus.CONFLICT,"PRIVACY_HOLD_STATE_CONFLICT","Quyết định đã giải phóng hoặc một kho đang được xử lý.");
+        requests.releaseHold(id,holdId,clock.instant(),input.reason());
+        notifications.deliver(request.requesterId(),receipt.id(),"privacy.hold-released","PRIVACY_REQUEST",id,holdId.toString());
+        audit.record(actor.accountId(),receipt.id(),"PRIVACY_MINIMAL_HOLD_RELEASED","PRIVACY_REQUEST",id,"RELEASED");
+        receipts.succeed(receipt.id(),"PRIVACY_HOLD",holdId);
+        return new Receipted<>(new Result(requests.hold(holdId).orElseThrow(),request.revision()+1),receipt.id());
+    }
     public boolean visibleTo(Actor actor, UUID id) {
         return operator(actor) && requests.hold(id).isPresent();
     }

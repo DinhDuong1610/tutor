@@ -16,7 +16,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PrivacyRequestsRepository {
     public record Store(String store, String state, String lastErrorCode) {}
-    public record Hold(UUID id, UUID requestId, String minimalScope, String reason, Instant reviewAt, Instant notifiedAt) {}
+    public record Hold(UUID id, UUID requestId, String minimalScope, String reason, Instant reviewAt, Instant notifiedAt, Instant releasedAt) {}
     public record Request(UUID id, UUID requesterId, String scope, UUID subjectId, String state,
             Instant requestedAt, Instant blockedAt, Instant activeDueAt, Instant backupExpiryAt,
             long revision, List<Store> stores, List<Hold> holds) {}
@@ -39,7 +39,7 @@ public class PrivacyRequestsRepository {
     Optional<Hold> hold(UUID id) {
         return jdbc.sql("select * from privacy_minimal_holds where id=?").param(id).query((rs,n) ->
                 new Hold(id,rs.getObject("request_id",UUID.class),rs.getString("minimal_scope"),rs.getString("reason"),
-                        rs.getTimestamp("review_at").toInstant(),rs.getTimestamp("notified_at").toInstant())).optional();
+                        rs.getTimestamp("review_at").toInstant(),rs.getTimestamp("notified_at").toInstant(),rs.getTimestamp("released_at")==null ? null : rs.getTimestamp("released_at").toInstant())).optional();
     }
 
     boolean hasClasses(UUID id) {
@@ -73,12 +73,26 @@ public class PrivacyRequestsRepository {
                 """).params(id,requestId,operator,scope,reason,now.atOffset(ZoneOffset.UTC),review.atOffset(ZoneOffset.UTC),
                         now.atOffset(ZoneOffset.UTC)).update();
         jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(requestId).update();
-        // Reconcile a store completed while lapse purging was disabled and its decision had expired.
+        // Reconcile retained evidence for a new decision during an unfinished purge.
         jdbc.sql("""
                 update privacy_store_tasks set state='PENDING',attempts=0,evidence_ref=null,completed_at=null
                 where request_id=? and store='DB_CONTENT' and state='HELD_MINIMAL'
                   and exists(select 1 from privacy_requests r where r.id=request_id and r.state in ('PURGING','PARTIAL_FAILURE'))
                 """).param(requestId).update();
+    }
+
+    void releaseHold(UUID request, UUID hold, Instant now, String reason) {
+        jdbc.sql("update privacy_minimal_holds set released_at=?,release_reason=? where id=? and request_id=?")
+                .params(now.atOffset(ZoneOffset.UTC),reason,hold,request).update();
+        int reset=jdbc.sql("""
+                update privacy_store_tasks set state='PENDING',attempts=0,evidence_ref=null,completed_at=null,
+                  lease_until=null,retry_at=null,last_error_code=null
+                where request_id=? and store='DB_CONTENT' and state='HELD_MINIMAL'
+                """).param(request).update();
+        jdbc.sql("update privacy_requests r set revision=revision+1"+(reset==0 ? "" : """
+                ,state=case when exists(select 1 from privacy_store_tasks t where t.request_id=r.id and t.state='FAILED')
+                  then 'PARTIAL_FAILURE' else 'PURGING' end,closed_at=null
+                """)+" where id=?").param(request).update();
     }
 
     Page<Head> list(UUID requester, String state, String scope, String cursor, Integer limit) {
@@ -112,7 +126,7 @@ public class PrivacyRequestsRepository {
                 ) h where position<=11 order by request_id,position
                 """).param("ids",ids).query((rs,n) -> new Hold(rs.getObject("id",UUID.class),
                         rs.getObject("request_id",UUID.class),rs.getString("minimal_scope"),rs.getString("reason"),
-                        rs.getTimestamp("review_at").toInstant(),rs.getTimestamp("notified_at").toInstant())).list();
+                        rs.getTimestamp("review_at").toInstant(),rs.getTimestamp("notified_at").toInstant(),rs.getTimestamp("released_at")==null ? null : rs.getTimestamp("released_at").toInstant())).list();
         return heads.stream().map(h -> {
             var requestHolds=holds.stream().filter(v -> v.requestId().equals(h.id())).toList();
             if (requestHolds.size()>10) throw PrivacyRequestsService.unavailable();

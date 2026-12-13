@@ -33,6 +33,14 @@ class PrivacyRequestsController {
         return ResponseEntity.status(201).eTag(Etag.of(result.value().revision()))
                 .header(Receipted.HEADER,result.operationId().toString()).body(result.value().hold());
     }
+    @PostMapping("/api/v1/admin/privacy/{requestId}/holds/{holdId}/release")
+    ResponseEntity<?> release(@AuthenticationPrincipal Actor actor, @PathVariable UUID requestId,
+            @PathVariable UUID holdId, IdempotencyKey key, WritePrecondition.Expected expected,
+            @RequestBody PrivacyHoldsService.ReleaseInput input) {
+        var result=holds.release(actor,requestId,holdId,key,expected,input);
+        return ResponseEntity.ok().eTag(Etag.of(result.value().revision()))
+                .header(Receipted.HEADER,result.operationId().toString()).body(result.value().hold());
+    }
     @GetMapping("/api/v1/privacy/requests")
     Object list(@AuthenticationPrincipal Actor actor, @RequestParam(required=false) String state,
             @RequestParam(required=false) String scope, @RequestParam(required=false) String cursor,
