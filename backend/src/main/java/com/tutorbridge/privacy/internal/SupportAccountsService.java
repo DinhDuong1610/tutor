@@ -24,21 +24,23 @@ public class SupportAccountsService {
     private final Clock clock;
     private final Outbox outbox;
     private final AccountClasses classes;
+    private final com.tutorbridge.classes.api.ClassesErasure erasureClasses;
     public record View(UUID accountId, String role, String status, int activeClassCount, long revision) {}
 
     SupportAccountsService(AccountStatus accounts, AdminCapabilities capabilities, SupportRepository cases,
             SupportAccountsRepository decisions, CommandReceipts receipts, AuditEvents audit, Clock clock, Outbox outbox,
-            AccountClasses classes) {
+            AccountClasses classes, com.tutorbridge.classes.api.ClassesErasure erasureClasses) {
         this.accounts=accounts; this.capabilities=capabilities; this.cases=cases; this.decisions=decisions;
         this.receipts=receipts; this.audit=audit; this.clock=clock;
         this.outbox=outbox;
         this.classes=classes;
+        this.erasureClasses=erasureClasses;
     }
 
     @Transactional
     public View view(Actor actor, UUID id) {
         if (!manager(actor) && !(actor.role()==Actor.Role.ADMIN
-                && capabilities.has(actor.accountId(),"SUPPORT") && decisions.assignedReporter(actor.accountId(),id)))
+                && capabilities.has(actor.accountId(),"SUPPORT") && relatedAssignedCase(actor.accountId(),id)))
             throw missing();
         var account=accounts.view(id).orElseThrow(SupportAccountsService::missing);
         var result=new View(id,account.role(),account.status(),classes.activeClassCount(id),account.revision());
@@ -59,6 +61,7 @@ public class SupportAccountsService {
         if (receipt.replay()) return new Receipted<>(accounts.view(id).orElseThrow(SupportAccountsService::missing),receipt.id());
         var changed=(lock ? accounts.lock(id,expected.version()) : accounts.unlock(id,expected.version()))
                 .orElseThrow(SupportAccountsService::missing);
+        authorize(actor,id,input.caseId()); // Account-row locking may also have waited for a revocation.
         decisions.decision(receipt.id(),id,actor.accountId(),input.caseId(),lock ? "LOCK" : "UNLOCK",
                 input.reason(),changed.revision(),clock.instant());
         audit.record(actor.accountId(),receipt.id(),lock ? "ACCOUNT_LOCKED" : "ACCOUNT_UNLOCKED","SUPPORT_ACCOUNT",id,
@@ -84,18 +87,24 @@ public class SupportAccountsService {
         if (manager(actor)) return;
         if (!capabilities.has(actor.accountId(),"SUPPORT")) throw missing();
         if (!actor.accountId().equals(c.assigneeId()) || !Set.of("NEW","IN_PROGRESS","WAITING_INFO").contains(c.state())) throw missing();
-        if (!id.equals(c.reporterId())) {
-            if (c.relatedClassId()!=null) throw unavailable();
-            throw missing();
+        if (!id.equals(c.reporterId()) && !classMember(c.relatedClassId(),id)) throw missing();
+    }
+
+    private boolean classMember(UUID classroom,UUID account) {
+        return classroom!=null && erasureClasses.scope(classroom).map(c -> c.containsAccount(account)).orElse(false);
+    }
+    private boolean relatedAssignedCase(UUID assignee,UUID target) {
+        UUID after=null;
+        while (true) {
+            var page=decisions.assignedCases(assignee,after);
+            for (var c : page) if (target.equals(c.reporterId()) || classMember(c.classId(),target)) return true;
+            if (page.size()<200) return false;
+            after=page.getLast().id();
         }
     }
 
     public boolean manager(Actor actor) {
         return actor.role()==Actor.Role.ADMIN && capabilities.has(actor.accountId(),"MANAGE_SUPPORT");
-    }
-    private static ApiException unavailable() {
-        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE,"SUPPORT_ACCOUNT_SCOPE_UNAVAILABLE",
-                "Chưa thể kiểm tra phạm vi lớp của tài khoản. Vui lòng thử lại sau.");
     }
     private static ApiException missing() {
         return new ApiException(HttpStatus.NOT_FOUND,"SUPPORT_ACCOUNT_NOT_FOUND","Không tìm thấy tài khoản trong phạm vi hỗ trợ.");

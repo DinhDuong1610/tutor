@@ -134,6 +134,28 @@ class SupportAccountsHttpTest extends HttpTest {
         request(support,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isNotFound());
     }
 
+    @Test void AC_UC14_03_support_can_lock_and_unlock_locked_class_member_but_not_member_of_another_class() throws Exception {
+        var fixture=new com.tutorbridge.classes.OfferFixture(jdbc,tx);
+        var studentA=fixture.student(target.accountId()); var studentB=fixture.student(target.accountId());
+        var tutorA=fixture.tutor(); var tutorB=fixture.tutor();
+        UUID classroomA=accept.accept(tutorA.id(),fixture.offer(fixture.need(studentA),tutorA,fixture.sessionStart(16,0)),1,key()).id();
+        accept.accept(tutorB.id(),fixture.offer(fixture.need(studentB),tutorB,fixture.sessionStart(18,0)),1,key());
+        jdbc.sql("update support_cases set class_id=? where id=?").params(classroomA,caseId).update();
+        // Both tutors share a class with the reporter; only A belongs to this case's class.
+        target=new Actor(tutorB.id(),Actor.Role.TUTOR,UUID.randomUUID());
+        request(support,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isNotFound());
+        change(support,true,key(),1,caseId,"Wrong class").andExpect(status().isNotFound());
+        target=new Actor(tutorA.id(),Actor.Role.TUTOR,UUID.randomUUID());
+        request(support,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isOk());
+        change(support,true,key(),1,caseId,"Related class").andExpect(status().isOk());
+        request(support,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("LOCKED"));
+        change(support,false,key(),2,caseId,"Related class unlock").andExpect(status().isOk());
+        jdbc.sql("update support_cases set assignee_id=? where id=?").params(other.accountId(),caseId).update();
+        request(support,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isNotFound());
+        change(support,true,key(),3,caseId,"Reassigned").andExpect(status().isNotFound());
+    }
+
     @Test void AC_UC14_03_competing_account_locks_overlap_and_commit_one_decision() throws Exception {
         try (var connection=DriverManager.getConnection(PostgresTestSupport.jdbcUrl(),"tutorbridge_app",PostgresTestSupport.APP_PASSWORD)) {
             connection.setAutoCommit(false);
@@ -200,6 +222,32 @@ class SupportAccountsHttpTest extends HttpTest {
             assertThat(command.get(15,TimeUnit.SECONDS)).isEqualTo(404);
         }
         assertThat(statusOf()).isEqualTo("ACTIVE");
+    }
+
+    @Test void AC_UC14_02_capability_revoked_while_waiting_for_account_rolls_back_lock_and_session_revocation() throws Exception {
+        UUID session=UUID.randomUUID();
+        jdbc.sql("insert into auth_sessions(id,account_id,token_digest,expires_at) values (?,?,?,now()+interval '1 day')")
+                .params(session,target.accountId(),key()).update();
+        try (var connection=DriverManager.getConnection(PostgresTestSupport.jdbcUrl(),"tutorbridge_app",PostgresTestSupport.APP_PASSWORD)) {
+            connection.setAutoCommit(false);
+            try(var statement=connection.prepareStatement("select id from accounts where id=? for update")) {
+                statement.setObject(1,target.accountId()); statement.executeQuery();
+            }
+            var command=Concurrently.supply(() -> {
+                try { return change(manager,true,key(),1,null,"Revoked during wait").andReturn().getResponse().getStatus(); }
+                catch (Exception e) { throw new IllegalStateException(e); }
+            });
+            await().atMost(Duration.ofSeconds(15)).until(() -> jdbc.sql("""
+                    select count(*) from pg_stat_activity where wait_event_type='Lock'
+                    and query like 'select id, role, status, revision from accounts%for update%'
+                    """).query(Integer.class).single()>=1);
+            jdbc.sql("update admin_assignments set revoked_at=now() where account_id=? and revoked_at is null")
+                    .param(manager.accountId()).update();
+            connection.commit();
+            assertThat(command.get(15,TimeUnit.SECONDS)).isEqualTo(404);
+        }
+        assertThat(statusOf()).isEqualTo("ACTIVE");
+        assertThat(jdbc.sql("select count(*) from auth_sessions where id=? and revoked_at is null").param(session).query(Integer.class).single()).isEqualTo(1);
     }
 
     private int runLock() {

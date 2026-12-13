@@ -11,11 +11,13 @@ class SupportAccountsRepository {
     private final JdbcClient jdbc;
     SupportAccountsRepository(JdbcClient jdbc) { this.jdbc = jdbc; }
 
-    boolean assignedReporter(UUID assignee, UUID account) {
+    record RelatedCase(UUID reporterId, UUID classId, UUID id) {}
+    java.util.List<RelatedCase> assignedCases(UUID assignee, UUID after) {
         return jdbc.sql("""
-                select exists(select 1 from support_cases where assignee_id=? and reporter_id=?
-                  and state in ('NEW','IN_PROGRESS','WAITING_INFO'))
-                """).params(assignee,account).query(Boolean.class).single();
+                select reporter_id,class_id,id from support_cases where assignee_id=?
+                  and state in ('NEW','IN_PROGRESS','WAITING_INFO') and (cast(? as uuid) is null or id>?)
+                order by id limit 200
+                """).params(assignee,after,after).query(RelatedCase.class).list();
     }
 
     void decision(UUID command, UUID account, UUID actor, UUID caseId, String action, String reason, long revision, Instant now) {
