@@ -12327,6 +12327,7 @@ components:
             type: string
             format: uuid
           description: Draft or published plan versions citing this material; drafts are blocked, publications hide the excerpt.
+            Every affected version is marked; the list holds the first 200 by id. Revocation never fails on the count.
       required:
       - affectedPlanVersionIds
       - materialVersionId

@@ -14,8 +14,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
 
+const { default: AccountsLookupPage } = await import("@/app/admin/(console)/accounts/page");
 const { default: AccountRestrictionPage } = await import("@/app/admin/(console)/accounts/[accountId]/page");
-const { AccountRestrictionView } = await import("./views");
+const { AccountLookupView, AccountRestrictionView } = await import("./views");
 
 const ADMIN_ID = "99999999-9999-9999-9999-999999999999";
 const ACCOUNT_ID = "11111111-1111-1111-1111-111111111111";
@@ -186,6 +187,26 @@ describe("AD05 AccountRestrictionView", () => {
     const fetchInvalid = stubAccountApi(() => json(200, {}));
     render(await AccountRestrictionView({ accountId: "bad-id" }));
     expect(screen.getByText("Không tìm thấy nội dung này. Có thể nó đã bị xóa hoặc bạn không có quyền xem.")).toBeTruthy();
+    expect(screen.getByLabelText("Mã tài khoản (UUID)")).toBeTruthy();
     expect(fetchInvalid).toHaveBeenCalledTimes(1); // Only /admin/session
+  });
+
+  it("renders AD05 class member lookup view (/admin/accounts) and verifies session", async () => {
+    const pageTree = AccountsLookupPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) });
+    const fallback = findSuspenseFallback(pageTree);
+    expect(fallback).toBeTruthy();
+    const r = render(fallback as ReactElement);
+    expect(screen.getByText("Đang tải…")).toBeTruthy();
+    r.unmount();
+
+    const fetch = stubAccountApi(() => json(200, {}));
+    render(await AccountLookupView({ caseIdParam: CASE_ID }));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { name: "Hạn chế tài khoản" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "← Về vụ việc 22222222" }).getAttribute("href")).toBe(
+      `/admin/cases/${CASE_ID}`,
+    );
+    expect(screen.getByLabelText("Mã tài khoản (UUID)")).toBeTruthy();
+    expect(screen.getByText(/Không có danh sách thành viên lớp toàn cục/)).toBeTruthy();
   });
 });

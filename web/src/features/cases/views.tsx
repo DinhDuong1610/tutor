@@ -565,6 +565,14 @@ export async function CaseDetailView({
                   {`Xem / hạn chế chủ nguồn (${shortCode(ownerId)})`}
                 </Link>
               ))}
+              {supportCase.relatedClassId ? (
+                <Link
+                  href={`/admin/accounts?caseId=${encodeURIComponent(supportCase.id)}`}
+                  className="rounded-md border px-3 py-2 text-sm font-medium text-primary"
+                >
+                  Mở AD05 nhập mã thành viên lớp
+                </Link>
+              ) : null}
             </div>
             <LookupIdForm
               id="case-lookup-account"

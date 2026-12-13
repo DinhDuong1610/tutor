@@ -47,11 +47,43 @@ describe("support original read proxy (readSupportOriginal, INV-04)", () => {
     ]);
   });
 
-  it("downgrades active/HTML content types to application/octet-stream", async () => {
-    api(() => new Response("<html><script>alert(1)</script></html>", { status: 200, headers: { "Content-Type": "text/html" } }));
+  it("streams text/plain inline as UTF-8 without caching", async () => {
+    api(() => new Response("Nội dung bài giảng Toán 8", { status: 200, headers: { "Content-Type": "text/plain" } }));
     const response = await GET(new NextRequest(URL_OF()), contextOf());
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toBe("application/octet-stream");
+    expect(await response.text()).toBe("Nội dung bài giảng Toán 8");
+    expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
+    expect(response.headers.get("Content-Disposition")).toBe("inline");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it.each([
+    "text/html",
+    "application/octet-stream",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "",
+  ])("refuses non-PDF/non-plain-text Content-Type %s with 415", async (contentType) => {
+    api(() =>
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: contentType ? { "Content-Type": contentType } : {},
+      }),
+    );
+    const response = await GET(new NextRequest(URL_OF()), contextOf());
+    expect(response.status).toBe(415);
+    expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it("maps upstream 415 without leaking upstream error details", async () => {
+    api(() => new Response(JSON.stringify({ title: "secret docx detail" }), { status: 415 }));
+    const response = await GET(new NextRequest(URL_OF()), contextOf());
+    expect(response.status).toBe(415);
+    expect(await response.text()).toBe("Chỉ hỗ trợ xem trực tiếp tài liệu PDF hoặc văn bản thuần (text/plain).");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
   });
 
   it.each([403, 404])("maps %i (expired, revoked, or unauthorized) to a bare 404 without details", async (status) => {

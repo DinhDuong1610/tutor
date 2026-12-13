@@ -3,10 +3,12 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RestrictionActionInput, RestrictionAnswer } from "./actions";
+import { AccountLookupForm } from "./account-lookup-form";
 import { AccountRestrictionForm } from "./account-restriction-form";
 
 const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 
 const ACCOUNT_ID = "11111111-1111-1111-1111-111111111111";
 const CASE_ID = "22222222-2222-2222-2222-222222222222";
@@ -15,6 +17,7 @@ const OP_ID = "33333333-3333-3333-3333-333333333333";
 afterEach(() => {
   cleanup();
   refresh.mockReset();
+  push.mockReset();
 });
 
 describe("AccountRestrictionForm (AD05)", () => {
@@ -70,7 +73,7 @@ describe("AccountRestrictionForm (AD05)", () => {
       caseId: CASE_ID,
       reason: "Khóa tạm theo vụ việc 22222222.",
     });
-    expect(refresh).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
 
   it("locks on 412 stale revision until reload brings a new ETag and preserves reason", async () => {
@@ -174,5 +177,21 @@ describe("AccountRestrictionForm (AD05)", () => {
       />,
     );
     expect(screen.getByText(/Tài khoản đã ở trạng thái đã xóa/)).toBeTruthy();
+  });
+});
+
+describe("AccountLookupForm (AD05 class member lookup)", () => {
+  it("validates UUID and preserves caseId when navigating to AD05 account detail", async () => {
+    render(<AccountLookupForm caseId={CASE_ID} />);
+
+    await userEvent.type(screen.getByLabelText("Mã tài khoản (UUID)"), "not-uuid");
+    await userEvent.click(screen.getByRole("button", { name: "Mở hồ sơ hạn chế tài khoản" }));
+    expect(await screen.findByText("Lỗi: Nhập mã tài khoản đúng định dạng UUID.")).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+
+    await userEvent.clear(screen.getByLabelText("Mã tài khoản (UUID)"));
+    await userEvent.type(screen.getByLabelText("Mã tài khoản (UUID)"), ACCOUNT_ID);
+    await userEvent.click(screen.getByRole("button", { name: "Mở hồ sơ hạn chế tài khoản" }));
+    expect(push).toHaveBeenCalledWith(`/admin/accounts/${ACCOUNT_ID}?caseId=${CASE_ID}`);
   });
 });

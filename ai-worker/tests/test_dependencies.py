@@ -60,6 +60,9 @@ FORBIDDEN_PREFIXES = ("langchain", "llama-index")
 # Every package in uv.lock, by PEP 503 name. Add a package here only in the PR that locks it, and say
 # in that PR why it is needed and what it pulls in.
 ALLOWED = {
+    # ADR-0012: PDF structure validation and PDFium text extraction; no transitive packages.
+    "pypdf",
+    "pypdfium2",
     # The worker itself.
     "tutorbridge-worker",
     # dev group: mypy and its dependencies.
