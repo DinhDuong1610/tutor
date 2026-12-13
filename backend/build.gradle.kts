@@ -48,6 +48,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Bounded so parallel agents do not exhaust the page file (JVM reserves its max heap up front).
+    maxHeapSize = "1g"
     // Contract tests read ../contracts at run time: a contract change must rerun them.
     inputs.dir(layout.projectDirectory.dir("../contracts")).withPropertyName("contracts")
 }

@@ -9749,6 +9749,8 @@ paths:
         schema:
           type: string
           format: uuid
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
       responses:
         '400':
           $ref: '#/components/responses/Problem'
