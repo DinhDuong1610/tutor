@@ -100,7 +100,7 @@ public class MaterialReads {
         boolean active=rs.getBoolean("class_active");
         var capabilities=new Capabilities(readable && (owner || granted.contains("VIEW_ORIGINAL")),
                 readable && (owner || granted.contains("DOWNLOAD_ORIGINAL")),
-                state.equals("READY") && active && (owner || granted.contains("USE_AI")),
+                state.equals("READY") && active && granted.contains("USE_AI"), // never implied for the owner (DECISIONS)
                 readable && rs.getBoolean("class_read_window") && (owner || granted.contains("READ_DERIVATIVE")));
         return new Row(new MaterialView(rs.getObject("id",UUID.class),rs.getObject("class_id",UUID.class),
                 rs.getObject("material_id",UUID.class),rs.getInt("version"),rs.getLong("revision"),rs.getLong("access_epoch"),
