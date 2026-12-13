@@ -86,4 +86,3 @@ class ProgressHttpTest extends LessonLogTestSupport {
         });
     }
 }
-
