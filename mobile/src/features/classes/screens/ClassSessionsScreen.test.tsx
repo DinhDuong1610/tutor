@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { SelectedStudentProvider } from "@/features/students/selection";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -117,6 +118,7 @@ describe("CL02 Lịch lớp", () => {
 
     expect(await screen.findByRole("header", { name: "Tuần 16/12 – 22/12/2026" })).toBeOnTheScreen();
     expect(screen.getByText("Không có buổi nào trong tuần này.")).toBeOnTheScreen();
+    assertMobileA11y();
   });
 
   it("shows a cancelled session with words and a struck time, not colour alone", async () => {
@@ -143,6 +145,7 @@ describe("CL02 Lịch lớp", () => {
 
     const sheet = screen.getByRole("header", { name: "Buổi 1 trên 8" });
     expect(sheet).toBeOnTheScreen();
+    assertMobileA11y();
     expect(screen.getByText("Thứ 4, 18/11/2026, 18:00–19:30 (giờ Việt Nam)")).toBeOnTheScreen();
     expect(screen.getByText("90 phút")).toBeOnTheScreen();
     expect(screen.getByText("Toán 8 với Nguyễn Thị Lan")).toBeOnTheScreen();

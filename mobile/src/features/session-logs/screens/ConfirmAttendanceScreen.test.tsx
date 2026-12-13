@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { PixelRatio } from "react-native";
 import { SelectedStudentProvider } from "@/features/students/selection";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -236,10 +237,12 @@ describe("CL05 Xác nhận tham gia buổi học", () => {
     await renderConfirm({ onSupport });
 
     await screen.findByText("Hằng đẳng thức (a + b)^2 và (a - b)^2.");
+    assertMobileA11y();
     await press("Báo khác biệt");
 
     const modalHeader = screen.getByRole("header", { name: "Báo điểm khác biệt" });
     const sheet = modalHeader.parent!;
+    assertMobileA11y();
     expect(within(sheet).getByRole("button", { name: "Gửi báo khác biệt" })).toBeDisabled();
 
     await fireEvent.changeText(

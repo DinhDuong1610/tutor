@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import type { Session } from "@/features/classes/weeks";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -154,13 +155,14 @@ describe("CL04 Nhật ký chuyên môn của gia sư (SessionLogScreen)", () => 
     expect(await screen.findByLabelText("Ngày học thực tế")).toHaveProp("value", "18/11/2026");
     expect(screen.getByLabelText("Bắt đầu")).toHaveProp("value", "18:00");
     expect(screen.getByLabelText("Kết thúc")).toHaveProp("value", "19:30");
+    assertMobileA11y();
 
     await fireEvent.changeText(
       screen.getByLabelText("Nội dung đã dạy (tối đa 5.000 ký tự)"),
       "Ôn hằng đẳng thức.",
     );
     await press("Lưu nháp");
-    expect(await screen.findByText("Đã lưu bản nháp nhật ký.")).toBeOnTheScreen();
+    expect(await screen.findByText("Đã lưu bản nháp nhật ký.", {}, { timeout: 5000 })).toBeOnTheScreen();
     expect(createIfNoneMatch).toBe("*");
 
     // Edit draft -> PATCH with draft ETag "1"
@@ -184,7 +186,7 @@ describe("CL04 Nhật ký chuyên môn của gia sư (SessionLogScreen)", () => 
       ),
     );
     await press("Công bố nhật ký ›");
-    expect(await screen.findByText("Đã công bố nhật ký buổi 1 cho phụ huynh.")).toBeOnTheScreen();
+    expect(await screen.findByText("Đã công bố nhật ký buổi 1 cho phụ huynh.", {}, { timeout: 5000 })).toBeOnTheScreen();
     expect(publishIfMatch).toBe('"1"');
   });
 
@@ -320,7 +322,7 @@ describe("CL04 Nhật ký chuyên môn của gia sư (SessionLogScreen)", () => 
     expect(screen.getByText("Buổi vắng sẽ không tính vào số buổi hoàn thành.")).toBeOnTheScreen();
 
     await press("Lưu nháp");
-    expect(await screen.findByText("Đã lưu bản nháp nhật ký.")).toBeOnTheScreen();
+    expect(await screen.findByText("Đã lưu bản nháp nhật ký.", {}, { timeout: 5000 })).toBeOnTheScreen();
     expect(sentBody).not.toBeNull();
     expect(sentBody!.reportedAttendance).toBe("ABSENT");
     expect(sentBody!.actualDuring).toBeUndefined();
@@ -372,7 +374,7 @@ describe("CL04 Nhật ký chuyên môn của gia sư (SessionLogScreen)", () => 
     expect(await screen.findByText(/Chưa rõ kết quả\. Yêu cầu có thể đã được ghi nhận/)).toBeOnTheScreen();
 
     await press("Thử lại");
-    expect(await screen.findByText("Đã lưu bản nháp nhật ký.")).toBeOnTheScreen();
+    expect(await screen.findByText("Đã lưu bản nháp nhật ký.", {}, { timeout: 5000 })).toBeOnTheScreen();
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
 

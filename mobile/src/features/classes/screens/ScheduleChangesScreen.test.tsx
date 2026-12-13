@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { SelectedStudentProvider } from "@/features/students/selection";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -130,6 +131,7 @@ describe("CL03 Danh sách đề nghị đổi, hủy và học bù", () => {
     const { onOpenSessions } = await renderParent();
 
     expect(await screen.findByText("Lớp chưa có đề nghị đổi lịch hoặc học bù nào.")).toBeOnTheScreen();
+    assertMobileA11y();
     await press("Mở lịch lớp");
     expect(onOpenSessions).toHaveBeenCalledWith(CLASS_ID);
   });
