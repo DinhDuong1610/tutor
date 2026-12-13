@@ -20,6 +20,8 @@ from datetime import UTC, datetime
 from types import FrameType
 from typing import IO, Protocol
 
+from tutorbridge_worker.ai.drafting import Draft, TaskStopped
+from tutorbridge_worker.ai.drafting import Failure as PlanFailure
 from tutorbridge_worker.client import (
     ChecksumMismatch,
     InternalClient,
@@ -28,7 +30,9 @@ from tutorbridge_worker.client import (
     Unauthorized,
     Unavailable,
 )
-from tutorbridge_worker.model import ClaimedTask, Extraction, Failure, FailureCode, Outcome, TaskKind
+from tutorbridge_worker.model import ClaimedTask, Extraction, Failure, FailureCode, TaskKind
+
+Outcome = Extraction | Failure | Draft | PlanFailure
 
 log = logging.getLogger(__name__)
 
@@ -187,10 +191,25 @@ class Worker:
                     return None
             try:
                 outcome = handler(task, file, context)
+            except TaskStopped:
+                context.lost.set()
+                return None
+            except TaskGone:
+                context.lost.set()
+                return None
+            except Unauthorized as e:
+                self._refused = str(e)
+                self.request_stop()
+                context.lost.set()
+                return None
             except Exception as e:
                 # Only the type: the message of a parser error may quote file content (INV-41).
                 log.error("task %s: handler raised %s", task.task_id, type(e).__name__)
-                return Failure(FailureCode.EXTRACTOR_ERROR)
+                return (
+                    PlanFailure("PROVIDER_ERROR")
+                    if task.kind is TaskKind.PLAN_DRAFT
+                    else Failure(FailureCode.EXTRACTOR_ERROR)
+                )
             return outcome
         except ChecksumMismatch:
             log.warning("task %s: file does not match the claim", task.task_id)
@@ -216,6 +235,37 @@ class Worker:
         )
 
     def _deliver(self, task: ClaimedTask, outcome: Outcome, context: TaskContext) -> None:
+        if isinstance(outcome, (Draft, PlanFailure)):
+            try:
+                if isinstance(outcome, Draft):
+                    draft = outcome
+                    self._retry(
+                        task,
+                        context,
+                        "submit plan",
+                        lambda: self._client.submit_plan(task.task_id, task.fencing_token, draft),
+                    )
+                else:
+                    plan_failure = outcome
+                    self._retry(
+                        task,
+                        context,
+                        "fail plan",
+                        lambda: self._client.fail_plan(task.task_id, task.fencing_token, plan_failure),
+                    )
+            except Rejected:
+                # Preserve actual provider cost even when Spring refuses an invalid draft.
+                if isinstance(outcome, Draft):
+                    invalid_plan = PlanFailure(
+                        "INVALID_OUTPUT", outcome.provider_request_id, outcome.cost_vnd
+                    )
+                    self._retry(
+                        task,
+                        context,
+                        "fail plan",
+                        lambda: self._client.fail_plan(task.task_id, task.fencing_token, invalid_plan),
+                    )
+            return
         if isinstance(outcome, Extraction):
             extraction = outcome
             try:
