@@ -375,4 +375,116 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
     expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions/${PAST.id}/confirm`);
     expect(await screen.findByText("Ôn tập hằng đẳng thức.")).toBeOnTheScreen();
   });
+
+  it("opens PH10 from parent CL01, opens tutor PH10 from tutor CL01 into CL04, and opens COM03 from disputed CL05", async () => {
+    const startMs = Date.now() - 2 * 60 * 60 * 1000;
+    const PAST = {
+      ...SESSION,
+      id: "00000000-0000-4000-8000-000000000002",
+      ordinal: 2,
+      resultState: "DISPUTED",
+      during: {
+        start: new Date(startMs).toISOString(),
+        end: new Date(startMs + 90 * 60 * 1000).toISOString(),
+      },
+    };
+    const ACTIVE_CLASS = { ...CLASS, state: "ACTIVE" };
+    const progress = {
+      studentId: MINH.id,
+      classId: CLASS_ID,
+      from: "2026-10-21T17:00:00Z",
+      to: "2026-11-18T17:00:00Z",
+      asOf: "2026-11-18T10:00:00Z",
+      definitionVersion: "R0-v1",
+      dataRevision: "rev-1",
+      arrivedSessionCounts: {
+        completed: 0,
+        absent: 0,
+        cancelled: 0,
+        awaitingTutor: 0,
+        awaitingParent: 0,
+        disputed: 1,
+      },
+      notYetDueSessions: 0,
+      updateRatio: { numerator: 0, denominator: 1, value: 0, status: "AVAILABLE" },
+      assignmentCount: 0,
+      submissionAttemptCount: 0,
+      reviewedAttemptCount: 0,
+      sourceSessionIds: [PAST.id],
+      dataCompleteness: "COMPLETE",
+      notice: "Dữ kiện xác nhận; không suy ra học lực hoặc mức tiến bộ.",
+    };
+
+    // 1. Parent CL01 -> PH10 progress
+    storeSession(fakeSession("PARENT"));
+    server = mockApi({
+      "GET /classes/{classId}": () => json(200, ACTIVE_CLASS),
+      "GET /classes/{classId}/sessions": () => json(200, { items: [PAST], nextCursor: null }),
+      "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
+      "GET /tutors/{tutorId}/public-profile": () => json(404, {}),
+      "GET /students/{studentId}/classes/{classId}/progress": () => json(200, progress),
+      "GET /me/classes": () => json(200, { items: [{ class: ACTIVE_CLASS, nextSession: null }], nextCursor: null }),
+      "GET /sessions/{sessionId}/lesson-log": () =>
+        new Response(
+          JSON.stringify({
+            id: "11111111-1111-4111-8111-111111111111",
+            classId: CLASS_ID,
+            sessionId: PAST.id,
+            version: 1,
+            headRevision: 3,
+            status: "PUBLISHED",
+            reportedAttendance: "PRESENT",
+            actualDuring: PAST.during,
+            taughtContent: "Ôn tập hằng đẳng thức.",
+            professionalFeedback: "",
+            nextPlan: "",
+            publishedAt: "2026-11-18T13:00:00Z",
+            attendanceState: "DISPUTED",
+            eligibleForNewAiContext: false,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json", ETag: '"3"' } },
+        ),
+      "GET /sessions/{sessionId}/attendance-decisions": () => json(200, { items: [], nextCursor: null }),
+    });
+    await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}` });
+
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Tiến trình học ›" })));
+    expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/progress`);
+    expect(await screen.findByRole("header", { name: "Tiến trình học" })).toBeOnTheScreen();
+    expect(await screen.findByText("0/1 buổi đã đến hạn")).toBeOnTheScreen();
+
+    // 2. Disputed CL05 -> COM03 /parent/support/new prefilled with Tranh chấp buổi học and classId
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: /Buổi 2 trên 1/ })));
+    expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions/${PAST.id}/confirm`);
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Gửi yêu cầu hỗ trợ ›" })));
+    expect(screen).toHavePathname("/parent/support/new");
+    expect(await screen.findByRole("header", { name: "Tạo yêu cầu hỗ trợ" })).toBeOnTheScreen();
+    expect(screen.getByRole("radio", { name: "Tranh chấp buổi học" })).toBeChecked();
+    expect(await screen.findByRole("radio", { name: new RegExp(`#${CLASS_ID.slice(0, 8)}`) })).toBeChecked();
+
+    // 3. Tutor CL01 -> Tutor PH10 (no /students or /public-profile) -> Tutor CL04 session log
+    clearStore();
+    storeSession(fakeSession("TUTOR"));
+    server.restore();
+    server = mockApi({
+      "GET /classes/{classId}": () => json(200, ACTIVE_CLASS),
+      "GET /classes/{classId}/sessions": () => json(200, { items: [PAST], nextCursor: null }),
+      "GET /students/{studentId}/classes/{classId}/progress": () => json(200, progress),
+      "GET /sessions/{sessionId}/lesson-log-versions": () => json(200, { items: [], nextCursor: null }),
+    });
+    await renderRouter("./src/app", { initialUrl: `/tutor/classes/${CLASS_ID}` });
+
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Tiến trình học ›" })));
+    expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/progress`);
+    expect(await screen.findByRole("header", { name: "Tiến trình học" })).toBeOnTheScreen();
+    expect(await screen.findByText("Toán 8 · Minh An")).toBeOnTheScreen();
+    expect(await screen.findByText("0/1 buổi đã đến hạn")).toBeOnTheScreen();
+    expect(server.requests.some((r) => r.url.includes("/students?") || r.url.endsWith("/students"))).toBe(false);
+    expect(server.requests.some((r) => r.url.includes("public-profile"))).toBe(false);
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: /Buổi 2 trên 1/ })));
+    expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/sessions/${PAST.id}/log`);
+    expect(await screen.findByRole("header", { name: "Nhật ký buổi 2" })).toBeOnTheScreen();
+    expect(server.unexpected).toEqual([]);
+  });
 });

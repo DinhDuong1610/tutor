@@ -16,6 +16,7 @@ export default function TutorClassRoute() {
         router.push({ pathname: "/tutor/classes/[classId]/schedule-changes", params: { classId: id } })
       }
       onGoals={(id) => router.push({ pathname: "/tutor/classes/[classId]/goals", params: { classId: id } })}
+      onProgress={(id) => router.push({ pathname: "/tutor/classes/[classId]/progress", params: { classId: id } })}
       onEndClass={(id) => router.push({ pathname: "/tutor/classes/[classId]/end", params: { classId: id } })}
     />
   );

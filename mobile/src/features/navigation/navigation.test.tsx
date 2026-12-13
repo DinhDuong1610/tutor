@@ -100,6 +100,27 @@ describe("parent tab bar", () => {
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
   });
 
+  it("Tài khoản opens COM02 support and COM04 privacy for parent", async () => {
+    storeSession(fakeSession("PARENT"));
+    server = parentApi({
+      "GET /support/cases": empty,
+      "GET /privacy/requests": empty,
+    });
+    await renderRouter("./src/app", { initialUrl: "/parent/account" });
+
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Yêu cầu hỗ trợ" })));
+    expect(screen).toHavePathname("/parent/support");
+    expect(await screen.findByRole("header", { name: "Yêu cầu hỗ trợ" })).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    expect(screen).toHavePathname("/parent/account");
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quyền dữ liệu và yêu cầu xóa" })));
+    expect(screen).toHavePathname("/parent/privacy");
+    expect(await screen.findByRole("header", { name: "Quyền dữ liệu và yêu cầu xóa" })).toBeOnTheScreen();
+    expect(server.unexpected).toEqual([]);
+  });
+
   it("keeps the chosen child from one tab to another (provider in the layout)", async () => {
     storeSession(fakeSession("PARENT"));
     server = parentApi();
@@ -150,9 +171,14 @@ describe("tutor tab bar", () => {
     expect(screen.getByRole("tab", { name: "Đề nghị" })).toBeSelected();
   });
 
-  it("Tài khoản lists GS02, GS03 and AUTH06", async () => {
+  it("Tài khoản lists GS02, GS03, AUTH06, COM02, and COM04", async () => {
     storeSession(fakeSession("TUTOR"));
-    server = tutorApi({ "GET /me/sessions": empty });
+    server = tutorApi({
+      "GET /me/sessions": empty,
+      "GET /support/cases": empty,
+      "GET /support/grant-requests": empty,
+      "GET /privacy/requests": empty,
+    });
     await renderRouter("./src/app", { initialUrl: "/tutor" });
     await screen.findByText("Bước 1");
 
@@ -161,6 +187,21 @@ describe("tutor tab bar", () => {
     expect(screen).toHavePathname("/tutor/account");
     expect(screen.getByRole("button", { name: "Hồ sơ chuyên môn và học phí" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Minh chứng và kết quả xác minh" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Yêu cầu hỗ trợ" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Quyền dữ liệu và yêu cầu xóa" })).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Yêu cầu hỗ trợ" })));
+    expect(screen).toHavePathname("/tutor/support");
+    expect(await screen.findByRole("header", { name: "Yêu cầu hỗ trợ" })).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    expect(screen).toHavePathname("/tutor/account");
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quyền dữ liệu và yêu cầu xóa" })));
+    expect(screen).toHavePathname("/tutor/privacy");
+    expect(await screen.findByRole("header", { name: "Quyền dữ liệu và yêu cầu xóa" })).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Bảo mật và phiên" })));
     expect(screen).toHavePathname("/tutor/security");
   });
