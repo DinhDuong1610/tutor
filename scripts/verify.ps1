@@ -15,7 +15,7 @@ if (-not $NoFrontend) {
     $log = Join-Path $logs "verify-frontend-$stamp.log"
     Push-Location $root
     # Redirect inside cmd so the log stays UTF-8 (PowerShell 5.1 *> writes UTF-16).
-    cmd /d /c "npm run lint && npm run typecheck && npm test > `"$log`" 2>&1"
+    cmd /d /c "(npm run lint && npm run typecheck && npm test) > `"$log`" 2>&1"
     $code = $LASTEXITCODE; Pop-Location
     "frontend exit=$code ($log)"
     Show-Lines $log '^Tests:|Tests\s+\d+ (passed|failed)|error TS|  error  '
