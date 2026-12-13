@@ -7,6 +7,7 @@ import com.tutorbridge.classes.api.AcceptOffer;
 import com.tutorbridge.materials.planning.internal.AiAccounting;
 import com.tutorbridge.platform.api.ApiException;
 import java.util.*;
+import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -33,6 +34,7 @@ class AiAccountingTest extends IntegrationTest {
                 .params(job,classroom,context,tutor,policy).update();
     }
     void reserve() { tx.executeWithoutResult(s->accounting.reserve(attempt,job,classroom,tutor,policy,1,3000)); }
+    @AfterEach void cleanup() { jdbc.sql("update ai_jobs set state='CANCELLED' where id=?").param(job).update(); }
     long reserved() { return jdbc.sql("select reserved_vnd from budget_ledgers where policy_version=?").param(policy).query(Long.class).single(); }
     @Test void NFR14_known_cost_settles_once_and_releases_the_remainder() {
         reserve();
@@ -58,5 +60,34 @@ class AiAccountingTest extends IntegrationTest {
         reserve(); tx.executeWithoutResult(s->accounting.settle(job,1,"request",4500L,false));
         assertThat(reserved()).isZero();
         assertThat(jdbc.sql("select spent_vnd from budget_ledgers where policy_version=?").param(policy).query(Long.class).single()).isEqualTo(4500);
+    }
+    @Test void NFR14_two_reservations_overlap_on_budget_lock_and_only_one_fits() throws Exception {
+        var locked=new CountDownLatch(1); var release=new CountDownLatch(1);
+        try(var pool=Executors.newFixedThreadPool(3)) {
+            var holder=pool.submit(()->tx.executeWithoutResult(s->{
+                jdbc.sql("select policy_version from budget_ledgers where policy_version=? for update").param(policy).query(String.class).single();
+                locked.countDown();
+                try { if(!release.await(20,TimeUnit.SECONDS)) throw new IllegalStateException("lock wait"); }
+                catch(InterruptedException ex) { throw new IllegalStateException(ex); }
+            }));
+            assertThat(locked.await(10,TimeUnit.SECONDS)).isTrue();
+            Callable<Boolean> reserve=()->{
+                try { tx.executeWithoutResult(s->accounting.reserve(UUID.randomUUID(),job,classroom,tutor,policy,1,3000)); return true; }
+                catch(ApiException exhausted) { assertThat(exhausted.code()).isEqualTo("AI_BUDGET_EXHAUSTED"); return false; }
+            };
+            var first=pool.submit(reserve); var second=pool.submit(reserve);
+            try {
+                long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(10); int waiters=0;
+                while(System.nanoTime()<end) {
+                    waiters=jdbc.sql("select count(*) from pg_stat_activity where datname=current_database() and wait_event_type='Lock' and query like '%budget_ledgers%'").query(Integer.class).single();
+                    if(waiters>=2) break; Thread.sleep(20);
+                }
+                assertThat(waiters).as("both reservations overlap on PostgreSQL budget lock").isGreaterThanOrEqualTo(2);
+            } finally { release.countDown(); }
+            holder.get(10,TimeUnit.SECONDS);
+            assertThat(List.of(first.get(10,TimeUnit.SECONDS),second.get(10,TimeUnit.SECONDS))).containsExactlyInAnyOrder(true,false);
+        }
+        assertThat(reserved()).isEqualTo(3000);
+        assertThat(jdbc.sql("select count(*) from ai_attempts where job_id=?").param(job).query(Integer.class).single()).isEqualTo(1);
     }
 }
