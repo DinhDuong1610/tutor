@@ -335,15 +335,22 @@ class PrivacyExecutionHttpTest extends HttpTest {
         purge.sweep(); assertThat(state(id)).isEqualTo("CLOSED");
         assertThat(jdbc.sql("select status from accounts where id=?").param(owner.accountId()).query(String.class).single()).isEqualTo("DELETED");
     }
-    @Test void AC_UC16_04_hold_lapses_after_close_and_retained_data_is_really_scrubbed() throws Exception {
+    @Test void AC_UC16_04_explicit_release_after_close_purges_retained_data_and_closes() throws Exception {
         retainedFixture(); UUID id=createAccount(); UUID h=hold(id,java.time.Instant.now().plusSeconds(20L*86400));
         purge.sweep();
         jdbc.sql("update privacy_requests set backup_expires_at=now()-interval '1 second' where id=?").param(id).update();
         purge.sweep(); assertThat(state(id)).isEqualTo("CLOSED");
-        expire(h); purge.sweep(); purge.sweep();
+        expire(h); purge.sweep(); assertRetained(true);
+        String key=UUID.randomUUID().toString(); long version=revision(id);
+        release(privacy,id,h,key,version).andExpect(status().isOk()).andExpect(jsonPath("$.releasedAt").isNotEmpty());
+        release(privacy,id,h,key,version).andExpect(status().isOk());
+        release(privacy,id,h,UUID.randomUUID().toString(),revision(id)).andExpect(status().isConflict());
+        assertThat(jdbc.sql("select count(*) from notifications where target_id=? and template_code='privacy.hold-released'")
+                .param(id).query(Integer.class).single()).isEqualTo(1);
+        purge.sweep(); purge.sweep();
         assertThat(storeState(id,"DB_CONTENT")).isEqualTo("SUCCEEDED"); assertRetained(false);
         assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
-        assertThat(jdbc.sql("select count(*) from audit_events where object_id=? and event_type='PRIVACY_MINIMAL_HOLD_LAPSED'")
+        assertThat(jdbc.sql("select count(*) from audit_events where object_id=? and event_type='PRIVACY_MINIMAL_HOLD_RELEASED'")
                 .param(id).query(Integer.class).single()).isEqualTo(1);
         jdbc.sql("update privacy_requests set backup_expires_at=now()-interval '1 second' where id=?").param(id).update();
         purge.sweep(); assertThat(state(id)).isEqualTo("CLOSED");
@@ -351,43 +358,40 @@ class PrivacyExecutionHttpTest extends HttpTest {
     @Test void AC_UC16_04_new_hold_supersedes_old_decision_and_reminders_are_per_hold() throws Exception {
         retainedFixture(); UUID id=createAccount(); UUID first=hold(id,java.time.Instant.now().plusSeconds(4L*86400));
         purge.sweep();
-        assertThat(jdbc.sql("select count(*) from notifications where event_id=? and template_code='privacy.hold-review-due'")
-                .param(first).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from notifications where target_id=? and template_code='privacy.hold-review-due'")
+                .param(id).query(Integer.class).single()).isZero();
         jdbc.sql("update privacy_minimal_holds set review_at=now()+interval '2 days' where id=?").param(first).update();
         purge.sweep(); purge.sweep();
-        assertThat(jdbc.sql("select count(*) from notifications where event_id=? and recipient_id=? and template_code='privacy.hold-review-due'")
-                .params(first,privacy.accountId()).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from notifications where target_id=? and recipient_id=? and template_code='privacy.hold-review-due'")
+                .params(id,privacy.accountId()).query(Integer.class).single()).isEqualTo(1);
         jdbc.sql("update privacy_requests set backup_expires_at=now()-interval '1 second' where id=?").param(id).update();
         purge.sweep(); assertThat(state(id)).isEqualTo("CLOSED");
         expire(first); UUID second=hold(id,java.time.Instant.now().plusSeconds(2L*86400));
         purge.sweep(); purge.sweep(); assertRetained(true);
         assertThat(storeState(id,"DB_CONTENT")).isEqualTo("HELD_MINIMAL");
         assertThat(jdbc.sql("select released_at is not null from privacy_minimal_holds where id=?").param(first).query(Boolean.class).single()).isTrue();
-        assertThat(jdbc.sql("select count(*) from notifications where event_id=? and template_code='privacy.hold-review-due'")
-                .param(second).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from notifications where target_id=? and template_code='privacy.hold-review-due'")
+                .param(id).query(Integer.class).single()).isEqualTo(2);
         assertThat(jdbc.sql("select count(*) from notifications where target_id=? and template_code='privacy.held'")
                 .param(id).query(Integer.class).single()).isEqualTo(2);
         assertThat(jdbc.sql("select count(*) from audit_events where object_id=? and event_type='PRIVACY_MINIMAL_HOLD_LAPSED'")
                 .param(id).query(Integer.class).single()).isZero();
     }
-    private PrivacyPurgeService withoutLapsePurge() {
-        return new PrivacyPurgeService(jdbc,tx,context.getBean(com.tutorbridge.materials.source.api.SourcePurgeErasure.class),
-                context.getBean(com.tutorbridge.identity.api.IdentityPurgeErasure.class),
-                context.getBean(com.tutorbridge.materials.planning.api.PlanningErasure.class),
-                context.getBean(com.tutorbridge.learning.api.LearningErasure.class),creation,
-                context.getBean(Notifications.class),testClock,context.getBean(com.tutorbridge.privacy.internal.ErasureRestoreGate.class),
-                context.getBean(com.tutorbridge.materials.worker.api.WorkerErasure.class),
-                context.getBean(com.tutorbridge.classes.api.ClassesErasure.class),context.getBean(AuditEvents.class),false,
-                context.getBean(com.tutorbridge.identity.api.AdminCapabilities.class));
-    }
-    @Test void AC_UC16_04_disabled_flag_keeps_expired_hold_but_other_stores_still_purge() throws Exception {
+    @Test void AC_UC16_04_overdue_hold_keeps_content_and_other_stores_complete() throws Exception {
         retainedFixture(); UUID id=createAccount(); UUID h=hold(id,java.time.Instant.now().plusSeconds(86400)); expire(h);
-        withoutLapsePurge().sweep(); withoutLapsePurge().sweep();
+        purge.sweep(); purge.sweep();
         assertRetained(true); assertThat(store.exists(objectKey)).isFalse();
         assertThat(storeState(id,"DB_CONTENT")).isEqualTo("HELD_MINIMAL");
         assertThat(jdbc.sql("select released_at from privacy_minimal_holds where id=?").param(h).query(java.sql.Timestamp.class).optional()).isEmpty();
-        assertThat(state(id)).isEqualTo("PURGING"); // Expired evidence cannot justify completion.
-        purge.sweep(); assertRetained(false); assertThat(storeState(id,"DB_CONTENT")).isEqualTo("SUCCEEDED");
+        assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
+        assertThat(jdbc.sql("select count(*) from notifications where target_id=? and template_code='privacy.hold-review-due'")
+                .param(id).query(Integer.class).single()).isEqualTo(1);
+        jdbc.sql("update privacy_minimal_holds set review_reminded_at=now()-interval '1 day' where id=?").param(h).update();
+        testClock.lag=java.time.Duration.ofDays(-1);
+        purge.sweep(); purge.sweep();
+        assertThat(jdbc.sql("select count(*) from notifications where target_id=? and template_code='privacy.hold-review-due'")
+                .param(id).query(Integer.class).single()).isEqualTo(2);
+        assertRetained(true);
     }
     @Test void AC_UC16_04_hold_does_not_misreport_legacy_assignment_content_as_minimal() throws Exception {
         retainedFixture(); UUID assignment=UUID.randomUUID();
@@ -432,7 +436,7 @@ class PrivacyExecutionHttpTest extends HttpTest {
         purge.sweep();
         assertThat(storeState(leased,"CACHE")).isEqualTo("FAILED");
         assertThat(state(leased)).isEqualTo("PARTIAL_FAILURE");
-        assertThat(jdbc.sql("select released_at is not null from privacy_minimal_holds where id=?")
+        assertThat(jdbc.sql("select released_at is null from privacy_minimal_holds where id=?")
                 .param(h).query(Boolean.class).single()).isTrue();
         purge.sweep(); purge.sweep();
         for (UUID reminder:reminders) {
@@ -444,34 +448,82 @@ class PrivacyExecutionHttpTest extends HttpTest {
                     .param(reminder).query(Integer.class).single()).isZero();
         }
     }
-    @Test void AC_UC16_04_hold_expiry_preserves_partial_failure_before_next_claim() throws Exception {
+    @Test void AC_UC16_04_release_preserves_partial_failure_before_next_claim() throws Exception {
         retainedFixture(); UUID id=createAccount(); UUID h=hold(id,java.time.Instant.now().plusSeconds(86400));
         jdbc.sql("update material_versions set object_key=? where id=?").params("../invalid-"+source,source).update();
         purge.sweep(); assertThat(state(id)).isEqualTo("PARTIAL_FAILURE");
         assertThat(storeState(id,"DB_CONTENT")).isEqualTo("HELD_MINIMAL");
         expire(h);
-        org.slf4j.MDC.put(TraceContext.MDC_KEY,UUID.randomUUID().toString());
-        try {
-            tx.executeWithoutResult(s -> org.springframework.test.util.ReflectionTestUtils.invokeMethod(purge,"expireLeasesAndHolds"));
-        } finally { org.slf4j.MDC.remove(TraceContext.MDC_KEY); }
+        release(privacy,id,h,UUID.randomUUID().toString(),revision(id)).andExpect(status().isOk());
         assertThat(storeState(id,"DB_CONTENT")).isEqualTo("PENDING");
         assertThat(storeState(id,"OBJECTS_AND_VERSIONS")).isEqualTo("FAILED");
         assertThat(state(id)).isEqualTo("PARTIAL_FAILURE");
     }
-    @Test void AC_UC16_04_closed_expired_hold_allows_metadata_updates_but_not_recompletion() throws Exception {
+    @Test void AC_UC16_04_closed_overdue_hold_allows_completion_until_released() throws Exception {
         retainedFixture(); UUID id=createAccount(); UUID h=hold(id,java.time.Instant.now().plusSeconds(86400));
         purge.sweep();
         jdbc.sql("update privacy_requests set backup_expires_at=now()-interval '1 second' where id=?").param(id).update();
         purge.sweep(); assertThat(state(id)).isEqualTo("CLOSED");
-        expire(h); withoutLapsePurge().sweep();
+        expire(h); purge.sweep();
         long revision=jdbc.sql("select revision from privacy_requests where id=?").param(id).query(Long.class).single();
         jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(id).update();
         assertThat(jdbc.sql("select revision from privacy_requests where id=?").param(id).query(Long.class).single()).isEqualTo(revision+1);
         assertThat(state(id)).isEqualTo("CLOSED"); assertRetained(true);
         jdbc.sql("update privacy_requests set state='PURGING',closed_at=null where id=?").param(id).update();
-        for (String next:java.util.List.of("ACTIVE_STORES_PURGED","CLOSED"))
-            assertThatThrownBy(() -> jdbc.sql("update privacy_requests set state=?,closed_at=now() where id=?")
-                    .params(next,id).update()).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        jdbc.sql("update privacy_requests set state='ACTIVE_STORES_PURGED' where id=?").param(id).update();
+        assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
+        assertRetained(true);
+    }
+    private long revision(UUID id) {
+        return jdbc.sql("select revision from privacy_requests where id=?").param(id).query(Long.class).single();
+    }
+    private ResultActions release(Actor actor,UUID id,UUID h,String key,long revision) throws Exception {
+        return mvc.perform(post("/api/v1/admin/privacy/"+id+"/holds/"+h+"/release").with(sessions().as(actor))
+                .header("Idempotency-Key",key).header("If-Match","\""+revision+"\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Synthetic release decision\"}"))
+                .andExpect(Contract.matches());
+    }
+    @Test void AC_UC16_04_release_requires_capability_matching_request_and_revision_even_on_replay() throws Exception {
+        retainedFixture(); UUID id=createAccount(); UUID h=hold(id,java.time.Instant.now().plusSeconds(86400));
+        long v=revision(id); String key=UUID.randomUUID().toString();
+        release(parent,id,h,key,v).andExpect(status().isNotFound());
+        release(newActor(Actor.Role.ADMIN),id,h,key,v).andExpect(status().isNotFound());
+        release(privacy,id,UUID.randomUUID(),key,v).andExpect(status().isNotFound());
+        release(privacy,UUID.randomUUID(),h,key,v).andExpect(status().isNotFound());
+        release(privacy,id,h,key,v-1).andExpect(status().isPreconditionFailed());
+        release(privacy,id,h,key,v).andExpect(status().isOk());
+        jdbc.sql("update admin_assignments set revoked_at=now() where account_id=? and capability='PRIVACY'")
+                .param(privacy.accountId()).update();
+        release(privacy,id,h,key,v).andExpect(status().isNotFound());
+        assertThat(jdbc.sql("select count(*) from audit_events where object_id=? and event_type='PRIVACY_MINIMAL_HOLD_RELEASED'")
+                .param(id).query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test void AC_UC16_04_concurrent_releases_commit_once_after_waiting_for_request_lock() throws Exception {
+        retainedFixture(); UUID id=createAccount(); UUID h=hold(id,java.time.Instant.now().plusSeconds(86400));
+        long version=revision(id);
+        var commands=new java.util.ArrayList<java.util.concurrent.CompletableFuture<Integer>>();
+        try (var connection=java.sql.DriverManager.getConnection(PostgresTestSupport.jdbcUrl(),"tutorbridge_app",PostgresTestSupport.APP_PASSWORD)) {
+            connection.setAutoCommit(false);
+            try (var statement=connection.prepareStatement("select id from privacy_requests where id=? for update")) {
+                statement.setObject(1,id); statement.executeQuery();
+            }
+            for (int i=0;i<2;i++) commands.add(Concurrently.supply(() -> {
+                try { return release(privacy,id,h,UUID.randomUUID().toString(),version).andReturn().getResponse().getStatus(); }
+                catch (Exception e) { throw new IllegalStateException(e); }
+            }));
+            org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(15)).until(() -> jdbc.sql("""
+                    select count(*) from pg_stat_activity where wait_event_type='Lock'
+                    and query like 'select * from privacy_requests where id=%for update%'
+                    """).query(Integer.class).single()>=2);
+            connection.commit();
+        }
+        assertThat(java.util.List.of(commands.getFirst().get(15,java.util.concurrent.TimeUnit.SECONDS),
+                commands.getLast().get(15,java.util.concurrent.TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,412);
+        assertThat(jdbc.sql("select count(*) from audit_events where object_id=? and event_type='PRIVACY_MINIMAL_HOLD_RELEASED'")
+                .param(id).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from notifications where target_id=? and template_code='privacy.hold-released'")
+                .param(id).query(Integer.class).single()).isEqualTo(1);
     }
     private String state(UUID id) { return jdbc.sql("select state from privacy_requests where id=?").param(id).query(String.class).single(); }
 }
