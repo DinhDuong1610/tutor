@@ -18,6 +18,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.sql.DriverManager;
 import java.time.Duration;
+import java.time.Instant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -93,6 +94,50 @@ class SupportGrantsHttpTest extends HttpTest {
         request(owner, get(grantPath())).andExpect(status().isNotFound());
     }
 
+    @Test void AC_UC14_01_request_metadata_checks_requester_and_current_source_owner() throws Exception {
+        String path="/api/v1/support/grant-requests/"+requestId;
+        for (var actor : new Actor[]{owner,support})
+            request(actor,get(path)).andExpect(status().isOk()).andExpect(header().string("ETag","\"1\""))
+                    .andExpect(jsonPath("$.purpose").value("Test purpose"))
+                    .andExpect(jsonPath("$.objectKey").doesNotExist());
+        for (var actor : new Actor[]{other,manager,newActor(Actor.Role.TUTOR),newActor(Actor.Role.PARENT)})
+            request(actor,get(path)).andExpect(status().isNotFound());
+        request(null,get(path)).andExpect(status().isUnauthorized());
+        jdbc.sql("update support_cases set assignee_id=? where id=?").params(other.accountId(),caseId).update();
+        request(support,get(path)).andExpect(status().isNotFound());
+        revokeCapability(other);
+        request(other,get(path)).andExpect(status().isNotFound());
+        assertThat(audits(requestId)).isEqualTo(2);
+    }
+
+    @Test void AC_UC14_01_case_requests_paginate_with_grants_and_never_leak_to_reporter() throws Exception {
+        approve(false);
+        UUID second=UUID.randomUUID();
+        jdbc.sql("""
+                insert into support_grant_requests(id,case_id,requester_id,material_version_id,purpose,requested_until,state)
+                values (?,?,?,?,'Second purpose',now()+interval '20 hours','PENDING')
+                """).params(second,caseId,support.accountId(),versionId).update();
+        String path="/api/v1/support/cases/"+caseId+"/grant-requests";
+        var first=request(support,get(path).param("limit","1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].request.id").value(second.toString()))
+                .andExpect(jsonPath("$.items[0].grant").isEmpty()).andReturn();
+        String cursor=com.jayway.jsonpath.JsonPath.read(first.getResponse().getContentAsString(),"$.nextCursor");
+        request(support,get(path).param("limit","1").param("cursor",cursor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].request.id").value(requestId.toString()))
+                .andExpect(jsonPath("$.items[0].grant.id").value(grantId.toString()))
+                .andExpect(jsonPath("$.nextCursor").isEmpty());
+        request(manager,get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(2));
+        for (var actor : new Actor[]{owner,other,newActor(Actor.Role.PARENT)})
+            request(actor,get(path)).andExpect(status().isNotFound());
+        UUID reporterId=jdbc.sql("select reporter_id from support_cases where id=?").param(caseId).query(UUID.class).single();
+        request(new Actor(reporterId,Actor.Role.PARENT,UUID.randomUUID()),get(path)).andExpect(status().isNotFound());
+        request(support,get(path).param("limit","51")).andExpect(status().isUnprocessableContent());
+        request(support,get(path).param("cursor","bad")).andExpect(status().isUnprocessableContent());
+        revokeCapability(support);
+        request(support,get(path)).andExpect(status().isNotFound());
+    }
+
     @Test void AC_UC14_03_cancel_replays_once_saves_reason_and_checks_current_assignment() throws Exception {
         String k = key();
         String operation = cancel(support, k, 1, REASON).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("CANCELLED"))
@@ -109,6 +154,70 @@ class SupportGrantsHttpTest extends HttpTest {
         cancel(other, key(), 2, REASON).andExpect(status().isNotFound());
         request(support, get("/api/v1/operations/" + operation)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultId").isEmpty()).andExpect(jsonPath("$.resultType").isEmpty());
+    }
+
+    @Test void AC_UC14_01_owner_approval_is_versioned_bounded_audited_and_replayed_once() throws Exception {
+        Instant until=Instant.now().plusSeconds(3600); String k=key();
+        String id=approveRequest(owner,k,1,until,"VIEW_ORIGINAL").andExpect(status().isCreated())
+                .andExpect(header().string("ETag","\"1\""))
+                .andExpect(jsonPath("$.capability").value("VIEW_ORIGINAL"))
+                .andReturn().getResponse().getContentAsString();
+        UUID created=UUID.fromString(com.jayway.jsonpath.JsonPath.read(id,"$.id"));
+        approveRequest(owner,k,1,until,"VIEW_ORIGINAL").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(created.toString()));
+        approveRequest(owner,k,1,until.plusSeconds(1),"VIEW_ORIGINAL").andExpect(status().isConflict());
+        approveRequest(owner,key(),1,until,"VIEW_ORIGINAL").andExpect(status().isPreconditionFailed());
+        assertThat(audits(created)).isEqualTo(1);
+        request(owner,get("/api/v1/support/grant-requests/"+requestId)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("APPROVED")).andExpect(header().string("ETag","\"2\""));
+        jdbc.sql("update material_versions set state='REVOKED' where id=?").param(versionId).update();
+        approveRequest(owner,k,1,until,"VIEW_ORIGINAL").andExpect(status().isNotFound());
+    }
+
+    @Test void AC_UC14_01_approval_refuses_wrong_actor_scope_capability_expiry_and_stale_case() throws Exception {
+        Instant until=Instant.now().plusSeconds(3600);
+        for(var actor : new Actor[]{support,manager,other,newActor(Actor.Role.TUTOR),newActor(Actor.Role.PARENT)})
+            approveRequest(actor,key(),1,until,"VIEW_ORIGINAL").andExpect(status().isNotFound());
+        approveRequest(null,key(),1,until,"VIEW_ORIGINAL").andExpect(status().isUnauthorized());
+        approveRequest(owner,key(),1,until,"USE_AI").andExpect(status().isUnprocessableContent());
+        approveRequest(owner,key(),1,Instant.now().minusSeconds(1),"VIEW_ORIGINAL").andExpect(status().isConflict());
+        approveRequest(owner,key(),1,Instant.now().plusSeconds(86401),"VIEW_ORIGINAL").andExpect(status().isConflict());
+        jdbc.sql("update support_cases set assignee_id=? where id=?").params(other.accountId(),caseId).update();
+        approveRequest(owner,key(),1,until,"VIEW_ORIGINAL").andExpect(status().isConflict());
+        assertThat(jdbc.sql("select count(*) from support_access_grants where request_id=?")
+                .param(requestId).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select state from support_grant_requests where id=?")
+                .param(requestId).query(String.class).single()).isEqualTo("PENDING");
+    }
+
+    @Test void AC_UC14_03_owner_rejection_keeps_reason_and_result_metadata_requires_current_owner() throws Exception {
+        String k=key();
+        for(var actor : new Actor[]{support,manager,newActor(Actor.Role.TUTOR)})
+            rejectRequest(actor,key(),1).andExpect(status().isNotFound());
+        String operation=rejectRequest(owner,k,1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("REJECTED")).andExpect(header().string("ETag","\"2\""))
+                .andReturn().getResponse().getHeader("X-Operation-Id");
+        rejectRequest(owner,k,1).andExpect(status().isOk());
+        rejectRequest(owner,key(),1).andExpect(status().isPreconditionFailed());
+        rejectRequest(owner,key(),2).andExpect(status().isConflict());
+        assertThat(audits(requestId)).isEqualTo(1);
+        assertThat(jdbc.sql("select decision_reason from support_grant_requests where id=?")
+                .param(requestId).query(String.class).single()).isEqualTo("Lý do thử nghiệm");
+        request(owner,get("/api/v1/operations/"+operation)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultId").value(requestId.toString()));
+        jdbc.sql("update accounts set status='LOCKED' where id=?").param(owner.accountId()).update();
+        request(owner,get("/api/v1/operations/"+operation)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultId").isEmpty());
+    }
+
+    @Test void AC_UC14_03_approve_and_cancel_overlap_and_commit_one_decision() throws Exception {
+        Instant until=Instant.now().plusSeconds(3600);
+        var results=race(i -> (i==0 ? approveRequest(owner,key(),1,until,"VIEW_ORIGINAL") : cancel(support,key(),1,REASON))
+                .andReturn().getResponse().getStatus());
+        assertThat(results).isIn(List.of(201,412),List.of(412,200));
+        assertThat(jdbc.sql("select count(*) from audit_events where object_id=? or object_id in "
+                +"(select id from support_access_grants where request_id=?)").params(requestId,requestId)
+                .query(Integer.class).single()).isEqualTo(1);
     }
 
     @Test void AC_UC14_03_cancel_rejects_other_roles_headers_and_nonpending_requests() throws Exception {
@@ -236,6 +345,15 @@ class SupportGrantsHttpTest extends HttpTest {
     }
 
     private String grantPath() { return "/api/v1/support/grants/" + grantId; }
+    private ResultActions approveRequest(Actor actor, String k, long revision, Instant until, String capability) throws Exception {
+        return request(actor,post("/api/v1/support/grant-requests/"+requestId+"/approve")
+                .header("Idempotency-Key",k).header("If-Match","\""+revision+"\"").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expiresAt\":\""+until+"\",\"capability\":\""+capability+"\"}"));
+    }
+    private ResultActions rejectRequest(Actor actor, String k, long revision) throws Exception {
+        return request(actor,post("/api/v1/support/grant-requests/"+requestId+"/reject")
+                .header("Idempotency-Key",k).header("If-Match","\""+revision+"\"").contentType(MediaType.APPLICATION_JSON).content(REASON));
+    }
     private String cancelPath() { return "/api/v1/support/grant-requests/" + requestId + "/cancel"; }
     private ResultActions cancel(Actor actor, String k, long revision, String body) throws Exception {
         return request(actor, post(cancelPath()).header("Idempotency-Key", k).header("If-Match", "\"" + revision + "\"")

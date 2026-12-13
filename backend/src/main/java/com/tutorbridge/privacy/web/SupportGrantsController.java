@@ -5,8 +5,10 @@ import com.tutorbridge.platform.api.*;
 import com.tutorbridge.privacy.internal.SupportGrantsService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 class SupportGrantsController {
     record ReasonInput(@NotBlank @Size(max = 500) String reason) {}
+    record ApprovalInput(@NotNull Instant expiresAt, @NotBlank String capability) {}
     private final SupportGrantsService grants;
     private final ObjectProvider<SupportOriginals> originals;
     SupportGrantsController(SupportGrantsService grants, ObjectProvider<SupportOriginals> originals) {
@@ -29,6 +32,34 @@ class SupportGrantsController {
     ResponseEntity<?> get(@AuthenticationPrincipal Actor actor, @PathVariable UUID grantId) {
         var result = grants.get(actor, grantId);
         return ResponseEntity.ok().eTag(Etag.of(result.revision())).body(result);
+    }
+
+    @GetMapping("/api/v1/support/grant-requests/{grantRequestId}")
+    ResponseEntity<?> getRequest(@AuthenticationPrincipal Actor actor, @PathVariable UUID grantRequestId) {
+        var result = grants.getRequest(actor, grantRequestId);
+        return ResponseEntity.ok().eTag(Etag.of(result.revision())).body(result);
+    }
+
+    @GetMapping("/api/v1/support/cases/{caseId}/grant-requests")
+    Object listCase(@AuthenticationPrincipal Actor actor, @PathVariable UUID caseId,
+            @RequestParam(required = false) String cursor, @RequestParam(required = false) Integer limit) {
+        return grants.listCase(actor, caseId, cursor, limit);
+    }
+
+    @PostMapping("/api/v1/support/grant-requests/{grantRequestId}/approve")
+    ResponseEntity<?> approve(@AuthenticationPrincipal Actor actor, @PathVariable UUID grantRequestId,
+            IdempotencyKey key, WritePrecondition.Expected expected, @Valid @RequestBody ApprovalInput input) {
+        var result=grants.approve(actor,grantRequestId,key,expected,input.expiresAt(),input.capability());
+        return ResponseEntity.status(201).eTag(Etag.of(result.value().revision()))
+                .header(Receipted.HEADER,result.operationId().toString()).body(result.value());
+    }
+
+    @PostMapping("/api/v1/support/grant-requests/{grantRequestId}/reject")
+    ResponseEntity<?> reject(@AuthenticationPrincipal Actor actor, @PathVariable UUID grantRequestId,
+            IdempotencyKey key, WritePrecondition.Expected expected, @Valid @RequestBody ReasonInput input) {
+        var result=grants.reject(actor,grantRequestId,key,expected,input.reason());
+        return ResponseEntity.ok().eTag(Etag.of(result.value().revision()))
+                .header(Receipted.HEADER,result.operationId().toString()).body(result.value());
     }
 
     @PostMapping("/api/v1/support/grant-requests/{grantRequestId}/cancel")
