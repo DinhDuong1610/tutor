@@ -657,6 +657,6 @@ const styles = StyleSheet.create({
   cardActions: { gap: spacing.xs, paddingTop: spacing.xs },
   modalHeader: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
   modalContent: { gap: spacing.md, padding: spacing.md, paddingBottom: spacing.lg },
-  revealBtn: { minHeight: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
+  revealBtn: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
   revealText: { ...typography.label, color: colors.primary },
 });

@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAllClasses } from "@/features/classes/api";
 import { CLASS_LABELS } from "@/features/classes/labels";
@@ -149,7 +149,12 @@ export function CreateSupportCaseScreen({
 
           <SectionHeader title="Đối tượng liên quan (không bắt buộc)" />
           <PaperCard style={styles.card}>
-            {classesQuery.isError ? (
+            {classesQuery.isPending ? (
+              <View style={styles.loadingClasses} accessibilityLiveRegion="polite">
+                <ActivityIndicator accessibilityLabel="Đang tải danh sách lớp" size="small" color={colors.primary} />
+                <Text style={styles.hint}>Đang tải danh sách lớp…</Text>
+              </View>
+            ) : classesQuery.isError ? (
               <Notice
                 tone="warning"
                 message="Không tải được danh sách lớp liên quan."
@@ -170,6 +175,9 @@ export function CreateSupportCaseScreen({
                 disabled={busy}
                 onPress={() => form.setValue("relatedClassId", null)}
               />
+              {!classesQuery.isPending && !classesQuery.isError && classes.length === 0 ? (
+                <Text style={styles.hint}>Bạn chưa có lớp học nào.</Text>
+              ) : null}
               {classes.map((cls) => {
                 const stateLabel = CLASS_LABELS[cls.state].label;
                 const title =
@@ -260,6 +268,8 @@ const styles = StyleSheet.create({
   headerWrap: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xs },
   scrollContent: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.lg },
   card: { gap: spacing.sm },
+  loadingClasses: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  hint: { ...typography.caption, color: colors.textMuted },
   radioList: { gap: spacing.xs },
   optionRow: {
     minHeight: minTouchSize,

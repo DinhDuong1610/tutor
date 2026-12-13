@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -179,6 +180,59 @@ describe("COM03 CreateSupportCaseScreen", () => {
     expect(posts).toHaveLength(2);
     expect(posts[1].headers.get("Idempotency-Key")).toBe(posts[0].headers.get("Idempotency-Key"));
   });
+
+  it("shows loading, error retry, empty classes notice, custom OTHER category, and passes AT14", async () => {
+    const onCreated = jest.fn();
+    let resolveClasses: (res: Response) => void = () => undefined;
+    let classCalls = 0;
+    server = mockApi({
+      "GET /me/classes": () => {
+        classCalls += 1;
+        if (classCalls === 1) {
+          return new Promise((resolve) => (resolveClasses = resolve));
+        }
+        if (classCalls <= 3) {
+          return problem(503, "UNAVAILABLE", "Hệ thống đang bận.");
+        }
+        return json(200, { items: [], nextCursor: null });
+      },
+      "POST /support/cases": () => json(201, { ...BASE_CASE, category: "Khác: Lỗi thông báo" }),
+    });
+
+    await renderScreen(
+      <CreateSupportCaseScreen role="PARENT" onBack={() => undefined} onCreated={onCreated} />,
+      { session: fakeSession("PARENT") },
+    );
+
+    expect(screen.getByLabelText("Đang tải danh sách lớp")).toBeOnTheScreen();
+    expect(screen.getByText("Đang tải danh sách lớp…")).toBeOnTheScreen();
+    assertMobileA11y();
+
+    resolveClasses(problem(503, "UNAVAILABLE", "Hệ thống đang bận."));
+    expect(await screen.findByText("Không tải được danh sách lớp liên quan.", {}, { timeout: 10_000 })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText("Bạn chưa có lớp học nào.")).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole("radio", { name: "Khác" }));
+    await fireEvent.changeText(
+      screen.getByLabelText("Nhập phân loại (1–100 ký tự)"),
+      "Khác: Lỗi thông báo",
+    );
+    await fireEvent.changeText(
+      screen.getByLabelText("Mô tả sự cố (1–2.000 ký tự)"),
+      "Không nhận được thông báo đổi lịch.",
+    );
+    assertMobileA11y();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Gửi yêu cầu hỗ trợ" }));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith(CASE_ID));
+    const post = server.requests.find((r) => r.method === "POST")!;
+    expect(await post.json()).toEqual({
+      category: "Khác: Lỗi thông báo",
+      description: "Không nhận được thông báo đổi lịch.",
+    });
+  }, 20_000);
 });
 
 describe("COM03 SupportCaseDetailScreen", () => {
@@ -254,6 +308,40 @@ describe("COM03 SupportCaseDetailScreen", () => {
     ).toBeOnTheScreen();
     expect(screen.queryByText(BASE_CASE.description)).toBeNull();
   });
+
+  it("shows empty messages, surfaces grant-requests 5xx warning with retry, and passes AT14", async () => {
+    let grantCalls = 0;
+    server = mockApi({
+      "GET /support/cases/{caseId}": () => withEtag(200, BASE_CASE, '"2"'),
+      "GET /support/cases/{caseId}/messages": () => json(200, { items: [], nextCursor: null }),
+      "GET /support/cases/{caseId}/grant-requests": () => {
+        grantCalls += 1;
+        if (grantCalls <= 3) return problem(503, "UNAVAILABLE", "Hệ thống đang bận.");
+        return json(200, { items: [{ request: PENDING_REQUEST, grant: null }], nextCursor: null });
+      },
+    });
+
+    const onOpenGrantRequest = jest.fn();
+    await renderScreen(
+      <SupportCaseDetailScreen
+        caseId={CASE_ID}
+        onBack={() => undefined}
+        onOpenGrantRequest={onOpenGrantRequest}
+      />,
+      { session: fakeSession("PARENT", { accountId: PARENT_ACCOUNT }) },
+    );
+
+    expect(await screen.findByText("Chưa có phản hồi nào trong vụ việc này.")).toBeOnTheScreen();
+    expect(
+      await screen.findByText("Không tải được danh sách yêu cầu quyền tạm.", {}, { timeout: 10_000 }),
+    ).toBeOnTheScreen();
+    assertMobileA11y();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText("Chờ bạn duyệt")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "Xem quyền tạm ›" }));
+    expect(onOpenGrantRequest).toHaveBeenCalledWith(GRANT_REQUEST_ID);
+  }, 20_000);
 });
 
 describe("COM03 SupportGrantRequestScreen (D09 temporary access 24h & revoke)", () => {
@@ -355,5 +443,64 @@ describe("COM03 SupportGrantRequestScreen (D09 temporary access 24h & revoke)", 
 
     expect(await screen.findByText("Bạn không còn quyền xem nội dung này.")).toBeOnTheScreen();
     expect(screen.queryByText(PENDING_REQUEST.purpose)).toBeNull();
+  });
+
+  it("allows rejecting pending request with If-Match, shows expired warning, and passes AT14", async () => {
+    let requestState: SupportGrantRequest = PENDING_REQUEST;
+    server = mockApi({
+      "GET /support/grant-requests/{grantRequestId}": () => withEtag(200, requestState, '"1"'),
+      "GET /support/cases/{caseId}/grant-requests": () =>
+        json(200, { items: [{ request: requestState, grant: null }], nextCursor: null }),
+      "GET /material-versions/{materialVersionId}": () =>
+        json(200, {
+          id: MATERIAL_VERSION_ID,
+          classId: CLASS_ID,
+          materialId: MATERIAL_VERSION_ID,
+          version: 1,
+          revision: 1,
+          accessEpoch: 1,
+          title: "Đề cương Toán 8 Chương 1",
+          state: "READY",
+          capabilities: { viewOriginal: true, downloadOriginal: true, useAi: true, readDerivative: true },
+          failureCode: null,
+          mediaType: "application/pdf",
+          pageCount: 10,
+          segmentCount: 5,
+          lowTextPages: [],
+        }),
+      "POST /support/grant-requests/{grantRequestId}/reject": () => {
+        requestState = { ...PENDING_REQUEST, state: "REJECTED", revision: 2 };
+        return withEtag(200, requestState, '"2"');
+      },
+    });
+
+    await renderScreen(
+      <SupportGrantRequestScreen
+        grantRequestId={GRANT_REQUEST_ID}
+        onBack={() => undefined}
+        now={() => new Date("2026-11-20T10:00:00Z")}
+      />,
+      { session: fakeSession("TUTOR") },
+    );
+
+    expect(
+      await screen.findByText("Thời hạn đề nghị đã qua. Không thể cấp quyền cho yêu cầu này."),
+    ).toBeOnTheScreen();
+    assertMobileA11y();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Từ chối yêu cầu" }));
+    await fireEvent.changeText(
+      screen.getByLabelText("Lý do từ chối (1–500 ký tự)"),
+      "Không phù hợp lúc này.",
+    );
+    assertMobileA11y();
+    await fireEvent.press(screen.getByRole("button", { name: "Xác nhận từ chối" }));
+
+    expect(await screen.findByText("Đã từ chối yêu cầu quyền tạm.")).toBeOnTheScreen();
+    const rejectReq = server.requests.find(
+      (r) => r.method === "POST" && r.url.includes("/reject"),
+    )!;
+    expect(rejectReq.headers.get("If-Match")).toBe('"1"');
+    expect(await rejectReq.json()).toEqual({ reason: "Không phù hợp lúc này." });
   });
 });

@@ -1,6 +1,8 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { PixelRatio } from "react-native";
 import type { Session } from "@/features/classes/weeks";
 import { SelectedStudentProvider } from "@/features/students/selection";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -343,6 +345,52 @@ describe("PH10 ProgressScreen (PARENT)", () => {
 
     expect(await screen.findByText("50%")).toBeOnTheScreen();
     expect(screen.getByText("4/8 buổi đã đến hạn")).toBeOnTheScreen();
+  }, 20_000);
+
+  it("shows fallback session card, stale warning on refresh failure, 200% font scale, and passes AT14", async () => {
+    const scaleSpy = jest.spyOn(PixelRatio, "getFontScale").mockReturnValue(2);
+    const onOpenSession = jest.fn();
+    let refreshFail = false;
+    try {
+      server = mockApi({
+        "GET /classes/{classId}": () => json(200, CLASS),
+        "GET /classes/{classId}/sessions": () => json(200, { items: [SESSIONS[0]], nextCursor: null }),
+        "GET /students": () => json(200, { items: [STUDENT_MINH], nextCursor: null }),
+        "GET /tutors/{tutorId}/public-profile": () => json(200, TUTOR_PUBLIC),
+        "GET /students/{studentId}/classes/{classId}/progress": () =>
+          refreshFail
+            ? problem(503, "UNAVAILABLE", "Hệ thống đang bận.")
+            : json(200, makeProgress({ sourceSessionIds: [S1_ID, S2_ID] })),
+      });
+
+      const { queryClient } = await renderScreen(
+        <SelectedStudentProvider>
+          <ProgressScreen
+            classId={CLASS_ID}
+            role="PARENT"
+            onBack={() => undefined}
+            onOpenSession={onOpenSession}
+            now={FIXED_NOW}
+          />
+        </SelectedStudentProvider>,
+        { session: fakeSession("PARENT") },
+      );
+
+      expect(await screen.findByText(`Buổi #${S2_ID.slice(0, 8)}`)).toBeOnTheScreen();
+      assertMobileA11y();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Mở chi tiết ›" }));
+      expect(onOpenSession).toHaveBeenCalledWith(S2_ID);
+
+      refreshFail = true;
+      await act(async () => queryClient.refetchQueries({ queryKey: ["progress"] }));
+      expect(
+        await screen.findByText("Không cập nhật được. Đang hiển thị dữ liệu đã tải trước đó.", {}, { timeout: 10_000 }),
+      ).toBeOnTheScreen();
+      expect(screen.getByText("50%")).toBeOnTheScreen();
+    } finally {
+      scaleSpy.mockRestore();
+    }
   }, 20_000);
 });
 

@@ -1,4 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { PixelRatio } from "react-native";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -241,6 +243,59 @@ describe("COM04 PrivacyScreen (PARENT)", () => {
       reauthToken: "reauth-token-1",
     });
   });
+
+  it("shows empty states, handles 403, scales cleanly at 200%, and passes AT14 including modal controls", async () => {
+    const scaleSpy = jest.spyOn(PixelRatio, "getFontScale").mockReturnValue(2);
+    try {
+      server = mockApi({
+        "GET /students": () => json(200, { items: [STUDENT], nextCursor: null }),
+        "GET /me/classes": () => json(200, { items: [], nextCursor: null }),
+        "GET /privacy/requests": () => json(200, { items: [], nextCursor: null }),
+      });
+
+      await renderScreen(
+        <PrivacyScreen role="PARENT" onBack={() => undefined} onOpenRequest={() => undefined} />,
+        { session: fakeSession("PARENT") },
+      );
+
+      expect(await screen.findByText("Chưa có lớp đang hoạt động")).toBeOnTheScreen();
+      expect(screen.getByText("Bạn chưa gửi yêu cầu xóa dữ liệu nào.")).toBeOnTheScreen();
+      assertMobileA11y();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Yêu cầu xóa hồ sơ con ›" }));
+      expect(await screen.findByLabelText("Mật khẩu hiện tại để xác thực lại")).toBeOnTheScreen();
+      assertMobileA11y();
+      await fireEvent.press(screen.getByRole("button", { name: "Hiện mật khẩu hiện tại để xác thực lại" }));
+      expect(screen.getByRole("button", { name: "Ẩn mật khẩu hiện tại để xác thực lại" })).toBeOnTheScreen();
+
+      server.restore();
+      server = mockApi({
+        "GET /students": () => json(200, { items: [], nextCursor: null }),
+        "GET /me/classes": () => json(200, { items: [], nextCursor: null }),
+        "GET /privacy/requests": () => json(200, { items: [], nextCursor: null }),
+      });
+
+      await renderScreen(
+        <PrivacyScreen role="PARENT" onBack={() => undefined} onOpenRequest={() => undefined} />,
+        { session: fakeSession("PARENT") },
+      );
+      expect(await screen.findByText("Chưa có hồ sơ con nào.")).toBeOnTheScreen();
+
+      server.restore();
+      server = mockApi({
+        "GET /students": () => problem(403, "FORBIDDEN", "Không có quyền."),
+        "GET /me/classes": () => problem(403, "FORBIDDEN", "Không có quyền."),
+        "GET /privacy/requests": () => problem(403, "FORBIDDEN", "Không có quyền."),
+      });
+      await renderScreen(
+        <PrivacyScreen role="PARENT" onBack={() => undefined} onOpenRequest={() => undefined} />,
+        { session: fakeSession("PARENT") },
+      );
+      expect(await screen.findByText("Bạn không còn quyền xem nội dung này.")).toBeOnTheScreen();
+    } finally {
+      scaleSpy.mockRestore();
+    }
+  });
 });
 
 describe("COM04 PrivacyScreen (TUTOR)", () => {
@@ -398,5 +453,28 @@ describe("COM04 PrivacyRequestDetailScreen (6 stores, PARTIAL_FAILURE & HELD_MIN
         "Bản đã tải về thiết bị bên ngoài trước khi thu hồi hoặc xóa không thể bị máy chủ xóa cưỡng chế.",
       ),
     ).toBeOnTheScreen();
-  });
+    assertMobileA11y();
+
+    const closedRequest: PrivacyRequest = {
+      ...purgedRequest,
+      state: "CLOSED",
+    };
+    server.restore();
+    let detailCalls = 0;
+    server = mockApi({
+      "GET /privacy/requests/{requestId}": () => {
+        detailCalls += 1;
+        if (detailCalls <= 3) return problem(503, "UNAVAILABLE", "Hệ thống đang bận.");
+        return json(200, closedRequest);
+      },
+    });
+    await renderScreen(<PrivacyRequestDetailScreen requestId={REQUEST_ID} onBack={() => undefined} />, {
+      session: fakeSession("PARENT"),
+    });
+    await screen.findByRole("button", { name: "Thử lại" }, { timeout: 10_000 });
+    await fireEvent.press(screen.getByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByText("Đã đóng hoàn tất")).toBeOnTheScreen();
+    expect(screen.getByText("Yêu cầu xóa dữ liệu đã hoàn tất trên mọi kho và đã đóng.")).toBeOnTheScreen();
+    assertMobileA11y();
+  }, 20_000);
 });
