@@ -50,7 +50,7 @@ describe("GS07 Cấp quyền học liệu", () => {
     return handlers;
   }
 
-  it("allows READ_DERIVATIVE for CLASS_MEMBERS and USE_AI for OWNER or CLASS_TUTOR, disabling already-granted capabilities", async () => {
+  it("allows READ_DERIVATIVE for CLASS_MEMBERS and USE_AI for OWNER only, hiding CLASS_TUTOR option", async () => {
     let revision = 3;
     const grants: Grant[] = [];
 
@@ -79,7 +79,8 @@ describe("GS07 Cấp quyền học liệu", () => {
 
     expect(await screen.findByRole("checkbox", { name: /Đọc bài soạn công bố/ })).toBeEnabled();
     expect(screen.getByRole("checkbox", { name: /Dùng cho AI \(người tải nguồn\)/ })).toBeEnabled();
-    expect(screen.getByRole("checkbox", { name: /Dùng cho AI \(gia sư của lớp\)/ })).toBeEnabled();
+    expect(screen.queryByRole("checkbox", { name: /Dùng cho AI \(gia sư của lớp\)/ })).toBeNull();
+    expect(screen.queryByText(/gia sư của lớp/i)).toBeNull();
     expect(screen.queryByRole("checkbox", { name: /Xem tệp gốc/ })).toBeNull();
     expect(screen.queryByRole("checkbox", { name: /Tải tệp gốc/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Cấp quyền ›" })).toBeDisabled();
@@ -107,43 +108,6 @@ describe("GS07 Cấp quyền học liệu", () => {
     expect(posts[1].headers.get("If-Match")).toBe('"4"');
     expect(await screen.findByRole("checkbox", { name: /Đọc bài soạn công bố \(đã cấp\)/ })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /Dùng cho AI \(người tải nguồn\) \(đã cấp\)/ })).toBeDisabled();
-    expect(screen.getByRole("checkbox", { name: /Dùng cho AI \(gia sư của lớp\)/ })).toBeEnabled();
-  });
-
-  it("enables USE_AI for CLASS_TUTOR when parent uploaded the source", async () => {
-    server = mockApi({
-      "GET /material-versions/{materialVersionId}": () => withEtag(200, makeVersion(), '"3"'),
-      "GET /material-versions/{materialVersionId}/grants": () => json(200, { items: [], nextCursor: null }),
-      "POST /material-versions/{materialVersionId}/grants": async (req) => {
-        const body = (await req.json()) as { audience: Grant["audience"]; capability: Grant["capability"]; basis: string };
-        return withEtag(
-          201,
-          {
-            id: "g-tutor-ai",
-            materialVersionId: VERSION_ID,
-            audience: body.audience,
-            capability: body.capability,
-            accessEpoch: 2,
-            accountId: null,
-            expiresAt: null,
-          },
-          '"4"',
-        );
-      },
-    });
-
-    const { onDone } = await renderGrant();
-    await act(async () => fireEvent.press(await screen.findByRole("checkbox", { name: /Dùng cho AI \(gia sư của lớp\)/ })));
-    await fireEvent.changeText(screen.getByLabelText("Căn cứ cấp quyền"), "Phụ huynh cho phép gia sư dùng AI.");
-    await press("Cấp quyền ›");
-
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-    const [post] = sent(server, "POST", "/grants");
-    expect(await post.json()).toEqual({
-      audience: "CLASS_TUTOR",
-      capability: "USE_AI",
-      basis: "Phụ huynh cho phép gia sư dùng AI.",
-    });
   });
 
   it("looks up X-Operation-Id on unknown outcome and retries grantMaterial with same Idempotency-Key and If-Match", async () => {

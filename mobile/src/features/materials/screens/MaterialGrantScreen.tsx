@@ -57,14 +57,7 @@ const AI_GRANT_OPTIONS: readonly GrantOption[] = [
     audience: "OWNER",
     capability: "USE_AI",
     label: "Dùng cho AI (người tải nguồn)",
-    hint: "Bật quyền dùng học liệu này để AI tạo bản nháp khi gia sư tự tải.",
-  },
-  {
-    key: "CLASS_TUTOR:USE_AI",
-    audience: "CLASS_TUTOR",
-    capability: "USE_AI",
-    label: "Dùng cho AI (gia sư của lớp)",
-    hint: "Bật quyền dùng học liệu này cho gia sư của lớp khi phụ huynh là người tải.",
+    hint: "Bật quyền dùng học liệu này để AI tạo bản nháp cho bạn.",
   },
 ];
 
@@ -267,7 +260,7 @@ function GrantFormBody({
         {staleNotice}
         <Notice
           tone="info"
-          message="Quyền đọc bài soạn công bố chỉ cấp cho phụ huynh của lớp. Quyền dùng cho AI cần bật riêng cho người tải hoặc gia sư của lớp trước khi tạo nháp bằng AI."
+          message="Quyền đọc bài soạn công bố chỉ cấp cho phụ huynh của lớp. Quyền dùng cho AI cần bật riêng cho bạn (người tải nguồn) trước khi tạo nháp bằng AI."
         />
 
         <SectionHeader title="Quyền cho phụ huynh của lớp" />

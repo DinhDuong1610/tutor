@@ -296,14 +296,9 @@ function DetailBody({
     const grantRows = groupMaterialGrants(grants, { includeOwnerFallback: true });
     const aiAudiences = new Set(grants.filter((g) => g.capability === "USE_AI").map((g) => g.audience));
     const hasAiGrant = aiAudiences.size > 0;
-    const aiSummary =
-      aiAudiences.has("OWNER") && aiAudiences.has("CLASS_TUTOR")
-        ? "Người tải và gia sư của lớp có thể dùng nguồn này để tạo nháp bằng AI."
-        : aiAudiences.has("OWNER")
-          ? "Bạn (người tải) có thể dùng nguồn này để tạo nháp bằng AI."
-          : aiAudiences.has("CLASS_TUTOR")
-            ? "Gia sư của lớp có thể dùng nguồn này để tạo nháp bằng AI."
-            : "Nguồn này đã được cấp quyền dùng cho AI.";
+    const aiSummary = aiAudiences.has("OWNER")
+      ? "Bạn (người tải) có thể dùng nguồn này để tạo nháp bằng AI."
+      : "Nguồn này đã được cấp quyền dùng cho AI.";
     const stale = revoke.state === "failed" && revoke.error?.kind === "stale";
     const busy = revoke.state === "sending";
     const blocked = busy || revoke.state === "unknown" || stale;
@@ -344,7 +339,7 @@ function DetailBody({
                 <Text style={styles.rowSub}>
                   {hasAiGrant
                     ? aiSummary
-                    : "Cần bấm “Cấp quyền ›” để bật quyền Dùng cho AI cho người tải hoặc gia sư của lớp. Soạn bài thủ công vẫn dùng được nguồn này."}
+                    : "Cần bấm “Cấp quyền ›” để bật quyền Dùng cho AI cho người tải nguồn. Soạn bài thủ công vẫn dùng được nguồn này."}
                 </Text>
               </View>
             </View>

@@ -133,6 +133,7 @@ describe("GS07 Nguồn và quyền học liệu", () => {
     await press("Xác nhận dùng nguồn ›");
     expect(await screen.findByText("Sẵn sàng")).toBeOnTheScreen();
     expect(await screen.findByText("Chưa bật dùng cho AI")).toBeOnTheScreen();
+    expect(screen.queryByText(/gia sư của lớp/i)).toBeNull();
   });
 
   it("shows lowTextPages warning on PDF REVIEW above 'ĐOẠN NGUỒN' and moves 'Mở tệp gốc' up without blocking confirmation", async () => {
@@ -295,7 +296,7 @@ describe("GS07 Nguồn và quyền học liệu", () => {
     expect(await screen.findByText("Sẵn sàng")).toBeOnTheScreen();
   });
 
-  it("shows enabled AI grant summary when OWNER or CLASS_TUTOR has USE_AI, and shows 'và các bài khác' at 200 affected plans", async () => {
+  it("shows enabled AI grant summary when OWNER has USE_AI, and shows 'và các bài khác' at 200 affected plans", async () => {
     let state: MaterialVersion["state"] = "READY";
     const ownerAiGrant: Grant = {
       id: "g-ai-owner",
