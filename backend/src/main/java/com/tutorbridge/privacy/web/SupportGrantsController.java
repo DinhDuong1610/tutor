@@ -20,12 +20,28 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 class SupportGrantsController {
+    record RequestInput(@NotNull UUID materialVersionId, @NotBlank @Size(max=500) String purpose,
+            @NotNull Instant requestedUntil, @NotBlank String capability) {}
     record ReasonInput(@NotBlank @Size(max = 500) String reason) {}
     record ApprovalInput(@NotNull Instant expiresAt, @NotBlank String capability) {}
     private final SupportGrantsService grants;
     private final ObjectProvider<SupportOriginals> originals;
     SupportGrantsController(SupportGrantsService grants, ObjectProvider<SupportOriginals> originals) {
         this.grants = grants; this.originals = originals;
+    }
+
+    @PostMapping("/api/v1/admin/cases/{caseId}/grant-requests")
+    ResponseEntity<?> request(@AuthenticationPrincipal Actor actor, @PathVariable UUID caseId,
+            IdempotencyKey key, WritePrecondition.Expected expected, @Valid @RequestBody RequestInput input) {
+        var result=grants.request(actor,caseId,key,expected,input.materialVersionId(),input.purpose(),input.requestedUntil(),input.capability());
+        return ResponseEntity.status(201).eTag(Etag.of(result.value().revision()))
+                .header(Receipted.HEADER,result.operationId().toString()).body(result.value());
+    }
+
+    @GetMapping("/api/v1/support/grant-requests")
+    Object pending(@AuthenticationPrincipal Actor actor, @RequestParam(required=false) String cursor,
+            @RequestParam(required=false) Integer limit) {
+        return grants.pending(actor,cursor,limit);
     }
 
     @GetMapping("/api/v1/support/grants/{grantId}")

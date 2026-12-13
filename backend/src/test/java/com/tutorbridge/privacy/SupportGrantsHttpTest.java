@@ -29,6 +29,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.support.TransactionTemplate;
 
 class SupportGrantsHttpTest extends HttpTest {
+    @org.springframework.test.context.DynamicPropertySource
+    static void storage(org.springframework.test.context.DynamicPropertyRegistry registry) {
+        registry.add("tutorbridge.materials.storage.dir", () -> "build/test-support-materials");
+    }
+    @Autowired @org.springframework.beans.factory.annotation.Qualifier("materialObjectStore") com.tutorbridge.platform.api.ObjectStore store;
     @Autowired TransactionTemplate tx;
     @Autowired AcceptOffer accept;
     Actor owner, support, other, manager;
@@ -60,7 +65,8 @@ class SupportGrantsHttpTest extends HttpTest {
                 """).params(requestId, caseId, support.accountId(), versionId).update();
     }
 
-    @AfterEach void cleanup() {
+    @AfterEach void cleanup() throws Exception {
+        store.delete(objectKey());
         for (var actor : new Actor[]{support, other, manager})
             jdbc.sql("update admin_assignments set revoked_at=now() where account_id=? and revoked_at is null")
                     .param(actor.accountId()).update();
@@ -235,7 +241,7 @@ class SupportGrantsHttpTest extends HttpTest {
 
     @Test void AC_UC14_01_grantor_revoke_is_receipted_audited_and_preserves_first_reason() throws Exception {
         approve(false); String k = key();
-        for (var actor : new Actor[]{support, other, manager, newActor(Actor.Role.TUTOR)})
+        for (var actor : new Actor[]{other, newActor(Actor.Role.TUTOR)})
             revoke(actor, key(), 1, REASON).andExpect(status().isNotFound());
         revoke(owner, k, 1, REASON).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("SUCCEEDED"))
                 .andExpect(header().string("ETag", "\"2\""));
@@ -249,7 +255,7 @@ class SupportGrantsHttpTest extends HttpTest {
         request(support, get(grantPath() + "/original")).andExpect(status().isNotFound());
     }
 
-    @Test void AC_UC14_01_original_fails_closed_until_source_authorization_is_available() throws Exception {
+    @Test void AC_UC14_01_original_missing_bytes_fail_closed_without_read_audit() throws Exception {
         approve(false);
         request(support, get(grantPath() + "/original")).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("SUPPORT_SOURCE_UNAVAILABLE"));
@@ -342,6 +348,151 @@ class SupportGrantsHttpTest extends HttpTest {
             try { return command.call(index); }
             catch (Exception e) { throw new IllegalStateException(e); }
         });
+    }
+
+
+    @Test void AC_UC14_01_request_persists_real_owner_and_rechecks_permissions_on_replay() throws Exception {
+        String k=key(); Instant until=Instant.now().plusSeconds(3600);
+        var result=createRequest(support,k,1,versionId,until,"VIEW_ORIGINAL").andExpect(status().isCreated())
+                .andExpect(header().string("ETag","\"1\""))
+                .andExpect(jsonPath("$.state").value("PENDING"))
+                .andExpect(jsonPath("$.ownerAccountId").doesNotExist()).andReturn();
+        UUID created=UUID.fromString(com.jayway.jsonpath.JsonPath.read(result.getResponse().getContentAsString(),"$.id"));
+        assertThat(jdbc.sql("select owner_account_id from support_grant_requests where id=?")
+                .param(created).query(UUID.class).single()).isEqualTo(owner.accountId());
+        createRequest(support,k,1,versionId,until,"VIEW_ORIGINAL").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(created.toString()));
+        createRequest(support,k,1,versionId,until.plusSeconds(1),"VIEW_ORIGINAL").andExpect(status().isConflict());
+        createRequest(support,key(),999,versionId,until,"VIEW_ORIGINAL").andExpect(status().isPreconditionFailed());
+        assertThat(audits(created)).isEqualTo(1);
+        jdbc.sql("update material_versions set state='REVOKED' where id=?").param(versionId).update();
+        createRequest(support,k,1,versionId,until,"VIEW_ORIGINAL").andExpect(status().isNotFound());
+    }
+
+    @Test void AC_UC14_01_request_rejects_outsiders_wrong_source_state_and_unbounded_expiry() throws Exception {
+        Instant until=Instant.now().plusSeconds(3600);
+        for (var actor : new Actor[]{owner,other,manager,newActor(Actor.Role.PARENT)})
+            createRequest(actor,key(),1,versionId,until,"VIEW_ORIGINAL").andExpect(status().isNotFound());
+        createRequest(null,key(),1,versionId,until,"VIEW_ORIGINAL").andExpect(status().isUnauthorized());
+        createRequest(support,key(),1,UUID.randomUUID(),until,"VIEW_ORIGINAL").andExpect(status().isNotFound());
+        createRequest(support,key(),1,versionId,until,"USE_AI").andExpect(status().isUnprocessableContent());
+        createRequest(support,key(),1,versionId,Instant.now().plusSeconds(86410),"VIEW_ORIGINAL").andExpect(status().isUnprocessableContent());
+        createRequest(support,key(),1,versionId,Instant.now().minusSeconds(10),"VIEW_ORIGINAL").andExpect(status().isUnprocessableContent());
+        jdbc.sql("update support_cases set class_id=null where id=?").param(caseId).update();
+        createRequest(support,key(),1,versionId,until,"VIEW_ORIGINAL").andExpect(status().isNotFound());
+        assertThat(jdbc.sql("select count(*) from support_grant_requests where case_id=?").param(caseId).query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test void AC_UC14_01_owner_queue_and_reporter_case_list_filter_before_pagination() throws Exception {
+        // Legacy rows with no projection stay invisible, rather than leaking to another owner.
+        String queue="/api/v1/support/grant-requests";
+        request(owner,get(queue)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        Instant until=Instant.now().plusSeconds(3600);
+        var first=createRequest(support,key(),1,versionId,until,"VIEW_ORIGINAL").andExpect(status().isCreated()).andReturn();
+        String firstId=com.jayway.jsonpath.JsonPath.read(first.getResponse().getContentAsString(),"$.id");
+        var second=createRequest(support,key(),1,versionId,until,"VIEW_ORIGINAL").andExpect(status().isCreated()).andReturn();
+        String secondId=com.jayway.jsonpath.JsonPath.read(second.getResponse().getContentAsString(),"$.id");
+        var page=request(owner,get(queue).param("limit","1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].request.id").value(secondId)).andReturn();
+        String cursor=com.jayway.jsonpath.JsonPath.read(page.getResponse().getContentAsString(),"$.nextCursor");
+        request(owner,get(queue).param("limit","1").param("cursor",cursor)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].request.id").value(firstId)).andExpect(jsonPath("$.nextCursor").isEmpty());
+        request(newActor(Actor.Role.TUTOR),get(queue)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        for (var actor : new Actor[]{support,manager,newActor(Actor.Role.PARENT)})
+            request(actor,get(queue)).andExpect(status().isNotFound());
+        request(owner,get(queue).param("limit","51")).andExpect(status().isUnprocessableContent());
+        request(owner,get(queue).param("cursor","bad")).andExpect(status().isUnprocessableContent());
+        jdbc.sql("update support_cases set reporter_id=? where id=?").params(owner.accountId(),caseId).update();
+        String casePath="/api/v1/support/cases/"+caseId+"/grant-requests";
+        request(owner,get(casePath)).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(2));
+        // Projection alone cannot grant access after the current source owner changes.
+        var replacement=newActor(Actor.Role.TUTOR);
+        jdbc.sql("update materials set owner_id=? where id=(select material_id from material_versions where id=?)")
+                .params(replacement.accountId(),versionId).update();
+        request(owner,get(queue)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        request(owner,get(casePath)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test void AC_UC14_01_original_reads_real_pdf_then_blocks_revocation_and_locked_owner() throws Exception {
+        approve(false);
+        for (String mime : new String[]{"application/pdf"}) {
+            byte[] bytes="Fixture bytes for support original".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            try (var staged=store.stage(new java.io.ByteArrayInputStream(bytes),bytes.length)) { staged.commit(objectKey()); }
+            jdbc.sql("update material_versions set media_type=?,size_bytes=? where id=?").params(mime,bytes.length,versionId).update();
+            request(support,get(grantPath()+"/original")).andExpect(status().isOk())
+                    .andExpect(content().contentType(mime)).andExpect(content().bytes(bytes))
+                    .andExpect(header().string("Cache-Control","private, no-store"))
+                    .andExpect(header().string("Content-Disposition","inline"))
+                    .andExpect(header().string("X-Content-Type-Options","nosniff"));
+        }
+        assertThat(audits(grantId)).isEqualTo(1);
+        jdbc.sql("update accounts set status='LOCKED' where id=?").param(owner.accountId()).update();
+        request(support,get(grantPath()+"/original")).andExpect(status().isNotFound());
+        jdbc.sql("update accounts set status='ACTIVE' where id=?").param(owner.accountId()).update();
+        jdbc.sql("update material_versions set state='REVOKED' where id=?").param(versionId).update();
+        request(support,get(grantPath()+"/original")).andExpect(status().isNotFound());
+        assertThat(audits(grantId)).isEqualTo(1);
+    }
+
+    @Test void AC_UC14_01_grantee_and_manager_revoke_without_granting_original_read_access() throws Exception {
+        approve(false);
+        String k=key();
+        // Self-return remains allowed after case reassignment, but requires current SUPPORT.
+        jdbc.sql("update support_cases set assignee_id=? where id=?").params(other.accountId(),caseId).update();
+        revoke(support,k,1,REASON).andExpect(status().isOk());
+        revoke(support,k,1,REASON).andExpect(status().isOk());
+        revokeCapability(support);
+        revoke(support,k,1,REASON).andExpect(status().isNotFound());
+        jdbc.sql("update support_access_grants set revision=revision+1 where id=?").param(grantId).update();
+        // Manager acts even without assignment and never gets the original.
+        request(manager,get(grantPath()+"/original")).andExpect(status().isNotFound());
+        revoke(manager,key(),2,REASON).andExpect(status().isPreconditionFailed());
+        revoke(manager,key(),3,REASON).andExpect(status().isConflict());
+    }
+
+    @Test void AC_UC14_01_manager_can_revoke_and_replay_checks_current_capability() throws Exception {
+        approve(false); String k=key();
+        revoke(manager,k,1,REASON).andExpect(status().isOk());
+        revoke(manager,k,1,REASON).andExpect(status().isOk());
+        assertThat(audits(grantId)).isEqualTo(1);
+        revokeCapability(manager);
+        revoke(manager,k,1,REASON).andExpect(status().isNotFound());
+    }
+
+    private String objectKey() {
+        return jdbc.sql("select object_key from material_versions where id=?").param(versionId).query(String.class).single();
+    }
+
+    @Test void AC_UC14_01_request_approve_read_revoke_with_real_storage() throws Exception {
+        Instant until=Instant.now().plusSeconds(3600);
+        var created=createRequest(support,key(),1,versionId,until,"VIEW_ORIGINAL").andExpect(status().isCreated()).andReturn();
+        requestId=UUID.fromString(com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(),"$.id"));
+        request(support,get(grantPath()+"/original")).andExpect(status().isNotFound());
+        var approved=approveRequest(owner,key(),1,until.minusSeconds(1),"VIEW_ORIGINAL").andExpect(status().isCreated()).andReturn();
+        grantId=UUID.fromString(com.jayway.jsonpath.JsonPath.read(approved.getResponse().getContentAsString(),"$.id"));
+        byte[] bytes="%PDF-1.7\nSupport fixture".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try (var staged=store.stage(new java.io.ByteArrayInputStream(bytes),bytes.length)) { staged.commit(objectKey()); }
+        jdbc.sql("update material_versions set size_bytes=? where id=?").params(bytes.length,versionId).update();
+        request(support,get(grantPath()+"/original")).andExpect(status().isOk()).andExpect(content().bytes(bytes));
+        revoke(owner,key(),1,REASON).andExpect(status().isOk());
+        request(support,get(grantPath()+"/original")).andExpect(status().isNotFound());
+        assertThat(jdbc.sql("select count(*) from audit_events where object_id=? and event_type='SUPPORT_ORIGINAL_READ'")
+                .param(grantId).query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test void AC_UC14_03_concurrent_request_replays_commit_one_request() throws Exception {
+        String k=key(); Instant until=Instant.now().plusSeconds(3600);
+        assertThat(race(i -> createRequest(support,k,1,versionId,until,"VIEW_ORIGINAL").andReturn().getResponse().getStatus()))
+                .containsExactly(201,201);
+        assertThat(jdbc.sql("select count(*) from support_grant_requests where case_id=? and owner_account_id=?")
+                .params(caseId,owner.accountId()).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from command_receipts where actor_id=? and idempotency_key=?")
+                .params(support.accountId(),k).query(Integer.class).single()).isEqualTo(1);
+    }
+    private ResultActions createRequest(Actor actor, String k, long revision, UUID source, Instant until, String capability) throws Exception {
+        return request(actor,post("/api/v1/admin/cases/"+caseId+"/grant-requests")
+                .header("Idempotency-Key",k).header("If-Match","\""+revision+"\"").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"materialVersionId\":\""+source+"\",\"purpose\":\"Test purpose\",\"requestedUntil\":\""+until+"\",\"capability\":\""+capability+"\"}"));
     }
 
     private String grantPath() { return "/api/v1/support/grants/" + grantId; }

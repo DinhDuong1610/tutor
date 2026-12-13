@@ -37,17 +37,36 @@ public class SupportGrantsRepository {
                 .param(id).query(SupportGrantsRepository::grantRow).optional();
     }
 
-    Page<View> listCase(UUID caseId, String cursor, Integer limit) {
+    void insert(UUID id, UUID caseId, UUID requester, UUID version, UUID owner, String purpose, Instant now, Instant until) {
+        jdbc.sql("""
+                insert into support_grant_requests(id,case_id,requester_id,material_version_id,owner_account_id,
+                  purpose,requested_at,requested_until,state) values (?,?,?,?,?,?,?,?,'PENDING')
+                """).params(id,caseId,requester,version,owner,purpose,now.atOffset(ZoneOffset.UTC),until.atOffset(ZoneOffset.UTC)).update();
+    }
+
+    Page<View> listCase(UUID caseId, UUID ownerId, String cursor, Integer limit) {
+        return list(caseId,ownerId,false,cursor,limit);
+    }
+
+    Page<View> pending(UUID ownerId, String cursor, Integer limit) {
+        return list(null,ownerId,true,cursor,limit);
+    }
+
+    private Page<View> list(UUID caseId, UUID ownerId, boolean pending, String cursor, Integer limit) {
         int size = Page.limit(limit);
         Cursor after = Cursor.decode(cursor);
         var query = jdbc.sql("""
                 select r.*,g.id as grant_id,g.grantee_id,g.approved_by,g.capability,g.expires_at,g.revoked_at,
                   g.revision as grant_revision
                 from support_grant_requests r left join support_access_grants g on g.request_id=r.id
-                where r.case_id=:caseId
-                """ + (after == null ? "" : " and (r.requested_at,r.id)<(:at,:id)")
+                where true
+                """ + (caseId == null ? "" : " and r.case_id=:caseId")
+                + (ownerId == null ? "" : " and r.owner_account_id=:ownerId")
+                + (pending ? " and r.state='PENDING'" : "") + (after == null ? "" : " and (r.requested_at,r.id)<(:at,:id)")
                 + " order by r.requested_at desc,r.id desc limit :limit")
-                .param("caseId", caseId).param("limit", size + 1);
+                .param("limit", size + 1);
+        if (caseId != null) query = query.param("caseId", caseId);
+        if (ownerId != null) query = query.param("ownerId", ownerId);
         if (after != null) query = query.param("at", after.at().atOffset(ZoneOffset.UTC)).param("id", after.id());
         var page = Page.of(query.query((rs, n) -> {
             var request = new Request(rs.getObject("id", UUID.class), rs.getObject("case_id", UUID.class),

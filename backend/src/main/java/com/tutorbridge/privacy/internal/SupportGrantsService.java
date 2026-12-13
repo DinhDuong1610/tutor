@@ -3,6 +3,7 @@ package com.tutorbridge.privacy.internal;
 import com.tutorbridge.identity.api.AdminCapabilities;
 import com.tutorbridge.identity.api.Parties;
 import com.tutorbridge.materials.source.api.SourceVersions;
+import com.tutorbridge.materials.source.api.SourceOwners;
 import com.tutorbridge.classes.api.ClassAccess;
 import com.tutorbridge.platform.api.*;
 import com.tutorbridge.privacy.internal.SupportGrantsRepository.Grant;
@@ -34,16 +35,58 @@ public class SupportGrantsService {
     private final SourceVersions versions;
     private final ClassAccess classes;
     private final IdGenerator ids;
+    private final SourceOwners owners;
 
     SupportGrantsService(SupportGrantsRepository grants, SupportRepository cases, AdminCapabilities capabilities,
             CommandReceipts receipts, AuditEvents audit, Clock clock,
             ObjectProvider<SupportSourceAuthorization> sources, Parties parties, SourceVersions versions,
-            ClassAccess classes, IdGenerator ids) {
+            ClassAccess classes, IdGenerator ids, SourceOwners owners) {
         this.grants = grants; this.cases = cases; this.capabilities = capabilities;
         this.receipts = receipts; this.audit = audit; this.clock = clock; this.sources = sources;
         this.parties = parties;
         this.versions = versions;
-        this.classes = classes; this.ids = ids;
+        this.classes = classes; this.ids = ids; this.owners = owners;
+    }
+
+    @Transactional
+    public Receipted<Request> request(Actor actor, UUID caseId, IdempotencyKey key,
+            WritePrecondition.Expected expected, UUID versionId, String purpose, Instant until, String capability) {
+        reason(purpose);
+        if (versionId == null || until == null || !"VIEW_ORIGINAL".equals(capability)) throw invalid();
+        Case c=cases.find(caseId,true).orElseThrow(SupportGrantsService::missing);
+        if (!assigned(actor,c) || !Set.of("IN_PROGRESS","WAITING_INFO").contains(c.state())) throw missing();
+        var source=owners.lock(versionId).orElseThrow(SupportGrantsService::missing);
+        if (!source.classId().equals(c.relatedClassId()) || Set.of("REVOKED","DELETED").contains(source.status())
+                || !parties.lockActiveTutor(source.ownerAccountId()) || !assigned(actor,c)) throw missing();
+        var receipt=receipts.begin(actor.accountId(),"REQUEST_SUPPORT_ACCESS",key.value(),
+                Map.of("caseId",caseId,"revision",expected.version(),"materialVersionId",versionId,
+                        "purpose",purpose,"requestedUntil",until,"capability",capability));
+        if (receipt.replay()) return new Receipted<>(grants.request(receipt.resultId(),false).orElseThrow(SupportGrantsService::missing),receipt.id());
+        if (c.revision()!=expected.version()) throw WritePrecondition.stale();
+        Instant now=clock.instant();
+        if (!until.isAfter(now) || until.isAfter(now.plusSeconds(86400))) throw invalid();
+        UUID id=ids.generateId();
+        grants.insert(id,caseId,actor.accountId(),versionId,source.ownerAccountId(),purpose,now,until);
+        audit.record(actor.accountId(),receipt.id(),"SUPPORT_ACCESS_REQUESTED","SUPPORT_GRANT_REQUEST",id,"VIEW_ORIGINAL");
+        receipts.succeed(receipt.id(),"SUPPORT_GRANT_REQUEST",id);
+        return new Receipted<>(grants.request(id,false).orElseThrow(),receipt.id());
+    }
+
+    @Transactional
+    public Page<SupportGrantsRepository.View> pending(Actor actor, String cursor, Integer limit) {
+        if (actor.role()!=Actor.Role.TUTOR || !parties.isActiveTutor(actor.accountId())) throw missing();
+        var page=currentOwner(actor,grants.pending(actor.accountId(),cursor,limit));
+        audit.record(actor.accountId(),null,"SUPPORT_PENDING_REQUESTS_READ","ACCOUNT",actor.accountId(),"READ");
+        return page;
+    }
+
+    private Page<SupportGrantsRepository.View> currentOwner(Actor actor, Page<SupportGrantsRepository.View> page) {
+        var metadata=owners.of(page.items().stream().map(v -> v.request().materialVersionId()).toList());
+        // Preserve the SQL cursor even when current metadata filters a page to zero rows.
+        return new Page<>(page.items().stream().filter(v -> {
+            var source=metadata.get(v.request().materialVersionId());
+            return source!=null && source.ownerAccountId().equals(actor.accountId());
+        }).toList(),page.nextCursor());
     }
 
     @Transactional
@@ -111,12 +154,11 @@ public class SupportGrantsService {
     @Transactional
     public Page<SupportGrantsRepository.View> listCase(Actor actor, UUID id, String cursor, Integer limit) {
         Case c = cases.find(id, false).orElseThrow(SupportGrantsService::missing);
-        if (!assigned(actor, c) && !(actor.role() == Actor.Role.ADMIN && capabilities.has(actor.accountId(), "MANAGE_SUPPORT"))) {
-            // An owner-filtered query needs a source ownership projection; never expose all requests to the reporter.
-            if (actor.accountId().equals(c.reporterId()) && actor.role() == Actor.Role.TUTOR) throw unavailable();
-            throw missing();
-        }
-        var result = grants.listCase(id, cursor, limit);
+        boolean staff=assigned(actor,c) || actor.role()==Actor.Role.ADMIN && capabilities.has(actor.accountId(),"MANAGE_SUPPORT");
+        if (!staff && !(actor.accountId().equals(c.reporterId()) && actor.role()==Actor.Role.TUTOR
+                && parties.isActiveTutor(actor.accountId()))) throw missing();
+        var result = grants.listCase(id,staff ? null : actor.accountId(),cursor,limit);
+        if (!staff) result=currentOwner(actor,result);
         audit.record(actor.accountId(), null, "SUPPORT_REQUESTS_READ", "SUPPORT_CASE", id, "READ");
         return result;
     }
@@ -154,8 +196,7 @@ public class SupportGrantsService {
             WritePrecondition.Expected expected, String reason) {
         reason(reason);
         var scope = scope(id, true);
-        // Only the explicitly authorized grantor branch until S0 defines other revokers.
-        if (!grantor(actor, scope.grant())) throw missing();
+        if (!mayRevoke(actor,scope.grant())) throw missing();
         var receipt = receipts.begin(actor.accountId(), "REVOKE_SUPPORT_ACCESS", key.value(),
                 Map.of("id", id, "revision", expected.version(), "reason", reason));
         if (receipt.replay()) return new Receipted<>(scope.grant(), receipt.id());
@@ -181,6 +222,8 @@ public class SupportGrantsService {
         var source = sources.getIfAvailable();
         if (source == null) throw unavailable();
         if (!source.mayRead(scope.request().materialVersionId(), g.approvedBy(), c.relatedClassId())) throw missing();
+        // Source/owner locks may have waited; capability and wall-clock expiry can change meanwhile.
+        if (!assigned(actor,c) || !g.expiresAt().isAfter(clock.instant())) throw missing();
         if (recordRead) audit.record(actor.accountId(), null, "SUPPORT_ORIGINAL_READ", "SUPPORT_GRANT", id, "VIEW_ORIGINAL");
         return new OriginalScope(scope.request().materialVersionId());
     }
@@ -192,7 +235,7 @@ public class SupportGrantsService {
             return cases.find(request.caseId(), false).map(c -> mayReadRequest(actor, request, c)).orElse(false);
         }
         var grant = grants.grant(id, false).orElse(null);
-        return grant != null && mayRead(actor, scope(id, false));
+        return grant != null && (mayRevoke(actor,grant) || mayRead(actor, scope(id, false)));
     }
 
     private boolean mayReadRequest(Actor actor, Request request, Case c) {
@@ -211,6 +254,12 @@ public class SupportGrantsService {
         return grantor(actor, scope.grant())
                 || actor.role() == Actor.Role.ADMIN && capabilities.has(actor.accountId(), "SUPPORT")
                     && (actor.accountId().equals(scope.grant().granteeId()) || assigned(actor, scope.supportCase()));
+    }
+
+    private boolean mayRevoke(Actor actor, Grant grant) {
+        return grantor(actor,grant) || actor.role()==Actor.Role.ADMIN
+                && (capabilities.has(actor.accountId(),"MANAGE_SUPPORT")
+                    || actor.accountId().equals(grant.granteeId()) && capabilities.has(actor.accountId(),"SUPPORT"));
     }
 
     private boolean grantor(Actor actor, Grant grant) {
@@ -240,6 +289,9 @@ public class SupportGrantsService {
     }
     private static ApiException missing() {
         return new ApiException(HttpStatus.NOT_FOUND, "SUPPORT_GRANT_NOT_FOUND", "Không tìm thấy quyền hỗ trợ.");
+    }
+    private static ApiException invalid() {
+        return new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,"VALIDATION_FAILED","Yêu cầu quyền hỗ trợ không hợp lệ.");
     }
     private static ApiException conflict() {
         return new ApiException(HttpStatus.CONFLICT, "SUPPORT_GRANT_STATE_CONFLICT", "Trạng thái quyền hỗ trợ không cho phép thao tác này.");
