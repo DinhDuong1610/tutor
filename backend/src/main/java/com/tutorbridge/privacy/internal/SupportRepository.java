@@ -33,20 +33,44 @@ public class SupportRepository {
                 """).params(id,reporter,classId,category,description,at(now),at(now)).update();
     }
 
-    Page<Case> own(UUID reporter, String state, UUID assigneeId, String cursor, Integer limit) {
+    Page<Case> list(UUID actor, String queue, String state, UUID assigneeId, String cursor, Integer limit) {
         int size = Page.limit(limit);
         Cursor after = Cursor.decode(cursor);
         var query = jdbc.sql("""
-                select * from support_cases where reporter_id=:reporter
-                """ + (state == null ? "" : " and state=:state")
+                select * from support_cases where
+                """ + switch (queue) {
+                    case "MINE" -> " reporter_id=:actor";
+                    case "ASSIGNED_TO_ME" -> " assignee_id=:actor";
+                    case "UNASSIGNED" -> " assignee_id is null";
+                    default -> " true";
+                } + (state == null ? "" : " and state=:state")
                 + (assigneeId == null ? "" : " and assignee_id=:assignee")
                 + (after == null ? "" : " and (created_at,id)<(:at,:id)")
                 + " order by created_at desc,id desc limit :limit")
-                .param("reporter",reporter).param("limit",size+1);
+                .param("limit",size+1);
+        if (queue.equals("MINE") || queue.equals("ASSIGNED_TO_ME")) query=query.param("actor",actor);
         if (state != null) query = query.param("state",state);
         if (assigneeId != null) query = query.param("assignee",assigneeId);
         if (after != null) query = query.param("at",at(after.at())).param("id",after.id());
         return Page.of(query.query(SupportRepository::caseRow).list(),size,c -> new Cursor(c.createdAt(),c.id()));
+    }
+
+    void assign(Case c, UUID assignee, Instant now) {
+        jdbc.sql("update support_cases set assignee_id=?,revision=revision+1,updated_at=? where id=?")
+                .params(assignee,at(now),c.id()).update();
+    }
+
+    void transition(Case c, String state, String result, Instant now) {
+        jdbc.sql("update support_cases set state=?,resolution=?,revision=revision+1,updated_at=? where id=?")
+                .params(state,result,at(now),c.id()).update();
+    }
+
+    void event(UUID eventId, Case c, UUID actor, String state, String reason, UUID assignee, String result, Instant now) {
+        jdbc.sql("""
+                insert into support_case_events(id,case_id,actor_id,from_state,to_state,reason,occurred_at,
+                    revision,previous_assignee_id,assignee_id,result) values (?,?,?,?,?,?,?,?,?,?,?)
+                """).params(eventId,c.id(),actor,c.state(),state,reason,at(now),c.revision()+1,
+                    c.assigneeId(),assignee,result).update();
     }
 
     Message append(UUID id, Case c, UUID author, String audience, String text, Instant now) {

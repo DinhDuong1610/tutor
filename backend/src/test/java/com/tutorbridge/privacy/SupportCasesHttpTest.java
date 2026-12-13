@@ -14,8 +14,10 @@ import com.tutorbridge.platform.api.Actor;
 import com.tutorbridge.platform.api.OutboxHandler;
 import com.tutorbridge.platform.api.OutboxQueue.ClaimedEvent;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -29,11 +31,19 @@ class SupportCasesHttpTest extends HttpTest {
     @Autowired List<OutboxHandler> handlers;
     Actor parent;
     Actor stranger;
+    final List<Actor> staffActors=new ArrayList<>();
     static final String BODY="{\"category\":\"ACCOUNT\",\"description\":\"Yêu cầu hỗ trợ thử nghiệm\"}";
 
     @BeforeEach void setup() {
         parent=newActor(Actor.Role.PARENT);
         stranger=newActor(Actor.Role.PARENT);
+    }
+
+    @AfterEach void revokeTestStaff() {
+        for (Actor actor : staffActors) {
+            jdbc.sql("update admin_assignments set revoked_at=now() where account_id=? and revoked_at is null")
+                    .param(actor.accountId()).update();
+        }
     }
 
     @Test void AC_UC14_03_create_get_replay_and_different_payload() throws Exception {
@@ -173,6 +183,191 @@ class SupportCasesHttpTest extends HttpTest {
         request(admin,get("/api/v1/support/cases/"+id)).andExpect(status().isNotFound());
         append(admin,id,1,key(),"{\"text\":\"Không được gửi\"}").andExpect(status().isNotFound());
         request(admin,get("/api/v1/support/cases?queue=ALL")).andExpect(status().isForbidden());
+    }
+
+    @Test void AC_UC14_03_capability_queues_and_filters_never_widen_access() throws Exception {
+        Actor manager=staff("MANAGE_SUPPORT"), support=staff("SUPPORT"), other=staff("SUPPORT");
+        String mine=createId(), theirs=createId(), unassigned=createId();
+        assign(manager,mine,support,1,key()).andExpect(status().isOk());
+        assign(manager,theirs,other,1,key()).andExpect(status().isOk());
+        request(support,get("/api/v1/support/cases?queue=ASSIGNED_TO_ME")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value(mine));
+        request(support,get("/api/v1/support/cases?queue=ASSIGNED_TO_ME").param("assigneeId",other.accountId().toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        request(manager,get("/api/v1/support/cases?queue=UNASSIGNED")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id").value(org.hamcrest.Matchers.hasItem(unassigned)))
+                .andExpect(jsonPath("$.items[*].id").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(mine))));
+        String page=request(manager,get("/api/v1/support/cases?queue=ALL&limit=1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1)).andReturn().getResponse().getContentAsString();
+        request(manager,get("/api/v1/support/cases?queue=ALL&limit=1").param("cursor",(String)JsonPath.read(page,"$.nextCursor")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(org.hamcrest.Matchers.not((String)JsonPath.read(page,"$.items[0].id"))));
+        request(support,get("/api/v1/support/cases?queue=ALL")).andExpect(status().isForbidden());
+        request(support,get("/api/v1/support/cases?queue=UNASSIGNED")).andExpect(status().isForbidden());
+        request(manager,get("/api/v1/support/cases?queue=ASSIGNED_TO_ME")).andExpect(status().isForbidden());
+        request(support,get("/api/v1/support/cases/"+theirs)).andExpect(status().isNotFound());
+        request(manager,get("/api/v1/support/cases/"+theirs)).andExpect(status().isNotFound());
+        revoke(support,"SUPPORT");
+        request(support,get("/api/v1/support/cases/"+mine)).andExpect(status().isNotFound());
+    }
+
+    @Test void AC_UC14_03_staff_directory_is_live_bounded_and_manager_only() throws Exception {
+        Actor manager=staff("MANAGE_SUPPORT"), a=staff("SUPPORT"), b=staff("SUPPORT"), revoked=staff("SUPPORT");
+        revoke(revoked,"SUPPORT");
+        request(a,get("/api/v1/admin/support-staff")).andExpect(status().isForbidden());
+        List<String> seen=new ArrayList<>();
+        String cursor=null;
+        do {
+            var next=get("/api/v1/admin/support-staff?limit=1");
+            if (cursor!=null) next.param("cursor",cursor);
+            String page=request(manager,next).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(1)).andReturn().getResponse().getContentAsString();
+            seen.add(JsonPath.read(page,"$.items[0].accountId"));
+            cursor=JsonPath.read(page,"$.nextCursor");
+        } while (cursor!=null);
+        assertThat(seen).doesNotHaveDuplicates().contains(a.accountId().toString(),b.accountId().toString())
+                .doesNotContain(revoked.accountId().toString(),manager.accountId().toString());
+        request(manager,get("/api/v1/admin/support-staff?limit=51")).andExpect(status().isUnprocessableContent());
+        request(manager,get("/api/v1/admin/support-staff?cursor=bad")).andExpect(status().isUnprocessableContent());
+        revoke(manager,"MANAGE_SUPPORT");
+        request(manager,get("/api/v1/admin/support-staff")).andExpect(status().isForbidden());
+    }
+
+    @Test void AC_UC14_03_assignment_is_receipted_audited_and_checks_current_staff() throws Exception {
+        Actor manager=staff("MANAGE_SUPPORT"), support=staff("SUPPORT"), other=staff("SUPPORT");
+        String id=createId(), k=key();
+        assign(support,id,support,1,key()).andExpect(status().isForbidden());
+        assign(manager,id,parent,1,key()).andExpect(status().isUnprocessableContent());
+        assign(manager,id,support,1,k).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
+        assign(manager,id,support,1,k).andExpect(status().isOk());
+        assign(manager,id,other,1,k).andExpect(status().isConflict());
+        assign(manager,id,other,1,key()).andExpect(status().isPreconditionFailed());
+        assertThat(count("audit_events","object_id",id)).isEqualTo(1);
+        assertThat(count("support_case_events","case_id",id)).isEqualTo(1);
+        assertThat(count("outbox_events","aggregate_id",id)).isEqualTo(1);
+        assign(manager,id,other,2,key()).andExpect(status().isOk());
+        assertThat(jdbc.sql("select previous_assignee_id from support_case_events where case_id=? and revision=3")
+                .param(UUID.fromString(id)).query(UUID.class).single()).isEqualTo(support.accountId());
+        assertThat(jdbc.sql("select assignee_id from support_case_events where case_id=? and revision=3")
+                .param(UUID.fromString(id)).query(UUID.class).single()).isEqualTo(other.accountId());
+        request(support,get("/api/v1/support/cases/"+id)).andExpect(status().isNotFound());
+        revoke(other,"SUPPORT");
+        assign(manager,id,other,3,key()).andExpect(status().isUnprocessableContent());
+        revoke(manager,"MANAGE_SUPPORT");
+        assign(manager,id,support,1,k).andExpect(status().isForbidden());
+    }
+
+    @Test void AC_UC14_03_assigned_messages_hide_internal_content_and_recheck_replay_access() throws Exception {
+        Actor manager=staff("MANAGE_SUPPORT"), support=staff("SUPPORT"), other=staff("SUPPORT");
+        String id=createId(); assign(manager,id,support,1,key()).andExpect(status().isOk());
+        String k=key(), body="{\"text\":\"Ghi chú riêng thử nghiệm\",\"audience\":\"INTERNAL_SUPPORT\"}";
+        var response=append(support,id,2,k,body).andExpect(status().isCreated()).andReturn().getResponse();
+        String operation=response.getHeader("X-Operation-Id");
+        request(parent,get("/api/v1/support/cases/"+id+"/messages")).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        request(manager,get("/api/v1/support/cases/"+id+"/messages")).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
+        append(manager,id,3,key(),"{\"text\":\"Không được gửi thay người xử lý\"}").andExpect(status().isNotFound());
+        append(support,id,3,key(),"{\"text\":\"Phản hồi công khai thử\"}").andExpect(status().isCreated());
+        assertThat(jdbc.sql("select count(*) from outbox_events where aggregate_id=? and payload->>'recipientId'=?")
+                .params(UUID.fromString(id),parent.accountId().toString()).query(Integer.class).single()).isEqualTo(1);
+        assign(manager,id,other,4,key()).andExpect(status().isOk());
+        append(support,id,2,k,body).andExpect(status().isNotFound());
+        request(support,get("/api/v1/operations/"+operation)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.resultId").isEmpty()).andExpect(jsonPath("$.resultType").isEmpty());
+    }
+
+    @Test void AC_UC14_04_transitions_require_assigned_support_and_preserve_resolution_history() throws Exception {
+        Actor manager=staff("MANAGE_SUPPORT"), support=staff("SUPPORT"), other=staff("SUPPORT");
+        String id=createId(); assign(manager,id,support,1,key()).andExpect(status().isOk());
+        transition(manager,id,2,key(),"IN_PROGRESS",null).andExpect(status().isForbidden());
+        transition(other,id,2,key(),"IN_PROGRESS",null).andExpect(status().isForbidden());
+        transition(parent,id,2,key(),"IN_PROGRESS",null).andExpect(status().isForbidden());
+        transition(support,id,2,key(),"RESOLVED","Thử").andExpect(status().isConflict());
+        String k=key();
+        transition(support,id,2,k,"IN_PROGRESS",null).andExpect(status().isOk());
+        transition(support,id,2,k,"IN_PROGRESS",null).andExpect(status().isOk());
+        transition(support,id,2,key(),"WAITING_INFO",null).andExpect(status().isPreconditionFailed());
+        transition(support,id,3,key(),"RESOLVED",null).andExpect(status().isUnprocessableContent());
+        transition(support,id,3,key(),"WAITING_INFO",null).andExpect(status().isOk());
+        transition(support,id,4,key(),"IN_PROGRESS",null).andExpect(status().isOk());
+        transition(support,id,5,key(),"RESOLVED","Kết quả lần một").andExpect(status().isOk());
+        transition(support,id,6,key(),"IN_PROGRESS",null).andExpect(status().isOk());
+        transition(support,id,7,key(),"RESOLVED","Kết quả lần hai").andExpect(status().isOk());
+        transition(support,id,8,key(),"CLOSED",null).andExpect(status().isOk()).andExpect(jsonPath("$.resolution").value("Kết quả lần hai"));
+        transition(support,id,9,key(),"IN_PROGRESS",null).andExpect(status().isConflict());
+        assertThat(jdbc.sql("select result from support_case_events where case_id=? and to_state='RESOLVED' order by revision")
+                .param(UUID.fromString(id)).query(String.class).list()).containsExactly("Kết quả lần một","Kết quả lần hai");
+        assertThat(count("audit_events","object_id",id)).isEqualTo(8);
+        assertThat(count("outbox_events","aggregate_id",id)).isEqualTo(8);
+    }
+
+    @Test void AC_UC14_03_concurrent_assignment_has_one_winner_and_revocation_blocks_transition_replay() throws Exception {
+        Actor manager=staff("MANAGE_SUPPORT"), support=staff("SUPPORT"); String id=createId();
+        var results=Concurrently.atOnce(2,i -> assign(manager,id,support,1,key()).andReturn().getResponse().getStatus());
+        assertThat(results).containsExactlyInAnyOrder(200,412);
+        String k=key(); transition(support,id,2,k,"IN_PROGRESS",null).andExpect(status().isOk());
+        revoke(support,"SUPPORT");
+        transition(support,id,2,k,"IN_PROGRESS",null).andExpect(status().isForbidden());
+        assertThat(count("audit_events","object_id",id)).isEqualTo(2);
+    }
+
+    @Test void AC_UC14_04_concurrent_transitions_emit_one_audit_and_notification_and_handlers_dedupe() throws Exception {
+        Actor manager=staff("MANAGE_SUPPORT"), support=staff("SUPPORT"); String id=createId();
+        assign(manager,id,support,1,key()).andExpect(status().isOk());
+        transition(support,id,2,key(),"IN_PROGRESS",null).andExpect(status().isOk());
+        var results=Concurrently.atOnce(2,i -> transition(support,id,3,key(),"RESOLVED","Kết quả thử")
+                .andReturn().getResponse().getStatus());
+        assertThat(results).containsExactlyInAnyOrder(200,412);
+        assertThat(count("audit_events","object_id",id)).isEqualTo(3);
+        var events=jdbc.sql("""
+                select id,aggregate_type,aggregate_id,event_type,payload::text as payload,dedupe_key,attempts
+                from outbox_events where aggregate_id=?
+                """).param(UUID.fromString(id)).query(ClaimedEvent.class).list();
+        assertThat(events).hasSize(3);
+        for (var event : events) {
+            assertThat(event.payload()).doesNotContain("Kết quả thử","Lý do thử nghiệm");
+            var handler=handlers.stream().filter(h -> h.eventType().equals(event.eventType())).findFirst().orElseThrow();
+            handler.handle(event); handler.handle(event);
+        }
+        assertThat(count("notifications","target_id",id)).isEqualTo(3);
+    }
+
+    @Test void AC_UC14_03_admin_commands_require_headers_valid_input_and_active_assignee() throws Exception {
+        Actor manager=staff("MANAGE_SUPPORT"), support=staff("SUPPORT"); String id=createId();
+        String body="{\"assigneeId\":\""+support.accountId()+"\"}";
+        request(manager,post("/api/v1/admin/cases/"+id+"/assign").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        request(manager,post("/api/v1/admin/cases/"+id+"/assign").header("Idempotency-Key",key())
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isPreconditionRequired());
+        jdbc.sql("update accounts set status='LOCKED' where id=?").param(support.accountId()).update();
+        assign(manager,id,support,1,key()).andExpect(status().isUnprocessableContent());
+        transition(manager,id,1,key(),"IN_PROGRESS",null).andExpect(status().isForbidden());
+        assertThat(count("support_case_events","case_id",id)).isZero();
+        assertThat(count("audit_events","object_id",id)).isZero();
+        assertThat(count("outbox_events","aggregate_id",id)).isZero();
+    }
+
+    private Actor staff(String capability) {
+        Actor actor=newActor(Actor.Role.ADMIN);
+        staffActors.add(actor);
+        jdbc.sql("insert into admin_assignments(account_id,capability,granted_by) values (?,?,?)")
+                .params(actor.accountId(),capability,actor.accountId()).update();
+        return actor;
+    }
+    private void revoke(Actor actor,String capability) {
+        jdbc.sql("update admin_assignments set revoked_at=now() where account_id=? and capability=?")
+                .params(actor.accountId(),capability).update();
+    }
+    private int count(String table,String column,String id) {
+        return jdbc.sql("select count(*) from "+table+" where "+column+"=?").param(UUID.fromString(id)).query(Integer.class).single();
+    }
+    private ResultActions assign(Actor actor,String id,Actor assignee,long revision,String k) throws Exception {
+        return request(actor,post("/api/v1/admin/cases/"+id+"/assign").header("Idempotency-Key",k)
+                .header("If-Match","\""+revision+"\"").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"assigneeId\":\""+assignee.accountId()+"\"}"));
+    }
+    private ResultActions transition(Actor actor,String id,long revision,String k,String state,String result) throws Exception {
+        return request(actor,post("/api/v1/admin/cases/"+id+"/transition").header("Idempotency-Key",k)
+                .header("If-Match","\""+revision+"\"").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"state\":\""+state+"\",\"reason\":\"Lý do thử nghiệm\""+(result==null ? "" : ",\"result\":\""+result+"\"")+"}"));
     }
 
     private int messageCount(String id) {
