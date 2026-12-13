@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -366,6 +367,7 @@ describe("GS01 Trang chủ gia sư", () => {
     expect(screen.getByRole("header", { name: "Việc cần làm" })).toBeOnTheScreen();
     expect(screen.getByText("Chưa có đề nghị mới")).toBeOnTheScreen();
     expect(screen.getByText("Đề nghị từ phụ huynh sẽ hiện ở đây và trong Thông báo.")).toBeOnTheScreen();
+    assertMobileA11y();
   });
 
   it("frame Lỗi tải: the shared error with a retry", async () => {

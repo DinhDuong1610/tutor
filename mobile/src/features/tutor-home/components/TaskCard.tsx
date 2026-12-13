@@ -85,6 +85,7 @@ function TextAction({ title, onPress }: { title: string; onPress: () => void }) 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={title}
       onPress={onPress}
       style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
     >
@@ -109,7 +110,7 @@ const styles = StyleSheet.create({
   title: { ...typography.bodyStrong, color: colors.text },
   body: { ...typography.body, color: colors.textMuted },
   // A text button as in the frames; the pressable area stays at least 48 tall (minTouchSize).
-  action: { alignSelf: "flex-start", minHeight: minTouchSize, justifyContent: "center", borderRadius: radius.sm, marginLeft: -spacing.xs, paddingHorizontal: spacing.xs },
+  action: { alignSelf: "flex-start", minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", borderRadius: radius.sm, marginLeft: -spacing.xs, paddingHorizontal: spacing.xs },
   actionPressed: { backgroundColor: colors.accentSurface },
   actionText: { ...typography.label, color: colors.primary },
 });

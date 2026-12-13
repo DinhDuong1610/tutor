@@ -169,6 +169,6 @@ const styles = StyleSheet.create({
   muted: { color: colors.textMuted },
   body: { ...typography.body, color: colors.text },
   bodyMuted: { ...typography.body, color: colors.textMuted },
-  link: { minHeight: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
+  link: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
   linkText: { ...typography.label, color: colors.primary },
 });

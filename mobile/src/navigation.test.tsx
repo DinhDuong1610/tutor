@@ -9,6 +9,7 @@ import ParentLayout from "@/app/parent/_layout";
 import { ApiError } from "@/shared/api/errors";
 import { clearStore, fakeSession, storeSession, storedSession } from "@/shared/test/session";
 import { preloadRoutes } from "@/shared/test/preloadRoutes";
+import { assertMobileA11y } from "@/shared/test/a11y";
 
 // #123: compile the route tree before the first test, with its own timeout.
 beforeAll(preloadRoutes, 120_000);
@@ -30,6 +31,8 @@ describe("navigation without a session", () => {
     await renderRouter("./src/app", { initialUrl: "/admin" });
 
     expect(await screen.findByRole("header", { name: "Không tìm thấy màn hình" })).toBeOnTheScreen();
+    expect(screen.getByRole("link", { name: "Về trang đầu" })).toBeOnTheScreen();
+    assertMobileA11y();
   });
 
   it("ignores a damaged saved session and removes it", async () => {

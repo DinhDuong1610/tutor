@@ -69,7 +69,7 @@ export function QueryBody<T>({
   if (query.isPending) {
     return (
       <View style={styles.center} accessibilityLiveRegion="polite">
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator accessibilityLabel="Đang tải" color={colors.primary} />
         <Text style={styles.muted}>Đang tải…</Text>
       </View>
     );

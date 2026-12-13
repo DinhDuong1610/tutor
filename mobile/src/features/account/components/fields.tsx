@@ -164,10 +164,10 @@ function FieldError({ message }: { message?: string }) {
 
 const styles = StyleSheet.create({
   group: { gap: spacing.xs },
-  reveal: { minHeight: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
+  reveal: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
   revealText: { ...typography.label, color: colors.primary },
   label: { ...typography.label, color: colors.text },
-  choice: { minHeight: minTouchSize, flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  choice: { minHeight: minTouchSize, minWidth: minTouchSize, flexDirection: "row", alignItems: "center", gap: spacing.sm },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   // The unselected edge is `border` (3:1), so each tile reads as a control.
   tile: { flexGrow: 1, flexBasis: 140, padding: spacing.sm, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card },
