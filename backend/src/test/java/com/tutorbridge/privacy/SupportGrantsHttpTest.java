@@ -36,6 +36,7 @@ class SupportGrantsHttpTest extends HttpTest {
     @Autowired @org.springframework.beans.factory.annotation.Qualifier("materialObjectStore") com.tutorbridge.platform.api.ObjectStore store;
     @Autowired TransactionTemplate tx;
     @Autowired AcceptOffer accept;
+    @Autowired com.tutorbridge.materials.source.api.SourceErasure erasure;
     Actor owner, support, other, manager;
     UUID caseId, requestId, grantId, versionId;
     static final String REASON = "{\"reason\":\"Lý do thử nghiệm\"}";
@@ -488,6 +489,47 @@ class SupportGrantsHttpTest extends HttpTest {
                 .params(caseId,owner.accountId()).query(Integer.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("select count(*) from command_receipts where actor_id=? and idempotency_key=?")
                 .params(support.accountId(),k).query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test void INV_22_43_original_rechecks_capability_after_waiting_for_source_lock() throws Exception {
+        approve(false);
+        try (var connection=DriverManager.getConnection(PostgresTestSupport.jdbcUrl(),"tutorbridge_app",PostgresTestSupport.APP_PASSWORD)) {
+            connection.setAutoCommit(false);
+            try (var statement=connection.prepareStatement("select id from material_versions where id=? for update")) {
+                statement.setObject(1,versionId); statement.executeQuery();
+            }
+            var command=Concurrently.supply(() -> {
+                try { return request(support,get(grantPath()+"/original")).andReturn().getResponse().getStatus(); }
+                catch (Exception ex) { throw new IllegalStateException(ex); }
+            });
+            await().atMost(Duration.ofSeconds(15)).until(() -> jdbc.sql("""
+                    select count(*) from pg_stat_activity where wait_event_type='Lock'
+                    and query like 'select material_id from material_versions where id=%for update%'
+                    """).query(Integer.class).single()>=1);
+            revokeCapability(support);
+            connection.commit();
+            assertThat(command.get(15,TimeUnit.SECONDS)).isEqualTo(404);
+        }
+        assertThat(audits(grantId)).isZero();
+    }
+
+    @Test void AC_UC16_04_source_tombstone_blocks_original_after_snapshot_restore_and_reapplication() throws Exception {
+        approve(false);
+        var first=tx.execute(s -> erasure.reapplySourceBlock(versionId,10)).orElseThrow();
+        assertThat(first.epoch()).isEqualTo(10);
+        assertThat(first.state()).isEqualTo("REVOKED");
+        request(support,get(grantPath()+"/original")).andExpect(status().isNotFound());
+        var replay=tx.execute(s -> erasure.reapplySourceBlock(versionId,10)).orElseThrow();
+        assertThat(replay).isEqualTo(first);
+        jdbc.sql("update material_versions set state='UPLOADING' where id=?").param(versionId).update();
+        var reapplied=tx.execute(s -> erasure.reapplySourceBlock(versionId,10)).orElseThrow();
+        assertThat(reapplied.epoch()).isGreaterThan(first.epoch());
+        request(support,get(grantPath()+"/original")).andExpect(status().isNotFound());
+        var absent=tx.execute(s -> erasure.reapplySourceBlock(UUID.randomUUID(),10));
+        assertThat(absent).isEmpty();
+        jdbc.sql("update material_versions set state='DELETED' where id=?").param(versionId).update();
+        assertThat(tx.execute(s -> erasure.reapplySourceBlock(versionId,20)).orElseThrow().state()).isEqualTo("DELETED");
+        request(support,get(grantPath()+"/original")).andExpect(status().isNotFound());
     }
     private ResultActions createRequest(Actor actor, String k, long revision, UUID source, Instant until, String capability) throws Exception {
         return request(actor,post("/api/v1/admin/cases/"+caseId+"/grant-requests")
