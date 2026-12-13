@@ -116,7 +116,6 @@ describe("CL01 Kết thúc lớp (EndClassScreen)", () => {
       "GET /classes/{classId}/sessions": () => json(200, { items: SESSIONS, nextCursor: null }),
       "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
       "GET /tutors/{tutorId}/public-profile": () => json(404, {}),
-      "GET /operations": () => json(404, { code: "OPERATION_NOT_FOUND" }),
       "POST /classes/{classId}/end": (req) => {
         attempts += 1;
         if (req.headers.get("If-Match") !== '"2"') {

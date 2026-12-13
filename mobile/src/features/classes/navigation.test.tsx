@@ -324,4 +324,53 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/sessions/${SESSION.id}/change`);
     expect(await screen.findByRole("header", { name: "Thay đổi buổi học" })).toBeOnTheScreen();
   });
+
+  it("navigates from parent CL02 started session to CL05 attendance confirmation", async () => {
+    const startMs = Date.now() - 2 * 60 * 60 * 1000;
+    const PAST = {
+      ...SESSION,
+      id: "00000000-0000-4000-8000-000000000002",
+      ordinal: 2,
+      during: {
+        start: new Date(startMs).toISOString(),
+        end: new Date(startMs + 90 * 60 * 1000).toISOString(),
+      },
+    };
+    const ACTIVE_CLASS = { ...CLASS, state: "ACTIVE" };
+    storeSession(fakeSession("PARENT"));
+    server = mockApi({
+      "GET /classes/{classId}": () => json(200, ACTIVE_CLASS),
+      "GET /classes/{classId}/sessions": () => json(200, { items: [PAST], nextCursor: null }),
+      "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
+      "GET /tutors/{tutorId}/public-profile": () => json(404, {}),
+      "GET /sessions/{sessionId}/lesson-log": () =>
+        new Response(
+          JSON.stringify({
+            id: "11111111-1111-4111-8111-111111111111",
+            classId: CLASS_ID,
+            sessionId: PAST.id,
+            version: 1,
+            headRevision: 2,
+            status: "PUBLISHED",
+            reportedAttendance: "PRESENT",
+            actualDuring: PAST.during,
+            taughtContent: "Ôn tập hằng đẳng thức.",
+            professionalFeedback: "",
+            nextPlan: "",
+            publishedAt: "2026-11-18T13:00:00Z",
+            attendanceState: "PENDING",
+            eligibleForNewAiContext: false,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json", ETag: '"2"' } },
+        ),
+      "GET /sessions/{sessionId}/attendance-decisions": () => json(200, { items: [], nextCursor: null }),
+    });
+    await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}/sessions` });
+
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: /Buổi 2 trên 1/ })));
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xác nhận tham gia buổi" })));
+
+    expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions/${PAST.id}/confirm`);
+    expect(await screen.findByText("Ôn tập hằng đẳng thức.")).toBeOnTheScreen();
+  });
 });

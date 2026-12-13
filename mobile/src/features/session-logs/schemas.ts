@@ -140,3 +140,32 @@ export function initialLessonLogValues(
     nextPlan: "",
   };
 }
+
+export type DisputeAttendanceForm = {
+  note: string;
+};
+
+/** Validates CL05 `DISPUTE` explanation (`1..5.000` trimmed code points per `LessonLogValidation.java`). */
+export const disputeAttendanceSchema = z
+  .object({
+    note: z.string(),
+  })
+  .superRefine((values, ctx) => {
+    const trimmed = values.note.trim();
+    if (lengthOf(trimmed) === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["note"],
+        message: "Nhập điểm khác biệt cần báo cho gia sư.",
+      });
+    } else if (lengthOf(trimmed) > SECTION_MAX) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["note"],
+        message: "Mô tả điểm khác biệt tối đa 5.000 ký tự.",
+      });
+    }
+  })
+  .transform((values): DisputeAttendanceForm => ({
+    note: values.note.trim(),
+  }));

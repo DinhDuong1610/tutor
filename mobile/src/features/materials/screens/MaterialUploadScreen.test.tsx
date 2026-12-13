@@ -177,15 +177,29 @@ describe("GS06 Tải học liệu", () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
-  it("INV-20 / #75 unknown outcome on PUT looks up command status and retries PUT with the same key without creating a new ticket", async () => {
+  it("INV-20 unknown outcome on PUT looks up GET /operations/{operationId} via X-Operation-Id and retries PUT with the same key without creating a new ticket", async () => {
+    const OP_ID = "6f1e2d3c-4b5a-4987-9654-3210fedcba98";
     let puts = 0;
     server = mockApi({
       ...uploadRoutes(),
       "PUT /material-versions/{materialVersionId}/content": () => {
         puts += 1;
-        return puts === 1 ? problem(503, "SERVICE_BUSY", "Hệ thống đang bận.") : withEtag(200, versionBody("UPLOADING"), '"1"');
+        if (puts === 1) {
+          return new Response(
+            JSON.stringify({
+              type: "urn:tutorbridge:problem:SERVICE_BUSY",
+              title: "Hệ thống đang bận.",
+              status: 503,
+              code: "SERVICE_BUSY",
+              detail: "Hệ thống đang bận.",
+              traceId: "0123456789abcdef0123456789abcdef",
+            }),
+            { status: 503, headers: { "Content-Type": "application/problem+json", "X-Operation-Id": OP_ID } },
+          );
+        }
+        return withEtag(200, versionBody("UPLOADING"), '"1"');
       },
-      "GET /operations": () => problem(404, "OPERATION_NOT_FOUND", "Chưa thấy kết quả."),
+      "GET /operations/{operationId}": () => problem(404, "OPERATION_NOT_FOUND", "Chưa thấy kết quả."),
     });
     const { onDone } = await renderUpload();
     await fillForm();
@@ -194,8 +208,7 @@ describe("GS06 Tải học liệu", () => {
 
     expect(await screen.findByText("Chưa rõ kết quả.")).toBeOnTheScreen();
     expect(sent(server, "POST", "/material-uploads")).toHaveLength(1);
-    expect(sent(server, "GET", "/operations")).toHaveLength(1);
-    expect(new URL(sent(server, "GET", "/operations")[0].url).searchParams.get("commandType")).toBe("UPLOAD_MATERIAL_CONTENT");
+    expect(sent(server, "GET", `/operations/${OP_ID}`)).toHaveLength(1);
 
     await press("Thử lại ›");
 

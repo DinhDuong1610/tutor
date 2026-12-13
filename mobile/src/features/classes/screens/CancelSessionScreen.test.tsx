@@ -45,7 +45,6 @@ describe("CL03 Hủy buổi tương lai (CancelSessionScreen)", () => {
     server = mockApi({
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [SESSION], nextCursor: null }),
-      "GET /operations": () => json(404, { code: "OPERATION_NOT_FOUND" }),
       "POST /sessions/{sessionId}/cancel": async (req) => {
         attempts += 1;
         keys.push(req.headers.get("Idempotency-Key"));
