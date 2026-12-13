@@ -19,4 +19,5 @@ if (-not $env:JAVA_HOME) {
 $env:SPRING_PROFILES_ACTIVE='local'
 & (Join-Path $root 'backend\gradlew.bat') -p (Join-Path $root 'backend') bootRun --console=plain '--args=--server.port=0 --tutorbridge.worker.enabled=false --tutorbridge.demo-seed.enabled=true --tutorbridge.demo-seed.exit=true'
 if ($LASTEXITCODE -ne 0) { throw 'Demo seed failed; see the error above.' }
-Write-Host 'Synthetic demo data ready. Existing credentials and business states were preserved.'
+Write-Host 'Synthetic demo data ready, including the authored GS-1 source in L1 with explicit OWNER/USE_AI and CLASS_MEMBERS/READ_DERIVATIVE grants. Existing credentials, sources and revoked grants were preserved.'
+Write-Host 'PH-A upload and L2 material ownership await Manager clarification; privacy seed is deferred. No AI results or evaluation measurements were seeded.'
