@@ -76,6 +76,9 @@ BEGIN
    AND EXISTS(SELECT 1 FROM privacy_creation_intents i WHERE i.id=r.id AND i.completed_at IS NOT NULL)
    AND EXISTS(SELECT 1 FROM accounts a WHERE a.id=r.subject_id AND a.status='DELETED') FOR UPDATE OF r,t;
  IF NOT FOUND THEN RAISE EXCEPTION 'blocked account and active erasure lease required' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM assignments a JOIN privacy_request_classes c ON c.class_id=a.class_id WHERE c.request_id=p_request) THEN
+   RAISE EXCEPTION 'legacy P1 learning stores require an erasure adapter' USING ERRCODE='23514';
+ END IF;
  UPDATE class_goal_versions SET goal='[erased personal goal]' WHERE class_id IN (SELECT class_id FROM privacy_request_classes WHERE request_id=p_request)
    AND NOT EXISTS(SELECT 1 FROM privacy_minimal_holds h WHERE h.request_id=p_request AND h.released_at IS NULL);
  GET DIAGNOSTICS total=ROW_COUNT;
