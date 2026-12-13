@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import {
+  completenessStatusOf,
+  evaluationHref,
+  formatRatioDisplay,
+  funnelModeLabelOf,
+  metricLabelOf,
+  parseEvaluationSearchParams,
+} from "./status";
+
+describe("AD02 evaluation status helpers", () => {
+  it("never shows 0% when denominator is 0 or status is NOT_APPLICABLE (INV-70)", () => {
+    expect(formatRatioDisplay({ numerator: 0, denominator: 0, value: null, status: "NOT_APPLICABLE" })).toEqual({
+      applicable: false,
+      valueText: "Không áp dụng (N = 0)",
+      fractionText: "0 / 0",
+    });
+
+    expect(formatRatioDisplay({ numerator: 0, denominator: 0, value: 0, status: "AVAILABLE" })).toEqual({
+      applicable: false,
+      valueText: "Không áp dụng (N = 0)",
+      fractionText: "0 / 0",
+    });
+
+    expect(formatRatioDisplay({ numerator: 5, denominator: 8, value: 0.625, status: "AVAILABLE" })).toEqual({
+      applicable: true,
+      valueText: "62,5%",
+      fractionText: "5 / 8",
+    });
+  });
+
+  it("parses metric, funnelMode, and Vietnam/ISO date filters and builds URLs", () => {
+    const ok = parseEvaluationSearchParams({
+      metric: "SESSION_CONFIRMATION",
+      funnelMode: "S",
+      from: "2026-12-01T07:00",
+      to: "2026-12-13T17:00",
+    });
+    expect(ok).toEqual({
+      ok: true,
+      filters: {
+        metric: "SESSION_CONFIRMATION",
+        funnelMode: "S",
+        from: "2026-12-01T00:00:00.000Z",
+        to: "2026-12-13T10:00:00.000Z",
+      },
+    });
+
+    expect(parseEvaluationSearchParams({ metric: "BAD_METRIC" })).toMatchObject({ ok: false });
+    expect(parseEvaluationSearchParams({ funnelMode: "X" })).toMatchObject({ ok: false });
+    expect(
+      parseEvaluationSearchParams({
+        from: "2026-12-14T00:00:00Z",
+        to: "2026-12-13T00:00:00Z",
+      }),
+    ).toMatchObject({ ok: false });
+
+    expect(evaluationHref({})).toBe("/admin/overview");
+    expect(evaluationHref({ metric: "PLAN_APPROVAL", funnelMode: "B" })).toBe(
+      "/admin/overview?metric=PLAN_APPROVAL&funnelMode=B",
+    );
+  });
+
+  it("maps labels for metrics, funnelMode, and dataCompleteness", () => {
+    expect(metricLabelOf("MATCH_FUNNEL")).toBe("Phễu ghép lớp");
+    expect(metricLabelOf("SESSION_CONFIRMATION")).toBe("Xác nhận buổi học");
+    expect(metricLabelOf("PLAN_APPROVAL")).toBe("Duyệt bài soạn");
+
+    expect(funnelModeLabelOf("ALL")).toBe("Tất cả (S và B)");
+    expect(completenessStatusOf("COMPLETE")).toEqual({ label: "Dữ liệu đầy đủ", tone: "success" });
+    expect(completenessStatusOf("PARTIAL")).toEqual({ label: "Thiếu một phần dữ liệu", tone: "warning" });
+    expect(completenessStatusOf("NO_DATA")).toEqual({ label: "Chưa có dữ liệu", tone: "neutral" });
+  });
+});
