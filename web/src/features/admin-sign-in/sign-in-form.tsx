@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/shared/ui/button";
 import { FormField } from "@/shared/ui/form-field";
@@ -55,18 +55,22 @@ export function AdminSignInForm({
       } catch {
         result = { state: "failed" };
       }
-      setAnswer(result);
-      if (result.state === "mfa") {
-        setStep("mfa");
-      } else if (result.state === "challenge-ended") {
-        setStep("password");
-      }
+      // React 19 drops transition scope after `await`; re-enter startTransition so
+      // `answer`, `step`, and `pending = false` commit in the same render.
+      startTransition(() => {
+        setAnswer(result);
+        if (result.state === "mfa") {
+          setStep("mfa");
+        } else if (result.state === "challenge-ended") {
+          setStep("password");
+        }
+      });
     });
   }
 
   return (
     // Đính, 27/11/2026: the frame's muted page and borderless card, kept centred.
-    <div className="flex min-h-dvh items-center bg-muted px-4">
+    <main className="flex min-h-dvh items-center bg-muted px-4">
       <section className="mx-auto flex w-full max-w-md flex-col gap-4 rounded-lg bg-background p-6">
         <p className="text-sm text-muted-foreground">{COPY.brand}</p>
         {step === "password" ? (
@@ -90,7 +94,7 @@ export function AdminSignInForm({
           />
         )}
       </section>
-    </div>
+    </main>
   );
 }
 
@@ -109,11 +113,20 @@ function PasswordStep({
 }) {
   const form = useForm<SignInForm>({ resolver: zodResolver(signInForm), defaultValues: { email: "", password: "" } });
   const [shown, setShown] = useState(false);
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const { ref: registerEmailRef, ...emailField } = form.register("email");
   const fields = answer?.state === "invalid" ? answer.fields : {};
   const delayed = answer?.state === "delayed";
   const answerNotice = pending ? <Notice tone="info" message={COPY.sending} /> : <PasswordAnswer answer={answer} />;
   // Đính, 27/11/2026: the note belongs to the default frame only, so it goes once anything else is said.
   const quiet = !pending && reason === null && (answer === null || answer.state === "invalid" || answer.state === "mfa");
+
+  useEffect(() => {
+    // Move focus back to email when returning from an expired MFA challenge instead of losing focus to body.
+    if (answer?.state === "challenge-ended") {
+      emailRef.current?.focus();
+    }
+  }, [answer]);
 
   return (
     <form noValidate onChange={onEdit} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
@@ -126,7 +139,11 @@ function PasswordStep({
         type="email"
         autoComplete="username"
         error={form.formState.errors.email?.message ?? fields.email}
-        {...form.register("email")}
+        {...emailField}
+        ref={(el) => {
+          registerEmailRef(el);
+          emailRef.current = el;
+        }}
       />
       <div className="flex flex-col gap-1.5">
         <label htmlFor="password" className="text-sm font-semibold">
@@ -197,7 +214,13 @@ function MfaStep({
   onSubmit: (values: MfaForm) => void;
 }) {
   const form = useForm<MfaForm>({ resolver: zodResolver(mfaForm), defaultValues: { code: "" } });
+  const codeRef = useRef<HTMLInputElement | null>(null);
+  const { ref: registerCodeRef, ...codeField } = form.register("code");
   const wrong = answer?.state === "wrong-code" ? COPY.wrongCode : undefined;
+
+  useEffect(() => {
+    codeRef.current?.focus();
+  }, []);
 
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
@@ -211,7 +234,11 @@ function MfaStep({
         maxLength={8}
         autoFocus
         error={form.formState.errors.code?.message ?? wrong}
-        {...form.register("code")}
+        {...codeField}
+        ref={(el) => {
+          registerCodeRef(el);
+          codeRef.current = el;
+        }}
       />
       {pending ? (
         <Notice tone="info" message={COPY.sending} />

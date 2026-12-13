@@ -123,6 +123,7 @@ describe("AD01 sign-in form", () => {
     expect(await screen.findByRole("heading", { name: COPY.mfaTitle })).toBeTruthy();
     expect(signIn).toHaveBeenCalledWith({ email: "xacminh01@example.com", password: "mot-mat-khau-du-dai-15" });
     expect(screen.getByText(COPY.mfaNote)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText(COPY.code));
 
     await userEvent.type(screen.getByLabelText(COPY.code), "482910");
     await userEvent.click(screen.getByRole("button", { name: COPY.confirm }));
@@ -149,8 +150,36 @@ describe("AD01 sign-in form", () => {
     await userEvent.type(await screen.findByLabelText(COPY.code), "482913");
     await userEvent.click(screen.getByRole("button", { name: COPY.confirm }));
 
-    expect(await screen.findByRole("heading", { name: COPY.signInTitle })).toBeTruthy();
-    expect(screen.getByText(COPY.wrongCode)).toBeTruthy();
+    // Wait for the post-transition error notice so step, answer, and pending=false have all settled.
+    expect(await screen.findByText(COPY.wrongCode)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: COPY.signInTitle })).toBeTruthy();
+    expect(screen.queryByText(COPY.sending)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText(COPY.email));
+  });
+
+  it("commits step, answer, and sending completion together when challenge-ended resolves asynchronously", async () => {
+    let resolveVerify!: (step: SignInStep) => void;
+    const signIn = vi.fn(async (): Promise<SignInStep> => ({ state: "mfa" }));
+    const verifyCode = vi.fn(
+      () =>
+        new Promise<SignInStep>((resolve) => {
+          resolveVerify = resolve;
+        }),
+    );
+    render(<AdminSignInForm actions={{ signIn, verifyCode }} reason={null} next="/admin/verifications" />);
+
+    await fillPassword();
+    await userEvent.type(await screen.findByLabelText(COPY.code), "482913");
+    await userEvent.click(screen.getByRole("button", { name: COPY.confirm }));
+
+    expect(await screen.findByText(COPY.sending)).toBeTruthy();
+    expect((screen.getByRole("button", { name: COPY.confirm }) as HTMLButtonElement).disabled).toBe(true);
+
+    resolveVerify({ state: "challenge-ended" });
+
+    expect(await screen.findByText(COPY.wrongCode)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: COPY.signInTitle })).toBeTruthy();
+    expect(screen.queryByText(COPY.sending)).toBeNull();
   });
 
   it("treats a crashed action as a failure to retry", async () => {
