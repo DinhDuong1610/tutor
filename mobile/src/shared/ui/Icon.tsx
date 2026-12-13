@@ -1,4 +1,5 @@
 import Svg, { Path } from "react-native-svg";
+import { svgAccessibilityProps } from "./svgAccessibility";
 import { colors } from "./theme";
 
 /**
@@ -64,11 +65,7 @@ export function Icon({ name, color = colors.text, size = 24, label }: Props) {
       width={size}
       height={size}
       viewBox="0 -960 960 960"
-      accessible={label !== undefined}
-      accessibilityRole={label !== undefined ? "image" : undefined}
-      accessibilityLabel={label}
-      importantForAccessibility={label !== undefined ? "yes" : "no-hide-descendants"}
-      accessibilityElementsHidden={label === undefined}
+      {...svgAccessibilityProps(label)}
       testID={`icon-${name}`}
     >
       <Path d={PATHS[name]} fill={color} />

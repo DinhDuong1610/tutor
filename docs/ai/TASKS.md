@@ -10,13 +10,13 @@ Cập nhật 13/12/2026: **tạm dừng chờ hồi token** (Đính). Không lư
 |---|---|---|---|---|
 | S0 | Claude Manager | — | W0 xong | Xem "Việc của S0" |
 | PM | Claude PM | — | chưa (nhánh `claude/pm-acceptance-50f51e`, D01–D12 theo FK-14, `eb4084d`) | Chờ Đính cho gộp |
-| S1 | Codex | C | S1-1 phần TX15, worker `lowTextPages`, `planDraft` | Hoàn tất TX07 bằng `ClassAccess.lockClass` (đã có, `2d6073f`) → S1-2 |
-| S2 | Codex | C | — | Sau S1-3 (S2-1, S2-2) |
-| S3 | Codex | B | S3-1, S3-2 (TX19–TX20, UC04, K13) | S5-1. Còn nợ: `limit/cursor` cho `listClassGoals` (hợp đồng, S0); cổng đọc mục tiêu hiệu lực cho S2 |
-| S4 | Codex | A | S4-1, S4-2 | Phát `lesson-log.withdrawn.materials` (DECISIONS, câu hỏi S4); phát lại kết quả cũ cho bản chiếu K13 → S8-1 seed |
-| S5 | Codex | B | — | S5-1 sau S3 |
-| S6 | Gemini | S6a | GS06, GS07, CL03, CL01 kết thúc lớp/mục tiêu, CL04 + lối vào CL02 | CL05 → GS08 → GS09 |
-| S7 | Gemini | 2 | AD06, AD07 (bản đủ), AD10, AD05 | Proxy bản gốc chỉ PDF và text (DECISIONS, câu hỏi S7) → AD08, AD09, AD02 |
+| S1 | Codex | C | S1-1..S1-3, SourceOwners, `find`/`title`, `usable` | Rảnh |
+| S2 | Codex | C | S2-1, S2-2 (cổng trích dẫn) | Chờ nhà cung cấp AI của Đính để chạy AI thật |
+| S3 | Codex | B | S3-1, S3-2, AccountClasses, ClassGoals.effective | Rảnh |
+| S4 | Codex | A | S4-1, S4-2, S8-1, S8-2 seed, `smoke.ps1` | **Đang chạy** S4-3: `getClassProgress`, `getEvaluationMetrics` → seed privacy |
+| S5 | Codex | B | S5-1, S5-2, AD05, phần S5-3 (đã gộp 13/12) | **Đang chạy** S5-3 hold UC16 theo DECISIONS 13/12 |
+| S6 | Gemini | S6a/S6b | Toàn bộ màn mobile R0, a11y polish | **Đang chạy** S6-polish-2: cảnh báo prop `acc…` trên Expo web |
+| S7 | Gemini | 2 | Toàn bộ web admin R0, AT14 a11y | Rảnh |
 
 ## Việc của S0 khi làm tiếp
 - [ ] Giao lượt tiếp theo cho cả 5 khe theo cột "Lát tiếp theo".

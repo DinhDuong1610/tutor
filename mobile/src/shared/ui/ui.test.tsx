@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { StyleSheet, Text } from "react-native";
+import { Platform, StyleSheet, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiError, UnknownOutcomeError } from "@/shared/api/errors";
 import { Button, buttonStyle } from "./Button";
@@ -9,6 +9,7 @@ import { BrandMark } from "./BrandMark";
 import { Checkbox } from "./Checkbox";
 import { CommandStatus } from "./CommandStatus";
 import { CycleStrip } from "./CycleStrip";
+import { Icon } from "./Icon";
 import { LinkButton } from "./LinkButton";
 import { SessionCard } from "./SessionCard";
 import { QueryScreen } from "./QueryScreen";
@@ -648,5 +649,85 @@ describe("WashiNoteCard (#4, CL05)", () => {
       />,
     );
     expect(screen.getByText("Gia sư chưa ghi thêm nội dung cho buổi học này.")).toBeOnTheScreen();
+  });
+});
+
+describe("Icon and BrandMark platform accessibility", () => {
+  const originalOs = Platform.OS;
+
+  afterEach(() => {
+    Platform.OS = originalOs;
+  });
+
+  const findBrandSvg = () => {
+    const tree = screen.toJSON() as { children?: ({ type: string; props?: Record<string, unknown> } | string)[] } | null;
+    return tree?.children?.find(
+      (child): child is { type: string; props?: Record<string, unknown> } =>
+        typeof child !== "string" && child.type.startsWith("RNSVGSvgView"),
+    );
+  };
+
+  it("keeps native Android and iOS accessibility props on BrandMark and Icon", async () => {
+    for (const os of ["android", "ios"] as const) {
+      Platform.OS = os;
+
+      await render(<BrandMark />);
+      const brandSvg = findBrandSvg();
+      expect(brandSvg?.props).toMatchObject({
+        accessible: false,
+        accessibilityElementsHidden: true,
+        importantForAccessibility: "no-hide-descendants",
+      });
+      expect(brandSvg?.props).not.toHaveProperty("aria-hidden");
+
+      await render(<Icon name="info" />);
+      const hiddenIcon = screen.getByTestId("icon-info", { includeHiddenElements: true });
+      expect(hiddenIcon.props).toMatchObject({
+        accessible: false,
+        accessibilityElementsHidden: true,
+        importantForAccessibility: "no-hide-descendants",
+      });
+      expect(hiddenIcon.props.accessibilityRole).toBeUndefined();
+      expect(hiddenIcon.props.accessibilityLabel).toBeUndefined();
+
+      await render(<Icon name="info" label="Thông tin" />);
+      const labelledIcon = screen.getByRole("image", { name: "Thông tin" });
+      expect(labelledIcon.props).toMatchObject({
+        accessible: true,
+        accessibilityRole: "image",
+        accessibilityLabel: "Thông tin",
+        importantForAccessibility: "yes",
+        accessibilityElementsHidden: false,
+      });
+    }
+  });
+
+  it("omits native-only accessibility props on web and maps decorative vs labelled SVGs to ARIA", async () => {
+    Platform.OS = "web";
+
+    await render(<BrandMark />);
+    const brandSvg = findBrandSvg();
+    expect(brandSvg?.props).toMatchObject({ "aria-hidden": true });
+    expect(brandSvg?.props).not.toHaveProperty("accessible");
+    expect(brandSvg?.props).not.toHaveProperty("accessibilityElementsHidden");
+    expect(brandSvg?.props).not.toHaveProperty("importantForAccessibility");
+
+    await render(<Icon name="info" />);
+    const hiddenIcon = screen.getByTestId("icon-info", { includeHiddenElements: true });
+    expect(hiddenIcon.props).toMatchObject({ "aria-hidden": true });
+    expect(hiddenIcon.props.accessible).toBeUndefined();
+    expect(hiddenIcon.props.accessibilityElementsHidden).toBeUndefined();
+    expect(hiddenIcon.props.importantForAccessibility).toBeUndefined();
+
+    await render(<Icon name="info" label="Thông tin" />);
+    const labelledIcon = screen.getByTestId("icon-info");
+    expect(labelledIcon.props).toMatchObject({
+      accessibilityRole: "image",
+      accessibilityLabel: "Thông tin",
+    });
+    expect(labelledIcon.props.accessible).toBeUndefined();
+    expect(labelledIcon.props.accessibilityElementsHidden).toBeUndefined();
+    expect(labelledIcon.props.importantForAccessibility).toBeUndefined();
+    expect(labelledIcon.props["aria-hidden"]).toBeUndefined();
   });
 });

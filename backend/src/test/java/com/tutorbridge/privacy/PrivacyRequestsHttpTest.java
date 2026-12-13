@@ -31,6 +31,12 @@ class PrivacyRequestsHttpTest extends HttpTest {
         owner=newActor(Actor.Role.PARENT); other=newActor(Actor.Role.PARENT);
         privacy=staff("PRIVACY"); support=staff("SUPPORT");
         id=seed(owner,"STUDENT");
+        var fixture=new com.tutorbridge.classes.OfferFixture(jdbc,tx);
+        var student=fixture.student(); var tutor=fixture.tutor(); var need=fixture.need(student);
+        UUID offer=fixture.offer(need,tutor), classroom=UUID.randomUUID();
+        jdbc.sql("insert into classes(id,originating_need_id,accepted_offer_id,student_id,tutor_id,status,duration_minutes,price_vnd_session) "
+                +"values (?,?,?,?,?,'WAITING',90,150000)").params(classroom,need.id(),offer,student.id(),tutor.id()).update();
+        jdbc.sql("insert into privacy_request_classes values (?,?)").params(id,classroom).update();
     }
     @AfterEach void cleanup() {
         for (var actor : new Actor[]{privacy,support})
@@ -123,6 +129,37 @@ class PrivacyRequestsHttpTest extends HttpTest {
         hold(privacy,k,1,review).andExpect(status().isNotFound());
         request(privacy,get("/api/v1/operations/"+result.getResponse().getHeader("X-Operation-Id"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.resultId").isEmpty());
+    }
+
+    @Test void AC_UC16_04_hold_without_classes_is_rejected_without_side_effects() throws Exception {
+        jdbc.sql("delete from privacy_request_classes where request_id=?").param(id).update();
+        hold(privacy,UUID.randomUUID().toString(),1,Instant.now().plusSeconds(3600))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PRIVACY_HOLD_EMPTY"));
+        assertThat(jdbc.sql("select count(*) from privacy_minimal_holds where request_id=?").param(id).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select revision from privacy_requests where id=?").param(id).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test void AC_UC16_04_renewal_keeps_history_and_enforces_ten_decisions_total() throws Exception {
+        for (int n=0;n<10;n++)
+            hold(privacy,UUID.randomUUID().toString(),n+1,Instant.now().plusSeconds(3600))
+                    .andExpect(status().isCreated());
+        hold(privacy,UUID.randomUUID().toString(),11,Instant.now().plusSeconds(3600))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PRIVACY_HOLD_STATE_CONFLICT"));
+        assertThat(jdbc.sql("select count(*) from privacy_minimal_holds where request_id=?").param(id).query(Integer.class).single()).isEqualTo(10);
+        assertThat(jdbc.sql("select count(*) from privacy_minimal_holds where request_id=? and released_at is null")
+                .param(id).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from notifications where target_id=? and template_code='privacy.held'")
+                .param(id).query(Integer.class).single()).isEqualTo(10);
+    }
+
+    @Test void AC_UC16_04_hold_cannot_change_running_work_or_resurrect_scrubbed_content() throws Exception {
+        jdbc.sql("update privacy_store_tasks set state='RUNNING',attempts=1,lease_until=now()+interval '2 minutes' "
+                +"where request_id=? and store='DB_CONTENT'").param(id).update();
+        hold(privacy,UUID.randomUUID().toString(),1,Instant.now().plusSeconds(3600)).andExpect(status().isConflict());
+        jdbc.sql("update privacy_store_tasks set state='SUCCEEDED',completed_at=now(),evidence_ref='Synthetic actual scrub',lease_until=null "
+                +"where request_id=? and store='DB_CONTENT'").param(id).update();
+        hold(privacy,UUID.randomUUID().toString(),1,Instant.now().plusSeconds(3600)).andExpect(status().isConflict());
+        assertThat(jdbc.sql("select count(*) from privacy_minimal_holds where request_id=?").param(id).query(Integer.class).single()).isZero();
     }
 
     @Test void AC_UC16_04_concurrent_holds_wait_for_the_same_request_and_commit_one_decision() throws Exception {

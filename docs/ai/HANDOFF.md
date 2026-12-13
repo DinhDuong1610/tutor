@@ -64,3 +64,11 @@ cd ai-worker; $env:UV_SYSTEM_CERTS=1; uv sync --locked; uv run pytest
   - S6a (Gemini): lối vào cho S6b, GS07, COM01, PH01, GS01.
 - Gemini chỉ chạy được một hội thoại mỗi lúc: giao S6a và S6b lần lượt, không song song.
 - Môi trường local cần `TB_ERASURE_LEDGER_KEY` trong `.env` khi S5 được gộp; thiếu khóa thì health báo DOWN.
+
+## S0, 13/12/2026 tối: gộp S5/S6a/S4-smoke, giao S4-3, S5-3, S6-polish-2
+- Gộp vào `dev`: `feature/S5-privacy` (S5-1, S5-2, AD05, một phần S5-3), `feature/S6-mobile` (a11y polish), `feature/S4-learning` (`scripts/demo/smoke.ps1`). `SchemaMigrationTest` lên 94 bảng, module-map thêm 3 bảng privacy.
+- Gate `scripts/verify.ps1 -Backend`: VERIFY OK, backend 1379/0 lỗi, mobile 852, web 266 (+3+22 gói chung), worker 161.
+- DECISIONS: hai dòng S5 về giữ tối thiểu UC16; dòng hết hạn hold **cần Đính xác nhận** (xóa dữ liệu, có cờ `tutorbridge.privacy.hold-lapse-purge`).
+- Đang chạy: Codex S4-3 (`getClassProgress`, `getEvaluationMetrics`), Codex S5-3 (hold UC16), Gemini S6-polish-2 (cảnh báo React prop `acc…` trên Expo web). Brief ở cuối từng `docs/ai/streams/S#.md`.
+- Ảnh tiến độ ở `docs/ai/progress/r0-13-12/` (chụp bằng `scripts/demo/shots.mjs`, chạy trong Git Bash cần `MSYS_NO_PATHCONV=1`).
+- Tiếp theo: rà và gộp ba nhánh, seed privacy (S8-2), chạy lại `smoke.ps1`. Vẫn chờ Đính: nhà cung cấp/model AI và khóa trong `.env`, quyền push, OK gộp nhánh PM.
