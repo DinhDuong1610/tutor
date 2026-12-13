@@ -118,7 +118,7 @@ class SourceSegmentsTest extends IntegrationTest {
         UUID foreign = segment(version(), 1, "Other version", true);
         assertThat(segments.find(versionId, 7, List.of(last, foreign, UUID.randomUUID(), first, last)))
                 .containsExactly(new SourceSegments.Segment(first, "Section 201", "First"),
-                        new SourceSegments.Segment(last, "Section 202", "Last"));
+                        new SourceSegments.Segment(last, "Section 202", "Last", false));
     }
 
     @ParameterizedTest
@@ -158,7 +158,7 @@ class SourceSegmentsTest extends IntegrationTest {
         String unicode = "\uD83D\uDE00".repeat(20000);
         UUID id = segment(versionId, 1, unicode + "tail", false);
         assertThat(segments.find(versionId, 7, List.of(id)))
-                .containsExactly(new SourceSegments.Segment(id, "Section 1", unicode));
+                .containsExactly(new SourceSegments.Segment(id, "Section 1", unicode, false));
         assertThat(jdbc.sql("select text_content from source_segments where id=?")
                 .param(id).query(String.class).single()).isEqualTo(unicode + "tail");
     }

@@ -6,7 +6,12 @@ import java.util.UUID;
 
 /** Source retrieval for TX11. Callers must check access through materials.access/planning. */
 public interface SourceSegments {
-    record Segment(UUID id, String locator, String text) {}
+    /** {@code usable} is false when the tutor marked the segment as not used (V24); only {@link #find} returns such. */
+    record Segment(UUID id, String locator, String text, boolean usable) {
+        public Segment(UUID id, String locator, String text) {
+            this(id, locator, text, true);
+        }
+    }
 
     /**
      * Returns usable segments in ordinal order, only for a READY version at the expected epoch.

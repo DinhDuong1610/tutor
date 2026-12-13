@@ -304,7 +304,7 @@ export async function CasesQueueView({
                       <td className="px-3 py-2">
                         <Link
                           href={`/admin/cases/${c.id}`}
-                          aria-label={`Mở vụ việc ${code}`}
+                          aria-label={`${open ? "Mở" : "Xem"} vụ việc ${code}`}
                           className="font-medium text-primary underline-offset-4 hover:underline"
                         >
                           {open ? "Mở" : "Xem"}
@@ -357,17 +357,20 @@ function CaseGrantRequestsList({
             <li key={req.id} className="flex flex-col gap-3 rounded-lg border bg-background p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-medium">{`Yêu cầu ${shortCode(req.id)}`}</span>
+                  <span id={`grant-req-${req.id}`} className="font-mono text-sm font-medium">
+                    {`Yêu cầu ${shortCode(req.id)}`}
+                  </span>
                   <StatusLabel label={reqStatus.label} tone={reqStatus.tone} />
                 </div>
                 <Link
                   href={`/admin/support-grants/requests/${req.id}`}
+                  aria-describedby={`grant-req-${req.id}`}
                   className="font-medium text-primary underline-offset-4 hover:underline"
                 >
                   Mở yêu cầu quyền tạm
                 </Link>
               </div>
-              <dl className="grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+              <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[11rem_minmax(0,1fr)]">
                 <dt className="text-muted-foreground">Học liệu</dt>
                 <dd className="font-mono break-all">{req.materialVersionId}</dd>
                 <dt className="text-muted-foreground">Thời hạn đề nghị</dt>
@@ -379,7 +382,9 @@ function CaseGrantRequestsList({
                 <div className="flex flex-col gap-2 rounded-md border bg-muted p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm font-medium">{`Quyền tạm ${shortCode(grant.id)}`}</span>
+                      <span id={`grant-code-${grant.id}`} className="font-mono text-sm font-medium">
+                        {`Quyền tạm ${shortCode(grant.id)}`}
+                      </span>
                       <StatusLabel label={grantStatus.label} tone={grantStatus.tone} />
                     </div>
                     <div className="flex flex-wrap gap-3">
@@ -388,6 +393,7 @@ function CaseGrantRequestsList({
                           href={`/admin/support-grants/${grant.id}/original`}
                           target="_blank"
                           rel="noopener noreferrer"
+                          aria-describedby={`grant-code-${grant.id}`}
                           className="font-medium text-primary underline-offset-4 hover:underline"
                         >
                           Xem tài liệu gốc (VIEW_ORIGINAL)
@@ -395,6 +401,7 @@ function CaseGrantRequestsList({
                       ) : null}
                       <Link
                         href={`/admin/support-grants/${grant.id}`}
+                        aria-describedby={`grant-code-${grant.id}`}
                         className="font-medium text-primary underline-offset-4 hover:underline"
                       >
                         Quản lý / thu hồi quyền tạm
@@ -518,7 +525,7 @@ export async function CaseDetailView({
 
           <section className="flex flex-col gap-2">
             <h2 className="text-lg font-semibold">Thông tin vụ việc</h2>
-            <dl className="grid grid-cols-[11rem_minmax(0,1fr)] gap-x-4 gap-y-2">
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
               <dt className="text-muted-foreground">Mã vụ việc</dt>
               <dd className="font-mono break-all">{supportCase.id}</dd>
               <dt className="text-muted-foreground">Phân loại</dt>
@@ -693,7 +700,7 @@ export async function GrantRequestDetailView({ grantRequestId }: { grantRequestI
 
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Thông tin yêu cầu</h2>
-        <dl className="grid grid-cols-[12rem_minmax(0,1fr)] gap-x-4 gap-y-2">
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[12rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Mã yêu cầu</dt>
           <dd className="font-mono break-all">{grantRequest.id}</dd>
           <dt className="text-muted-foreground">Vụ việc liên quan</dt>
@@ -782,7 +789,7 @@ export async function SupportGrantView({ grantId }: { grantId: string }) {
 
       <section className="flex flex-col gap-3 rounded-lg border bg-background p-4">
         <h2 className="text-lg font-semibold">Thông tin quyền tạm ({grant.capability})</h2>
-        <dl className="grid grid-cols-[12rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[12rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Mã quyền tạm</dt>
           <dd className="font-mono break-all">{grant.id}</dd>
           <dt className="text-muted-foreground">Yêu cầu nguồn</dt>

@@ -302,7 +302,7 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
 
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Thông tin và mốc thời gian</h2>
-        <dl className="grid grid-cols-[14rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[14rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Mã yêu cầu</dt>
           <dd className="font-mono break-all">{req.id}</dd>
           <dt className="text-muted-foreground">Phạm vi xóa</dt>
@@ -324,34 +324,38 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Theo dõi 6 kho lưu trữ</h2>
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-muted">
-              <tr>
-                {["Kho lưu trữ", "Mã kho", "Trạng thái", "Mã lỗi gần nhất"].map((column) => (
-                  <th key={column} scope="col" className="px-3 py-2 font-semibold">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {req.stores.map((store) => {
-                const storeStatus = privacyStoreStatusOf(store.state);
-                return (
-                  <tr key={store.store} className="border-t align-top">
-                    <td className="px-3 py-2 font-medium break-words">{privacyStoreLabel(store.store)}</td>
-                    <td className="px-3 py-2 font-mono">{store.store}</td>
-                    <td className="px-3 py-2">
-                      <StatusLabel label={storeStatus.label} tone={storeStatus.tone} />
-                    </td>
-                    <td className="px-3 py-2 font-mono break-all">{store.lastErrorCode ?? "—"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        {req.stores.length === 0 ? (
+          <EmptyState message="Chưa có thông tin tiến độ kho lưu trữ." />
+        ) : (
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-muted">
+                <tr>
+                  {["Kho lưu trữ", "Mã kho", "Trạng thái", "Mã lỗi gần nhất"].map((column) => (
+                    <th key={column} scope="col" className="px-3 py-2 font-semibold">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {req.stores.map((store) => {
+                  const storeStatus = privacyStoreStatusOf(store.state);
+                  return (
+                    <tr key={store.store} className="border-t align-top">
+                      <td className="px-3 py-2 font-medium break-words">{privacyStoreLabel(store.store)}</td>
+                      <td className="px-3 py-2 font-mono">{store.store}</td>
+                      <td className="px-3 py-2">
+                        <StatusLabel label={storeStatus.label} tone={storeStatus.tone} />
+                      </td>
+                      <td className="px-3 py-2 font-mono break-all">{store.lastErrorCode ?? "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {hasFailedStore && req.state !== "CLOSED" ? (
@@ -372,7 +376,7 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
                     {`Rà lại trước ${formatDateTime(hold.reviewAt)} · Thông báo lúc ${formatDateTime(hold.notifiedAt)}`}
                   </span>
                 </div>
-                <dl className="grid grid-cols-[12rem_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+                <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[12rem_minmax(0,1fr)]">
                   <dt className="text-muted-foreground">Phạm vi giữ tối thiểu</dt>
                   <dd className="break-words whitespace-pre-line">{hold.minimalScope}</dd>
                   <dt className="text-muted-foreground">Lý do</dt>

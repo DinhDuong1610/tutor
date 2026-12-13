@@ -12,7 +12,7 @@ export default function PrivacyRequestsPage({ searchParams }: PageProps<"/admin/
       <p className="text-muted-foreground">
         Hàng chờ yêu cầu thu hồi và xóa dữ liệu thuộc phạm vi xử lý quyền riêng tư (PRIVACY). Mọi thao tác đều được ghi nhật ký kiểm toán.
       </p>
-      <Suspense fallback={<p className="text-muted-foreground">Đang tải…</p>}>
+      <Suspense fallback={<p role="status" className="text-muted-foreground">Đang tải…</p>}>
         <PrivacyQueue searchParams={searchParams} />
       </Suspense>
     </AdminPage>

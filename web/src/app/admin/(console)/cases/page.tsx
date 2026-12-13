@@ -12,7 +12,7 @@ export default function CasesPage({ searchParams }: PageProps<"/admin/cases">) {
       <p className="text-muted-foreground">
         Danh sách vụ việc thuộc phạm vi xử lý của bạn. Mở từng vụ việc để phân công, trao đổi và xin quyền tạm đọc học liệu.
       </p>
-      <Suspense fallback={<p className="text-muted-foreground">Đang tải…</p>}>
+      <Suspense fallback={<p role="status" className="text-muted-foreground">Đang tải…</p>}>
         <CasesQueue searchParams={searchParams} />
       </Suspense>
     </AdminPage>
