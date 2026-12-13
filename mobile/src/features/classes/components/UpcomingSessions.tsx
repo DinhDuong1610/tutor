@@ -22,7 +22,7 @@ const LIMIT = 3;
  */
 export function upcoming(items: readonly ClassListItem[]): Upcoming[] {
   return items
-    .filter((item): item is Upcoming => item.nextSession !== null)
+    .filter((item): item is Upcoming => item.class.state !== "ENDED" && item.nextSession !== null)
     .sort((a, b) => Date.parse(a.nextSession.during.start) - Date.parse(b.nextSession.during.start))
     .slice(0, LIMIT);
 }
