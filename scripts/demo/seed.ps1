@@ -1,0 +1,22 @@
+# Synthetic acceptance data only. Run after up.ps1; secrets are supplied by the caller.
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+if (-not $env:TB_DEMO_PASSWORD -or -not $env:TB_DEMO_MFA_BASE32) {
+    throw 'Set TB_DEMO_PASSWORD (15-128 characters) and TB_DEMO_MFA_BASE32 (32 uppercase base32 characters) in the environment.'
+}
+$envFile = Join-Path $root '.env'
+if (-not (Test-Path $envFile)) { throw '.env is missing; use the same environment as up.ps1.' }
+foreach ($line in [IO.File]::ReadAllLines($envFile)) {
+    if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim().Trim('"'), 'Process')
+    }
+}
+$env:TEMP='C:\gtmp'; $env:TMP='C:\gtmp'
+if (-not $env:JAVA_HOME) {
+    $jdk=Get-ChildItem (Join-Path $env:USERPROFILE '.gradle\jdks') -Directory -Filter '*25*' | Select-Object -First 1
+    $env:JAVA_HOME=$jdk.FullName
+}
+$env:SPRING_PROFILES_ACTIVE='local'
+& (Join-Path $root 'backend\gradlew.bat') -p (Join-Path $root 'backend') bootRun --console=plain '--args=--server.port=0 --tutorbridge.worker.enabled=false --tutorbridge.demo-seed.enabled=true --tutorbridge.demo-seed.exit=true'
+if ($LASTEXITCODE -ne 0) { throw 'Demo seed failed; see the error above.' }
+Write-Host 'Synthetic demo data ready. Existing credentials and business states were preserved.'
