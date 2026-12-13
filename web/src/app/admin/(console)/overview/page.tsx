@@ -12,7 +12,7 @@ export default function EvaluationOverviewPage({ searchParams }: PageProps<"/adm
       <p className="text-muted-foreground">
         Số liệu tổng hợp ẩn danh theo kỳ và nhóm đủ thời gian theo dõi. Không hiển thị tên trẻ, liên hệ hoặc nội dung học tập cá nhân.
       </p>
-      <Suspense fallback={<p className="text-muted-foreground">Đang tải…</p>}>
+      <Suspense fallback={<p role="status" className="text-muted-foreground">Đang tải…</p>}>
         <EvaluationOverview searchParams={searchParams} />
       </Suspense>
     </AdminPage>

@@ -12,7 +12,7 @@ export default function AuditPage({ searchParams }: PageProps<"/admin/audit">) {
       <p className="text-muted-foreground">
         Dấu vết thao tác nhạy cảm của hệ thống và quản trị (lưu tối thiểu 180 ngày). Không chứa mật khẩu, mã xác thực hay nội dung học liệu nguyên văn.
       </p>
-      <Suspense fallback={<p className="text-muted-foreground">Đang tải…</p>}>
+      <Suspense fallback={<p role="status" className="text-muted-foreground">Đang tải…</p>}>
         <AuditLog searchParams={searchParams} />
       </Suspense>
     </AdminPage>

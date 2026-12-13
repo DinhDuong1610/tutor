@@ -9,11 +9,14 @@ import { buttonVariants } from "./button";
 import { Input } from "./input";
 import { Notice } from "./notice";
 import { SelectField } from "./select-field";
+import { TextareaField } from "./textarea-field";
 
 // Comments removed: globals.css explains why the faded ring was dropped, and that is not a rule.
 const css = readFileSync(resolve(__dirname, "../../app/globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("web foundation (#95)", () => {
+  afterEach(cleanup);
+
   it("draws focus as a solid 2px primary outline 2px away, never the faded ring", () => {
     expect(css).toMatch(/:focus-visible\s*{\s*outline:\s*2px solid var\(--ring\);\s*outline-offset:\s*2px;/);
     expect(css).not.toMatch(/ring\/50/);
@@ -51,6 +54,27 @@ describe("web foundation (#95)", () => {
     expect(select.className).toContain("text-base");
     expect(select.className).toContain("focus-visible:outline-2");
     expect(screen.getByRole("alert").textContent).toBe("Lỗi: Chọn một giá trị.");
+  });
+
+  it("keeps textarea fields at 16px with solid focus outline, error+hint description, and character counter", () => {
+    render(
+      <TextareaField
+        id="notes"
+        label="Lý do"
+        hint="1–500 ký tự."
+        count={12}
+        maxCount={500}
+        error="Nhập lý do."
+      />,
+    );
+    const textarea = screen.getByLabelText("Lý do");
+
+    expect(textarea.className).toContain("text-base");
+    expect(textarea.className).toContain("focus-visible:outline-2");
+    expect(textarea.getAttribute("aria-invalid")).toBe("true");
+    expect(textarea.getAttribute("aria-describedby")).toBe("notes-error notes-hint");
+    expect(screen.getByRole("alert").textContent).toBe("Lỗi: Nhập lý do.");
+    expect(screen.getByText("12/500 ký tự")).toBeTruthy();
   });
 
   it("styles text selection, the caret and the scrollbar with the tokens", () => {

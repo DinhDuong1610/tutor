@@ -16,7 +16,15 @@ export const metadata = { title: "Thẩm định hồ sơ | TutorBridge" };
 
 export default function VerificationPage({ params }: PageProps<"/admin/verifications/[verificationId]">) {
   return (
-    <Suspense fallback={<p className="px-4 py-8 text-muted-foreground">Đang tải…</p>}>
+    <Suspense
+      fallback={
+        <AdminPage title="Thẩm định hồ sơ">
+          <p role="status" className="text-muted-foreground">
+            Đang tải…
+          </p>
+        </AdminPage>
+      }
+    >
       <Detail params={params} />
     </Suspense>
   );
@@ -65,7 +73,7 @@ async function Detail({ params }: Pick<PageProps<"/admin/verifications/[verifica
           ) : null}
           <section className="flex flex-col gap-2">
             <h2 className="text-lg font-semibold">Hồ sơ đã gửi</h2>
-            <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-x-4 gap-y-2">
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
               <dt className="text-muted-foreground">Gia sư</dt>
               <dd className="break-words">{v.tutorDisplayName ?? "Chưa có tên"}</dd>
               <dt className="text-muted-foreground">Ngày gửi</dt>
@@ -94,6 +102,7 @@ async function Detail({ params }: Pick<PageProps<"/admin/verifications/[verifica
                       <span className="text-muted-foreground">{`${media.name}, ${sizeText(file.sizeBytes)}`}</span>
                       <a
                         href={`/admin/verifications/${v.id}/evidence/${file.id}?n=${index + 1}&type=${media.extension}`}
+                        aria-label={`Tải về minh chứng ${index + 1} (${media.name})`}
                         className="ml-auto font-medium text-primary underline-offset-4 hover:underline"
                       >
                         Tải về

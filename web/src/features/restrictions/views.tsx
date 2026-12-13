@@ -125,7 +125,7 @@ export async function AccountRestrictionView({
 
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold">Thông tin tài khoản và tác động lớp học</h2>
-        <dl className="grid grid-cols-[12rem_minmax(0,1fr)] gap-x-4 gap-y-2">
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-[12rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Mã tài khoản</dt>
           <dd className="font-mono break-all">{account.accountId}</dd>
           <dt className="text-muted-foreground">Vai trò</dt>

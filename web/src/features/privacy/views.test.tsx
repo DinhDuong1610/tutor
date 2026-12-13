@@ -164,6 +164,11 @@ describe("AD09 PrivacyQueueView & PrivacyRequestDetailView", () => {
     expect(screen.getByRole("link", { name: "Xem nhật ký kiểm toán yêu cầu" }).getAttribute("href")).toBe(
       `/admin/audit?objectId=${REQUEST_ID}`,
     );
+    cleanup();
+
+    stubPrivacyApi(() => json(200, { ...SAMPLE_REQUEST, stores: [] }, { ETag: '"4"' }));
+    render(await PrivacyRequestDetailView({ requestId: REQUEST_ID }));
+    expect(screen.getByText("Chưa có thông tin tiến độ kho lưu trữ.")).toBeTruthy();
   });
 
   it("handles empty, 403, 404, 429, missing ETag, invalid UUID, and 401 redirect", async () => {

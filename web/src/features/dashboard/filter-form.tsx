@@ -36,6 +36,7 @@ export function EvaluationFilterForm({ filters }: { filters: EvaluationFilterQue
   return (
     <form
       noValidate
+      aria-label="Bộ lọc chỉ số đánh giá"
       onSubmit={form.handleSubmit((values) => {
         const fromIso = values.fromLocal ? (vietnamDatetimeLocalToIso(values.fromLocal) ?? undefined) : undefined;
         const toIso = values.toLocal ? (vietnamDatetimeLocalToIso(values.toLocal) ?? undefined) : undefined;

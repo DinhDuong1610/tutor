@@ -74,6 +74,7 @@ export function DecisionForm({ verificationId, profileVersionId, etag, scope, ac
       })}
       className="flex flex-col gap-4 rounded-lg border bg-background p-4"
     >
+      <h2 className="sr-only">Ghi kết quả thẩm định</h2>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 font-semibold">Kết quả</legend>
         {RESULTS.map((option) => (
@@ -166,6 +167,7 @@ function ReasonField({
   ...textarea
 }: { error?: string; tutorReads: boolean } & React.ComponentProps<"textarea">) {
   const hint = "reason-hint";
+  const describedBy = [error ? "reason-error" : null, hint].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor="reason" className="text-sm font-semibold">
@@ -175,7 +177,7 @@ function ReasonField({
         id="reason"
         rows={4}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? "reason-error" : hint}
+        aria-describedby={describedBy}
         className="w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-invalid:border-destructive"
         {...textarea}
       />
