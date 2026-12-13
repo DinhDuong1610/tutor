@@ -27,17 +27,19 @@ public class CurrentMaterialAccess implements MaterialAccess {
         boolean readWindow=active || source.classroom().readUntil()!=null && clock.instant().isBefore(source.classroom().readUntil());
         if(source.epoch()!=expectedEpoch || !source.state().equals("READY")
                 || capability==Capability.USE_AI && !active || capability==Capability.READ_DERIVATIVE && !readWindow) throw denied();
-        if(source.ownerId().equals(actor.accountId())) return;
+        boolean owner=source.ownerId().equals(actor.accountId());
+        // USE_AI is never implied, not even for the owner (DECISIONS, S0 13/12/2026): it needs an explicit grant.
+        if(owner && capability!=Capability.USE_AI) return;
         boolean granted=jdbc.sql("""
                 select exists(select 1 from material_grants where material_version_id=:id and class_id=:classId
                   and capability=:cap and revoked_at is null and (expires_at is null or expires_at>:now)
-                  and (audience='CLASS_MEMBERS' or audience='CLASS_TUTOR' and :tutor
+                  and (audience='CLASS_MEMBERS' or audience='CLASS_TUTOR' and :tutor or audience='OWNER' and :owner
                     or audience='ACCOUNT' and account_id=:actor)
                   and (:active or capability='READ_DERIVATIVE' and :readWindow
                     or capability in ('VIEW_ORIGINAL','DOWNLOAD_ORIGINAL') and audience='ACCOUNT'))
                 """).param("id",id).param("classId",source.classroom().classId()).param("cap",capability.name())
                 .param("now",clock.instant().atOffset(ZoneOffset.UTC)).param("actor",actor.accountId())
-                .param("tutor",actor.role()==Actor.Role.TUTOR).param("active",active).param("readWindow",readWindow)
+                .param("tutor",actor.role()==Actor.Role.TUTOR).param("owner",owner).param("active",active).param("readWindow",readWindow)
                 .query(Boolean.class).single();
         if(!granted) throw denied();
     }

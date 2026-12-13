@@ -20,6 +20,8 @@ from contextlib import contextmanager
 from typing import IO, Any
 from uuid import UUID
 
+from tutorbridge_worker.ai.drafting import Context, Draft
+from tutorbridge_worker.ai.drafting import Failure as PlanFailure
 from tutorbridge_worker.model import (
     ClaimedTask,
     Extraction,
@@ -104,6 +106,26 @@ class InternalClient:
         _, data = self._json("failTask", "PUT", f"/tasks/{task_id}/failure", failure_body(token, failure))
         return _parsed("failTask", parse_outcome_state, data)
 
+    def plan_context(self, task_id: UUID, token: int) -> Context:
+        _, data = self._json(
+            "getPlanDraftContext", "GET", f"/tasks/{task_id}/plan-draft-context?fencingToken={token}", None
+        )
+        return _parsed("getPlanDraftContext", Context.parse, data)
+
+    def submit_plan(self, task_id: UUID, token: int, draft: Draft) -> bool:
+        status, _ = self._json("submitPlanDraft", "POST", f"/tasks/{task_id}/plan-draft", draft.body(token))
+        if status != 204:
+            raise Unavailable("submitPlanDraft", status, "UNEXPECTED_STATUS")
+        return True
+
+    def fail_plan(self, task_id: UUID, token: int, failure: PlanFailure) -> bool:
+        status, _ = self._json(
+            "failPlanDraft", "PUT", f"/tasks/{task_id}/plan-draft-failure", failure.body(token)
+        )
+        if status != 204:
+            raise Unavailable("failPlanDraft", status, "UNEXPECTED_STATUS")
+        return True
+
     def read_file(self, task_id: UUID, token: int, size: int, sha256: str) -> IO[bytes]:
         """Downloads the file of an EXTRACTION task and checks it against the claim before returning.
 
@@ -147,7 +169,7 @@ class InternalClient:
             request.add_header("Content-Type", "application/json")
         return request
 
-    def _json(self, operation: str, method: str, path: str, body: dict[str, Any]) -> tuple[int, Any]:
+    def _json(self, operation: str, method: str, path: str, body: dict[str, Any] | None) -> tuple[int, Any]:
         with _network(operation), self._open(operation, self._request(method, path, body)) as response:
             status: int = response.status
             raw = response.read()
@@ -198,6 +220,6 @@ def _error_for(operation: str, status: int, code: str | None) -> ClientError:
         return TaskGone(operation, status, code)
     if status == 401:
         return Unauthorized(operation, status, code)
-    if status in (400, 413):
+    if status in (400, 413, 422):
         return Rejected(operation, status, code)
     return Unavailable(operation, status, code)
