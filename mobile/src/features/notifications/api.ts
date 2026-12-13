@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import type { components } from "@tutorbridge/api-client";
 import { useEffect } from "react";
 import { api } from "@/shared/api/client";
@@ -82,4 +82,52 @@ export function useMarkNotificationRead() {
     }
   }, [marked, queryClient]);
   return command;
+}
+
+export type NotificationTargetRef =
+  | { kind: "scheduleChange"; id: string }
+  | { kind: "lessonLog"; id: string }
+  | { kind: "material"; id: string };
+
+export type ResolvedNotificationTarget =
+  | { kind: "scheduleChange"; classId: string; requestId: string }
+  | { kind: "lessonLog"; classId: string; sessionId: string }
+  | { kind: "material"; classId: string; materialVersionId: string };
+
+/**
+ * Resolves class/session routing context from a notification's target id while letting the server enforce
+ * current authorization (AC-UC15-03) and letting QueryProvider catch 401 session expiration via MutationCache.
+ */
+export function useResolveNotificationTarget() {
+  return useMutation<ResolvedNotificationTarget, Error, NotificationTargetRef>({
+    mutationFn: async (target) => {
+      switch (target.kind) {
+        case "scheduleChange": {
+          const data = await call(
+            api.GET("/schedule-change-requests/{requestId}", {
+              params: { path: { requestId: target.id } },
+            }),
+          );
+          return { kind: "scheduleChange", classId: data.classId, requestId: data.id };
+        }
+        case "lessonLog": {
+          const data = await call(
+            api.GET("/lesson-log-versions/{logVersionId}", {
+              params: { path: { logVersionId: target.id } },
+            }),
+          );
+          return { kind: "lessonLog", classId: data.classId, sessionId: data.sessionId };
+        }
+        case "material": {
+          const data = await call(
+            api.GET("/material-versions/{materialVersionId}", {
+              params: { path: { materialVersionId: target.id } },
+            }),
+          );
+          return { kind: "material", classId: data.classId, materialVersionId: data.id };
+        }
+      }
+    },
+    retry: false,
+  });
 }

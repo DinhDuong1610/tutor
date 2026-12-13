@@ -224,4 +224,186 @@ describe("COM01 routes", () => {
     expect(screen.queryByRole("tab", { name: "Tìm gia sư" })).toBeNull();
     expect(server.requests.filter((r) => r.url.includes("/me/notifications")).length).toBeLessThanOrEqual(1);
   });
+
+  it("opens CL03 for a tutor from a SCHEDULE_CHANGE notification (D05, D12)", async () => {
+    const REQUEST_ID = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+    const SESSION_ID = "00000000-0000-4000-8000-000000000001";
+    const note = {
+      ...INBOX.items[0],
+      eventType: "SCHEDULE_CHANGE_PENDING",
+      targetType: "SCHEDULE_CHANGE",
+      targetId: REQUEST_ID,
+    };
+    const change = {
+      id: REQUEST_ID,
+      classId: CLASS.id,
+      originalSessionId: SESSION_ID,
+      kind: "RESCHEDULE",
+      revision: 1,
+      proposerId: "0b7c4f3e-2a51-4a8e-9a43-6d1f0c2b9e10",
+      proposedDuring: { start: "2030-11-25T11:00:00Z", end: "2030-11-25T12:30:00Z" },
+      reason: "Xin đổi sang chiều Thứ 4",
+      state: "PENDING",
+      expiresAt: "2030-11-20T02:15:00Z",
+      resultSessionId: null,
+      failureCode: null,
+    };
+    server = mockApi({
+      "GET /me/notifications": () => json(200, { ...INBOX, items: [note] }),
+      "POST /notifications/{notificationId}/read": () => json(200, { ...note, read: true }),
+      "GET /schedule-change-requests/{requestId}": () =>
+        new Response(JSON.stringify(change), { status: 200, headers: { "Content-Type": "application/json", ETag: '"1"' } }),
+      ...classReads,
+    });
+    storeSession(fakeSession("TUTOR"));
+    await renderRouter("./src/app", { initialUrl: "/tutor/notifications" });
+
+    await act(async () =>
+      fireEvent.press(
+        await screen.findByRole("button", { name: "Có đề xuất đổi lịch, cần bạn trả lời, Chưa đọc, 21:02 17/11/2026" }),
+      ),
+    );
+
+    expect(await screen.findByText("Xin đổi sang chiều Thứ 4")).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/tutor/classes/${CLASS.id}/schedule-changes/${REQUEST_ID}`);
+    expect(server.unexpected).toEqual([]);
+  });
+
+  it("opens CL05 for a parent from a LESSON_LOG_PUBLISHED notification (D06, D12)", async () => {
+    const LOG_ID = "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
+    const SESSION_ID = "00000000-0000-4000-8000-000000000002";
+    const note = {
+      ...INBOX.items[0],
+      eventType: "LESSON_LOG_PUBLISHED",
+      targetType: "LESSON_LOG_VERSION",
+      targetId: LOG_ID,
+    };
+    const log = {
+      id: LOG_ID,
+      classId: CLASS.id,
+      sessionId: SESSION_ID,
+      version: 1,
+      headRevision: 2,
+      status: "PUBLISHED",
+      reportedAttendance: "PRESENT",
+      actualDuring: { start: "2026-11-18T11:00:00Z", end: "2026-11-18T12:30:00Z" },
+      taughtContent: "Ôn tập hằng đẳng thức.",
+      professionalFeedback: "",
+      nextPlan: "",
+      publishedAt: "2026-11-18T13:00:00Z",
+      attendanceState: "PENDING",
+      eligibleForNewAiContext: false,
+    };
+    server = mockApi({
+      "GET /me/notifications": () => json(200, { ...INBOX, items: [note] }),
+      "POST /notifications/{notificationId}/read": () => json(200, { ...note, read: true }),
+      "GET /lesson-log-versions/{logVersionId}": () => json(200, log),
+      ...classReads,
+      "GET /classes/{classId}/sessions": () =>
+        json(200, {
+          items: [
+            {
+              id: SESSION_ID,
+              classId: CLASS.id,
+              ordinal: 1,
+              revision: 1,
+              state: "SCHEDULED",
+              resultState: "PENDING_CONFIRM",
+              makeupForId: null,
+              during: { start: "2026-11-18T11:00:00Z", end: "2026-11-18T12:30:00Z" },
+            },
+          ],
+          nextCursor: null,
+        }),
+      "GET /students": () =>
+        json(200, { items: [{ id: CLASS.studentId, displayName: "Minh An", grade: 8, revision: 1, shortGoal: "" }], nextCursor: null }),
+      "GET /sessions/{sessionId}/lesson-log": () =>
+        new Response(JSON.stringify(log), { status: 200, headers: { "Content-Type": "application/json", ETag: '"2"' } }),
+      "GET /sessions/{sessionId}/attendance-decisions": () => json(200, { items: [], nextCursor: null }),
+    });
+    storeSession(fakeSession("PARENT"));
+    await renderRouter("./src/app", { initialUrl: "/parent/notifications" });
+
+    await act(async () =>
+      fireEvent.press(
+        await screen.findByRole("button", {
+          name: "Gia sư đã gửi nhật ký buổi học, cần bạn xác nhận, Chưa đọc, 21:02 17/11/2026",
+        }),
+      ),
+    );
+
+    expect(await screen.findByText("Ôn tập hằng đẳng thức.")).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/parent/classes/${CLASS.id}/sessions/${SESSION_ID}/confirm`);
+    expect(server.unexpected).toEqual([]);
+  });
+
+  it("opens GS07 for a tutor from a MATERIAL_VERSION notification (D03, D12)", async () => {
+    const MATERIAL_ID = "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b";
+    const note = {
+      ...INBOX.items[0],
+      eventType: "MATERIAL_EXTRACTION_REVIEW",
+      targetType: "MATERIAL_VERSION",
+      targetId: MATERIAL_ID,
+      read: true,
+    };
+    const material = {
+      id: MATERIAL_ID,
+      classId: CLASS.id,
+      materialId: "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d",
+      version: 1,
+      revision: 1,
+      accessEpoch: 1,
+      title: "Đề cương Toán 8",
+      state: "REVIEW",
+      capabilities: { viewOriginal: true, downloadOriginal: true, useAi: false, readDerivative: false },
+      failureCode: null,
+      mediaType: "application/pdf",
+      pageCount: 2,
+      segmentCount: 1,
+      lowTextPages: [],
+    };
+    server = mockApi({
+      "GET /me/notifications": () => json(200, { ...INBOX, items: [note] }),
+      "GET /material-versions/{materialVersionId}": () =>
+        new Response(JSON.stringify(material), { status: 200, headers: { "Content-Type": "application/json", ETag: '"1"' } }),
+      "GET /material-versions/{materialVersionId}/segments": () => json(200, { items: [], nextCursor: null }),
+    });
+    storeSession(fakeSession("TUTOR"));
+    await renderRouter("./src/app", { initialUrl: "/tutor/notifications" });
+
+    await act(async () =>
+      fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Đã đọc, 21:02 17/11/2026" })),
+    );
+
+    expect(await screen.findByRole("header", { name: "Đề cương Toán 8" })).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/tutor/classes/${CLASS.id}/materials/${MATERIAL_ID}`);
+    expect(server.unexpected).toEqual([]);
+  });
+
+  it("ends the session when resolving a notification target returns 401", async () => {
+    const REQUEST_ID = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+    const note = {
+      ...INBOX.items[0],
+      eventType: "SCHEDULE_CHANGE_PENDING",
+      targetType: "SCHEDULE_CHANGE",
+      targetId: REQUEST_ID,
+      read: true,
+    };
+    server = mockApi({
+      "GET /me/notifications": () => json(200, { ...INBOX, items: [note] }),
+      "GET /schedule-change-requests/{requestId}": () =>
+        problem(401, "AUTHENTICATION_REQUIRED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."),
+    });
+    storeSession(fakeSession("PARENT"));
+    await renderRouter("./src/app", { initialUrl: "/parent/notifications" });
+
+    await act(async () =>
+      fireEvent.press(
+        await screen.findByRole("button", { name: "Có đề xuất đổi lịch, cần bạn trả lời, Đã đọc, 21:02 17/11/2026" }),
+      ),
+    );
+
+    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    await waitFor(() => expect(storedSession()).toBeUndefined());
+  });
 });

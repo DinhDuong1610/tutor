@@ -34,10 +34,17 @@ describe("COM01 Hộp thông báo", () => {
     role: "PARENT" | "TUTOR" = "PARENT",
     onOpenClass?: (classId: string) => void,
     onOpenOffer?: (offerId: string) => void,
+    extra: Partial<Parameters<typeof NotificationsScreen>[0]> = {},
   ) =>
-    renderScreen(<NotificationsScreen role={role} onOpenClass={onOpenClass} onOpenOffer={onOpenOffer} />, {
-      session: fakeSession(role),
-    });
+    renderScreen(
+      <NotificationsScreen
+        role={role}
+        onOpenClass={onOpenClass}
+        onOpenOffer={onOpenOffer}
+        {...extra}
+      />,
+      { session: fakeSession(role) },
+    );
 
   it("shows the parent's notifications newest first, with words for unread, not colour alone", async () => {
     server = mockApi({ "GET /me/notifications": () => page([REPLIED, CLASS, EXPIRED]) });
@@ -424,6 +431,277 @@ describe("COM01 Hộp thông báo", () => {
 
       expect(await screen.findByText("Bạn không còn quyền xem nội dung này.")).toBeOnTheScreen();
       expect(onOpenClass).not.toHaveBeenCalled();
+    });
+
+    it("resolves and opens SCHEDULE_CHANGE after marking read", async () => {
+      const REQUEST_ID = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+      const CLASS_ID = "3e0f7c61-5d84-4dba-8d76-903c3f5e2143";
+      const ITEM: Notification = {
+        id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e",
+        eventType: "SCHEDULE_CHANGE_PENDING",
+        targetType: "SCHEDULE_CHANGE",
+        targetId: REQUEST_ID,
+        targetVersion: "1",
+        createdAt: "2026-11-18T02:15:00Z",
+        read: false,
+      };
+      server = mockApi({
+        "GET /me/notifications": () => page([ITEM]),
+        "POST /notifications/{notificationId}/read": () => markedRead(ITEM),
+        "GET /schedule-change-requests/{requestId}": () =>
+          json(200, {
+            id: REQUEST_ID,
+            classId: CLASS_ID,
+            originalSessionId: "00000000-0000-4000-8000-000000000001",
+            kind: "RESCHEDULE",
+            revision: 1,
+            proposerId: "0b7c4f3e-2a51-4a8e-9a43-6d1f0c2b9e10",
+            proposedDuring: { start: "2026-11-25T11:00:00Z", end: "2026-11-25T12:30:00Z" },
+            reason: "Đổi lịch học",
+            state: "PENDING",
+            expiresAt: "2026-11-20T02:15:00Z",
+            resultSessionId: null,
+            failureCode: null,
+          }),
+      });
+      const onOpenScheduleChange = jest.fn();
+      await renderInbox("TUTOR", undefined, undefined, { onOpenScheduleChange });
+      await screen.findByText("Có đề xuất đổi lịch, cần bạn trả lời");
+
+      await press("Có đề xuất đổi lịch, cần bạn trả lời, Chưa đọc, 09:15 18/11/2026");
+
+      await waitFor(() =>
+        expect(onOpenScheduleChange).toHaveBeenCalledWith({ classId: CLASS_ID, requestId: REQUEST_ID }),
+      );
+      expect(posts(server)).toHaveLength(1);
+      expect(server.unexpected).toEqual([]);
+    });
+
+    it("resolves and opens LESSON_LOG_VERSION after marking read", async () => {
+      const LOG_ID = "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
+      const CLASS_ID = "3e0f7c61-5d84-4dba-8d76-903c3f5e2143";
+      const SESSION_ID = "00000000-0000-4000-8000-000000000002";
+      const ITEM: Notification = {
+        id: "0d1e2f3a-4b5c-4d6e-9f7a-8b9c0d1e2f3a",
+        eventType: "LESSON_LOG_PUBLISHED",
+        targetType: "LESSON_LOG_VERSION",
+        targetId: LOG_ID,
+        targetVersion: LOG_ID,
+        createdAt: "2026-11-18T02:15:00Z",
+        read: false,
+      };
+      server = mockApi({
+        "GET /me/notifications": () => page([ITEM]),
+        "POST /notifications/{notificationId}/read": () => markedRead(ITEM),
+        "GET /lesson-log-versions/{logVersionId}": () =>
+          json(200, {
+            id: LOG_ID,
+            classId: CLASS_ID,
+            sessionId: SESSION_ID,
+            version: 1,
+            headRevision: 2,
+            status: "PUBLISHED",
+            reportedAttendance: "PRESENT",
+            actualDuring: { start: "2026-11-18T11:00:00Z", end: "2026-11-18T12:30:00Z" },
+            taughtContent: "Ôn tập hằng đẳng thức.",
+            professionalFeedback: "",
+            nextPlan: "",
+            publishedAt: "2026-11-18T13:00:00Z",
+            attendanceState: "PENDING",
+            eligibleForNewAiContext: false,
+          }),
+      });
+      const onOpenLessonLog = jest.fn();
+      await renderInbox("PARENT", undefined, undefined, { onOpenLessonLog });
+      await screen.findByText("Gia sư đã gửi nhật ký buổi học, cần bạn xác nhận");
+
+      await press("Gia sư đã gửi nhật ký buổi học, cần bạn xác nhận, Chưa đọc, 09:15 18/11/2026");
+
+      await waitFor(() =>
+        expect(onOpenLessonLog).toHaveBeenCalledWith({ classId: CLASS_ID, sessionId: SESSION_ID }),
+      );
+      expect(server.unexpected).toEqual([]);
+    });
+
+    it("resolves an already-read MATERIAL_VERSION without marking read again", async () => {
+      const MATERIAL_ID = "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b";
+      const CLASS_ID = "3e0f7c61-5d84-4dba-8d76-903c3f5e2143";
+      const ITEM: Notification = {
+        id: "2f3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b6c",
+        eventType: "MATERIAL_EXTRACTION_REVIEW",
+        targetType: "MATERIAL_VERSION",
+        targetId: MATERIAL_ID,
+        targetVersion: MATERIAL_ID,
+        createdAt: "2026-11-18T02:15:00Z",
+        read: true,
+      };
+      server = mockApi({
+        "GET /me/notifications": () => page([ITEM]),
+        "GET /material-versions/{materialVersionId}": () =>
+          json(200, {
+            id: MATERIAL_ID,
+            classId: CLASS_ID,
+            materialId: "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d",
+            version: 1,
+            revision: 1,
+            accessEpoch: 1,
+            title: "Đề cương Toán 8",
+            state: "REVIEW",
+            capabilities: { viewOriginal: true, downloadOriginal: true, useAi: false, readDerivative: false },
+            failureCode: null,
+            mediaType: "application/pdf",
+            pageCount: 2,
+            segmentCount: 1,
+            lowTextPages: [],
+          }),
+      });
+      const onOpenMaterial = jest.fn();
+      await renderInbox("TUTOR", undefined, undefined, { onOpenMaterial });
+      await screen.findByText("Bạn có thông báo mới");
+
+      await press("Bạn có thông báo mới, Đã đọc, 09:15 18/11/2026");
+
+      await waitFor(() =>
+        expect(onOpenMaterial).toHaveBeenCalledWith({ classId: CLASS_ID, materialVersionId: MATERIAL_ID }),
+      );
+      expect(posts(server)).toHaveLength(0);
+      expect(server.unexpected).toEqual([]);
+    });
+
+    it.each([
+      [403, "ACCESS_UNAVAILABLE"],
+      [404, "NOT_FOUND"],
+    ])("shows lost access and stays in inbox when target resolution returns %i (AC-UC15-03)", async (status, code) => {
+      const REQUEST_ID = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
+      const ITEM: Notification = {
+        id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e",
+        eventType: "SCHEDULE_CHANGE_PENDING",
+        targetType: "SCHEDULE_CHANGE",
+        targetId: REQUEST_ID,
+        targetVersion: "1",
+        createdAt: "2026-11-18T02:15:00Z",
+        read: true,
+      };
+      server = mockApi({
+        "GET /me/notifications": () => page([ITEM]),
+        "GET /schedule-change-requests/{requestId}": () => problem(status, code, "Không còn quyền."),
+      });
+      const onOpenScheduleChange = jest.fn();
+      await renderInbox("PARENT", undefined, undefined, { onOpenScheduleChange });
+      await screen.findByText("Có đề xuất đổi lịch, cần bạn trả lời");
+
+      await press("Có đề xuất đổi lịch, cần bạn trả lời, Đã đọc, 09:15 18/11/2026");
+
+      expect(await screen.findByText("Bạn không còn quyền xem nội dung này.")).toBeOnTheScreen();
+      expect(onOpenScheduleChange).not.toHaveBeenCalled();
+    });
+
+    it("retries target resolution on 5xx without re-sending markRead", async () => {
+      const LOG_ID = "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
+      const CLASS_ID = "3e0f7c61-5d84-4dba-8d76-903c3f5e2143";
+      const SESSION_ID = "00000000-0000-4000-8000-000000000002";
+      const ITEM: Notification = {
+        id: "0d1e2f3a-4b5c-4d6e-9f7a-8b9c0d1e2f3a",
+        eventType: "LESSON_LOG_CONFIRMATION_REMINDER",
+        targetType: "LESSON_LOG_VERSION",
+        targetId: LOG_ID,
+        targetVersion: LOG_ID,
+        createdAt: "2026-11-18T02:15:00Z",
+        read: false,
+      };
+      let lookupAttempts = 0;
+      server = mockApi({
+        "GET /me/notifications": () => page([ITEM]),
+        "POST /notifications/{notificationId}/read": () => markedRead(ITEM),
+        "GET /lesson-log-versions/{logVersionId}": () => {
+          lookupAttempts += 1;
+          return lookupAttempts === 1
+            ? problem(503, "UNAVAILABLE", "Tạm thời lỗi")
+            : json(200, {
+                id: LOG_ID,
+                classId: CLASS_ID,
+                sessionId: SESSION_ID,
+                version: 1,
+                headRevision: 2,
+                status: "PUBLISHED",
+                reportedAttendance: "PRESENT",
+                actualDuring: { start: "2026-11-18T11:00:00Z", end: "2026-11-18T12:30:00Z" },
+                taughtContent: "Ôn tập hằng đẳng thức.",
+                professionalFeedback: "",
+                nextPlan: "",
+                publishedAt: "2026-11-18T13:00:00Z",
+                attendanceState: "PENDING",
+                eligibleForNewAiContext: false,
+              });
+        },
+      });
+      const onOpenLessonLog = jest.fn();
+      await renderInbox("PARENT", undefined, undefined, { onOpenLessonLog });
+      await screen.findByText("Nhắc lại: nhật ký buổi học đang chờ bạn xác nhận");
+
+      await press("Nhắc lại: nhật ký buổi học đang chờ bạn xác nhận, Chưa đọc, 09:15 18/11/2026");
+
+      expect(await screen.findByText("Không tải được dữ liệu. Kiểm tra kết nối rồi thử lại.")).toBeOnTheScreen();
+      expect(onOpenLessonLog).not.toHaveBeenCalled();
+
+      await press("Thử lại");
+
+      await waitFor(() =>
+        expect(onOpenLessonLog).toHaveBeenCalledWith({ classId: CLASS_ID, sessionId: SESSION_ID }),
+      );
+      expect(posts(server)).toHaveLength(1);
+    });
+  });
+
+  describe("W0-8 notification codes wording (docs/design/notification-codes.md)", () => {
+    it("maps all Lát 2 event types for PARENT and lets long titles wrap at 200% text", async () => {
+      const codes = [
+        ["SESSION_CANCELLED", "Một buổi học đã bị hủy"],
+        ["CLASS_ENDED", "Lớp học đã kết thúc"],
+        ["CLASS_GOAL_PROPOSED", "Có đề xuất đổi mục tiêu lớp, cần bạn duyệt"],
+        ["CLASS_GOAL_EFFECTIVE", "Mục tiêu lớp mới đã có hiệu lực"],
+        ["CLASS_GOAL_REJECTED", "Đề xuất đổi mục tiêu lớp không được đồng ý"],
+        ["SCHEDULE_CHANGE_PENDING", "Có đề xuất đổi lịch, cần bạn trả lời"],
+        ["SCHEDULE_CHANGE_APPLIED", "Lịch học đã được đổi"],
+        ["SCHEDULE_CHANGE_REJECTED", "Đề xuất đổi lịch không được đồng ý"],
+        ["SCHEDULE_CHANGE_CANCELLED", "Đề xuất đổi lịch đã được rút lại"],
+        ["SCHEDULE_CHANGE_EXPIRED", "Đề xuất đổi lịch đã hết hạn"],
+        ["SCHEDULE_CHANGE_NOT_APPLICABLE", "Đề xuất đổi lịch không còn áp dụng được"],
+        ["LESSON_LOG_PUBLISHED", "Gia sư đã gửi nhật ký buổi học, cần bạn xác nhận"],
+        ["LESSON_LOG_CONFIRMATION_REMINDER", "Nhắc lại: nhật ký buổi học đang chờ bạn xác nhận"],
+      ] as const;
+      const items = codes.map(([eventType], index) =>
+        note(`a0000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, eventType, "2026-11-18T02:15:00Z"),
+      );
+      server = mockApi({ "GET /me/notifications": () => page(items) });
+      await renderInbox("PARENT");
+
+      expect(await screen.findByText(codes[0][1])).toBeOnTheScreen();
+      for (const [, title] of codes) {
+        expect(screen.getByText(title)).toBeOnTheScreen();
+      }
+      const published = screen.getByText("Gia sư đã gửi nhật ký buổi học, cần bạn xác nhận");
+      expect(published).not.toHaveProp("numberOfLines");
+      expect(published).not.toHaveProp("maxFontSizeMultiplier");
+    });
+
+    it("maps class, goal, and schedule-change codes for TUTOR while keeping parent-only log codes distinct", async () => {
+      const items = [
+        note("b0000000-0000-4000-8000-000000000001", "SESSION_CANCELLED", "2026-11-18T02:15:00Z"),
+        note("b0000000-0000-4000-8000-000000000002", "CLASS_ENDED", "2026-11-18T02:15:00Z"),
+        note("b0000000-0000-4000-8000-000000000003", "CLASS_GOAL_PROPOSED", "2026-11-18T02:15:00Z"),
+        note("b0000000-0000-4000-8000-000000000004", "SCHEDULE_CHANGE_APPLIED", "2026-11-18T02:15:00Z"),
+        note("b0000000-0000-4000-8000-000000000005", "LESSON_LOG_PUBLISHED", "2026-11-18T02:15:00Z"),
+      ];
+      server = mockApi({ "GET /me/notifications": () => page(items) });
+      await renderInbox("TUTOR");
+
+      expect(await screen.findByText("Một buổi học đã bị hủy")).toBeOnTheScreen();
+      expect(screen.getByText("Lớp học đã kết thúc")).toBeOnTheScreen();
+      expect(screen.getByText("Có đề xuất đổi mục tiêu lớp, cần bạn duyệt")).toBeOnTheScreen();
+      expect(screen.getByText("Lịch học đã được đổi")).toBeOnTheScreen();
+      expect(screen.getByText("Bạn có thông báo mới")).toBeOnTheScreen();
+      expect(screen.queryByText("Gia sư đã gửi nhật ký buổi học, cần bạn xác nhận")).toBeNull();
     });
   });
 });
