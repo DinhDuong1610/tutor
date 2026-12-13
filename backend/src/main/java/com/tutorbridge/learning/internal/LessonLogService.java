@@ -93,7 +93,9 @@ public class LessonLogService {
             if (head==null) {
                 if (!(expected instanceof WritePrecondition.CreateNew)) throw WritePrecondition.stale();
                 head=logs.createHead(session,scope.classroom().classId());
-            } else if (!(expected instanceof WritePrecondition.Expected e) || e.version()!=head.revision()) {
+            } else if (!(expected instanceof WritePrecondition.CreateNew && head.publishedId()==null
+                    && logs.versions(session,true,null,1).isEmpty())
+                    && (!(expected instanceof WritePrecondition.Expected e) || e.version()!=head.revision())) {
                 throw WritePrecondition.stale();
             }
             UUID id=logs.insert(ids.generateId(),session,scope.classroom().classId(),input);
@@ -140,6 +142,8 @@ public class LessonLogService {
             if (row.value().status()!=Status.DRAFT) throw conflict();
             Version v=row.value();
             LessonLogValidation.input(new Input(v.reportedAttendance(),v.actualDuring(),v.taughtContent(),v.professionalFeedback(),v.nextPlan()),clock.instant());
+            if (head.publishedId()!=null)
+                events.withdrawn(session,head.publishedId(),head.revision()+1,clock.instant());
             logs.publish(v.id(),session,actor.accountId(),scope.classroom().studentId(),clock.instant());
             if (!"AWAITING_PARENT".equals(head.resultState()))
                 events.result(scope,v.id(),head.revision()+1,ResultState.AWAITING_PARENT,clock.instant());
@@ -167,6 +171,8 @@ public class LessonLogService {
             AttendanceDecision decision=logs.decide(ids.generateId(),scope.classroom().classId(),session,actor.accountId(),input,result,receipt.id(),clock.instant());
             if (!result.name().equals(head.resultState()))
                 events.result(scope,input.logVersionId(),head.revision()+1,result,decision.decidedAt());
+            if (input.decision()==Decision.DISPUTE)
+                events.withdrawn(session,input.logVersionId(),head.revision()+1,decision.decidedAt());
             events.attendance(scope,row.value(),actor,decision,head.revision()+1);
             receipts.succeed(receipt.id(),"ATTENDANCE_DECISION",decision.id());
             return new Receipted<>(new Tagged<>(decision,head.revision()+1),receipt.id());

@@ -29,6 +29,25 @@ public class JdbcClassAccess implements ClassAccess {
     @Transactional(propagation = Propagation.MANDATORY)
     public SessionInfo lockSession(Actor actor, UUID sessionId) { return session(actor,sessionId,true); }
 
+    @Override public java.util.List<UUID> overdueSessions(java.time.Instant now, UUID after, int limit) {
+        return jdbc.sql("""
+                select s.id from lesson_sessions s join classes c on c.id=s.class_id
+                where s.state='SCHEDULED' and c.status in ('WAITING','ACTIVE') and upper(s.during)<=:now
+                and (cast(:after as uuid) is null or s.id>cast(:after as uuid)) order by s.id limit :limit
+                """).param("now",java.sql.Timestamp.from(now)).param("after",after==null ? null : after.toString())
+                .param("limit",Math.min(100,Math.max(1,limit))).query(UUID.class).list();
+    }
+    @Override @Transactional(propagation = Propagation.MANDATORY)
+    public SessionInfo lockResultSession(UUID id) {
+        UUID classId=jdbc.sql("select class_id from lesson_sessions where id=?").param(id).query(UUID.class).single();
+        ClassInfo row=jdbc.sql("select id,student_id,tutor_id,status,revision from classes where id=? for update")
+                .param(classId).query((rs,n)->new ClassInfo(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),
+                        rs.getObject(3,UUID.class),rs.getString(4),rs.getLong(5),null)).single();
+        return jdbc.sql("select lower(during),upper(during),state,revision from lesson_sessions where id=? for update")
+                .param(id).query((rs,n)->new SessionInfo(id,row,rs.getTimestamp(1).toInstant(),rs.getTimestamp(2).toInstant(),
+                        rs.getString(3),rs.getLong(4))).single();
+    }
+
     private ClassInfo classroom(Actor actor, UUID classId, boolean lock) {
         ClassInfo row=jdbc.sql("""
                 select id,student_id,tutor_id,status,revision,ended_at + interval '90 days' as read_until
