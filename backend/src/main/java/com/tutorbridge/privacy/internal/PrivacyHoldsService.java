@@ -46,7 +46,10 @@ public class PrivacyHoldsService {
         Instant now=clock.instant();
         if (!input.reviewAt().isAfter(now) || input.reviewAt().isAfter(now.plusSeconds(30L*86400))) throw invalid();
         // A hold cannot resurrect purged content or create an unbounded collection in the wire report.
-        if (request.state().equals("CLOSED") || request.state().equals("ACTIVE_STORES_PURGED") || requests.activeHolds(id)>=10)
+        if (!requests.hasClasses(id))
+            throw new ApiException(HttpStatus.CONFLICT,"PRIVACY_HOLD_EMPTY","Yêu cầu không có dữ liệu lớp để giữ tối thiểu.");
+        if (requests.contentPurged(id) || requests.totalHolds(id)>=10
+                || (java.util.Set.of("CLOSED","ACTIVE_STORES_PURGED").contains(request.state()) && !requests.contentHeld(id)))
             throw new ApiException(HttpStatus.CONFLICT,"PRIVACY_HOLD_STATE_CONFLICT","Không thể giữ thêm dữ liệu trong trạng thái hiện hành.");
         UUID holdId=ids.generateId();
         requests.addHold(holdId,id,actor.accountId(),input.minimalScope(),input.reason(),input.reviewAt(),now);

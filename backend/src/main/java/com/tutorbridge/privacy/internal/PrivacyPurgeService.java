@@ -16,7 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** One leased store per request; failed stores retry three times without reversing any tombstone. */
 @Service
 public class PrivacyPurgeService {
-    record Work(UUID request,String scope,UUID subject,String store,int attempt) {}
+    record Work(UUID request,String scope,UUID subject,String store,int attempt,boolean held) {}
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final SourcePurgeErasure sources;
@@ -30,12 +30,17 @@ public class PrivacyPurgeService {
     private final Clock clock;
     private final ErasureRestoreGate gate;
     private final AuditEvents audit;
+    private final boolean holdLapsePurge;
+    private final com.tutorbridge.identity.api.AdminCapabilities capabilities;
     public PrivacyPurgeService(JdbcClient jdbc,TransactionTemplate tx,SourcePurgeErasure sources,
             IdentityPurgeErasure identity,PlanningErasure planning,LearningErasure learning,
             PrivacyCreationService creation,Notifications notifications,Clock clock,ErasureRestoreGate gate,
-            com.tutorbridge.materials.worker.api.WorkerErasure worker,com.tutorbridge.classes.api.ClassesErasure classes,AuditEvents audit) {
+            com.tutorbridge.materials.worker.api.WorkerErasure worker,com.tutorbridge.classes.api.ClassesErasure classes,AuditEvents audit,
+            @org.springframework.beans.factory.annotation.Value("${tutorbridge.privacy.hold-lapse-purge:true}") boolean holdLapsePurge,
+            com.tutorbridge.identity.api.AdminCapabilities capabilities) {
         this.jdbc=jdbc; this.tx=tx; this.sources=sources; this.identity=identity; this.planning=planning;
         this.learning=learning; this.creation=creation; this.notifications=notifications; this.clock=clock; this.gate=gate; this.worker=worker; this.classes=classes; this.audit=audit;
+        this.holdLapsePurge=holdLapsePurge; this.capabilities=capabilities;
     }
     public int sweep() {
         if (!gate.ready()) return 0;
@@ -66,7 +71,6 @@ public class PrivacyPurgeService {
                 select r.id from privacy_requests r where r.state in ('BLOCKED_PENDING_PURGE','PURGING','PARTIAL_FAILURE')
                 and r.scope in ('ACCOUNT','MATERIAL_VERSION')
                 and exists(select 1 from privacy_creation_intents i where i.id=r.id and i.completed_at is not null)
-                and not exists(select 1 from privacy_minimal_holds h where h.request_id=r.id and h.released_at is null)
                 and not exists(select 1 from privacy_store_tasks t where t.request_id=r.id and t.state='RUNNING' and t.lease_until>:now)
                 and exists(select 1 from privacy_store_tasks t where t.request_id=r.id and
                   (t.state='PENDING' or t.state in ('FAILED','RUNNING') and t.attempts<3
@@ -89,7 +93,8 @@ public class PrivacyPurgeService {
                 order by case t.store when 'DERIVATIVES' then 0 when 'OBJECTS_AND_VERSIONS' then 1 when 'DB_CONTENT' then 2
                   when 'SEGMENTS' then 3 when 'RETRIEVAL_INDEX' then 4 else 5 end limit 1 for update of t
                 """).param("id",id.get()).param("now",Timestamp.from(now)).query((rs,n) ->
-                        new Work(id.get(),rs.getString(1),rs.getObject(2,UUID.class),rs.getString(3),rs.getInt(4)+1)).single();
+                        new Work(id.get(),rs.getString(1),rs.getObject(2,UUID.class),rs.getString(3),rs.getInt(4)+1,
+                                retained(id.get()))).single();
         jdbc.sql("update privacy_requests set state='PURGING',revision=revision+1 where id=?").param(row.request()).update();
         jdbc.sql("""
                 update privacy_store_tasks set state='RUNNING',attempts=?,lease_until=?,retry_at=null,last_error_code=null
@@ -97,16 +102,24 @@ public class PrivacyPurgeService {
                 """).params(row.attempt(),Timestamp.from(now.plusSeconds(120)),row.request(),row.store()).update();
         return row;
     }
+    private boolean retained(UUID id) {
+        // An expired decision remains a deletion barrier while the operational flag is off.
+        return jdbc.sql("""
+                select exists(select 1 from privacy_minimal_holds h where h.request_id=:id and h.released_at is null)
+                  and exists(select 1 from privacy_request_classes c where c.request_id=:id)
+                """).param("id",id).query(Boolean.class).single();
+    }
     private void expireLeasesAndHolds() {
         Instant now=clock.instant();
-        var expired=jdbc.sql("""
-                select r.id from privacy_requests r where r.state<>'CLOSED' and (
+        var ids=jdbc.sql("""
+                select r.id from privacy_requests r where
                   exists(select 1 from privacy_store_tasks t where t.request_id=r.id and t.state='RUNNING' and t.lease_until<=:now)
-                  or (exists(select 1 from privacy_minimal_holds h where h.request_id=r.id and h.released_at is null and h.review_at<=:now)
-                    and not exists(select 1 from notifications n where n.target_id=r.id and n.template_code='privacy.hold-review-due')))
+                  or exists(select 1 from privacy_minimal_holds h where h.request_id=r.id and h.released_at is null
+                    and ((h.review_reminded_at is null and h.review_at<=:remind) or (:lapse and h.review_at<=:now)))
                 order by r.requested_at,r.id limit 20 for update of r skip locked
-                """).param("now",Timestamp.from(now)).query(UUID.class).list();
-        for (var id:expired) {
+                """).param("now",Timestamp.from(now)).param("remind",Timestamp.from(now.plusSeconds(3L*86400)))
+                .param("lapse",holdLapsePurge).query(UUID.class).list();
+        for (var id:ids) {
             int count=jdbc.sql("""
                     update privacy_store_tasks set state='FAILED',last_error_code='LEASE_EXPIRED',retry_at=?,lease_until=null
                     where request_id=? and state='RUNNING' and lease_until<=?
@@ -114,12 +127,43 @@ public class PrivacyPurgeService {
             if (count>0) {
                 jdbc.sql("update privacy_requests set state='PARTIAL_FAILURE',revision=revision+1 where id=?").param(id).update();
                 notify(id,"privacy.partial-failure","lease-expired");
+                audit.record(null,null,"PRIVACY_LEASE_EXPIRED","PRIVACY_REQUEST",id,"RETRY_REQUIRED");
             }
-            // review_at is a review deadline, not authorization to destroy retained dispute data.
-            if (jdbc.sql("select exists(select 1 from privacy_minimal_holds where request_id=? and released_at is null and review_at<=?)")
-                    .params(id,Timestamp.from(now)).query(Boolean.class).single())
-                notify(id,"privacy.hold-review-due","review");
-            audit.record(null,null,"PRIVACY_LEASE_OR_HOLD_EXPIRED","PRIVACY_REQUEST",id,"REVIEW_REQUIRED");
+            if (jdbc.sql("select exists(select 1 from privacy_store_tasks where request_id=? and state='RUNNING')")
+                    .param(id).query(Boolean.class).single()) continue;
+            var holds=jdbc.sql("""
+                    select id,approved_by,review_at,review_reminded_at from privacy_minimal_holds
+                    where request_id=? and released_at is null order by id limit 10 for update
+                    """).param(id).query((rs,n) -> new Object[]{rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),
+                            rs.getTimestamp(3).toInstant(),rs.getTimestamp(4)}).list();
+            boolean released=false;
+            for (var h:holds) {
+                UUID hold=(UUID)h[0], operator=(UUID)h[1]; Instant review=(Instant)h[2];
+                if (h[3]==null && !review.isAfter(now.plusSeconds(3L*86400))) {
+                    if (capabilities.has(operator,"PRIVACY")) {
+                        notifications.deliver(operator,hold,"privacy.hold-review-due","PRIVACY_REQUEST",id,hold.toString());
+                        jdbc.sql("update privacy_minimal_holds set review_reminded_at=? where id=?")
+                                .params(Timestamp.from(now),hold).update();
+                    }
+                }
+                if (holdLapsePurge && !review.isAfter(now)) {
+                    jdbc.sql("update privacy_minimal_holds set released_at=? where id=?").params(Timestamp.from(now),hold).update();
+                    audit.record(null,null,"PRIVACY_MINIMAL_HOLD_LAPSED","PRIVACY_REQUEST",id,"EXPIRED");
+                    notify(id,"privacy.hold-lapsed",hold.toString());
+                    released=true;
+                }
+            }
+            if (released && !retained(id)) {
+                // CLOSED may still contain retained records. Resume just that store after expiry.
+                int reset=jdbc.sql("""
+                        update privacy_store_tasks set state='PENDING',attempts=0,evidence_ref=null,completed_at=null,
+                          lease_until=null,retry_at=null,last_error_code=null
+                        where request_id=? and store='DB_CONTENT' and state='HELD_MINIMAL'
+                        """).param(id).update();
+                if (reset>0) jdbc.sql("""
+                        update privacy_requests set state='PURGING',closed_at=null,revision=revision+1 where id=?
+                        """).param(id).update();
+            }
         }
     }
     private String purge(Work w) throws java.io.IOException {
@@ -142,43 +186,58 @@ public class PrivacyPurgeService {
         if (w.scope().equals("ACCOUNT")) {
             identity.purge(w.subject(),w.store());
             if (w.store().equals("DB_CONTENT")) {
-                classes.purgePersonalData(w.request());
-                UUID classAfter=null;
-                for (;;) {
-                    var page=jdbc.sql("""
-                            select class_id from privacy_request_classes where request_id=:request
-                            and (cast(:after as uuid) is null or class_id>:after) order by class_id limit 200
-                            """).param("request",w.request()).param("after",classAfter).query(UUID.class).list();
-                    for (var id:page) learning.purgeClass(id);
-                    if (page.size()<200) break;
-                    classAfter=page.getLast();
-                }
-                tx.executeWithoutResult(s -> {
-                    jdbc.sql("update support_cases set description='[erased]' where reporter_id=?").param(w.subject()).update();
-                    jdbc.sql("update support_messages set body='[erased]' where author_id=?").param(w.subject()).update();
+                tx.executeWithoutResult(transaction -> {
+                    jdbc.sql("select id from privacy_requests where id=? for update").param(w.request()).query(UUID.class).single();
+                    if (!jdbc.sql("""
+                            select exists(select 1 from privacy_store_tasks where request_id=? and store='DB_CONTENT'
+                              and state='RUNNING' and attempts=? and lease_until>statement_timestamp())
+                            """).params(w.request(),w.attempt()).query(Boolean.class).single() || retained(w.request())!=w.held())
+                        throw new IllegalStateException("Erasure lease or retention decision changed");
+                    classes.purgePersonalData(w.request());
+                    UUID classAfter=null;
+                    for (;;) {
+                        var page=jdbc.sql("""
+                                select class_id from privacy_request_classes where request_id=:request
+                                and (cast(:after as uuid) is null or class_id>:after) order by class_id limit 200
+                                """).param("request",w.request()).param("after",classAfter).query(UUID.class).list();
+                        if (!w.held()) for (var id:page) learning.purgeClass(id);
+                        if (page.size()<200) break;
+                        classAfter=page.getLast();
+                    }
+                    jdbc.sql("""
+                            update support_cases set description='[erased]' where reporter_id=:subject
+                            and (not :held or class_id is null or not exists(select 1 from privacy_request_classes c
+                              where c.request_id=:request and c.class_id=support_cases.class_id))
+                            """).param("subject",w.subject()).param("held",w.held()).param("request",w.request()).update();
+                    jdbc.sql("""
+                            update support_messages set body='[erased]' where author_id=:subject
+                            and (not :held or not exists(select 1 from support_cases c join privacy_request_classes pc
+                              on pc.class_id=c.class_id where c.id=support_messages.case_id and pc.request_id=:request))
+                            """).param("subject",w.subject()).param("held",w.held()).param("request",w.request()).update();
                 });
             }
         }
-        return "verified:"+w.store()+":sources="+count;
+        return "verified:"+w.store()+":sources="+count+(w.held() && w.store().equals("DB_CONTENT") ? ":class-records-retained" : "");
     }
     private void complete(Work w,String evidence,String error) {
         jdbc.sql("select id from privacy_requests where id=? for update").param(w.request()).query(UUID.class).single();
         Instant now=clock.instant();
+        String resultState=error==null ? (w.held() && w.store().equals("DB_CONTENT") ? "HELD_MINIMAL" : "SUCCEEDED") : "FAILED";
         int updated=jdbc.sql("""
                 update privacy_store_tasks set state=:state,evidence_ref=:proof,last_error_code=:error,
                 completed_at=:completed,lease_until=null,retry_at=:retry
                 where request_id=:id and store=:store and state='RUNNING' and attempts=:attempt and lease_until>:now
-                """).param("state",error==null ? "SUCCEEDED" : "FAILED").param("proof",evidence).param("error",error)
+                """).param("state",resultState).param("proof",evidence).param("error",error)
                 .param("completed",error==null ? Timestamp.from(now) : null)
                 .param("retry",error==null ? null : Timestamp.from(now.plusSeconds(60L*w.attempt())))
                 .param("id",w.request()).param("store",w.store()).param("attempt",w.attempt()).param("now",Timestamp.from(now)).update();
         if (updated==0) return; // A stale lease cannot acknowledge a later worker's result.
-        audit.record(null,null,"PRIVACY_STORE_PROCESSED","PRIVACY_REQUEST",w.request(),w.store()+":"+(error==null ? "SUCCEEDED" : "FAILED"));
+        audit.record(null,null,"PRIVACY_STORE_PROCESSED","PRIVACY_REQUEST",w.request(),w.store()+":"+resultState);
         if (error!=null) {
             jdbc.sql("update privacy_requests set state='PARTIAL_FAILURE',revision=revision+1 where id=?").param(w.request()).update();
             notify(w.request(),"privacy.partial-failure",Integer.toString(w.attempt())+":"+w.store());
-        } else if (jdbc.sql("select count(*) from privacy_store_tasks where request_id=? and state='SUCCEEDED'")
-                .param(w.request()).query(Integer.class).single()==6) {
+        } else if (jdbc.sql("select count(*) from privacy_store_tasks where request_id=? and state in ('SUCCEEDED','HELD_MINIMAL')")
+                .param(w.request()).query(Integer.class).single()==6 && validCompletionHold(w.request(),now)) {
             jdbc.sql("""
                     update privacy_requests set state='ACTIVE_STORES_PURGED',backup_expires_at=?,revision=revision+1 where id=?
                     """).params(Timestamp.from(now.plusSeconds(7L*86400)),w.request()).update();
@@ -189,6 +248,13 @@ public class PrivacyPurgeService {
                 .param(w.request()).query(Boolean.class).single()) {
             jdbc.sql("update privacy_requests set state='PARTIAL_FAILURE',revision=revision+1 where id=?").param(w.request()).update();
         }
+    }
+    private boolean validCompletionHold(UUID id,Instant now) {
+        return jdbc.sql("""
+                select not exists(select 1 from privacy_store_tasks where request_id=:id and state='HELD_MINIMAL')
+                  or exists(select 1 from privacy_minimal_holds where request_id=:id and released_at is null
+                    and review_at>:now and review_at>statement_timestamp() and notified_at is not null)
+                """).param("id",id).param("now",Timestamp.from(now)).query(Boolean.class).single();
     }
     private void closeReady() {
         Instant now=clock.instant();
