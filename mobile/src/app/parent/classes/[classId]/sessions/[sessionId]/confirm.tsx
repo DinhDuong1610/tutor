@@ -18,6 +18,12 @@ export default function ParentConfirmAttendanceRoute() {
       }
       onOtherChild={otherChild}
       onManageStudents={() => router.push("/parent/account/students")}
+      onSupport={() =>
+        router.push({
+          pathname: "/parent/support/new",
+          params: { category: "Tranh chấp buổi học", classId },
+        })
+      }
     />
   );
 }

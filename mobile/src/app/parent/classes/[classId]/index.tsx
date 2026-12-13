@@ -21,6 +21,7 @@ export default function ParentClassRoute() {
         router.push({ pathname: "/parent/classes/[classId]/schedule-changes", params: { classId: id } })
       }
       onGoals={(id) => router.push({ pathname: "/parent/classes/[classId]/goals", params: { classId: id } })}
+      onProgress={(id) => router.push({ pathname: "/parent/classes/[classId]/progress", params: { classId: id } })}
       onEndClass={(id) => router.push({ pathname: "/parent/classes/[classId]/end", params: { classId: id } })}
       onOtherChild={otherChild}
       onManageStudents={() => router.push("/parent/account/students")}

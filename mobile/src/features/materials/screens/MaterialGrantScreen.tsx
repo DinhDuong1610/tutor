@@ -16,7 +16,13 @@ import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { spacing } from "@/shared/ui/theme";
 import { useGrantMaterial, useMaterialGrants, useMaterialVersion } from "../api";
-import { materialSubtitle, type Grant, type GrantCapability, type MaterialVersion } from "../labels";
+import {
+  materialSubtitle,
+  type Grant,
+  type GrantAudience,
+  type GrantCapability,
+  type MaterialVersion,
+} from "../labels";
 import { BASIS_MAX, materialGrantSchema, type MaterialGrantForm } from "../schemas";
 
 type Props = {
@@ -26,13 +32,39 @@ type Props = {
   onDone: () => void;
 };
 
-const CAPABILITIES: readonly { capability: GrantCapability; label: string; hint: string }[] = [
+type GrantOptionKey = `${GrantAudience}:${GrantCapability}`;
+type GrantOption = {
+  key: GrantOptionKey;
+  audience: GrantAudience;
+  capability: GrantCapability;
+  label: string;
+  hint: string;
+};
+
+const PARENT_GRANT_OPTIONS: readonly GrantOption[] = [
   {
+    key: "CLASS_MEMBERS:READ_DERIVATIVE",
+    audience: "CLASS_MEMBERS",
     capability: "READ_DERIVATIVE",
     label: "Đọc bài soạn công bố",
     hint: "Cần quyền này để dùng học liệu khi soạn và công bố bài cho phụ huynh xem.",
   },
 ];
+
+const AI_GRANT_OPTIONS: readonly GrantOption[] = [
+  {
+    key: "OWNER:USE_AI",
+    audience: "OWNER",
+    capability: "USE_AI",
+    label: "Dùng cho AI (người tải nguồn)",
+    hint: "Bật quyền dùng học liệu này để AI tạo bản nháp cho bạn.",
+  },
+];
+
+const ALL_GRANT_OPTIONS: readonly GrantOption[] = [...PARENT_GRANT_OPTIONS, ...AI_GRANT_OPTIONS];
+
+const optionKey = (audience: GrantAudience, capability: GrantCapability): GrantOptionKey =>
+  `${audience}:${capability}`;
 
 export function MaterialGrantScreen({ classId, materialVersionId, onBack, onDone }: Props) {
   const versionQuery = useMaterialVersion(materialVersionId);
@@ -75,11 +107,9 @@ export function MaterialGrantScreen({ classId, materialVersionId, onBack, onDone
             classId={classId}
             materialVersionId={materialVersionId}
             initialEtag={loaded.revision.etag}
-            existingCapabilities={
+            existingKeys={
               new Set(
-                loaded.grants
-                  .filter((g) => g.audience === "CLASS_MEMBERS")
-                  .map((g) => g.capability),
+                loaded.grants.map((g) => optionKey(g.audience, g.capability)),
               )
             }
             staleNotice={staleNotice}
@@ -101,7 +131,7 @@ function GrantFormBody({
   classId,
   materialVersionId,
   initialEtag,
-  existingCapabilities,
+  existingKeys,
   staleNotice,
   onReload,
   onBack,
@@ -110,16 +140,16 @@ function GrantFormBody({
   classId: string;
   materialVersionId: string;
   initialEtag: string;
-  existingCapabilities: ReadonlySet<GrantCapability>;
+  existingKeys: ReadonlySet<GrantOptionKey>;
   staleNotice: React.ReactNode;
   onReload: () => Promise<boolean>;
   onBack: () => void;
   onDone: () => void;
 }) {
   const grant = useGrantMaterial(classId, materialVersionId);
-  const [selected, setSelected] = useState<Set<GrantCapability>>(() => new Set());
-  const [batchRemaining, setBatchRemaining] = useState<GrantCapability[]>([]);
-  const [grantedInBatch, setGrantedInBatch] = useState<Set<GrantCapability>>(() => new Set());
+  const [selected, setSelected] = useState<Set<GrantOptionKey>>(() => new Set());
+  const [batchRemaining, setBatchRemaining] = useState<GrantOption[]>([]);
+  const [grantedInBatch, setGrantedInBatch] = useState<Set<GrantOptionKey>>(() => new Set());
   const [etagOverride, setEtagOverride] = useState<string | null>(null);
   const [submittedBasis, setSubmittedBasis] = useState("");
   const latestEtag = etagOverride ?? initialEtag;
@@ -135,27 +165,27 @@ function GrantFormBody({
   const busy = grant.state === "sending";
   const unknown = grant.state === "unknown";
 
-  const alreadyHas = (cap: GrantCapability) => existingCapabilities.has(cap) || grantedInBatch.has(cap);
+  const alreadyHas = (key: GrantOptionKey) => existingKeys.has(key) || grantedInBatch.has(key);
 
-  const toggleCapability = (cap: GrantCapability) => {
-    if (alreadyHas(cap) || busy || unknown || stale) return;
+  const toggleOption = (key: GrantOptionKey) => {
+    if (alreadyHas(key) || busy || unknown || stale) return;
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(cap)) next.delete(cap);
-      else next.add(cap);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   };
 
-  const runQueue = async (queue: GrantCapability[], basis: string, startEtag: string) => {
+  const runQueue = async (queue: GrantOption[], basis: string, startEtag: string) => {
     let currentEtag = startEtag;
     let remaining = [...queue];
     while (remaining.length > 0) {
-      const cap = remaining[0];
+      const item = remaining[0];
       const res = await grant.submit({
         etag: currentEtag,
-        audience: "CLASS_MEMBERS",
-        capability: cap,
+        audience: item.audience,
+        capability: item.capability,
         basis,
       });
       if (!res) {
@@ -165,10 +195,10 @@ function GrantFormBody({
       currentEtag = res.etag;
       setEtagOverride(res.etag);
       remaining = remaining.slice(1);
-      setGrantedInBatch((prev) => new Set(prev).add(cap));
+      setGrantedInBatch((prev) => new Set(prev).add(item.key));
       setSelected((prev) => {
         const next = new Set(prev);
-        next.delete(cap);
+        next.delete(item.key);
         return next;
       });
     }
@@ -182,10 +212,10 @@ function GrantFormBody({
     const finished = batchRemaining[0];
     setEtagOverride(res.etag);
     if (finished) {
-      setGrantedInBatch((prev) => new Set(prev).add(finished));
+      setGrantedInBatch((prev) => new Set(prev).add(finished.key));
       setSelected((prev) => {
         const next = new Set(prev);
-        next.delete(finished);
+        next.delete(finished.key);
         return next;
       });
     }
@@ -205,8 +235,24 @@ function GrantFormBody({
     setBatchRemaining([]);
   };
 
-  const chosenToGrant = CAPABILITIES.map((c) => c.capability).filter((cap) => selected.has(cap) && !alreadyHas(cap));
+  const chosenToGrant = ALL_GRANT_OPTIONS.filter((opt) => selected.has(opt.key) && !alreadyHas(opt.key));
   const canSubmit = chosenToGrant.length > 0 && basisValue.trim().length > 0 && !busy && !unknown && !stale;
+
+  const renderOptions = (options: readonly GrantOption[]) =>
+    options.map((item) => {
+      const existing = alreadyHas(item.key);
+      const checked = existing || selected.has(item.key);
+      return (
+        <Checkbox
+          key={item.key}
+          label={existing ? `${item.label} (đã cấp)` : item.label}
+          hint={item.hint}
+          checked={checked}
+          disabled={existing || busy || unknown || stale}
+          onToggle={() => toggleOption(item.key)}
+        />
+      );
+    });
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.fill}>
@@ -214,26 +260,14 @@ function GrantFormBody({
         {staleNotice}
         <Notice
           tone="info"
-          message="Ở giai đoạn này chỉ cấp quyền đọc bài soạn công bố cho phụ huynh của lớp. Cần quyền này trước khi soạn bài hoặc công bố bài có trích từ học liệu."
+          message="Quyền đọc bài soạn công bố chỉ cấp cho phụ huynh của lớp. Quyền dùng cho AI cần bật riêng cho bạn (người tải nguồn) trước khi tạo nháp bằng AI."
         />
 
         <SectionHeader title="Quyền cho phụ huynh của lớp" />
-        <PaperCard style={styles.card}>
-          {CAPABILITIES.map((item) => {
-            const existing = alreadyHas(item.capability);
-            const checked = existing || selected.has(item.capability);
-            return (
-              <Checkbox
-                key={item.capability}
-                label={existing ? `${item.label} (đã cấp)` : item.label}
-                hint={item.hint}
-                checked={checked}
-                disabled={existing || busy || unknown || stale}
-                onToggle={() => toggleCapability(item.capability)}
-              />
-            );
-          })}
-        </PaperCard>
+        <PaperCard style={styles.card}>{renderOptions(PARENT_GRANT_OPTIONS)}</PaperCard>
+
+        <SectionHeader title="Quyền dùng cho AI" />
+        <PaperCard style={styles.card}>{renderOptions(AI_GRANT_OPTIONS)}</PaperCard>
 
         <FormTextField
           control={form.control}
@@ -258,7 +292,7 @@ function GrantFormBody({
         ) : (
           <CommandStatus
             command={{ ...grant, retry: retryUnknown }}
-            confirmedMessage="Đã cấp quyền cho phụ huynh của lớp."
+            confirmedMessage="Đã cấp quyền sử dụng học liệu."
           />
         )}
       </ScrollView>

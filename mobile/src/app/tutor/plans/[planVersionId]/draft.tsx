@@ -34,6 +34,9 @@ export default function TutorPlanDraftRoute() {
       onDraftBranched={(newPlanVersionId) =>
         router.replace({ pathname: "/tutor/plans/[planVersionId]/draft", params: { planVersionId: newPlanVersionId } })
       }
+      onReview={(id) =>
+        router.push({ pathname: "/tutor/plans/[planVersionId]/review", params: { planVersionId: id } })
+      }
     />
   );
 }

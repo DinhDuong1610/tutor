@@ -11,6 +11,8 @@ export default function TutorAccountRoute() {
         { key: "profile", title: "Hồ sơ chuyên môn và học phí", icon: "edit", onPress: () => router.push("/tutor/profile") },
         { key: "evidence", title: "Minh chứng và kết quả xác minh", icon: "description_fill", onPress: () => router.push("/tutor/evidence") },
         { key: "security", title: "Bảo mật và phiên", icon: "verified_fill", onPress: () => router.push("/tutor/security") },
+        { key: "support", title: "Yêu cầu hỗ trợ", icon: "info", onPress: () => router.push("/tutor/support") },
+        { key: "privacy", title: "Quyền dữ liệu và yêu cầu xóa", icon: "description_fill", onPress: () => router.push("/tutor/privacy") },
       ]}
     />
   );

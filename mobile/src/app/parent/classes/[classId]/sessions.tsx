@@ -31,6 +31,12 @@ export default function ParentClassSessionsRoute() {
           params: { classId, sessionId },
         })
       }
+      onViewLesson={(sessionId) =>
+        router.push({
+          pathname: "/parent/classes/[classId]/sessions/[sessionId]/lesson",
+          params: { classId, sessionId },
+        })
+      }
       onOtherChild={otherChild}
       onManageStudents={() => router.push("/parent/account/students")}
     />

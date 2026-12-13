@@ -1,8 +1,9 @@
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { TooManyPagesError, classKey } from "@/features/classes/api";
+import { TooManyPagesError, classKey, sessionsKey } from "@/features/classes/api";
 import type { Session } from "@/features/classes/weeks";
-import type { SourceSegment } from "@/features/materials/labels";
+import { materialsKey } from "@/features/materials/api";
+import type { MaterialVersion, SourceSegment } from "@/features/materials/labels";
 import type { LogVersion } from "@/features/session-logs/labels";
 import { api } from "@/shared/api/client";
 import { useCommand } from "@/shared/api/command";
@@ -15,6 +16,7 @@ import {
   type ContextInput,
   type PlanDraft,
   type PlanDraftInput,
+  type Publication,
 } from "./labels";
 
 const PAGE_LIMIT = 50;
@@ -28,6 +30,8 @@ export const planVersionsKey = (classId: string, sessionId: string) =>
   ["planning", classId, "sessions", sessionId, "plan-versions"] as const;
 export const planDraftKey = (planVersionId: string) => ["planning", "draft", planVersionId] as const;
 export const prepContextKey = (contextId: string) => ["planning", "context", contextId] as const;
+export const publicationKey = (classId: string, sessionId: string) =>
+  ["planning", classId, "sessions", sessionId, "publication"] as const;
 
 export function useAiAvailability(classId: string) {
   return useQuery({
@@ -143,6 +147,87 @@ export function usePlanningClass(classId: string | undefined) {
     queryKey: classKey(classId ?? ""),
     enabled: Boolean(classId),
     queryFn: () => call(api.GET("/classes/{classId}", { params: { path: { classId: classId! } } })),
+  });
+}
+
+export function usePlanningSessions(classId: string | undefined) {
+  return useQuery({
+    queryKey: sessionsKey(classId ?? ""),
+    enabled: Boolean(classId),
+    queryFn: async () => {
+      const sessions: Session[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page < MAX_PAGES; page += 1) {
+        const result: { items: Session[]; nextCursor: string | null } = await call(
+          api.GET("/classes/{classId}/sessions", {
+            params: { path: { classId: classId! }, query: { limit: PAGE_LIMIT, ...(cursor ? { cursor } : {}) } },
+          }),
+        );
+        sessions.push(...result.items);
+        cursor = result.nextCursor;
+        if (!cursor) return sessions;
+      }
+      throw new TooManyPagesError("listSessions has more pages than the app reads");
+    },
+  });
+}
+
+export function usePlanningMaterials(classId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: materialsKey(classId ?? ""),
+    enabled: Boolean(classId) && enabled,
+    queryFn: async () => {
+      const items: MaterialVersion[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page < MAX_PAGES; page += 1) {
+        const result: { items: MaterialVersion[]; nextCursor: string | null } = await call(
+          api.GET("/classes/{classId}/materials", {
+            params: { path: { classId: classId! }, query: { limit: PAGE_LIMIT, ...(cursor ? { cursor } : {}) } },
+          }),
+        );
+        items.push(...result.items);
+        cursor = result.nextCursor;
+        if (!cursor) return items;
+      }
+      throw new TooManyPagesError("listMaterials has more pages than the app reads");
+    },
+  });
+}
+
+export type OptionalPublication =
+  | { kind: "published"; publication: Publication }
+  | { kind: "unpublished" }
+  | { kind: "revoked" };
+
+/** Reads `getPublication`, turning 404 into `"unpublished"` and 409 `SOURCE_REVOKED` into `"revoked"` without keeping stale cache. */
+export function useOptionalPublication(
+  classId: string | undefined,
+  sessionId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: publicationKey(classId ?? "", sessionId ?? ""),
+    enabled: Boolean(classId && sessionId) && enabled,
+    queryFn: async (): Promise<OptionalPublication> => {
+      try {
+        const publication = await call(
+          api.GET("/classes/{classId}/sessions/{sessionId}/publication", {
+            params: { path: { classId: classId!, sessionId: sessionId! } },
+          }),
+        );
+        return { kind: "published", publication };
+      } catch (error) {
+        if (error instanceof ApiError) {
+          if (error.kind === "not-found") {
+            return { kind: "unpublished" };
+          }
+          if (error.problem.status === 409 && error.code === "SOURCE_REVOKED") {
+            return { kind: "revoked" };
+          }
+        }
+        throw error;
+      }
+    },
   });
 }
 
@@ -343,6 +428,64 @@ export function useSavePlanDraft(classId: string, sessionId: string, planVersion
         queryKey: planVersionsKey(saved.data.classId, saved.data.sessionId),
       });
       return saved;
+    },
+  );
+}
+
+/** TX13: `approvePlanVersion` (`If-Match` targets the PlanVersion revision). */
+export function useApprovePlanVersion(planVersionId: string) {
+  const queryClient = useQueryClient();
+  return useCommand(async ({ etag }: { etag: string }, key: string): Promise<{ data: PlanDraft; etag: string }> => {
+    const approved = await callWithEtag(
+      api.POST("/plan-versions/{planVersionId}/approve", {
+        params: {
+          path: { planVersionId },
+          header: { "Idempotency-Key": key, "If-Match": etag },
+        },
+        body: {
+          checkedMath: true,
+          checkedSources: true,
+          checkedDuration: true,
+          resolvedWarnings: true,
+        },
+      }),
+    );
+    queryClient.setQueryData(planDraftKey(planVersionId), approved);
+    void queryClient.invalidateQueries({
+      queryKey: planVersionsKey(approved.data.classId, approved.data.sessionId),
+    });
+    return approved;
+  });
+}
+
+/** TX14: `publishPlanVersion` (`If-Match` targets the LessonPlan aggregate `planRevision`). */
+export function usePublishPlanVersion(classId: string, sessionId: string) {
+  const queryClient = useQueryClient();
+  return useCommand(
+    async (
+      { planRevision, planVersionId }: { planRevision: number; planVersionId: string },
+      key: string,
+    ): Promise<{ data: Publication; etag: string }> => {
+      const published = await callWithEtag(
+        api.POST("/classes/{classId}/sessions/{sessionId}/publication", {
+          params: {
+            path: { classId, sessionId },
+            header: { "Idempotency-Key": key, "If-Match": `"${planRevision}"` },
+          },
+          body: { planVersionId },
+        }),
+      );
+      const nextPublication: OptionalPublication = {
+        kind: "published",
+        publication: published.data,
+      };
+      queryClient.setQueryData<OptionalPublication>(
+        publicationKey(classId, sessionId),
+        () => nextPublication,
+      );
+      void queryClient.invalidateQueries({ queryKey: planVersionsKey(classId, sessionId) });
+      void queryClient.invalidateQueries({ queryKey: planDraftKey(planVersionId) });
+      return published;
     },
   );
 }

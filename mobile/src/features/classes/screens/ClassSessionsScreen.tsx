@@ -44,6 +44,8 @@ type Props = {
   onConfirmAttendance?: (sessionId: string) => void;
   /** Tutor only: opens GS08 preparation context for a future session. */
   onPreparePlan?: (sessionId: string) => void;
+  /** Parent and tutor: opens CL06 published lesson for a non-cancelled session. */
+  onViewLesson?: (sessionId: string) => void;
   /**
    * The parent chose another child in the switcher: the choice is kept and the screen leaves, since the class
    * belongs to one child (Đính, #260 review, 28/11/2026); the parent route opens that child's class list.
@@ -73,6 +75,7 @@ function ParentSessions({
   onScheduleChanges,
   onSessionChange,
   onConfirmAttendance,
+  onViewLesson,
   onOtherChild,
   onManageStudents,
   now = new Date(),
@@ -97,6 +100,7 @@ function ParentSessions({
           onScheduleChanges={onScheduleChanges}
           onSessionChange={onSessionChange}
           onConfirmAttendance={onConfirmAttendance}
+          onViewLesson={onViewLesson}
           onOtherChild={onOtherChild}
           onManageStudents={onManageStudents}
         />
@@ -112,6 +116,7 @@ function TutorSessions({
   onSessionChange,
   onSessionLog,
   onPreparePlan,
+  onViewLesson,
   now = new Date(),
 }: Props) {
   const cls = useClass(classId);
@@ -130,6 +135,7 @@ function TutorSessions({
           onSessionChange={onSessionChange}
           onSessionLog={onSessionLog}
           onPreparePlan={onPreparePlan}
+          onViewLesson={onViewLesson}
         />
       )}
     </QueryScreen>
@@ -147,6 +153,7 @@ function Week({
   onSessionLog,
   onConfirmAttendance,
   onPreparePlan,
+  onViewLesson,
   onOtherChild,
   onManageStudents,
 }: {
@@ -160,6 +167,7 @@ function Week({
   onSessionLog?: (sessionId: string) => void;
   onConfirmAttendance?: (sessionId: string) => void;
   onPreparePlan?: (sessionId: string) => void;
+  onViewLesson?: (sessionId: string) => void;
   onOtherChild?: () => void;
   onManageStudents?: () => void;
 }) {
@@ -233,6 +241,10 @@ function Week({
           onPreparePlan={(sessionId) => {
             setOpen(null);
             onPreparePlan?.(sessionId);
+          }}
+          onViewLesson={(sessionId) => {
+            setOpen(null);
+            onViewLesson?.(sessionId);
           }}
           onClose={() => setOpen(null)}
         />
@@ -315,6 +327,7 @@ function SessionSheet({
   onSessionLog,
   onConfirmAttendance,
   onPreparePlan,
+  onViewLesson,
   onClose,
 }: {
   session: Session;
@@ -331,6 +344,7 @@ function SessionSheet({
   onSessionLog: (sessionId: string) => void;
   onConfirmAttendance?: (sessionId: string) => void;
   onPreparePlan?: (sessionId: string) => void;
+  onViewLesson?: (sessionId: string) => void;
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -342,6 +356,7 @@ function SessionSheet({
   const canOpenLog = !parent && started && session.state !== "CANCELLED";
   const canConfirmAttendance = parent && started && session.state !== "CANCELLED";
   const canPreparePlan = !parent && !ended && session.state === "SCHEDULED" && !started;
+  const canViewLesson = session.state !== "CANCELLED";
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -365,6 +380,9 @@ function SessionSheet({
           ) : null}
           {canPreparePlan && onPreparePlan ? (
             <Button variant="secondary" title="Soạn bài cho buổi" onPress={() => onPreparePlan(session.id)} />
+          ) : null}
+          {canViewLesson && onViewLesson ? (
+            <Button variant="secondary" title="Bài soạn buổi học" onPress={() => onViewLesson(session.id)} />
           ) : null}
           {canOpenLog ? (
             <Button

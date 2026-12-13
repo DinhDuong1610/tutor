@@ -50,7 +50,7 @@ describe("GS07 Cấp quyền học liệu", () => {
     return handlers;
   }
 
-  it("restricts R0 grants to READ_DERIVATIVE for CLASS_MEMBERS with basis and disables already-granted capability", async () => {
+  it("allows READ_DERIVATIVE for CLASS_MEMBERS and USE_AI for OWNER only, hiding CLASS_TUTOR option", async () => {
     let revision = 3;
     const grants: Grant[] = [];
 
@@ -78,25 +78,36 @@ describe("GS07 Cấp quyền học liệu", () => {
     const { onDone } = await renderGrant();
 
     expect(await screen.findByRole("checkbox", { name: /Đọc bài soạn công bố/ })).toBeEnabled();
+    expect(screen.getByRole("checkbox", { name: /Dùng cho AI \(người tải nguồn\)/ })).toBeEnabled();
+    expect(screen.queryByRole("checkbox", { name: /Dùng cho AI \(gia sư của lớp\)/ })).toBeNull();
+    expect(screen.queryByText(/gia sư của lớp/i)).toBeNull();
     expect(screen.queryByRole("checkbox", { name: /Xem tệp gốc/ })).toBeNull();
     expect(screen.queryByRole("checkbox", { name: /Tải tệp gốc/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Cấp quyền ›" })).toBeDisabled();
 
     await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: /Đọc bài soạn công bố/ })));
+    await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: /Dùng cho AI \(người tải nguồn\)/ })));
     await fireEvent.changeText(screen.getByLabelText("Căn cứ cấp quyền"), "Phụ huynh đồng ý sử dụng trong lớp.");
 
     await press("Cấp quyền ›");
 
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     const posts = sent(server, "POST", "/grants");
-    expect(posts).toHaveLength(1);
+    expect(posts).toHaveLength(2);
     expect(await posts[0].json()).toEqual({
       audience: "CLASS_MEMBERS",
       capability: "READ_DERIVATIVE",
       basis: "Phụ huynh đồng ý sử dụng trong lớp.",
     });
     expect(posts[0].headers.get("If-Match")).toBe('"3"');
+    expect(await posts[1].json()).toEqual({
+      audience: "OWNER",
+      capability: "USE_AI",
+      basis: "Phụ huynh đồng ý sử dụng trong lớp.",
+    });
+    expect(posts[1].headers.get("If-Match")).toBe('"4"');
     expect(await screen.findByRole("checkbox", { name: /Đọc bài soạn công bố \(đã cấp\)/ })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /Dùng cho AI \(người tải nguồn\) \(đã cấp\)/ })).toBeDisabled();
   });
 
   it("looks up X-Operation-Id on unknown outcome and retries grantMaterial with same Idempotency-Key and If-Match", async () => {

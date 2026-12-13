@@ -33,6 +33,7 @@ const FUTURE_SESSION = {
   revision: 1,
   state: "SCHEDULED" as const,
   resultState: "UPCOMING" as const,
+  makeupForId: null,
   during: { start: "2030-11-20T11:00:00Z", end: "2030-11-20T12:30:00Z" },
 };
 
@@ -99,6 +100,49 @@ describe("GS08 and GS09 tutor routes", () => {
         draft = { ...draft!, ...body, revision };
         return withEtag(200, draft, `"${revision}"`);
       },
+      "POST /plan-versions/{planVersionId}/approve": () => {
+        revision += 1;
+        draft = { ...draft!, state: "APPROVED", revision, planRevision: 2 };
+        return withEtag(200, draft, `"${revision}"`);
+      },
+      "POST /classes/{classId}/sessions/{sessionId}/publication": () =>
+        withEtag(
+          200,
+          {
+            planId: draft!.planId,
+            planVersionId: draft!.id,
+            classId: CLASS_ID,
+            sessionId: SESSION_ID,
+            publicationRevision: 2,
+            origin: draft!.origin,
+            title: draft!.title,
+            goal: draft!.goal,
+            activities: draft!.activities,
+            homework: draft!.homework,
+            citations: [],
+            publishedAt: "2026-12-18T13:15:00Z",
+          },
+          '"2"',
+        ),
+      "GET /classes/{classId}/sessions/{sessionId}/publication": () =>
+        withEtag(
+          200,
+          {
+            planId: draft!.planId,
+            planVersionId: draft!.id,
+            classId: CLASS_ID,
+            sessionId: SESSION_ID,
+            publicationRevision: 2,
+            origin: draft!.origin,
+            title: draft!.title,
+            goal: draft!.goal,
+            activities: draft!.activities,
+            homework: draft!.homework,
+            citations: [],
+            publishedAt: "2026-12-18T13:15:00Z",
+          },
+          '"2"',
+        ),
     });
 
     await renderRouter("./src/app", { initialUrl: `/tutor/classes/${CLASS_ID}/sessions` });
@@ -112,10 +156,11 @@ describe("GS08 and GS09 tutor routes", () => {
     await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/draft`));
     expect(await screen.findByDisplayValue("Bình phương một tổng")).toBeOnTheScreen();
 
-    // Edit activity 1
+    // Edit activity 1 (adjust to 90 min to match class duration for GS10 review)
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Sửa hoạt động 1 ›" })));
     expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/activities/1`);
-    await fireEvent.changeText(await screen.findByLabelText("Nội dung hoạt động"), "Ôn và chứng minh công thức.");
+    await fireEvent.changeText(await screen.findByLabelText("Thời lượng (phút)"), "90");
+    await fireEvent.changeText(screen.getByLabelText("Nội dung hoạt động"), "Ôn và chứng minh công thức.");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Lưu hoạt động" })));
     await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/draft`));
     expect(await screen.findByText("Ôn và chứng minh công thức.")).toBeOnTheScreen();
@@ -127,6 +172,21 @@ describe("GS08 and GS09 tutor routes", () => {
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Lưu bài tập & đáp án" })));
     await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/draft`));
     expect(await screen.findByText("Làm bài 5 SGK.")).toBeOnTheScreen();
+
+    // GS09 -> GS10 review -> approve & publish -> CL06 tutor published lesson
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem lại để duyệt ›" })));
+    await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/review`));
+    expect(await screen.findByText("Đạt 4/4")).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Duyệt và công bố ›" })));
+    expect(await screen.findByText("Đã công bố cho buổi 1.")).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem bài soạn đã công bố ›" })));
+    await waitFor(() =>
+      expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/sessions/${SESSION_ID}/lesson`),
+    );
+    expect(await screen.findByText("Bình phương một tổng")).toBeOnTheScreen();
+    expect(screen.getByText("Làm bài 5 SGK.")).toBeOnTheScreen();
+    expect(server.requests.map((r) => new URL(r.url).pathname)).not.toContain("/api/v1/students");
   });
 
   it("navigates from GS07 revocation -> affected draft in GS09 -> source segment viewer -> remove citation", async () => {
@@ -233,5 +293,81 @@ describe("GS08 and GS09 tutor routes", () => {
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Bỏ nguồn 1" })));
     expect(await screen.findByText("Chưa có trích dẫn nguồn học liệu nào trong bản nháp này.")).toBeOnTheScreen();
+  });
+
+  it("opens CL06 published lesson from parent CL02 and navigates back to class list on child switch", async () => {
+    storeSession(fakeSession("PARENT"));
+    const MINH = { id: CLASS.studentId, displayName: "Minh An", grade: 8, revision: 1, shortGoal: "" };
+    const NGOC = { id: "7c2e9a14-3b6d-4f8e-a1c5-2d4b6e8f0a13", displayName: "Bảo Ngọc", grade: 8, revision: 1, shortGoal: "" };
+
+    server = mockApi({
+      "GET /classes/{classId}": () => json(200, CLASS),
+      "GET /classes/{classId}/sessions": () => json(200, { items: [FUTURE_SESSION], nextCursor: null }),
+      "GET /students": () => json(200, { items: [MINH, NGOC], nextCursor: null }),
+      "GET /tutors/{tutorId}/public-profile": () => json(404, {}),
+      "GET /me/classes": () => json(200, { items: [], nextCursor: null }),
+      "GET /classes/{classId}/materials": () =>
+        json(200, {
+          items: [
+            {
+              id: VERSION_ID,
+              classId: CLASS_ID,
+              materialId: MATERIAL_ID,
+              version: 1,
+              revision: 1,
+              accessEpoch: 1,
+              title: "Đề cương chương 1",
+              state: "READY",
+              capabilities: { viewOriginal: true, downloadOriginal: true, useAi: true, readDerivative: true },
+              failureCode: null,
+              mediaType: "application/pdf",
+              pageCount: 5,
+              segmentCount: 3,
+              lowTextPages: [],
+            },
+          ],
+          nextCursor: null,
+        }),
+      "GET /classes/{classId}/sessions/{sessionId}/publication": () =>
+        json(200, {
+          planId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          planVersionId: PLAN_V1_ID,
+          classId: CLASS_ID,
+          sessionId: SESSION_ID,
+          publicationRevision: 1,
+          origin: "AI",
+          title: "Hằng đẳng thức đáng nhớ",
+          goal: "Phân tích đa thức dùng 3 hằng đẳng thức.",
+          activities: [{ ordinal: 1, kind: "PRACTICE", content: "Làm bài tập nhóm 1.", minutes: 90 }],
+          homework: "Làm bài 1, 2 SGK.",
+          privateDraftAnswer: "Đáp án riêng không hiển thị cho phụ huynh.",
+          citations: [
+            {
+              materialVersionId: VERSION_ID,
+              locator: "Trang 1 · Đoạn 1",
+            },
+          ],
+          publishedAt: "2026-12-18T13:15:00Z",
+        }),
+    });
+
+    await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}/sessions` });
+
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: /Buổi 1 trên 1/ })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Bài soạn buổi học" })));
+    await waitFor(() =>
+      expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions/${SESSION_ID}/lesson`),
+    );
+
+    expect(await screen.findByText("Hằng đẳng thức đáng nhớ")).toBeOnTheScreen();
+    expect(await screen.findByText("Làm bài tập nhóm 1.")).toBeOnTheScreen();
+    expect(screen.getByText("Làm bài 1, 2 SGK.")).toBeOnTheScreen();
+    expect(screen.queryByText(/Đáp án riêng/)).toBeNull();
+
+    await act(async () =>
+      fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })),
+    );
+    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
+    await waitFor(() => expect(screen).toHavePathname("/parent/classes"));
   });
 });

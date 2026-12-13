@@ -169,6 +169,8 @@ describe("PH01 Trang chủ phụ huynh", () => {
       ordinal: 1,
       revision: 1,
       state: "SCHEDULED",
+      resultState: "UPCOMING",
+      makeupForId: null,
       during: { start: `${date}T11:00:00Z`, end: `${date}T12:30:00Z` },
     });
     const item = (n: number, tutorId: string, date: string | null, state = "ACTIVE") => {
@@ -328,6 +330,20 @@ describe("PH01 Trang chủ phụ huynh", () => {
       expect(await screen.findByRole("radio", { name: "Minh An. Lớp 8. Có 1 lớp đang học." })).toBeChecked();
       expect(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })).not.toBeChecked();
     });
+
+    it("leaves ENDED classes out of 'Buổi sắp tới' and the switcher's active class count", async () => {
+      server = serve({
+        "GET /students": () => page([MINH]),
+        "GET /me/classes": () => page([item(1, LAN, "2026-11-25"), item(2, HA, "2026-11-20", "ENDED")]),
+        "GET /tutors/{tutorId}/public-profile": tutors,
+      });
+      await renderHome();
+
+      expect(await screen.findByText("90 phút, Minh An học với Nguyễn Thị Lan")).toBeOnTheScreen();
+      expect(screen.queryByText("90 phút, Minh An học với Trần Văn Hà")).toBeNull();
+      await act(async () => fireEvent.press(switcher("Minh An, lớp 8")));
+      expect(screen.getByRole("radio", { name: "Minh An. Lớp 8. Có 1 lớp đang học." })).toBeChecked();
+    });
   });
 
   describe("#14 Việc đang chờ and Thông báo mới (Đính, Q2, 01/12/2026)", () => {
@@ -403,6 +419,23 @@ describe("PH01 Trang chủ phụ huynh", () => {
 
       await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem tất cả thông báo" })));
       expect(onNotifications).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows Lát 2 unread notification titles in 'Thông báo mới' on PH01", async () => {
+      server = serve({
+        "GET /students": () => page([MINH]),
+        "GET /me/notifications": () =>
+          page([
+            note(1, "LESSON_LOG_PUBLISHED", "2026-11-18T02:15:00Z"),
+            note(2, "SCHEDULE_CHANGE_PENDING", "2026-11-17T14:02:00Z"),
+            note(3, "CLASS_GOAL_PROPOSED", "2026-11-16T11:00:00Z"),
+          ]),
+      });
+      await renderHome();
+
+      expect(await screen.findByText("Gia sư đã gửi nhật ký buổi học, cần bạn xác nhận")).toBeOnTheScreen();
+      expect(screen.getByText("Có đề xuất đổi lịch, cần bạn trả lời")).toBeOnTheScreen();
+      expect(screen.getByText("Có đề xuất đổi mục tiêu lớp, cần bạn duyệt")).toBeOnTheScreen();
     });
 
     it("reads the next inbox page when the first holds fewer than three unread (Codex, #297)", async () => {

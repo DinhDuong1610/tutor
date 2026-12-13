@@ -335,4 +335,51 @@ describe("CL02 Lịch lớp", () => {
     await press("Soạn bài cho buổi");
     expect(onPreparePlan).toHaveBeenCalledWith(SESSIONS[0].id);
   });
+
+  it("offers CL06 'Bài soạn buổi học' entry on non-cancelled sessions for parent and tutor, and hides it when cancelled", async () => {
+    const onViewLesson = jest.fn();
+    server = parentServer([SESSIONS[0], session(2, DATES[1], "CANCELLED")]);
+    await renderScreen(
+      <SelectedStudentProvider>
+        <ClassSessionsScreen
+          classId={CLASS_ID}
+          role="PARENT"
+          now={BEFORE_START}
+          onBack={jest.fn()}
+          onViewLesson={onViewLesson}
+        />
+      </SelectedStudentProvider>,
+      { session: fakeSession("PARENT") },
+    );
+
+    await screen.findByText(/Buổi 1 trên 2\. 90 phút/);
+    await press(/Buổi 1 trên 2\. 90 phút/);
+    await press("Bài soạn buổi học");
+    expect(onViewLesson).toHaveBeenCalledWith(SESSIONS[0].id);
+
+    await press(/Buổi 2 trên 2\. 90 phút/);
+    expect(screen.queryByRole("button", { name: "Bài soạn buổi học" })).toBeNull();
+
+    onViewLesson.mockClear();
+    server.restore();
+    server = mockApi({
+      "GET /classes/{classId}": () => json(200, CLASS),
+      "GET /classes/{classId}/sessions": () => page([SESSIONS[0]]),
+    });
+    await renderScreen(
+      <ClassSessionsScreen
+        classId={CLASS_ID}
+        role="TUTOR"
+        now={BEFORE_START}
+        onBack={jest.fn()}
+        onViewLesson={onViewLesson}
+      />,
+      { session: fakeSession("TUTOR") },
+    );
+
+    await screen.findByText(/Buổi 1 trên 1\. 90 phút/);
+    await press(/Buổi 1 trên 1\. 90 phút/);
+    await press("Bài soạn buổi học");
+    expect(onViewLesson).toHaveBeenCalledWith(SESSIONS[0].id);
+  });
 });

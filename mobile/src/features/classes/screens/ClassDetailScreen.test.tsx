@@ -59,7 +59,13 @@ describe("CL01 Chi tiết lớp", () => {
     });
 
   async function renderParent(now = BEFORE_START) {
-    const handlers = { onBack: jest.fn(), onSessions: jest.fn(), onOtherChild: jest.fn(), onManageStudents: jest.fn() };
+    const handlers = {
+      onBack: jest.fn(),
+      onSessions: jest.fn(),
+      onProgress: jest.fn(),
+      onOtherChild: jest.fn(),
+      onManageStudents: jest.fn(),
+    };
     await renderScreen(
       <SelectedStudentProvider>
         <ClassDetailScreen classId={CLASS_ID} role="PARENT" now={now} {...handlers} />
@@ -93,20 +99,25 @@ describe("CL01 Chi tiết lớp", () => {
     expect(screen.getByText("Chấm đặc: buổi đã chốt.")).toBeOnTheScreen();
     expect(screen.getByText("Buổi tới: Thứ 4, 18/11/2026, 18:00–19:30")).toBeOnTheScreen();
 
-    // Contact sharing stays absent (outside this slice), while UC04/UC08 class actions are reachable.
+    // Contact sharing stays absent (outside this slice), while UC04/UC08/UC13 class actions are reachable.
     expect(screen.queryByRole("button", { name: /liên hệ/i })).toBeNull();
     expect(screen.getByRole("button", { name: "Đổi mục tiêu & lịch sử ›" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Tiến trình học ›" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Đổi, hủy và học bù" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Kết thúc lớp" })).toBeOnTheScreen();
+
+    await press("Tiến trình học ›");
+    expect(handlers.onProgress).toHaveBeenCalledWith(CLASS_ID);
 
     await press("Xem lịch lớp");
     expect(handlers.onSessions).toHaveBeenCalledWith(CLASS_ID);
     expect(server.unexpected).toEqual([]);
   });
 
-  it("shows ENDED state read-only without reschedule or end buttons while keeping goal history", async () => {
+  it("shows ENDED state read-only without reschedule or end buttons while keeping goal history and progress", async () => {
     server = parentServer({ "GET /classes/{classId}": () => json(200, { ...CLASS, state: "ENDED" }) });
     const onGoals = jest.fn();
+    const onProgress = jest.fn();
     await renderScreen(
       <SelectedStudentProvider>
         <ClassDetailScreen
@@ -116,6 +127,7 @@ describe("CL01 Chi tiết lớp", () => {
           onBack={jest.fn()}
           onSessions={jest.fn()}
           onGoals={onGoals}
+          onProgress={onProgress}
         />
       </SelectedStudentProvider>,
       { session: fakeSession("PARENT") },
@@ -125,6 +137,8 @@ describe("CL01 Chi tiết lớp", () => {
     expect(screen.getByText(/Lớp đã kết thúc\. Mọi buổi chưa diễn ra đã bị hủy/)).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Đổi, hủy và học bù" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Kết thúc lớp" })).toBeNull();
+    await press("Tiến trình học ›");
+    expect(onProgress).toHaveBeenCalledWith(CLASS_ID);
     await press("Xem lịch sử mục tiêu ›");
     expect(onGoals).toHaveBeenCalledWith(CLASS_ID);
   });
@@ -226,18 +240,29 @@ describe("CL01 Chi tiết lớp", () => {
     expect(server.unexpected).toEqual([]);
   });
 
-  it("shows the Học liệu tab on tutor CL01 only and calls onMaterials when pressed", async () => {
+  it("shows the Học liệu tab and Tiến trình học entry on tutor CL01", async () => {
     server = mockApi({
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => page(SESSIONS),
     });
     const onMaterials = jest.fn();
+    const onProgress = jest.fn();
     await renderScreen(
-      <ClassDetailScreen classId={CLASS_ID} role="TUTOR" now={BEFORE_START} onBack={jest.fn()} onSessions={jest.fn()} onMaterials={onMaterials} />,
+      <ClassDetailScreen
+        classId={CLASS_ID}
+        role="TUTOR"
+        now={BEFORE_START}
+        onBack={jest.fn()}
+        onSessions={jest.fn()}
+        onMaterials={onMaterials}
+        onProgress={onProgress}
+      />,
       { session: fakeSession("TUTOR") },
     );
 
     expect(await screen.findByRole("tab", { name: "Tổng quan lớp" })).toBeSelected();
+    await press("Tiến trình học ›");
+    expect(onProgress).toHaveBeenCalledWith(CLASS_ID);
     await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Học liệu" })));
     expect(onMaterials).toHaveBeenCalledWith(CLASS_ID);
   });

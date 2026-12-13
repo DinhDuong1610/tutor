@@ -62,13 +62,13 @@ function serve({
 }
 
 async function renderHomeWithClient() {
-  const handlers = { onOpen: jest.fn(), onSecurity: jest.fn(), onNotifications: jest.fn(), onOffers: jest.fn(), onClassSessions: jest.fn(), onOpenOffer: jest.fn() };
+  const handlers = { onOpen: jest.fn(), onSecurity: jest.fn(), onNotifications: jest.fn(), onOffers: jest.fn(), onClassSessions: jest.fn(), onOpenClass: jest.fn(), onOpenOffer: jest.fn() };
   const { queryClient } = await renderScreen(<TutorHomeScreen {...handlers} now={() => NOW} />, { session: fakeSession("TUTOR") });
   return { ...handlers, queryClient };
 }
 
 async function renderHome() {
-  const handlers = { onOpen: jest.fn(), onNotifications: jest.fn(), onClassSessions: jest.fn(), onOpenOffer: jest.fn() };
+  const handlers = { onOpen: jest.fn(), onNotifications: jest.fn(), onClassSessions: jest.fn(), onOpenClass: jest.fn(), onOpenOffer: jest.fn() };
   await renderScreen(<TutorHomeScreen {...handlers} now={() => NOW} />, { session: fakeSession("TUTOR") });
   return handlers;
 }
@@ -159,6 +159,8 @@ describe("GS01 Trang chủ gia sư", () => {
         ordinal: 1,
         revision: 1,
         state: "SCHEDULED",
+        resultState: "UPCOMING",
+        makeupForId: null,
         during: { start: `${date}T11:00:00Z`, end: `${date}T12:30:00Z` },
       },
     });
@@ -407,5 +409,135 @@ describe("GS01 Trang chủ gia sư", () => {
     expect(text).not.toHaveProp("numberOfLines");
     expect(text).not.toHaveProp("maxFontSizeMultiplier");
     expect(screen.getByText("Hồ sơ chưa xuất hiện khi phụ huynh tìm: cần bổ sung hồ sơ.")).not.toHaveProp("numberOfLines");
+  });
+
+  it("exposes CL01 in 'Lớp đang phụ trách' for classes without upcoming sessions or ENDED (#205)", async () => {
+    const class1Id = "3e0f7c61-5d84-4dba-8d76-900000000001";
+    const class2Id = "3e0f7c61-5d84-4dba-8d76-900000000002";
+    const class3Id = "3e0f7c61-5d84-4dba-8d76-900000000003";
+    const makeClass = (id: string, studentDisplayName: string, state: "ACTIVE" | "ENDED") => ({
+      id,
+      studentId: "0b7c4f3e-2a51-4a8e-9a43-6d1f0c2b9e10",
+      studentDisplayName,
+      tutorId: "2d9e6b50-4c73-4caf-9c65-8f3b2e4d1032",
+      revision: 1,
+      state,
+      priceVndSession: 375000,
+      durationMinutes: 90,
+      effectiveGoalVersionId: "4f108d72-6e95-4ecb-9e87-a14d406f3254",
+      goal: "Củng cố hằng đẳng thức.",
+    });
+    const session = (classId: string) => ({
+      id: "00000000-0000-4000-8000-000000000010",
+      classId,
+      ordinal: 1,
+      revision: 1,
+      state: "SCHEDULED",
+      resultState: "UPCOMING",
+      makeupForId: null,
+      during: { start: "2026-11-25T11:00:00Z", end: "2026-11-25T12:30:00Z" },
+    });
+    server = serve({
+      classes: () =>
+        json(200, {
+          items: [
+            { class: makeClass(class1Id, "Minh An", "ACTIVE"), nextSession: null },
+            { class: makeClass(class2Id, "Bảo Ngọc", "ENDED"), nextSession: session(class2Id) },
+            { class: makeClass(class3Id, "Gia Huy", "ACTIVE"), nextSession: session(class3Id) },
+          ],
+          nextCursor: null,
+        }),
+    });
+    const { onOpenClass } = await renderHome();
+
+    expect(await screen.findByRole("header", { name: "Lớp đang phụ trách" })).toBeOnTheScreen();
+    expect(screen.getByText("Toán 8 · Minh An")).toBeOnTheScreen();
+    expect(screen.getByText("Toán 8 · Bảo Ngọc")).toBeOnTheScreen();
+    expect(screen.getByText("Toán 8 · Gia Huy")).toBeOnTheScreen();
+    expect(screen.getAllByText("Đang học")).toHaveLength(2);
+    expect(screen.getByText("Đã kết thúc")).toBeOnTheScreen();
+    expect(screen.getAllByText(/^Buổi tới: /).map((node) => node.props.children)).toEqual([
+      "Buổi tới: Thứ 4, 25/11/2026, 18:00–19:30",
+    ]);
+
+    const openButtons = screen.getAllByRole("button", { name: "Xem lớp" });
+    expect(openButtons).toHaveLength(3);
+    await act(async () => fireEvent.press(openButtons[0]));
+    await act(async () => fireEvent.press(openButtons[1]));
+    expect(onOpenClass.mock.calls).toEqual([[class1Id], [class2Id]]);
+  });
+
+  it("INV-06 drops 'Lớp đang phụ trách' on refresh 403", async () => {
+    let reads = 0;
+    server = serve({
+      classes: () => {
+        reads += 1;
+        return reads === 1
+          ? json(200, {
+              items: [
+                {
+                  class: {
+                    id: "3e0f7c61-5d84-4dba-8d76-900000000001",
+                    studentId: "0b7c4f3e-2a51-4a8e-9a43-6d1f0c2b9e10",
+                    studentDisplayName: "Minh An",
+                    tutorId: "2d9e6b50-4c73-4caf-9c65-8f3b2e4d1032",
+                    revision: 1,
+                    state: "ACTIVE",
+                    priceVndSession: 375000,
+                    durationMinutes: 90,
+                    effectiveGoalVersionId: "4f108d72-6e95-4ecb-9e87-a14d406f3254",
+                    goal: "Củng cố hằng đẳng thức.",
+                  },
+                  nextSession: null,
+                },
+              ],
+              nextCursor: null,
+            })
+          : problem(403, "ACCESS_UNAVAILABLE", "Bạn không có quyền.");
+      },
+    });
+    const { queryClient } = await renderHomeWithClient();
+    expect(await screen.findByText("Toán 8 · Minh An")).toBeOnTheScreen();
+
+    await act(async () => queryClient.invalidateQueries({ queryKey: ["classes", "list"] }));
+
+    await waitFor(() => expect(screen.queryByRole("header", { name: "Lớp đang phụ trách" })).toBeNull());
+    expect(screen.queryByText("Toán 8 · Minh An")).toBeNull();
+  });
+
+  it("exposes GS04 from 'Hồ sơ khi phụ huynh tìm' once open availability already exists (#205)", async () => {
+    server = serve({ profile: PROFILE, verification: verification("VERIFIED"), calendar: CALENDAR });
+    const { onOpen } = await renderHome();
+
+    expect(await screen.findByRole("button", { name: "Cập nhật lịch rảnh" })).toBeOnTheScreen();
+    await press("Cập nhật lịch rảnh");
+    expect(onOpen).toHaveBeenCalledWith("calendar");
+  });
+
+  it("hides 'Cập nhật lịch rảnh' in 'Hồ sơ khi phụ huynh tìm' while Step 3 is in 'Việc cần làm'", async () => {
+    server = serve({ profile: PROFILE, verification: verification("VERIFIED"), calendar: null });
+    await renderHome();
+
+    expect(await screen.findByRole("button", { name: "Nhập lịch rảnh" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Cập nhật lịch rảnh" })).toBeNull();
+  });
+
+  it("shows Lát 2 unread notification titles in 'Thông báo mới' on GS01", async () => {
+    server = serve({
+      notifications: () =>
+        json(200, {
+          items: [
+            note(1, "SCHEDULE_CHANGE_PENDING", "2026-11-18T02:15:00Z"),
+            note(2, "CLASS_GOAL_PROPOSED", "2026-11-17T14:02:00Z"),
+            note(3, "CLASS_ENDED", "2026-11-16T11:00:00Z"),
+          ],
+          nextCursor: null,
+        }),
+    });
+    await renderHome();
+
+    expect(await screen.findByText("Có đề xuất đổi lịch, cần bạn trả lời")).toBeOnTheScreen();
+    expect(screen.getByText("Có đề xuất đổi mục tiêu lớp, cần bạn duyệt")).toBeOnTheScreen();
+    expect(screen.getByText("Lớp học đã kết thúc")).toBeOnTheScreen();
   });
 });

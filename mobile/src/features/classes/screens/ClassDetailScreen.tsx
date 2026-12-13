@@ -37,6 +37,8 @@ type Props = {
   onScheduleChanges?: (classId: string) => void;
   /** Opens goal proposals and version history for this class (UC04 step 5). */
   onGoals?: (classId: string) => void;
+  /** Opens PH10 progress screen for this class (UC13). */
+  onProgress?: (classId: string) => void;
   /** Opens end-class confirmation flow (UC08, TX20). */
   onEndClass?: (classId: string) => void;
   /** The parent chose another child: the choice is kept and the screen leaves, as on CL02. */
@@ -58,6 +60,7 @@ function ParentDetail({
   onSessions,
   onScheduleChanges,
   onGoals,
+  onProgress,
   onEndClass,
   onOtherChild,
   onManageStudents,
@@ -83,6 +86,7 @@ function ParentDetail({
             onSessions={onSessions}
             onScheduleChanges={onScheduleChanges}
             onGoals={onGoals}
+            onProgress={onProgress}
             onEndClass={onEndClass}
             switcher={
               child ? (
@@ -111,6 +115,7 @@ function TutorDetail({
   onMaterials,
   onScheduleChanges,
   onGoals,
+  onProgress,
   onEndClass,
   now = new Date(),
 }: Props) {
@@ -128,6 +133,7 @@ function TutorDetail({
           onSessions={onSessions}
           onScheduleChanges={onScheduleChanges}
           onGoals={onGoals}
+          onProgress={onProgress}
           onEndClass={onEndClass}
           tabs={
             <SegmentTabs
@@ -164,6 +170,7 @@ function Detail({
   onSessions,
   onScheduleChanges,
   onGoals,
+  onProgress,
   onEndClass,
   children,
 }: {
@@ -176,6 +183,7 @@ function Detail({
   onSessions: (classId: string) => void;
   onScheduleChanges?: (classId: string) => void;
   onGoals?: (classId: string) => void;
+  onProgress?: (classId: string) => void;
   onEndClass?: (classId: string) => void;
   children: ReactNode;
 }) {
@@ -217,12 +225,15 @@ function Detail({
           </Section>
           {heading ? <CycleStrip heading={heading} marks={cycleMarks(sessions, now)} caption="Chấm đặc: buổi đã chốt." /> : null}
           {next ? <Text style={styles.next}>{`Buổi tới: ${sessionWhen(next)}`}</Text> : null}
-          {ended ? null : (
-            <View style={styles.actions}>
-              <Button variant="secondary" title="Đổi, hủy và học bù" onPress={() => onScheduleChanges?.(cls.id)} />
-              <LinkButton title="Kết thúc lớp" align="start" onPress={() => onEndClass?.(cls.id)} />
-            </View>
-          )}
+          <View style={styles.actions}>
+            <Button variant="secondary" title="Tiến trình học ›" onPress={() => onProgress?.(cls.id)} />
+            {ended ? null : (
+              <>
+                <Button variant="secondary" title="Đổi, hủy và học bù" onPress={() => onScheduleChanges?.(cls.id)} />
+                <LinkButton title="Kết thúc lớp" align="start" onPress={() => onEndClass?.(cls.id)} />
+              </>
+            )}
+          </View>
         </View>
       </ScrollView>
       <StickyActionBar>

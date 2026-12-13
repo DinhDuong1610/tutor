@@ -13,6 +13,9 @@ export type ActivityKind = Activity["kind"];
 export type Citation = components["schemas"]["Citation"];
 export type PlanDraft = components["schemas"]["PlanDraft"];
 export type PlanDraftInput = components["schemas"]["PlanDraftInput"];
+export type Publication = components["schemas"]["Publication"];
+export type ReviewInput = components["schemas"]["ReviewInput"];
+export type PublishInput = components["schemas"]["PublishInput"];
 export type CancelReasonCode = components["schemas"]["ReasonInput"]["reasonCode"];
 
 export const ACTIVITY_KIND_LABELS: Record<ActivityKind, string> = {
@@ -42,6 +45,18 @@ export const DRAFT_STATE_LABELS: Record<
 > = {
   DRAFT: { label: "Bản nháp", tone: "neutral", icon: "edit" },
   APPROVED: { label: "Đã duyệt", tone: "success", icon: "check_circle" },
+};
+
+export const PUBLISHED_STATE_LABEL: { label: string; tone: StatusTone; icon: IconName } = {
+  label: "Đã công bố",
+  tone: "success",
+  icon: "check_circle",
+};
+
+export const PUBLICATION_ORIGIN_LABELS: Record<Publication["origin"], string> = {
+  MANUAL: "Gia sư tự biên soạn",
+  AI: "Có hỗ trợ AI",
+  MIXED: "AI · Gia sư đã chỉnh",
 };
 
 export const AI_JOB_STATE_LABELS: Record<
@@ -77,6 +92,9 @@ export function aiDisabledMessage(reasonCode: string | null): string {
 }
 
 const AI_FAILURE_MESSAGES: Record<string, string> = {
+  PROVIDER_ERROR: "AI tạm không dùng được. Bạn có thể thử lại hoặc chuyển sang tự soạn thủ công.",
+  PROVIDER_TIMEOUT: "AI xử lý quá thời gian. Bạn có thể thử lại hoặc chuyển sang tự soạn thủ công.",
+  INVALID_OUTPUT: "Kết quả từ AI chưa hợp lệ. Bạn có thể thử lại hoặc chuyển sang tự soạn thủ công.",
   AI_TIMEOUT: "Hệ thống AI xử lý quá thời gian cho phép. Thử lại hoặc tự soạn thủ công.",
   SOURCE_REVOKED: "Một học liệu trong ngữ cảnh vừa bị thu hồi. Cập nhật lại nguồn rồi thử lại.",
   CLASS_ENDED: "Lớp học đã kết thúc nên không tạo thêm nháp mới được.",
