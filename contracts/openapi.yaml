@@ -11348,8 +11348,8 @@ components:
           - COMPLETED
           - ABSENT
           - CANCELLED
-          description: Projection kept by classes from the learning event session.result.classes (K13).
-            Absent until that projection is built (S3); clients then show state only.
+          description: Projection kept by classes from the learning event session.result.classes (K13);
+            rows older than V30 filled by V45.
         makeupForId:
           type:
           - string
@@ -11379,6 +11379,7 @@ components:
       - revision
       - state
       - during
+      - resultState
     SessionPage:
       type: object
       additionalProperties: false

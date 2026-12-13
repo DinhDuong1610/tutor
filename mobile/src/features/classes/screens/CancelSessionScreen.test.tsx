@@ -27,6 +27,7 @@ const SESSION: Session = {
   classId: CLASS_ID,
   ordinal: 2,
   revision: 4,
+  resultState: "UPCOMING",
   makeupForId: null,
   state: "SCHEDULED",
   during: { start: "2026-11-25T11:00:00Z", end: "2026-11-25T12:30:00Z" },

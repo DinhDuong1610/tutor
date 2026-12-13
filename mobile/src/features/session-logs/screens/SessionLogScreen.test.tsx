@@ -33,6 +33,7 @@ const PAST_SESSION: Session = {
   classId: CLASS_ID,
   ordinal: 1,
   revision: 1,
+  resultState: "UPCOMING",
   makeupForId: null,
   state: "SCHEDULED",
   during: { start: "2026-11-18T11:00:00Z", end: "2026-11-18T12:30:00Z" },
