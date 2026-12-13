@@ -11,10 +11,10 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 
 class PrivacyCompletionMigrationTest {
-    @Test void AC_UC16_04_V46_fresh_install_preserves_evidence_constraints_and_explicit_release() throws Exception {
+    @Test void AC_UC16_04_V55_fresh_install_preserves_evidence_constraints_and_explicit_release() throws Exception {
         verifyMigration(false);
     }
-    @Test void AC_UC16_04_V46_out_of_order_upgrade_from_V54_preserves_data_and_old_writers() throws Exception {
+    @Test void AC_UC16_04_V55_upgrade_from_V54_preserves_data_and_old_writers() throws Exception {
         verifyMigration(true);
     }
     private void verifyMigration(boolean upgradeFrom54) throws Exception {
@@ -25,10 +25,10 @@ class PrivacyCompletionMigrationTest {
                         "/docker-entrypoint-initdb.d/01-roles.sh")) {
             db.start();
             if (upgradeFrom54) {
-                var previous=java.nio.file.Files.createTempDirectory("s5-before-v46-");
+                var previous=java.nio.file.Files.createTempDirectory("s5-before-v55-");
                 try {
                     try (var migrations=java.nio.file.Files.list(java.nio.file.Path.of("src/main/resources/db/migration"))) {
-                        for (var migration:migrations.filter(f -> java.nio.file.Files.isRegularFile(f) && !f.getFileName().toString().startsWith("V46__")).toList())
+                        for (var migration:migrations.filter(f -> java.nio.file.Files.isRegularFile(f) && !f.getFileName().toString().startsWith("V55__")).toList())
                             java.nio.file.Files.copy(migration,previous.resolve(migration.getFileName()));
                     }
                     Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator)
@@ -63,7 +63,7 @@ class PrivacyCompletionMigrationTest {
                     insert into privacy_minimal_holds(id,request_id,approved_by,minimal_scope,reason,review_at,notified_at)
                     values (?,?,?,'Synthetic dispute metadata','Synthetic hold',now()+interval '1 day',now())
                     """).params(hold,request,account).update();
-            Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator).defaultSchema("public").outOfOrder(true).load().migrate();
+            Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator).defaultSchema("public").load().migrate();
             jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(request).update();
             assertThat(jdbc.sql("select count(*) from information_schema.tables where table_schema='tutorbridge' "
                     +"and table_name in ('privacy_creation_intents','privacy_request_sources','privacy_request_classes')")
