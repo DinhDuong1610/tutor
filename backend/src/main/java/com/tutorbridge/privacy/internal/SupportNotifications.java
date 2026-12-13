@@ -11,6 +11,23 @@ import tools.jackson.databind.ObjectMapper;
 /** Only metadata reaches the inbox; opening the case rechecks current access. */
 @Configuration(proxyBeanMethods=false)
 class SupportNotifications {
+    @Bean OutboxHandler supportAccountLockNotifier(Notifications inbox, ObjectMapper json,
+            com.tutorbridge.classes.api.AccountClasses classes) {
+        return new OutboxHandler() {
+            @Override public String eventType() { return "SUPPORT_ACCOUNT_LOCKED"; }
+            @Override public void handle(ClaimedEvent event) {
+                UUID after=null;
+                while (true) {
+                    var page=classes.counterparts(event.aggregateId(),after,200);
+                    for (var recipient : page)
+                        inbox.deliver(recipient.accountId(),event.id(),event.eventType(),"SUPPORT_ACCOUNT",
+                                event.aggregateId(),json.readTree(event.payload()).path("revision").asString());
+                    if (page.size()<200) return;
+                    after=page.getLast().accountId();
+                }
+            }
+        };
+    }
     @Bean OutboxHandler supportMessageNotifier(Notifications inbox, ObjectMapper json) {
         return notifier("SUPPORT_MESSAGE_APPENDED",inbox,json);
     }

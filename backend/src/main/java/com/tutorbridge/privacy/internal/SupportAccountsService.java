@@ -1,6 +1,7 @@
 package com.tutorbridge.privacy.internal;
 
 import com.tutorbridge.identity.api.AccountStatus;
+import com.tutorbridge.classes.api.AccountClasses;
 import com.tutorbridge.identity.api.AdminCapabilities;
 import com.tutorbridge.platform.api.*;
 import java.time.Clock;
@@ -22,20 +23,27 @@ public class SupportAccountsService {
     private final AuditEvents audit;
     private final Clock clock;
     private final Outbox outbox;
+    private final AccountClasses classes;
+    public record View(UUID accountId, String role, String status, int activeClassCount, long revision) {}
 
     SupportAccountsService(AccountStatus accounts, AdminCapabilities capabilities, SupportRepository cases,
-            SupportAccountsRepository decisions, CommandReceipts receipts, AuditEvents audit, Clock clock, Outbox outbox) {
+            SupportAccountsRepository decisions, CommandReceipts receipts, AuditEvents audit, Clock clock, Outbox outbox,
+            AccountClasses classes) {
         this.accounts=accounts; this.capabilities=capabilities; this.cases=cases; this.decisions=decisions;
         this.receipts=receipts; this.audit=audit; this.clock=clock;
         this.outbox=outbox;
+        this.classes=classes;
     }
 
     @Transactional
-    public void view(Actor actor, UUID id) {
-        // The contract requires activeClassCount. AccountStatus intentionally does not own that data.
-        if (!manager(actor)) throw missing();
-        accounts.view(id).orElseThrow(SupportAccountsService::missing);
-        throw unavailable();
+    public View view(Actor actor, UUID id) {
+        if (!manager(actor) && !(actor.role()==Actor.Role.ADMIN
+                && capabilities.has(actor.accountId(),"SUPPORT") && decisions.assignedReporter(actor.accountId(),id)))
+            throw missing();
+        var account=accounts.view(id).orElseThrow(SupportAccountsService::missing);
+        var result=new View(id,account.role(),account.status(),classes.activeClassCount(id),account.revision());
+        audit.record(actor.accountId(),null,"SUPPORT_ACCOUNT_READ","SUPPORT_ACCOUNT",id,"READ");
+        return result;
     }
 
     @Transactional
@@ -56,7 +64,6 @@ public class SupportAccountsService {
         audit.record(actor.accountId(),receipt.id(),lock ? "ACCOUNT_LOCKED" : "ACCOUNT_UNLOCKED","SUPPORT_ACCOUNT",id,
                 lock ? "LOCKED" : "ACTIVE");
         if (lock) {
-            // Preserve warning work atomically. Delivery awaits the classes recipient API (S5.md).
             outbox.publish("SUPPORT_ACCOUNT",id,"SUPPORT_ACCOUNT_LOCKED",
                     Map.of("accountId",id,"revision",changed.revision(),"operationId",receipt.id()),
                     "support-account-lock:"+receipt.id());

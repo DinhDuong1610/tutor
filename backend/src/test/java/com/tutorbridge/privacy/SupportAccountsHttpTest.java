@@ -30,6 +30,8 @@ class SupportAccountsHttpTest extends HttpTest {
     @Autowired SupportAccountsService accounts;
     Actor manager, support, other, target;
     UUID caseId;
+    @Autowired com.tutorbridge.classes.api.AcceptOffer accept;
+    @Autowired java.util.List<com.tutorbridge.platform.api.OutboxHandler> handlers;
 
     @BeforeEach void setup() {
         manager=staff("MANAGE_SUPPORT"); support=staff("SUPPORT"); other=staff("SUPPORT");
@@ -95,15 +97,41 @@ class SupportAccountsHttpTest extends HttpTest {
         assertThat(statusOf()).isEqualTo("ACTIVE");
     }
 
-    @Test void AC_UC14_03_revoked_manager_cannot_replay_and_view_does_not_invent_class_count() throws Exception {
-        request(manager,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("SUPPORT_ACCOUNT_SCOPE_UNAVAILABLE"));
+    @Test void AC_UC14_03_revoked_manager_cannot_replay_and_view_reports_current_class_count() throws Exception {
+        request(manager,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeClassCount").value(0))
+                .andExpect(header().string("ETag","\"1\""));
         String k=key();
         change(manager,true,k,1,null,"Test").andExpect(status().isOk());
         jdbc.sql("update admin_assignments set revoked_at=now() where account_id=? and revoked_at is null")
                 .param(manager.accountId()).update();
         change(manager,true,k,1,null,"Test").andExpect(status().isNotFound());
         request(other,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isNotFound());
+    }
+
+    @Test void AC_UC14_02_view_counts_real_classes_and_lock_warns_counterpart_once_without_changing_schedule() throws Exception {
+        var fixture=new com.tutorbridge.classes.OfferFixture(jdbc,tx);
+        var student=fixture.student(target.accountId());
+        var tutor=fixture.tutor();
+        UUID offer=fixture.offer(fixture.need(student),tutor,fixture.sessionStart(18,0));
+        UUID classroom=accept.accept(tutor.id(),offer,1,key()).id();
+        request(support,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeClassCount").value(1));
+        change(support,true,key(),1,caseId,"Test warning").andExpect(status().isOk());
+        request(support,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeClassCount").value(1)).andExpect(jsonPath("$.status").value("LOCKED"));
+        var event=jdbc.sql("select id,aggregate_type,aggregate_id,event_type,payload::text as payload,dedupe_key,attempts "
+                +"from outbox_events where aggregate_id=? and event_type='SUPPORT_ACCOUNT_LOCKED'")
+                .param(target.accountId()).query(com.tutorbridge.platform.api.OutboxQueue.ClaimedEvent.class).single();
+        var handler=handlers.stream().filter(h -> h.eventType().equals(event.eventType())).findFirst().orElseThrow();
+        handler.handle(event); handler.handle(event);
+        assertThat(jdbc.sql("select count(*) from notifications where event_id=? and recipient_id=?")
+                .params(event.id(),tutor.id()).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select status from classes where id=?").param(classroom).query(String.class).single()).isEqualTo("WAITING");
+        assertThat(jdbc.sql("select count(*) from lesson_sessions where class_id=? and state='SCHEDULED'")
+                .param(classroom).query(Integer.class).single()).isPositive();
+        jdbc.sql("update support_cases set state='RESOLVED',resolution='Test' where id=?").param(caseId).update();
+        request(support,get("/api/v1/admin/accounts/"+target.accountId())).andExpect(status().isNotFound());
     }
 
     @Test void AC_UC14_03_competing_account_locks_overlap_and_commit_one_decision() throws Exception {

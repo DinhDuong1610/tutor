@@ -18,7 +18,10 @@ class SupportAccountsController {
     SupportAccountsController(SupportAccountsService accounts) { this.accounts=accounts; }
 
     @GetMapping("/api/v1/admin/accounts/{accountId}")
-    void view(@AuthenticationPrincipal Actor actor, @PathVariable UUID accountId) { accounts.view(actor,accountId); }
+    ResponseEntity<?> view(@AuthenticationPrincipal Actor actor, @PathVariable UUID accountId) {
+        var result=accounts.view(actor,accountId);
+        return ResponseEntity.ok().eTag(Etag.of(result.revision())).body(result);
+    }
 
     @PostMapping("/api/v1/admin/accounts/{accountId}/lock")
     ResponseEntity<?> lock(@AuthenticationPrincipal Actor actor, @PathVariable UUID accountId,
