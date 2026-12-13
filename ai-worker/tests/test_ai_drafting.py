@@ -200,6 +200,15 @@ def test_tx11_over_budget_keeps_actual_cost_for_reconciliation() -> None:
     assert run(provider) == Failure("INVALID_OUTPUT", "synthetic-request", 101)
 
 
+@pytest.mark.parametrize("error", [TimeoutError(), RuntimeError()])
+def test_tx11_provider_error_after_deadline_does_not_deliver_a_late_failure(error: Exception) -> None:
+    provider = FakeProvider(error=error)
+    remaining = iter([1.0, 0.0])
+    with pytest.raises(TaskStopped):
+        run(provider, seconds_left=lambda: next(remaining))
+    assert len(provider.calls) == 1
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [

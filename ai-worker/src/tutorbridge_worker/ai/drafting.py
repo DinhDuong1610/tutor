@@ -184,15 +184,22 @@ def generate(
     request = Request(
         model, PROMPT_VERSION, SYSTEM_PROMPT, json.dumps(data, ensure_ascii=False), max_cost_vnd
     )
+    reply: Reply | None = None
+    failure: Failure | None = None
     try:
         reply = provider.generate(request, timeout_seconds=left)
     except TimeoutError:
-        return Failure("PROVIDER_TIMEOUT")
+        failure = Failure("PROVIDER_TIMEOUT")
     except Exception:
         # Provider exception messages can contain prompts, keys or personal data. Never expose them.
-        return Failure("PROVIDER_ERROR")
-    if should_stop() or seconds_left() <= 0:
+        failure = Failure("PROVIDER_ERROR")
+    left = seconds_left()
+    if should_stop() or not math.isfinite(left) or left <= 0:
         raise TaskStopped
+    if failure is not None:
+        return failure
+    if reply is None:
+        return Failure("INVALID_OUTPUT")
     try:
         request_id = _text(reply.provider_request_id, 200)
         cost = _integer(reply.cost_vnd, 0)
