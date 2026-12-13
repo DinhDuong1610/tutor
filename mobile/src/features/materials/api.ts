@@ -139,7 +139,6 @@ export function useCreateMaterialUpload(classId: string) {
           body,
         }),
       ),
-    { commandType: "CREATE_MATERIAL_UPLOAD" },
   );
 }
 
@@ -179,7 +178,6 @@ export function useUploadMaterialContent() {
         }),
       );
     },
-    { commandType: "UPLOAD_MATERIAL_CONTENT" },
   );
 }
 
@@ -197,7 +195,6 @@ export function useCompleteMaterialUpload(classId: string) {
           body: { sha256 },
         }),
       ),
-    { commandType: "COMPLETE_MATERIAL_UPLOAD" },
   );
   const completed = command.state === "confirmed";
   useEffect(() => {
@@ -222,7 +219,6 @@ export function useSetSourceSegmentUsability(materialVersionId: string) {
           body: { usable },
         }),
       ),
-    { commandType: "SET_SOURCE_SEGMENT_USABILITY" },
   );
   const updated = command.state === "confirmed" ? command.result : undefined;
   useEffect(() => {
@@ -246,18 +242,16 @@ export function useSetSourceSegmentUsability(materialVersionId: string) {
 /** TX08: `markMaterialReady`, confirming reviewed text/math and rights (`If-Match`). */
 export function useMarkMaterialReady(classId: string, materialVersionId: string) {
   const queryClient = useQueryClient();
-  const command = useCommand(
-    ({ etag }: { etag: string }, key: string) =>
-      callWithEtag(
-        api.POST("/material-versions/{materialVersionId}/ready", {
-          params: {
-            path: { materialVersionId },
-            header: { "Idempotency-Key": key, "If-Match": etag },
-          },
-          body: { reviewedTextAndMath: true, rightsConfirmed: true },
-        }),
-      ),
-    { commandType: "MARK_MATERIAL_READY" },
+  const command = useCommand(({ etag }: { etag: string }, key: string) =>
+    callWithEtag(
+      api.POST("/material-versions/{materialVersionId}/ready", {
+        params: {
+          path: { materialVersionId },
+          header: { "Idempotency-Key": key, "If-Match": etag },
+        },
+        body: { reviewedTextAndMath: true, rightsConfirmed: true },
+      }),
+    ),
   );
   const confirmed = command.state === "confirmed";
   useEffect(() => {
@@ -265,6 +259,7 @@ export function useMarkMaterialReady(classId: string, materialVersionId: string)
     void queryClient.invalidateQueries({ queryKey: materialVersionKey(materialVersionId) });
     void queryClient.invalidateQueries({ queryKey: materialsKey(classId) });
     void queryClient.invalidateQueries({ queryKey: materialGrantsKey(materialVersionId) });
+    void queryClient.invalidateQueries({ queryKey: ["planning"] });
   }, [confirmed, classId, materialVersionId, queryClient]);
   return command;
 }
@@ -298,7 +293,6 @@ export function useGrantMaterial(classId: string, materialVersionId: string) {
           },
         }),
       ),
-    { commandType: "GRANT_MATERIAL" },
   );
   const granted = command.state === "confirmed" ? command.result : undefined;
   useEffect(() => {
@@ -310,6 +304,7 @@ export function useGrantMaterial(classId: string, materialVersionId: string) {
     void queryClient.invalidateQueries({ queryKey: materialVersionKey(materialVersionId) });
     void queryClient.invalidateQueries({ queryKey: materialGrantsKey(materialVersionId) });
     void queryClient.invalidateQueries({ queryKey: materialsKey(classId) });
+    void queryClient.invalidateQueries({ queryKey: ["planning"] });
   }, [granted, classId, materialVersionId, queryClient]);
   return command;
 }
@@ -328,7 +323,6 @@ export function useRevokeMaterial(classId: string, materialVersionId: string) {
           body: { reasonCode },
         }),
       ),
-    { commandType: "REVOKE_MATERIAL" },
   );
   const revoked = command.state === "confirmed";
   useEffect(() => {
@@ -337,6 +331,7 @@ export function useRevokeMaterial(classId: string, materialVersionId: string) {
     void queryClient.invalidateQueries({ queryKey: materialGrantsKey(materialVersionId) });
     void queryClient.invalidateQueries({ queryKey: materialsKey(classId) });
     void queryClient.invalidateQueries({ queryKey: sourceSegmentsKey(materialVersionId) });
+    void queryClient.invalidateQueries({ queryKey: ["planning"] });
   }, [revoked, classId, materialVersionId, queryClient]);
   return command;
 }

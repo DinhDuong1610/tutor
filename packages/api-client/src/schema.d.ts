@@ -2859,10 +2859,10 @@ export interface components {
             /** Format: uuid */
             classId: string;
             /**
-             * @description Projection kept by classes from the learning event session.result.classes (K13). Absent until that projection is built (S3); clients then show state only.
+             * @description Projection kept by classes from the learning event session.result.classes (K13); rows older than V30 filled by V45.
              * @enum {string}
              */
-            resultState?: "UPCOMING" | "AWAITING_TUTOR" | "AWAITING_PARENT" | "DISPUTED" | "COMPLETED" | "ABSENT" | "CANCELLED";
+            resultState: "UPCOMING" | "AWAITING_TUTOR" | "AWAITING_PARENT" | "DISPUTED" | "COMPLETED" | "ABSENT" | "CANCELLED";
             /** Format: uuid */
             makeupForId: string | null;
             ordinal: number;
@@ -3181,7 +3181,7 @@ export interface components {
             newAccessEpoch: number;
             /** @constant */
             derivativesBlocked: true;
-            /** @description Draft or published plan versions citing this material; drafts are blocked, publications hide the excerpt. */
+            /** @description Draft or published plan versions citing this material; drafts are blocked, publications hide the excerpt. Every affected version is marked; the list holds the first 200 by id. Revocation never fails on the count. */
             affectedPlanVersionIds: string[];
         };
         Reason: {
@@ -11851,7 +11851,8 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/octet-stream": string;
+                    "application/pdf": string;
+                    "text/plain": string;
                 };
             };
             400: components["responses"]["Problem"];

@@ -370,3 +370,114 @@ describe("useCommand with a command status lookup (TX16, #75)", () => {
     expect(server.requests).toHaveLength(0);
   });
 });
+
+describe("useCommand with X-Operation-Id (GET /operations/{operationId})", () => {
+  const KEY = /^[0-9a-f]{32}$/;
+  const OP_ID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+  let server: ReturnType<typeof mockApi>;
+  afterEach(() => server.restore());
+
+  function setup(send: jest.Mock) {
+    const queryClient = createQueryClient();
+    const defaults = queryClient.getDefaultOptions();
+    queryClient.setDefaultOptions({ ...defaults, mutations: { ...defaults.mutations, gcTime: Infinity } });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    return renderHook(() => useCommand<{ name: string }, { id: string }>(send), { wrapper });
+  }
+
+  const client = (answer: () => Promise<Response>) =>
+    createClient({ baseUrl: "https://api.test/api/v1", token: () => null, fetch: answer });
+
+  it("extracts X-Operation-Id from 5xx responses and resolves SUCCEEDED via GET /operations/{operationId} without commandType", async () => {
+    let posts = 0;
+    server = mockApi({
+      "GET /operations/{operationId}": (req) => {
+        expect(new URL(req.url).pathname).toBe(`/api/v1/operations/${OP_ID}`);
+        return json(200, {
+          operationId: OP_ID,
+          commandType: "UNKNOWN_TO_CLIENT",
+          state: "SUCCEEDED",
+          resultType: "STUDENT",
+          resultId: "s1",
+          errorCode: null,
+          expiresAt: "2026-12-07T00:00:00Z",
+        });
+      },
+    });
+    const apiClient = client(async () => {
+      posts += 1;
+      if (posts === 1) {
+        return new Response(JSON.stringify({ ...PROBLEM, status: 503, code: "SERVICE_BUSY" }), {
+          status: 503,
+          headers: { "Content-Type": "application/problem+json", "X-Operation-Id": OP_ID },
+        });
+      }
+      return respond(200, { id: "s1" });
+    });
+
+    const keys: string[] = [];
+    const send = jest.fn((input: { name: string }, key: string) => {
+      keys.push(key);
+      return call(
+        apiClient.POST("/students", {
+          params: { header: { "Idempotency-Key": key } },
+          body: { displayName: input.name, grade: 8, shortGoal: "" },
+        }),
+      );
+    });
+    const { result } = await setup(send);
+
+    await act(() => result.current.submit({ name: "Minh" }));
+    await waitFor(() => expect(result.current.state).toBe("confirmed"));
+    expect(result.current.result).toEqual({ id: "s1" });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(keys[0]).toMatch(KEY);
+    expect(keys[1]).toBe(keys[0]);
+    expect(server.requests).toHaveLength(1);
+  });
+
+  it("handles FAILED receipt from GET /operations/{operationId} and PROCESSING/404 retry preserving operationId", async () => {
+    let lookups = 0;
+    server = mockApi({
+      "GET /operations/{operationId}": () => {
+        lookups += 1;
+        if (lookups === 1) {
+          return json(200, {
+            operationId: OP_ID,
+            commandType: "ANY",
+            state: "PROCESSING",
+            resultType: null,
+            resultId: null,
+            errorCode: null,
+            expiresAt: "2026-12-07T00:00:00Z",
+          });
+        }
+        return json(200, {
+          operationId: OP_ID,
+          commandType: "ANY",
+          state: "FAILED",
+          resultType: null,
+          resultId: null,
+          errorCode: "STALE_REVISION",
+          expiresAt: "2026-12-07T00:00:00Z",
+        });
+      },
+    });
+    const send = jest
+      .fn()
+      .mockRejectedValueOnce(new UnknownOutcomeError(new Error("503"), OP_ID))
+      .mockRejectedValueOnce(new UnknownOutcomeError(new TypeError("offline")));
+    const { result } = await setup(send);
+
+    await act(() => result.current.submit({ name: "Minh" }));
+    await waitFor(() => expect(result.current.state).toBe("unknown"));
+
+    await act(() => result.current.retry());
+    await waitFor(() => expect(result.current.state).toBe("failed"));
+    expect(result.current.error?.code).toBe("STALE_REVISION");
+    expect(lookups).toBe(2);
+    expect(send.mock.calls[1][1]).toBe(send.mock.calls[0][1]);
+  });
+});

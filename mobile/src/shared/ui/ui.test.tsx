@@ -22,6 +22,7 @@ import { StickyActionBar } from "./StickyActionBar";
 import { TextField } from "./TextField";
 import { TimeChip } from "./TimeChip";
 import { TopAppBar } from "./TopAppBar";
+import { WashiNoteCard } from "./WashiNoteCard";
 import { colors, fonts, radius, shadows, typography } from "./theme";
 
 const problem = (status: number, title = "Không được phép.") =>
@@ -613,5 +614,38 @@ describe("SegmentTabs and Checkbox (GS06, GS07)", () => {
     expect(screen.getByText("Sẵn sàng")).toBeOnTheScreen();
     expect(screen.getByText("3 trang gần như không có chữ")).toBeOnTheScreen();
     expect(screen.getByText("Trang 3, 7 và 9 có thể là ảnh scan.")).toBeOnTheScreen();
+  });
+});
+
+describe("WashiNoteCard (#4, CL05)", () => {
+  it("renders title, ruled note sections, and signature without clipping text at 200%", async () => {
+    await render(
+      <WashiNoteCard
+        title="Nhật ký chuyên môn"
+        sections={[
+          { label: "Nội dung đã dạy", value: "Ôn tập hằng đẳng thức đáng nhớ." },
+          { label: "Nhận xét chuyên môn", value: "Con tính nhẩm nhanh và trình bày rõ." },
+        ]}
+        signature="Gia sư · Công bố 20:15 18/11"
+      />,
+    );
+
+    expect(screen.getByRole("header", { name: "Nhật ký chuyên môn" })).toBeOnTheScreen();
+    expect(screen.getByText("Nội dung đã dạy")).toBeOnTheScreen();
+    expect(screen.getByText("Ôn tập hằng đẳng thức đáng nhớ.")).toBeOnTheScreen();
+    const feedback = screen.getByText("Con tính nhẩm nhanh và trình bày rõ.");
+    expect(feedback).toBeOnTheScreen();
+    expect(feedback.props.numberOfLines).toBeUndefined();
+    expect(screen.getByText("Gia sư · Công bố 20:15 18/11")).toBeOnTheScreen();
+  });
+
+  it("renders emptyMessage when no sections have text", async () => {
+    await render(
+      <WashiNoteCard
+        sections={[]}
+        emptyMessage="Gia sư chưa ghi thêm nội dung cho buổi học này."
+      />,
+    );
+    expect(screen.getByText("Gia sư chưa ghi thêm nội dung cho buổi học này.")).toBeOnTheScreen();
   });
 });

@@ -6,6 +6,7 @@ import type { StatusTone } from "@/shared/ui/StatusLabel";
 export type LogVersion = components["schemas"]["LogVersion"];
 export type LogInput = components["schemas"]["LogInput"];
 export type AttendanceDecision = components["schemas"]["AttendanceDecision"];
+export type AttendanceInput = components["schemas"]["AttendanceInput"];
 
 export const LOG_STATUS_LABELS: Record<
   LogVersion["status"],

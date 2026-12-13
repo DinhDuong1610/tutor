@@ -29,6 +29,7 @@ const SESSIONS: Session[] = [
     classId: CLASS_ID,
     ordinal: 1,
     revision: 1,
+    resultState: "UPCOMING",
     makeupForId: null,
     state: "COMPLETED",
     during: { start: "2026-11-18T11:00:00Z", end: "2026-11-18T12:30:00Z" },
@@ -38,6 +39,7 @@ const SESSIONS: Session[] = [
     classId: CLASS_ID,
     ordinal: 2,
     revision: 1,
+    resultState: "UPCOMING",
     makeupForId: null,
     state: "SCHEDULED",
     during: { start: "2026-11-25T11:00:00Z", end: "2026-11-25T12:30:00Z" },
@@ -47,6 +49,7 @@ const SESSIONS: Session[] = [
     classId: CLASS_ID,
     ordinal: 3,
     revision: 1,
+    resultState: "UPCOMING",
     makeupForId: null,
     state: "SCHEDULED",
     during: { start: "2026-11-30T11:00:00Z", end: "2026-11-30T12:30:00Z" },
@@ -116,7 +119,6 @@ describe("CL01 Kết thúc lớp (EndClassScreen)", () => {
       "GET /classes/{classId}/sessions": () => json(200, { items: SESSIONS, nextCursor: null }),
       "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
       "GET /tutors/{tutorId}/public-profile": () => json(404, {}),
-      "GET /operations": () => json(404, { code: "OPERATION_NOT_FOUND" }),
       "POST /classes/{classId}/end": (req) => {
         attempts += 1;
         if (req.headers.get("If-Match") !== '"2"') {

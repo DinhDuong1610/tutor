@@ -6,13 +6,15 @@ export class ApiError extends Error {
   readonly problem: Problem;
   /** Field messages keyed by path, for showing next to the input while keeping what was typed. */
   readonly fields: Record<string, string>;
+  readonly operationId?: string;
 
-  constructor(problem: Problem) {
+  constructor(problem: Problem, operationId?: string) {
     super(problem.title);
     this.name = "ApiError";
     this.problem = problem;
     this.kind = problemKind(problem);
     this.fields = fieldErrors(problem);
+    this.operationId = operationId;
   }
 
   get code() {
@@ -26,9 +28,12 @@ export class ApiError extends Error {
  * `useCommand` also turns a write's 5xx problem into this error (#83).
  */
 export class UnknownOutcomeError extends Error {
-  constructor(cause?: unknown) {
+  readonly operationId?: string;
+
+  constructor(cause?: unknown, operationId?: string) {
     super("Chưa rõ kết quả. Vui lòng kiểm tra lại.", { cause });
     this.name = "UnknownOutcomeError";
+    this.operationId = operationId;
   }
 }
 
@@ -71,22 +76,26 @@ async function answer<T>(request: Promise<FetchResult<T>>): Promise<{ data: T; r
     throw new UnknownOutcomeError(cause);
   }
   const { data, error, response } = result;
+  const operationId = response.headers.get("X-Operation-Id") ?? undefined;
   if (response.ok) {
     return { data: data as T, response };
   }
   if (isProblem(error)) {
-    throw new ApiError(error);
+    throw new ApiError(error, operationId);
   }
   if (response.status >= 500) {
     // A proxy or gateway page, not our API: the request may still have been processed.
-    throw new UnknownOutcomeError(new Error(`HTTP ${response.status} without a problem body`));
+    throw new UnknownOutcomeError(new Error(`HTTP ${response.status} without a problem body`), operationId);
   }
-  throw new ApiError({
-    type: "about:blank",
-    title: "Yêu cầu không được chấp nhận.",
-    status: response.status,
-    code: "UNEXPECTED_RESPONSE",
-    detail: "Yêu cầu không được chấp nhận.",
-    traceId: "",
-  });
+  throw new ApiError(
+    {
+      type: "about:blank",
+      title: "Yêu cầu không được chấp nhận.",
+      status: response.status,
+      code: "UNEXPECTED_RESPONSE",
+      detail: "Yêu cầu không được chấp nhận.",
+      traceId: "",
+    },
+    operationId,
+  );
 }

@@ -21,6 +21,12 @@ export default function TutorMaterialDetailRoute() {
           params: { classId, materialVersionId },
         })
       }
+      onOpenPlan={(planVersionId) =>
+        router.push({
+          pathname: "/tutor/plans/[planVersionId]/draft",
+          params: { planVersionId },
+        })
+      }
     />
   );
 }

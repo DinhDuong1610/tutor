@@ -291,4 +291,48 @@ describe("CL02 Lịch lớp", () => {
     expect(screen.getByRole("header", { name: "Buổi 1 trên 8" })).toBeOnTheScreen();
     expect(screen.queryByText("Cho con")).toBeNull();
   });
+
+  it("offers parent CL05 entry on started non-cancelled session and tutor GS08 entry on future scheduled session", async () => {
+    const onConfirmAttendance = jest.fn();
+    server = parentServer();
+    await renderScreen(
+      <SelectedStudentProvider>
+        <ClassSessionsScreen
+          classId={CLASS_ID}
+          role="PARENT"
+          now={new Date("2026-11-27T03:00:00Z")}
+          onBack={jest.fn()}
+          onConfirmAttendance={onConfirmAttendance}
+        />
+      </SelectedStudentProvider>,
+      { session: fakeSession("PARENT") },
+    );
+
+    await screen.findByText(/Buổi 3 trên 8\. 90 phút/);
+    await press(/Buổi 3 trên 8\. 90 phút/);
+    await press("Xác nhận tham gia buổi");
+    expect(onConfirmAttendance).toHaveBeenCalledWith(SESSIONS[2].id);
+
+    const onPreparePlan = jest.fn();
+    server.restore();
+    server = mockApi({
+      "GET /classes/{classId}": () => json(200, CLASS),
+      "GET /classes/{classId}/sessions": () => page(SESSIONS),
+    });
+    await renderScreen(
+      <ClassSessionsScreen
+        classId={CLASS_ID}
+        role="TUTOR"
+        now={BEFORE_START}
+        onBack={jest.fn()}
+        onPreparePlan={onPreparePlan}
+      />,
+      { session: fakeSession("TUTOR") },
+    );
+
+    await screen.findByText(/Buổi 1 trên 8\. 90 phút/);
+    await press(/Buổi 1 trên 8\. 90 phút/);
+    await press("Soạn bài cho buổi");
+    expect(onPreparePlan).toHaveBeenCalledWith(SESSIONS[0].id);
+  });
 });
