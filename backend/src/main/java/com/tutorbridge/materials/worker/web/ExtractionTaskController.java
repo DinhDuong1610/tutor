@@ -1,6 +1,7 @@
 package com.tutorbridge.materials.worker.web;
 
 import com.tutorbridge.materials.worker.internal.ExtractionTasks;
+import com.tutorbridge.materials.planning.api.PlanTasks;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import com.tutorbridge.platform.api.TraceContext;
@@ -13,14 +14,20 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 class ExtractionTaskController {
     private final ExtractionTasks tasks;
-    ExtractionTaskController(ExtractionTasks tasks) { this.tasks=tasks; }
+    private final PlanTasks plans;
+    ExtractionTaskController(ExtractionTasks tasks,PlanTasks plans) { this.tasks=tasks; this.plans=plans; }
     @PostMapping("/internal/v1/tasks/claim")
     ResponseEntity<?> claim(@Valid @RequestBody ExtractionTasks.Claim input) {
         var task=tasks.claim(input);
+        if(task==null && input.kinds().contains("PLAN_DRAFT")) {
+            var plan=plans.claim(input.workerId());
+            return plan==null?ResponseEntity.noContent().build():ResponseEntity.ok(plan);
+        }
         return task==null?ResponseEntity.noContent().build():ResponseEntity.ok(task);
     }
     @PostMapping("/internal/v1/tasks/{id}/heartbeat")
-    ExtractionTasks.Lease heartbeat(@PathVariable UUID id,@Valid @RequestBody ExtractionTasks.Fence input) {
+    Object heartbeat(@PathVariable UUID id,@Valid @RequestBody ExtractionTasks.Fence input) {
+        if(plans.owns(id)) return plans.heartbeat(id,input.fencingToken());
         return tasks.heartbeat(id,input.fencingToken());
     }
     @GetMapping("/internal/v1/tasks/{id}/file")
