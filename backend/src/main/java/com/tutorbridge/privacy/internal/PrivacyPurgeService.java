@@ -116,7 +116,11 @@ public class PrivacyPurgeService {
                   exists(select 1 from privacy_store_tasks t where t.request_id=r.id and t.state='RUNNING' and t.lease_until<=:now)
                   or exists(select 1 from privacy_minimal_holds h where h.request_id=r.id and h.released_at is null
                     and ((h.review_reminded_at is null and h.review_at<=:remind) or (:lapse and h.review_at<=:now)))
-                order by r.requested_at,r.id limit 20 for update of r skip locked
+                order by case when
+                  exists(select 1 from privacy_store_tasks t where t.request_id=r.id and t.state='RUNNING' and t.lease_until<=:now)
+                  or (:lapse and exists(select 1 from privacy_minimal_holds h where h.request_id=r.id
+                    and h.released_at is null and h.review_at<=:now)) then 0 else 1 end,
+                  r.requested_at,r.id limit 20 for update of r skip locked
                 """).param("now",Timestamp.from(now)).param("remind",Timestamp.from(now.plusSeconds(3L*86400)))
                 .param("lapse",holdLapsePurge).query(UUID.class).list();
         for (var id:ids) {
@@ -142,9 +146,11 @@ public class PrivacyPurgeService {
                 if (h[3]==null && !review.isAfter(now.plusSeconds(3L*86400))) {
                     if (capabilities.has(operator,"PRIVACY")) {
                         notifications.deliver(operator,hold,"privacy.hold-review-due","PRIVACY_REQUEST",id,hold.toString());
-                        jdbc.sql("update privacy_minimal_holds set review_reminded_at=? where id=?")
-                                .params(Timestamp.from(now),hold).update();
+                    } else {
+                        audit.record(null,null,"PRIVACY_HOLD_REVIEW_UNDELIVERABLE","PRIVACY_REQUEST",id,"NO_RECIPIENT");
                     }
+                    jdbc.sql("update privacy_minimal_holds set review_reminded_at=? where id=?")
+                            .params(Timestamp.from(now),hold).update();
                 }
                 if (holdLapsePurge && !review.isAfter(now)) {
                     jdbc.sql("update privacy_minimal_holds set released_at=? where id=?").params(Timestamp.from(now),hold).update();
@@ -161,7 +167,10 @@ public class PrivacyPurgeService {
                         where request_id=? and store='DB_CONTENT' and state='HELD_MINIMAL'
                         """).param(id).update();
                 if (reset>0) jdbc.sql("""
-                        update privacy_requests set state='PURGING',closed_at=null,revision=revision+1 where id=?
+                        update privacy_requests r set state=case when exists(
+                          select 1 from privacy_store_tasks t where t.request_id=r.id and t.state='FAILED')
+                          then 'PARTIAL_FAILURE' else 'PURGING' end,
+                          closed_at=null,revision=revision+1 where id=?
                         """).param(id).update();
             }
         }

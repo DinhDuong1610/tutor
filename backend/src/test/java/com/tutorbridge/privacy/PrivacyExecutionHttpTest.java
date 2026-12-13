@@ -401,5 +401,77 @@ class PrivacyExecutionHttpTest extends HttpTest {
         assertThat(jdbc.sql("select evidence_ref from privacy_store_tasks where request_id=? and store='DB_CONTENT'")
                 .param(id).query(String.class).optional()).isEmpty();
     }
+    private UUID reminderRequest() {
+        UUID id=UUID.randomUUID(),ledger=UUID.randomUUID();
+        jdbc.sql("insert into deletion_ledger(id,subject_type,subject_digest,requested_at,active_due_at) "
+                +"values (?,'ACCOUNT',repeat('0',64),now(),now()+interval '7 days')").param(ledger).update();
+        jdbc.sql("""
+                insert into privacy_requests(id,requester_id,scope,subject_id,state,requested_at,blocked_at,active_due_at,deletion_ledger_id)
+                values (?,?,'ACCOUNT',?,'PURGING',now()-interval '1 day',now(),now()+interval '5 days',?)
+                """).params(id,owner.accountId(),owner.accountId(),ledger).update();
+        jdbc.sql("""
+                insert into privacy_minimal_holds(id,request_id,approved_by,minimal_scope,reason,review_at,notified_at)
+                values (?,?,?,'Synthetic scope','Synthetic dispute',now()+interval '2 days',now())
+                """).params(UUID.randomUUID(),id,privacy.accountId()).update();
+        return id;
+    }
+    @Test void AC_UC16_04_missing_reviewer_does_not_starve_expiry_and_is_audited_once() throws Exception {
+        retainedFixture(); UUID id=createAccount(); UUID h=hold(id,java.time.Instant.now().plusSeconds(20L*86400));
+        purge.sweep();
+        var reminders=new java.util.ArrayList<UUID>();
+        for (int n=0;n<20;n++) reminders.add(reminderRequest());
+        UUID leased=reminderRequest();
+        jdbc.sql("update privacy_requests set requested_at=blocked_at where id=?").param(leased).update();
+        jdbc.sql("""
+                insert into privacy_store_tasks(request_id,store,state,attempts,lease_until)
+                values (?,'CACHE','RUNNING',3,now()-interval '1 second')
+                """).param(leased).update();
+        jdbc.sql("update admin_assignments set revoked_at=now() where account_id=? and capability='PRIVACY'")
+                .param(privacy.accountId()).update();
+        expire(h);
+        purge.sweep();
+        assertThat(storeState(leased,"CACHE")).isEqualTo("FAILED");
+        assertThat(state(leased)).isEqualTo("PARTIAL_FAILURE");
+        assertThat(jdbc.sql("select released_at is not null from privacy_minimal_holds where id=?")
+                .param(h).query(Boolean.class).single()).isTrue();
+        purge.sweep(); purge.sweep();
+        for (UUID reminder:reminders) {
+            assertThat(jdbc.sql("select review_reminded_at is not null from privacy_minimal_holds where request_id=?")
+                    .param(reminder).query(Boolean.class).single()).isTrue();
+            assertThat(jdbc.sql("select count(*) from audit_events where object_id=? and event_type='PRIVACY_HOLD_REVIEW_UNDELIVERABLE' and outcome='NO_RECIPIENT'")
+                    .param(reminder).query(Integer.class).single()).isEqualTo(1);
+            assertThat(jdbc.sql("select count(*) from notifications where target_id=? and template_code='privacy.hold-review-due'")
+                    .param(reminder).query(Integer.class).single()).isZero();
+        }
+    }
+    @Test void AC_UC16_04_hold_expiry_preserves_partial_failure_before_next_claim() throws Exception {
+        retainedFixture(); UUID id=createAccount(); UUID h=hold(id,java.time.Instant.now().plusSeconds(86400));
+        jdbc.sql("update material_versions set object_key=? where id=?").params("../invalid-"+source,source).update();
+        purge.sweep(); assertThat(state(id)).isEqualTo("PARTIAL_FAILURE");
+        assertThat(storeState(id,"DB_CONTENT")).isEqualTo("HELD_MINIMAL");
+        expire(h);
+        org.slf4j.MDC.put(TraceContext.MDC_KEY,UUID.randomUUID().toString());
+        try {
+            tx.executeWithoutResult(s -> org.springframework.test.util.ReflectionTestUtils.invokeMethod(purge,"expireLeasesAndHolds"));
+        } finally { org.slf4j.MDC.remove(TraceContext.MDC_KEY); }
+        assertThat(storeState(id,"DB_CONTENT")).isEqualTo("PENDING");
+        assertThat(storeState(id,"OBJECTS_AND_VERSIONS")).isEqualTo("FAILED");
+        assertThat(state(id)).isEqualTo("PARTIAL_FAILURE");
+    }
+    @Test void AC_UC16_04_closed_expired_hold_allows_metadata_updates_but_not_recompletion() throws Exception {
+        retainedFixture(); UUID id=createAccount(); UUID h=hold(id,java.time.Instant.now().plusSeconds(86400));
+        purge.sweep();
+        jdbc.sql("update privacy_requests set backup_expires_at=now()-interval '1 second' where id=?").param(id).update();
+        purge.sweep(); assertThat(state(id)).isEqualTo("CLOSED");
+        expire(h); withoutLapsePurge().sweep();
+        long revision=jdbc.sql("select revision from privacy_requests where id=?").param(id).query(Long.class).single();
+        jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(id).update();
+        assertThat(jdbc.sql("select revision from privacy_requests where id=?").param(id).query(Long.class).single()).isEqualTo(revision+1);
+        assertThat(state(id)).isEqualTo("CLOSED"); assertRetained(true);
+        jdbc.sql("update privacy_requests set state='PURGING',closed_at=null where id=?").param(id).update();
+        for (String next:java.util.List.of("ACTIVE_STORES_PURGED","CLOSED"))
+            assertThatThrownBy(() -> jdbc.sql("update privacy_requests set state=?,closed_at=now() where id=?")
+                    .params(next,id).update()).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
     private String state(UUID id) { return jdbc.sql("select state from privacy_requests where id=?").param(id).query(String.class).single(); }
 }
