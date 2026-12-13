@@ -7919,7 +7919,7 @@ paths:
       summary: appendSupportMessage
       tags:
       - UC14
-      x-authorization: reporter, assigned SUPPORT, or MANAGE_SUPPORT (read only)
+      x-authorization: reporter or assigned SUPPORT; MANAGE_SUPPORT may not send
       x-transaction: UC14
       description: Append only; audience filter; do not silently resolve
       parameters:
