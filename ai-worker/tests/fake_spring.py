@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 TOKEN = "test-token-" + "x" * 40
 RETRIED = {"EXTRACTOR_TIMEOUT", "EXTRACTOR_ERROR"}
@@ -156,7 +157,7 @@ def _handler(spring: FakeSpring) -> type[BaseHTTPRequestHandler]:
             pass
 
         def _route(self) -> tuple[str, str | None]:
-            path = self.path.removeprefix("/internal/v1")
+            path = urlsplit(self.path).path.removeprefix("/internal/v1")
             if path == "/tasks/claim" and self.command == "POST":
                 return "claimTask", None
             parts = path.split("/")
@@ -195,7 +196,7 @@ def _handler(spring: FakeSpring) -> type[BaseHTTPRequestHandler]:
             else:
                 length = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(length)) if length else None
-                raw = self.headers.get("X-Fencing-Token")
+                raw = parse_qs(urlsplit(self.path).query).get("fencingToken", [None])[0]
                 token = int(raw) if raw else (body or {}).get("fencingToken")
                 status, payload = spring.handle(operation, task_id, body, int(raw) if raw else None)
             with spring.lock:

@@ -110,8 +110,7 @@ class InternalClient:
         Reads at most size + 1 bytes, so a larger answer is refused without being stored whole.
         The caller closes the returned file.
         """
-        request = self._request("GET", f"/tasks/{task_id}/file", None)
-        request.add_header("X-Fencing-Token", str(token))
+        request = self._request("GET", f"/tasks/{task_id}/file?fencingToken={token}", None)
         out = tempfile.SpooledTemporaryFile(max_size=SPOOL_LIMIT)  # noqa: SIM115 - returned open
         try:
             digest = hashlib.sha256()

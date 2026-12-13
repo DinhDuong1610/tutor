@@ -6,7 +6,10 @@ version = "0.1.0"
 description = "TutorBridge Python worker: extraction tasks pulled from Spring over /internal/v1"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
-dependencies = []
+dependencies = [
+    "pypdf>=7.2.0",
+    "pypdfium2>=5.15.2",
+]
 
 [dependency-groups]
 dev = [

@@ -2,7 +2,7 @@
 
 Worker Python theo [ADR-0005](../docs/decisions/adr/0005-ai-worker-keo-viec.md): kéo tác vụ từ Spring qua `/internal/v1`, không có thông tin đăng nhập DB (INV-40). Ở Lát 2 chỉ trích xuất văn bản từ tệp, không giữ khóa AI, không gọi nhà cung cấp AI (OP-07).
 
-Đã có khung (#328, PR 1), client `/internal/v1` và vòng claim (#328, PR 2). Chưa có bộ trích xuất và lệnh chạy worker: hai phần này làm ở #331, sau phía Spring (#329).
+Đã có client, vòng claim và bộ trích xuất PDF/DOCX theo ADR-0012. Chạy bằng `uv run python -m tutorbridge_worker` sau khi đặt các biến môi trường dưới đây.
 
 ## Cách worker chạy
 | File | Việc |
@@ -11,6 +11,8 @@ Worker Python theo [ADR-0005](../docs/decisions/adr/0005-ai-worker-keo-viec.md):
 | `client.py` | Gọi Spring bằng `urllib`. Lỗi gom thành `TaskGone` (404, 409), `Unauthorized` (401), `Rejected` (400, 413), `Unavailable` (5xx, mạng) |
 | `runner.py` | Vòng claim, heartbeat, nộp kết quả, dừng an toàn |
 | `settings.py` | Đọc cấu hình từ biến môi trường |
+| `extractor.py` | Kiểm cấu trúc và trích PDF/DOCX trong tiến trình con, tối đa 60 giây/tệp |
+| `__main__.py` | Khởi động worker EXTRACTION, đăng ký SIGTERM/SIGINT |
 
 - **Mất tác vụ thì dừng hẳn.** Mọi lệnh của tác vụ nhận 404 hoặc 409 (`STALE_FENCING`, `TASK_CLOSED`) thì worker ngừng, không gửi gì thêm. Tác vụ mà worker bỏ dở sẽ được worker khác nhận lại khi hết lease, và fencing của Spring chặn kết quả muộn.
 - **Heartbeat** chạy trên luồng riêng, mỗi lần cách một phần ba thời gian lease còn lại (1–30 giây). Bộ xử lý gọi `context.should_stop()` thường xuyên.
@@ -34,9 +36,18 @@ uv run ruff check .                  # lint
 uv run ruff format --check .         # định dạng; bỏ --check để sửa
 uv run mypy                          # kiểm kiểu, strict
 uv run pytest                        # test
+uv run python -m tutorbridge_worker   # worker thật, cần Spring và cấu hình môi trường
 ```
 
 - **Thêm hoặc nâng phụ thuộc:** `uv add <gói>` hoặc `uv lock --upgrade-package <gói>`. `exclude-newer = "14 days"` trong `pyproject.toml` chỉ cho chọn bản đã phát hành ít nhất hai tuần.
 - **Không thêm driver DB, SDK nhà cung cấp AI hay thư viện embedding.** `tests/test_dependencies.py` chặn các gói này. Muốn thêm thì cần một quyết định trước (INV-40, OP-07, OP-11).
 - **Mọi gói trong `uv.lock` phải nằm trong `ALLOWED`** của `tests/test_dependencies.py`, kể cả gói kéo theo. Thêm gói mới thì thêm vào `ALLOWED` trong cùng PR và ghi lý do, để người rà thấy những gì được đưa vào.
 - **Windows, khi gặp lỗi `invalid peer certificate: UnknownIssuer`:** thêm `--system-certs` vào `uv lock` hoặc `uv sync`, hoặc đặt biến `UV_SYSTEM_CERTS=1`.
+
+Theo ADR-0012, ghim `pypdf==7.2.0`, `pypdfium2==5.15.2` qua `uv.lock`, bộ giải giữ quy tắc chờ 14 ngày. PDFium chỉ trích sau khi pypdf strict duyệt toàn bộ xref/object stream và lớp quét byte đã giải mã tên. DOCX dùng zipfile/XML chuẩn, không thực thi macro, không tải tài nguyên ngoài; giữ công thức OMML phân số, mũ và căn. Trang PDF dưới 50 ký tự không trắng chỉ vào `lowTextPages`, không tạo đoạn giả.
+
+Tiến trình con có giới hạn địa chỉ 512 MiB trên Linux và timeout 60 giây trên cả Linux/Windows. Windows không có `resource`, nên chưa có giới hạn bộ nhớ ở đó. Chưa thay quét mã độc thật; chưa kiểm độ tương thích tệp xuất từ cả Word, LibreOffice và Google Docs.
+
+Giấy phép wheel đã kiểm tại `pypdfium2-5.15.2.dist-info/licenses/`: wrapper BSD-3-Clause/Apache-2.0; PDFium BSD, cùng notice của ICU, FreeType, libjpeg, libpng, OpenJPEG, zlib và các thành phần trong `BUILD_LICENSES`. Giữ nguyên thư mục giấy phép/notice khi phân phối wheel hoặc đóng gói worker. Hai gói không kéo thêm phụ thuộc runtime.
+
+Smoke test Spring thật: cài worker bằng `uv sync --locked`, từ gốc repo đặt `TB_WORKER_SMOKE=1` rồi chạy Gradle `test --tests 'com.tutorbridge.materials.worker.SpringWorkerSmokeTest'`. Test tự sinh PDF, DOCX, PDF mã hóa, chạy Python qua HTTP/security thật, kiểm REVIEW/FAILED và nội dung đã trích trong PostgreSQL Testcontainers. Không cần token hay dữ liệu người dùng thật; token test ngẫu nhiên chỉ truyền qua môi trường tiến trình con.
