@@ -560,6 +560,7 @@ function SegmentCard({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Xem chi tiết ${segment.locator}`}
+        style={styles.segmentOpen}
         onPress={onOpen}
       >
         <Text style={[styles.segmentQuote, !usable && styles.segmentQuoteMuted]}>{`“${segment.text}”`}</Text>
@@ -632,7 +633,7 @@ function OriginalRow({
       >
         <View style={styles.successBadge}>
           {pending ? (
-            <ActivityIndicator size="small" color={colors.success} />
+            <ActivityIndicator accessibilityLabel="Đang mở tệp gốc" size="small" color={colors.success} />
           ) : (
             <Icon name="check_circle" color={colors.success} size={18} />
           )}
@@ -665,7 +666,7 @@ function SegmentSheet({ segmentId, onClose }: { segmentId: string | null; onClos
       <View style={styles.backdrop}>
         <Pressable style={styles.modalFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={onClose} />
         <View accessibilityViewIsModal style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
-          <View style={styles.handle} />
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.handle} />
           <Text accessibilityRole="header" style={styles.sheetTitle}>
             Chi tiết đoạn nguồn
           </Text>
@@ -705,7 +706,8 @@ const styles = StyleSheet.create({
   segmentFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   segmentLocator: { ...typography.caption, color: colors.textMuted, flexShrink: 1 },
   segmentActions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  segmentAction: { minHeight: minTouchSize, justifyContent: "center", paddingHorizontal: spacing.sm, borderRadius: radius.sm },
+  segmentOpen: { minHeight: minTouchSize, justifyContent: "center" },
+  segmentAction: { minHeight: minTouchSize, minWidth: minTouchSize, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm, borderRadius: radius.sm },
   segmentActionPressed: { backgroundColor: colors.accentSurface },
   segmentDisableText: { ...typography.label, color: colors.text },
   segmentEnableText: { ...typography.label, color: colors.success },

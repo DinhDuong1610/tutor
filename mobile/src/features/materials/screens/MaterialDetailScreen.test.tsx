@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -159,6 +160,7 @@ describe("GS07 Nguồn và quyền học liệu", () => {
     ).toBeOnTheScreen();
     expect(screen.getByText("Xem bản PDF đúng phiên bản này, nhất là trang 3, 7 và 9")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Xác nhận dùng nguồn ›" })).toBeEnabled();
+    assertMobileA11y();
   });
 
   it("shows NO_USABLE_SEGMENT error when markMaterialReady rejects because all segments were excluded", async () => {

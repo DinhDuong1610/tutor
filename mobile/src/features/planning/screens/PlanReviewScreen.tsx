@@ -732,7 +732,7 @@ const styles = StyleSheet.create({
   rowTitleDanger: { ...typography.bodyStrong, color: colors.danger },
   rowSub: { ...typography.caption, color: colors.textMuted },
   editLink: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", alignItems: "flex-end" },
-  editLinkPressed: { opacity: 0.7 },
+  editLinkPressed: { backgroundColor: colors.accentSurface, borderRadius: radius.sm },
   editLinkText: { ...typography.label, color: colors.primary },
   footerRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   backWrap: { flexGrow: 1, flexBasis: 120 },
