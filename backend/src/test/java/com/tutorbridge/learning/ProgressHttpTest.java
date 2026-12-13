@@ -85,4 +85,30 @@ class ProgressHttpTest extends LessonLogTestSupport {
             assertThat(schedule.dueCounts(from,to,to)).anyMatch(row->row.scheduleState().equals("CANCELLED") && row.count()>0);
         });
     }
+    @Test void AC_UC13_03_started_class_port_uses_full_schedule_before_period_filter_and_paginates() {
+        Instant from=Instant.parse("2018-01-01T00:00:00Z"),to=Instant.parse("2018-02-01T00:00:00Z");
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->schedule.startedClasses(from,to,null,200))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        var fixture=new com.tutorbridge.classes.OfferFixture(jdbc,tx);
+        var need=fixture.need(fixture.student()); var teacher=fixture.tutor();
+        UUID other=accept.accept(teacher.id(),fixture.offer(need,teacher),1,key()).id();
+        for (UUID id:java.util.List.of(classId,other)) {
+            jdbc.sql("update lesson_sessions set during=tstzrange(timestamptz '2018-01-01T00:00:00Z'+(ordinal-1)*interval '7 days',timestamptz '2018-01-01T00:00:00Z'+(ordinal-1)*interval '7 days'+(upper(during)-lower(during)),'[)') where class_id=?")
+                    .param(id).update();
+        }
+        jdbc.sql("update lesson_sessions set state='CANCELLED' where id=?").param(session).update();
+        jdbc.sql("update classes set status='ENDED',ended_at=timestamptz '2018-01-10T00:00:00Z' where id=?").param(classId).update();
+        tx.executeWithoutResult(s->{
+            var rows=schedule.startedClasses(from,to,null,999);
+            assertThat(rows).hasSize(2);
+            assertThat(rows).anyMatch(c->c.classId().equals(classId) && c.startedAt().equals(from.plusSeconds(7*86400)) && c.endedAt()!=null);
+            var first=schedule.startedClasses(from,to,null,1);
+            assertThat(schedule.startedClasses(from,to,first.getFirst().classId(),1)).isEqualTo(rows.subList(1,2));
+            assertThat(schedule.startedClasses(from,to,rows.getLast().classId(),200)).isEmpty();
+            assertThat(schedule.startedClasses(from.plusSeconds(1),from.plusSeconds(7*86400),null,200)).isEmpty();
+        });
+        jdbc.sql("update lesson_sessions set state='CANCELLED' where class_id=?").param(classId).update();
+        tx.executeWithoutResult(s->assertThat(schedule.startedClasses(from,to,null,200))
+                .extracting(com.tutorbridge.classes.api.ClassSchedule.StartedClass::classId).containsExactly(other));
+    }
 }

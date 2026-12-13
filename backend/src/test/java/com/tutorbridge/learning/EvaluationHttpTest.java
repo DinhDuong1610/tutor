@@ -67,8 +67,7 @@ class EvaluationHttpTest extends LessonLogTestSupport {
         request(actor,get(PATH).param("funnelMode","S")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.steps").isEmpty()).andExpect(jsonPath("$.dataCompleteness").value("NO_DATA"));
         request(actor,get(PATH).param("metric","MATCH_FUNNEL").param("funnelMode","B")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.steps").isEmpty()).andExpect(jsonPath("$.dataCompleteness").value("PARTIAL"))
-                .andExpect(jsonPath("$.ratio.value").isEmpty());
+                .andExpect(jsonPath("$.funnelMode").value("B"));
         request(actor,get(PATH).param("metric","UNKNOWN")).andExpect(status().isBadRequest());
         request(actor,get(PATH).param("funnelMode","UNKNOWN")).andExpect(status().isBadRequest());
         request(actor,get(PATH).param("from","2011-01-01T00:00:00Z").param("to","2010-01-01T00:00:00Z"))
@@ -81,11 +80,24 @@ class EvaluationHttpTest extends LessonLogTestSupport {
         event("matching.completed","matching-v1",first,"actor","B-v1",Instant.parse("2012-01-02T00:00:00Z"));
         event("offer.sent","matching-v1",first,"actor","1",Instant.parse("2012-01-03T00:00:00Z"));
         event("class.created","matching-v1",first,"actor","1",Instant.parse("2012-01-04T00:00:00Z"));
-        request(auditor(),get(PATH).param("metric","MATCH_FUNNEL").param("funnelMode","ALL")
+        Actor auditor=auditor();
+        String all=request(auditor,get(PATH).param("metric","MATCH_FUNNEL").param("funnelMode","ALL")
                 .param("from","2012-01-01T00:00:00Z").param("to","2013-01-01T00:00:00Z"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.eligibleCohortCount").value(2))
                 .andExpect(jsonPath("$.ratio.numerator").value(1)).andExpect(jsonPath("$.ratio.denominator").value(2))
-                .andExpect(jsonPath("$.dataCompleteness").value("PARTIAL"));
+                .andExpect(jsonPath("$.dataCompleteness").value("PARTIAL"))
+                .andReturn().getResponse().getContentAsString();
+        String b=request(auditor,get(PATH).param("metric","MATCH_FUNNEL").param("funnelMode","B")
+                .param("from","2012-01-01T00:00:00Z").param("to","2013-01-01T00:00:00Z"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        for (String field:List.of("steps","ratio","eligibleCohortCount","notYetEligibleCount","definitionVersion","dataCompleteness")) {
+            Object actual=com.jayway.jsonpath.JsonPath.read(b,"$."+field);
+            Object expected=com.jayway.jsonpath.JsonPath.read(all,"$."+field);
+            assertThat(actual).isEqualTo(expected);
+        }
+        request(auditor,get(PATH).param("metric","MATCH_FUNNEL").param("funnelMode","S"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ratio.status").value("NOT_APPLICABLE"))
+                .andExpect(jsonPath("$.steps").isEmpty());
     }
     @Test void AC_UC13_03_matching_not_yet_seven_days_has_no_conversion_ratio() throws Exception {
         Instant first=clock.instant().minusSeconds(86400);
@@ -106,6 +118,49 @@ class EvaluationHttpTest extends LessonLogTestSupport {
                 .param("to","2015-01-01T00:00:00Z")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.ratio.numerator").value(1)).andExpect(jsonPath("$.ratio.denominator").value(2))
                 .andExpect(jsonPath("$.dataCompleteness").value("PARTIAL"));
+    }
+    @Test void AC_UC13_03_retention_uses_first_non_cancelled_session_and_current_completed_log() throws Exception {
+        jdbc.sql("update lesson_sessions set during=tstzrange(timestamptz '2016-01-01T00:00:00Z'+(ordinal-1)*interval '7 days',timestamptz '2016-01-01T00:00:00Z'+(ordinal-1)*interval '7 days'+(upper(during)-lower(during)),'[)') where class_id=?")
+                .param(classId).update();
+        var ids=jdbc.sql("select id from lesson_sessions where class_id=? order by ordinal").param(classId).query(UUID.class).list();
+        session=ids.getLast();
+        String log=draft(); publish(log,1,key()).andExpect(status().isOk());
+        Actor actor=auditor();
+        retention(actor,"2016-01-01T00:00:00Z","2016-01-02T00:00:00Z",1,0,0);
+        respond(parent,log,2,key(),"AGREE").andExpect(status().isOk());
+        retention(actor,"2016-01-01T00:00:00Z","2016-01-02T00:00:00Z",1,0,1);
+        // Day 29 is outside the retention window, even if the log is completed.
+        jdbc.sql("update lesson_sessions set during=tstzrange(timestamptz '2016-01-29T00:00:00Z',timestamptz '2016-01-29T00:00:00Z'+(upper(during)-lower(during)),'[)') where id=?")
+                .param(session).update();
+        retention(actor,"2016-01-01T00:00:00Z","2016-01-02T00:00:00Z",1,0,0);
+        jdbc.sql("update lesson_sessions set during=tstzrange(timestamptz '2016-01-28T00:00:00Z',timestamptz '2016-01-28T00:00:00Z'+(upper(during)-lower(during)),'[)') where id=?")
+                .param(session).update();
+        retention(actor,"2016-01-01T00:00:00Z","2016-01-02T00:00:00Z",1,0,1);
+        respond(parent,log,3,key(),"DISPUTE").andExpect(status().isOk());
+        retention(actor,"2016-01-01T00:00:00Z","2016-01-02T00:00:00Z",1,0,0);
+        jdbc.sql("update lesson_sessions set state='CANCELLED' where id=?").param(ids.getFirst()).update();
+        retention(actor,"2016-01-01T00:00:00Z","2016-01-02T00:00:00Z",0,0,0);
+        retention(actor,"2016-01-08T00:00:00Z","2016-01-09T00:00:00Z",1,0,0);
+        jdbc.sql("update classes set status='ENDED',ended_at=timestamptz '2016-01-10T00:00:00Z' where id=?").param(classId).update();
+        request(actor,get(PATH).param("metric","MATCH_FUNNEL").param("from","2016-01-08T00:00:00Z").param("to","2016-01-09T00:00:00Z"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[?(@.name == 'CLASS_ENDED_BEFORE_28_DAYS')].count").value(org.hamcrest.Matchers.contains(1)))
+                .andExpect(jsonPath("$.dataCompleteness").value("PARTIAL"));
+    }
+    @Test void AC_UC13_03_retention_reports_immature_classes_separately() throws Exception {
+        Instant started=clock.instant().minusSeconds(10*86400);
+        jdbc.sql("update lesson_sessions set during=tstzrange(cast(? as timestamptz)+(ordinal-1)*interval '7 days',cast(? as timestamptz)+(ordinal-1)*interval '7 days'+(upper(during)-lower(during)),'[)') where class_id=?")
+                .params(java.sql.Timestamp.from(started),java.sql.Timestamp.from(started),classId).update();
+        retention(auditor(),started.toString(),started.plusSeconds(1).toString(),0,1,0);
+    }
+    private void retention(Actor actor,String from,String to,int eligible,int immature,int retained) throws Exception {
+        String body=request(actor,get(PATH).param("metric","MATCH_FUNNEL").param("from",from).param("to",to))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps[?(@.name == 'CLASS_STARTED_ELIGIBLE_28_DAYS')].count").value(org.hamcrest.Matchers.contains(eligible)))
+                .andExpect(jsonPath("$.steps[?(@.name == 'CLASS_STARTED_NOT_YET_28_DAYS')].count").value(org.hamcrest.Matchers.contains(immature)))
+                .andExpect(jsonPath("$.steps[?(@.name == 'CLASS_COMPLETED_DAYS_22_TO_28')].count").value(org.hamcrest.Matchers.contains(retained)))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain(classId.toString(),session.toString(),"taughtContent","professionalFeedback");
     }
     private void event(String step,String flow,String subject,String actor,String version,Instant at) throws Exception {
         String type="evaluation."+step;
