@@ -15,8 +15,11 @@ import java.time.Clock;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+// The test JVM shares PostgreSQL: overdue demo logs must not leak into reminder tests.
+@Transactional
 class DemoSeedTest extends HttpTest {
     @Autowired TransactionTemplate tx;
     @Autowired Clock clock;
