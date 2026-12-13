@@ -31,3 +31,9 @@ export function makeRestrictionScreenSchema(requiresCaseId: boolean) {
   });
 }
 export type RestrictionScreenForm = { caseId: string; reason: string };
+
+/** AD05 account lookup form (DECISIONS S0/S7: server verifies class membership via getAdminAccountView). */
+export const accountLookupSchema = z.object({
+  accountId: z.string().trim().regex(UUID_RE, "Nhập mã tài khoản đúng định dạng UUID."),
+});
+export type AccountLookupFormValues = z.infer<typeof accountLookupSchema>;
