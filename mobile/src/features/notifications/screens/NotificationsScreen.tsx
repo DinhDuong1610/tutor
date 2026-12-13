@@ -1,5 +1,6 @@
 // COM01 Hộp thông báo (UC15, FR-41, TX30). Thiết kế: docs/design/ui/screens/COM01.md
-// Mở thông báo: đánh dấu đã đọc rồi tới CL01 (lớp), PH09/GS05 (đề nghị), CL03 (đổi lịch), CL05/CL04 (nhật ký) hoặc GS07 (học liệu).
+// Mở thông báo: đánh dấu đã đọc rồi tới CL01 (lớp), PH09/GS05 (đề nghị), CL03 (đổi lịch), CL05/CL04 (nhật ký),
+// GS07 (học liệu), COM03 (hỗ trợ/quyền tạm) hoặc COM04 (yêu cầu xóa).
 import { formatDateTime } from "@tutorbridge/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -33,12 +34,21 @@ type Props = {
   onOpenLessonLog?: (target: { classId: string; sessionId: string }) => void;
   /** GS07 material detail for tutor extraction notifications. */
   onOpenMaterial?: (target: { classId: string; materialVersionId: string }) => void;
+  /** COM03 support case detail for UC14 notifications; the server checks access again there. */
+  onOpenSupportCase?: (caseId: string) => void;
+  /** COM03 temporary access grant request detail for UC14 source-owner notifications. */
+  onOpenSupportGrantRequest?: (grantRequestId: string) => void;
+  /** COM04 privacy deletion request detail for UC16 notifications. */
+  onOpenPrivacyRequest?: (requestId: string) => void;
 };
 
 /** What a notification opens. */
 export type Target =
   | { kind: "class"; id: string }
   | { kind: "offer"; id: string }
+  | { kind: "supportCase"; id: string }
+  | { kind: "supportGrantRequest"; id: string }
+  | { kind: "privacyRequest"; id: string }
   | NotificationTargetRef;
 
 /** The screen a notification leads to, or null for a target type the app does not open directly yet. */
@@ -55,6 +65,12 @@ export function targetOf(notification: Notification): Target | null {
       return { kind: "lessonLog", id: notification.targetId };
     case "MATERIAL_VERSION":
       return { kind: "material", id: notification.targetId };
+    case "SUPPORT_CASE":
+      return { kind: "supportCase", id: notification.targetId };
+    case "SUPPORT_GRANT_REQUEST":
+      return { kind: "supportGrantRequest", id: notification.targetId };
+    case "PRIVACY_REQUEST":
+      return { kind: "privacyRequest", id: notification.targetId };
     default:
       return null;
   }
@@ -62,7 +78,14 @@ export function targetOf(notification: Notification): Target | null {
 
 type Handlers = Pick<
   Props,
-  "onOpenClass" | "onOpenOffer" | "onOpenScheduleChange" | "onOpenLessonLog" | "onOpenMaterial"
+  | "onOpenClass"
+  | "onOpenOffer"
+  | "onOpenScheduleChange"
+  | "onOpenLessonLog"
+  | "onOpenMaterial"
+  | "onOpenSupportCase"
+  | "onOpenSupportGrantRequest"
+  | "onOpenPrivacyRequest"
 >;
 
 function hasHandler(target: Target, handlers: Handlers): boolean {
@@ -77,6 +100,12 @@ function hasHandler(target: Target, handlers: Handlers): boolean {
       return handlers.onOpenLessonLog !== undefined;
     case "material":
       return handlers.onOpenMaterial !== undefined;
+    case "supportCase":
+      return handlers.onOpenSupportCase !== undefined;
+    case "supportGrantRequest":
+      return handlers.onOpenSupportGrantRequest !== undefined;
+    case "privacyRequest":
+      return handlers.onOpenPrivacyRequest !== undefined;
   }
 }
 
@@ -87,6 +116,9 @@ export function NotificationsScreen({
   onOpenScheduleChange,
   onOpenLessonLog,
   onOpenMaterial,
+  onOpenSupportCase,
+  onOpenSupportGrantRequest,
+  onOpenPrivacyRequest,
 }: Props) {
   const notifications = useNotifications();
   const markRead = useMarkNotificationRead();
@@ -101,6 +133,9 @@ export function NotificationsScreen({
     onOpenScheduleChange,
     onOpenLessonLog,
     onOpenMaterial,
+    onOpenSupportCase,
+    onOpenSupportGrantRequest,
+    onOpenPrivacyRequest,
   };
   const opens = (notification: Notification) => {
     const target = targetOf(notification);
@@ -149,6 +184,18 @@ export function NotificationsScreen({
     }
     if (target.kind === "offer") {
       latestHandlers.current.onOpenOffer?.(target.id);
+      return;
+    }
+    if (target.kind === "supportCase") {
+      latestHandlers.current.onOpenSupportCase?.(target.id);
+      return;
+    }
+    if (target.kind === "supportGrantRequest") {
+      latestHandlers.current.onOpenSupportGrantRequest?.(target.id);
+      return;
+    }
+    if (target.kind === "privacyRequest") {
+      latestHandlers.current.onOpenPrivacyRequest?.(target.id);
       return;
     }
     navigateResolved(target);
@@ -263,7 +310,7 @@ type ItemProps = { notification: Notification; title: string; opens: boolean; di
 /**
  * Figma `NotificationItem`: unread has the tinted background, a dot, a heavier title and the words
  * "Chưa đọc", so the state never depends on colour alone. An unread item can be pressed to mark it read; a read
- * one only when it leads to a screen (CL01, PH09, GS05, CL03, CL04/CL05, GS07).
+ * one only when it leads to a screen (CL01, PH09, GS05, CL03, CL04/CL05, GS07, COM03, COM04).
  */
 function NotificationItem({ notification, title, opens, disabled, onOpen }: ItemProps) {
   const unread = !notification.read;

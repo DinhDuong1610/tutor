@@ -651,6 +651,71 @@ describe("COM01 Hộp thông báo", () => {
       );
       expect(posts(server)).toHaveLength(1);
     });
+
+    it("marks SUPPORT_CASE, SUPPORT_GRANT_REQUEST, and PRIVACY_REQUEST read then opens COM03/COM04", async () => {
+      const CASE_ID = "11111111-1111-4111-8111-111111111111";
+      const GRANT_REQ_ID = "22222222-2222-4222-8222-222222222222";
+      const PRIVACY_ID = "33333333-3333-4333-8333-333333333333";
+      const caseNote: Notification = {
+        id: "44444444-4444-4444-8444-444444444441",
+        eventType: "SUPPORT_CASE_UPDATED",
+        targetType: "SUPPORT_CASE",
+        targetId: CASE_ID,
+        targetVersion: "1",
+        createdAt: "2026-11-18T02:15:00Z",
+        read: false,
+      };
+      const grantNote: Notification = {
+        id: "44444444-4444-4444-8444-444444444442",
+        eventType: "SUPPORT_GRANT_REQUESTED",
+        targetType: "SUPPORT_GRANT_REQUEST",
+        targetId: GRANT_REQ_ID,
+        targetVersion: "1",
+        createdAt: "2026-11-17T02:15:00Z",
+        read: true,
+      };
+      const privacyNote: Notification = {
+        id: "44444444-4444-4444-8444-444444444443",
+        eventType: "PRIVACY_REQUEST_COMPLETED",
+        targetType: "PRIVACY_REQUEST",
+        targetId: PRIVACY_ID,
+        targetVersion: "1",
+        createdAt: "2026-11-16T02:15:00Z",
+        read: false,
+      };
+
+      server = mockApi({
+        "GET /me/notifications": () => page([caseNote, grantNote, privacyNote]),
+        "POST /notifications/{notificationId}/read": (req) => {
+          if (req.url.includes(caseNote.id)) return markedRead(caseNote);
+          return markedRead(privacyNote);
+        },
+      });
+      const onOpenSupportCase = jest.fn();
+      const onOpenSupportGrantRequest = jest.fn();
+      const onOpenPrivacyRequest = jest.fn();
+
+      await renderInbox("TUTOR", undefined, undefined, {
+        onOpenSupportCase,
+        onOpenSupportGrantRequest,
+        onOpenPrivacyRequest,
+      });
+
+      await screen.findByText("Chưa đọc, 09:15 18/11/2026");
+
+      await press("Bạn có thông báo mới, Chưa đọc, 09:15 18/11/2026");
+      await waitFor(() => expect(onOpenSupportCase).toHaveBeenCalledWith(CASE_ID));
+      expect(posts(server)).toHaveLength(1);
+
+      await press("Bạn có thông báo mới, Đã đọc, 09:15 17/11/2026");
+      expect(onOpenSupportGrantRequest).toHaveBeenCalledWith(GRANT_REQ_ID);
+      expect(posts(server)).toHaveLength(1);
+
+      await press("Bạn có thông báo mới, Chưa đọc, 09:15 16/11/2026");
+      await waitFor(() => expect(onOpenPrivacyRequest).toHaveBeenCalledWith(PRIVACY_ID));
+      expect(posts(server)).toHaveLength(2);
+      expect(server.unexpected).toEqual([]);
+    });
   });
 
   describe("W0-8 notification codes wording (docs/design/notification-codes.md)", () => {

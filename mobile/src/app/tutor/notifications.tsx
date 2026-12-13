@@ -21,6 +21,13 @@ export default function NotificationsRoute() {
           params: { classId, materialVersionId },
         })
       }
+      onOpenSupportCase={(caseId) => router.push({ pathname: "/tutor/support/[caseId]", params: { caseId } })}
+      onOpenSupportGrantRequest={(grantRequestId) =>
+        router.push({ pathname: "/tutor/support/grant-requests/[grantRequestId]", params: { grantRequestId } })
+      }
+      onOpenPrivacyRequest={(requestId) =>
+        router.push({ pathname: "/tutor/privacy/[requestId]", params: { requestId } })
+      }
     />
   );
 }

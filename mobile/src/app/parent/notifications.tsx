@@ -15,6 +15,13 @@ export default function NotificationsRoute() {
       onOpenLessonLog={({ classId, sessionId }) =>
         router.push({ pathname: "/parent/classes/[classId]/sessions/[sessionId]/confirm", params: { classId, sessionId } })
       }
+      onOpenSupportCase={(caseId) => router.push({ pathname: "/parent/support/[caseId]", params: { caseId } })}
+      onOpenSupportGrantRequest={(grantRequestId) =>
+        router.push({ pathname: "/parent/support/grant-requests/[grantRequestId]", params: { grantRequestId } })
+      }
+      onOpenPrivacyRequest={(requestId) =>
+        router.push({ pathname: "/parent/privacy/[requestId]", params: { requestId } })
+      }
     />
   );
 }

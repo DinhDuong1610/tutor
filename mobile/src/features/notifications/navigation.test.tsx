@@ -406,4 +406,207 @@ describe("COM01 routes", () => {
     expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
     await waitFor(() => expect(storedSession()).toBeUndefined());
   });
+
+  it("opens COM03 support case and COM04 privacy request from parent COM01", async () => {
+    const CASE_ID = "11111111-1111-4111-8111-111111111111";
+    const PRIVACY_ID = "33333333-3333-4333-8333-333333333333";
+    const caseNote = {
+      ...INBOX.items[0],
+      id: "44444444-4444-4444-8444-444444444441",
+      eventType: "SUPPORT_CASE_UPDATED",
+      targetType: "SUPPORT_CASE",
+      targetId: CASE_ID,
+      read: false,
+    };
+    const privacyNote = {
+      ...INBOX.items[0],
+      id: "44444444-4444-4444-8444-444444444443",
+      eventType: "PRIVACY_REQUEST_UPDATED",
+      targetType: "PRIVACY_REQUEST",
+      targetId: PRIVACY_ID,
+      createdAt: "2026-11-16T14:02:00Z",
+      read: true,
+    };
+    server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [caseNote, privacyNote], nextCursor: null }),
+      "POST /notifications/{notificationId}/read": () => json(200, { ...caseNote, read: true }),
+      "GET /support/cases/{caseId}": () =>
+        new Response(
+          JSON.stringify({
+            id: CASE_ID,
+            reporterId: "00000000-0000-4000-8000-0000000000a1",
+            relatedClassId: null,
+            assigneeId: null,
+            state: "IN_PROGRESS",
+            category: "Tranh chấp buổi học",
+            description: "Kiểm tra giờ buổi 1.",
+            revision: 1,
+            createdAt: "2026-11-17T10:00:00Z",
+            updatedAt: "2026-11-17T10:00:00Z",
+            resolution: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json", ETag: '"1"' } },
+        ),
+      "GET /support/cases/{caseId}/messages": () => json(200, { items: [], nextCursor: null }),
+      "GET /support/cases/{caseId}/grant-requests": () => json(200, { items: [], nextCursor: null }),
+      "GET /privacy/requests/{requestId}": () =>
+        json(200, {
+          id: PRIVACY_ID,
+          scope: "ACCOUNT",
+          subjectId: "00000000-0000-4000-8000-0000000000a1",
+          requesterId: "00000000-0000-4000-8000-0000000000a1",
+          state: "BLOCKED_PENDING_PURGE",
+          requestedAt: "2026-11-16T10:00:00Z",
+          blockedAt: "2026-11-16T10:00:00Z",
+          activeDueAt: "2026-11-23T10:00:00Z",
+          backupExpiryAt: null,
+          revision: 1,
+          stores: [
+            { store: "DB_CONTENT", state: "RUNNING", lastErrorCode: null },
+            { store: "OBJECTS_AND_VERSIONS", state: "PENDING", lastErrorCode: null },
+            { store: "SEGMENTS", state: "PENDING", lastErrorCode: null },
+            { store: "RETRIEVAL_INDEX", state: "PENDING", lastErrorCode: null },
+            { store: "CACHE", state: "PENDING", lastErrorCode: null },
+            { store: "DERIVATIVES", state: "PENDING", lastErrorCode: null },
+          ],
+          holds: [],
+        }),
+    });
+    storeSession(fakeSession("PARENT"));
+    await renderRouter("./src/app", { initialUrl: "/parent/notifications" });
+
+    await act(async () =>
+      fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Chưa đọc, 21:02 17/11/2026" })),
+    );
+    expect(await screen.findByRole("header", { name: `Vụ việc #${CASE_ID.slice(0, 8)}` })).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/parent/support/${CASE_ID}`);
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    expect(screen).toHavePathname("/parent/notifications");
+
+    await act(async () =>
+      fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Đã đọc, 21:02 16/11/2026" })),
+    );
+    expect(await screen.findByRole("header", { name: `Yêu cầu xóa #${PRIVACY_ID.slice(0, 8)}` })).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/parent/privacy/${PRIVACY_ID}`);
+    expect(server.unexpected).toEqual([]);
+  });
+
+  it("opens COM03 support grant request, support case, and COM04 privacy request from tutor COM01", async () => {
+    const CASE_ID = "11111111-1111-4111-8111-111111111111";
+    const GRANT_REQ_ID = "22222222-2222-4222-8222-222222222222";
+    const MATERIAL_VERSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const PRIVACY_ID = "33333333-3333-4333-8333-333333333333";
+    const grantNote = {
+      ...INBOX.items[0],
+      id: "44444444-4444-4444-8444-444444444442",
+      eventType: "SUPPORT_GRANT_REQUESTED",
+      targetType: "SUPPORT_GRANT_REQUEST",
+      targetId: GRANT_REQ_ID,
+      read: false,
+    };
+    const caseNote = {
+      ...INBOX.items[0],
+      id: "44444444-4444-4444-8444-444444444444",
+      eventType: "SUPPORT_CASE_UPDATED",
+      targetType: "SUPPORT_CASE",
+      targetId: CASE_ID,
+      createdAt: "2026-11-16T14:02:00Z",
+      read: true,
+    };
+    const privacyNote = {
+      ...INBOX.items[0],
+      id: "44444444-4444-4444-8444-444444444445",
+      eventType: "PRIVACY_REQUEST_UPDATED",
+      targetType: "PRIVACY_REQUEST",
+      targetId: PRIVACY_ID,
+      createdAt: "2026-11-15T14:02:00Z",
+      read: true,
+    };
+    server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [grantNote, caseNote, privacyNote], nextCursor: null }),
+      "POST /notifications/{notificationId}/read": () => json(200, { ...grantNote, read: true }),
+      "GET /support/grant-requests/{grantRequestId}": () =>
+        new Response(
+          JSON.stringify({
+            id: GRANT_REQ_ID,
+            caseId: CASE_ID,
+            materialVersionId: MATERIAL_VERSION_ID,
+            requesterId: "00000000-0000-4000-8000-0000000000f1",
+            purpose: "Kiểm tra trang 2 học liệu.",
+            state: "PENDING",
+            requestedUntil: "2030-11-19T10:00:00Z",
+            revision: 1,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json", ETag: '"1"' } },
+        ),
+      "GET /material-versions/{materialVersionId}": () => json(404, {}),
+      "GET /support/cases/{caseId}": () =>
+        new Response(
+          JSON.stringify({
+            id: CASE_ID,
+            reporterId: "00000000-0000-4000-8000-0000000000a2",
+            relatedClassId: null,
+            assigneeId: null,
+            state: "NEW",
+            category: "Học liệu sai nội dung",
+            description: "Kiểm tra trang 2.",
+            revision: 1,
+            createdAt: "2026-11-16T10:00:00Z",
+            updatedAt: "2026-11-16T10:00:00Z",
+            resolution: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json", ETag: '"1"' } },
+        ),
+      "GET /support/cases/{caseId}/messages": () => json(200, { items: [], nextCursor: null }),
+      "GET /support/cases/{caseId}/grant-requests": () => json(200, { items: [], nextCursor: null }),
+      "GET /privacy/requests/{requestId}": () =>
+        json(200, {
+          id: PRIVACY_ID,
+          scope: "MATERIAL_VERSION",
+          subjectId: MATERIAL_VERSION_ID,
+          requesterId: "00000000-0000-4000-8000-0000000000a2",
+          state: "BLOCKED_PENDING_PURGE",
+          requestedAt: "2026-11-15T10:00:00Z",
+          blockedAt: "2026-11-15T10:00:00Z",
+          activeDueAt: "2026-11-22T10:00:00Z",
+          backupExpiryAt: null,
+          revision: 1,
+          stores: [
+            { store: "DB_CONTENT", state: "RUNNING", lastErrorCode: null },
+            { store: "OBJECTS_AND_VERSIONS", state: "PENDING", lastErrorCode: null },
+            { store: "SEGMENTS", state: "PENDING", lastErrorCode: null },
+            { store: "RETRIEVAL_INDEX", state: "PENDING", lastErrorCode: null },
+            { store: "CACHE", state: "PENDING", lastErrorCode: null },
+            { store: "DERIVATIVES", state: "PENDING", lastErrorCode: null },
+          ],
+          holds: [],
+        }),
+    });
+    storeSession(fakeSession("TUTOR"));
+    await renderRouter("./src/app", { initialUrl: "/tutor/notifications" });
+
+    await act(async () =>
+      fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Chưa đọc, 21:02 17/11/2026" })),
+    );
+    expect(await screen.findByRole("header", { name: "Yêu cầu quyền tạm học liệu" })).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/tutor/support/grant-requests/${GRANT_REQ_ID}`);
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    expect(screen).toHavePathname("/tutor/notifications");
+
+    await act(async () =>
+      fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Đã đọc, 21:02 16/11/2026" })),
+    );
+    expect(await screen.findByRole("header", { name: `Vụ việc #${CASE_ID.slice(0, 8)}` })).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/tutor/support/${CASE_ID}`);
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    await act(async () =>
+      fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Đã đọc, 21:02 15/11/2026" })),
+    );
+    expect(await screen.findByRole("header", { name: `Yêu cầu xóa #${PRIVACY_ID.slice(0, 8)}` })).toBeOnTheScreen();
+    expect(screen).toHavePathname(`/tutor/privacy/${PRIVACY_ID}`);
+    expect(server.unexpected).toEqual([]);
+  });
 });
