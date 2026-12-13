@@ -176,5 +176,85 @@ class MaterialUploadHttpTest extends HttpTest {
         assertThat(java.util.List.of(first.join(),second.join())).containsExactlyInAnyOrder(201,409);
         assertThat(jdbc.sql("select count(*) from material_versions where class_id=?").param(classId).query(Integer.class).single()).isEqualTo(20);
     }
+    UUID review(UUID id) {
+        jdbc.sql("update material_versions set state='REVIEW',extracted_characters=10,pdf_pages=1,extraction_version='synthetic-test-v1' where id=?").param(id).update();
+        UUID segment=UUID.randomUUID();
+        jdbc.sql("insert into source_segments(id,material_version_id,class_id,ordinal,locator,text_content) values (?,?,?,1,'Trang 1','Toán thử')")
+                .params(segment,id,classId).update();
+        return segment;
+    }
+    ResultActions usability(Actor actor,UUID id,String key,int revision,boolean usable) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/source-segments/"+id+"/usability")
+                .with(sessions().as(actor)).header("Idempotency-Key",key).header("If-Match","\""+revision+"\"")
+                .contentType("application/json").content("{\"usable\":"+usable+"}"))
+                .andExpect(Contract.matches());
+    }
+    ResultActions ready(Actor actor,UUID id,String key,int revision) throws Exception {
+        return mvc.perform(post("/api/v1/material-versions/"+id+"/ready").with(sessions().as(actor))
+                .header("Idempotency-Key",key).header("If-Match","\""+revision+"\"").contentType("application/json")
+                .content("{\"reviewedTextAndMath\":true,\"rightsConfirmed\":true}"))
+                .andExpect(Contract.matches());
+    }
+    @Test void AC_UC10_02_review_usability_replay_412_and_ready_requires_usable_segment() throws Exception {
+        UUID id=reserve(); UUID segment=review(id); String key=UUID.randomUUID().toString();
+        usability(tutor,segment,key,1,false).andExpect(status().isOk()).andExpect(header().string("ETag","\"2\""));
+        usability(tutor,segment,key,1,false).andExpect(status().isOk());
+        usability(tutor,segment,key,2,true).andExpect(status().isConflict());
+        usability(tutor,segment,UUID.randomUUID().toString(),1,true).andExpect(status().isPreconditionFailed());
+        usability(tutor,segment,UUID.randomUUID().toString(),2,false).andExpect(status().isOk()).andExpect(header().string("ETag","\"2\""));
+        ready(tutor,id,UUID.randomUUID().toString(),2).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("NO_USABLE_SEGMENT"));
+        usability(tutor,segment,UUID.randomUUID().toString(),2,true).andExpect(status().isOk()).andExpect(header().string("ETag","\"3\""));
+        ready(tutor,id,UUID.randomUUID().toString(),2).andExpect(status().isPreconditionFailed());
+        String readyKey=UUID.randomUUID().toString();
+        ready(tutor,id,readyKey,3).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("READY"))
+                .andExpect(header().string("ETag","\"4\""));
+        ready(tutor,id,readyKey,3).andExpect(status().isOk());
+        usability(tutor,segment,UUID.randomUUID().toString(),4,false).andExpect(status().isConflict());
+        assertThat(jdbc.sql("select teacher_reviewed_at is not null from material_versions where id=?").param(id).query(Boolean.class).single()).isTrue();
+    }
+    @Test void AC_UC10_01_segments_check_raw_permission_and_hide_unusable_with_pagination() throws Exception {
+        UUID id=reserve(); UUID segment=review(id);
+        String detail="/api/v1/source-segments/"+segment;
+        String list="/api/v1/material-versions/"+id+"/segments";
+        for(var a:new Actor[]{parent,newActor(Actor.Role.PARENT),newActor(Actor.Role.TUTOR),newActor(Actor.Role.ADMIN)}) {
+            mvc.perform(get(detail).with(sessions().as(a))).andExpect(Contract.matches()).andExpect(status().isNotFound());
+            usability(a,segment,UUID.randomUUID().toString(),1,false).andExpect(status().isNotFound());
+            ready(a,id,UUID.randomUUID().toString(),1).andExpect(status().isNotFound());
+        }
+        mvc.perform(get(detail)).andExpect(Contract.matches()).andExpect(status().isUnauthorized());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(detail+"/usability")
+                .header("Idempotency-Key",UUID.randomUUID().toString()).header("If-Match","\"1\"")
+                .contentType("application/json").content("{\"usable\":false}"))
+                .andExpect(Contract.matches()).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/material-versions/"+id+"/ready").header("Idempotency-Key",UUID.randomUUID().toString())
+                .header("If-Match","\"1\"").contentType("application/json")
+                .content("{\"reviewedTextAndMath\":true,\"rightsConfirmed\":true}"))
+                .andExpect(Contract.matches()).andExpect(status().isUnauthorized());
+        jdbc.sql("""
+                insert into material_grants(id,material_version_id,class_id,audience,account_id,capability,basis,granted_by)
+                values (?,?,?,'ACCOUNT',?,'READ_DERIVATIVE','Kiểm thử',?)
+                """).params(UUID.randomUUID(),id,classId,parent.accountId(),tutor.accountId()).update();
+        mvc.perform(get(detail).with(sessions().as(parent))).andExpect(Contract.matches()).andExpect(status().isNotFound());
+        jdbc.sql("update material_grants set capability='VIEW_ORIGINAL' where material_version_id=?").param(id).update();
+        mvc.perform(get(detail).with(sessions().as(parent))).andExpect(Contract.matches()).andExpect(status().isOk());
+        usability(tutor,segment,UUID.randomUUID().toString(),1,false).andExpect(status().isOk());
+        mvc.perform(get(detail).with(sessions().as(parent))).andExpect(Contract.matches()).andExpect(status().isNotFound());
+        mvc.perform(get(list).with(sessions().as(parent))).andExpect(Contract.matches()).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        jdbc.sql("insert into source_segments(id,material_version_id,class_id,ordinal,locator,text_content) values (?,?,?,2,'Trang 1','Tiếp theo')")
+                .params(UUID.randomUUID(),id,classId).update();
+        String page=mvc.perform(get(list+"?limit=1").with(sessions().as(tutor))).andExpect(Contract.matches()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].usable").value(false)).andReturn().getResponse().getContentAsString();
+        String cursor=com.jayway.jsonpath.JsonPath.read(page,"$.nextCursor");
+        mvc.perform(get(list+"?limit=1&cursor="+cursor).with(sessions().as(tutor))).andExpect(Contract.matches())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.nextCursor").isEmpty());
+        mvc.perform(get(list+"?cursor=invalid").with(sessions().as(tutor))).andExpect(Contract.matches()).andExpect(status().isUnprocessableContent());
+    }
+    @Test void INV_61_ended_class_blocks_review_and_ready_without_receipt_or_event() throws Exception {
+        UUID id=reserve(); UUID segment=review(id);
+        jdbc.sql("update classes set status='ENDED',ended_at=now() where id=?").param(classId).update();
+        usability(tutor,segment,UUID.randomUUID().toString(),1,false).andExpect(status().isConflict());
+        ready(tutor,id,UUID.randomUUID().toString(),1).andExpect(status().isConflict());
+        assertThat(jdbc.sql("select count(*) from outbox_events where aggregate_id=?").param(id).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select state from material_versions where id=?").param(id).query(String.class).single()).isEqualTo("REVIEW");
+    }
 }
-

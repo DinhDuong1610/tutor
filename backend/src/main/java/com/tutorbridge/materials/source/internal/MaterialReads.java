@@ -93,7 +93,6 @@ public class MaterialReads {
 
     private Row row(ResultSet rs) throws SQLException {
         String state=rs.getString("state");
-        // Failure details will be supplied by TX08; TX07 has no extraction failure yet.
         boolean readable=state.equals("REVIEW") || state.equals("READY");
         List<String> granted=Arrays.asList((String[])rs.getArray("granted").getArray());
         // ClassAccess has already checked the caller's live account and current relation.
@@ -105,7 +104,7 @@ public class MaterialReads {
                 readable && rs.getBoolean("class_read_window") && (owner || granted.contains("READ_DERIVATIVE")));
         return new Row(new MaterialView(rs.getObject("id",UUID.class),rs.getObject("class_id",UUID.class),
                 rs.getObject("material_id",UUID.class),rs.getInt("version"),rs.getLong("revision"),rs.getLong("access_epoch"),
-                rs.getString("title"),state,capabilities,null,rs.getString("media_type"),
+                rs.getString("title"),state,capabilities,rs.getString("failure_code"),rs.getString("media_type"),
                 rs.getObject("pdf_pages",Integer.class),rs.getObject("segment_count",Integer.class),
                 Arrays.asList((Integer[])rs.getArray("low_text_pages").getArray())),rs.getTimestamp("created_at").toInstant());
     }

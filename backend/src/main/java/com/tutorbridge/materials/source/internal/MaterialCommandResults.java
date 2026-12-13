@@ -8,9 +8,13 @@ import org.springframework.stereotype.Component;
 @Component
 class MaterialCommandResults implements CommandResults {
     private final MaterialReads reads;
-    MaterialCommandResults(MaterialReads reads) { this.reads=reads; }
-    @Override public Set<String> resultTypes() { return Set.of("MATERIAL_VERSION"); }
+    private final SourceSegments segments;
+    MaterialCommandResults(MaterialReads reads,SourceSegments segments) { this.reads=reads; this.segments=segments; }
+    @Override public Set<String> resultTypes() { return Set.of("MATERIAL_VERSION","SOURCE_SEGMENT"); }
     @Override public boolean visibleTo(Actor actor,String type,UUID id) {
-        try { reads.get(actor,id); return true; } catch(ApiException ex) { return false; }
+        try {
+            if(type.equals("SOURCE_SEGMENT")) segments.get(actor,id); else reads.get(actor,id);
+            return true;
+        } catch(ApiException ex) { return false; }
     }
 }
