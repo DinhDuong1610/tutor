@@ -253,7 +253,7 @@ describe("GS09 ActivityEditorScreen", () => {
     };
 
     let patchCalls = 0;
-    let savedBody: Record<string, unknown> | null = null;
+    const savedBodies: { citations: unknown[] }[] = [];
     const draft = makeDraft();
     server = mockApi({
       "GET /plan-versions/{planVersionId}": () => withEtag(200, draft, '"2"'),
@@ -265,8 +265,9 @@ describe("GS09 ActivityEditorScreen", () => {
         if (patchCalls === 1) {
           return problem(422, "SOURCE_SEGMENT_NOT_USABLE", "Đoạn nguồn đã tắt.");
         }
-        savedBody = await req.json();
-        return withEtag(200, { ...draft, ...savedBody, revision: 3 }, '"3"');
+        const body = (await req.json()) as { citations: unknown[] };
+        savedBodies.push(body);
+        return withEtag(200, { ...draft, ...body, revision: 3 }, '"3"');
       },
     });
 
@@ -308,7 +309,7 @@ describe("GS09 ActivityEditorScreen", () => {
     await press("Bỏ trích dẫn Trang 4 · Ví dụ 2");
     await press("Lưu hoạt động");
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(PLAN_V1_ID));
-    expect((savedBody as { citations: unknown[] }).citations).toEqual([
+    expect(savedBodies[0].citations).toEqual([
       expect.objectContaining({ segmentId: SEG_2, activityOrdinal: 2 }),
     ]);
   });
