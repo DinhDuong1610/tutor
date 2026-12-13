@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { Children, isValidElement, Suspense, type ReactElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { assertAccessibleControls, assertHeadingOrder } from "@/shared/test/a11y";
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "tb_session" ? { name, value: "t".repeat(43) } : undefined) }),
@@ -23,6 +24,8 @@ const REQUEST_ID = "22222222-2222-2222-2222-222222222222";
 const REQUESTER_ID = "33333333-3333-3333-3333-333333333333";
 const SUBJECT_ID = "44444444-4444-4444-4444-444444444444";
 const HOLD_ID = "55555555-5555-5555-5555-555555555555";
+const HOLD_ID_OVERDUE = "66666666-6666-6666-6666-666666666666";
+const HOLD_ID_RELEASED = "77777777-7777-7777-7777-777777777777";
 
 function stubPrivacyApi(handler: (url: URL) => Response, capabilities: string[] = ["PRIVACY", "AUDIT"]) {
   const fetch = vi.fn(async (request: Request) => {
@@ -234,5 +237,72 @@ describe("AD09 PrivacyQueueView & PrivacyRequestDetailView", () => {
       }),
     );
     await expect(PrivacyQueueView({})).rejects.toThrow("REDIRECT /admin/session-expired");
+  });
+
+  it("displays review dates, 'Quá hạn rà lại', releasedAt without button, and gates 'Giải phóng' to PRIVACY", async () => {
+    const futureReview = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+    const pastReview = "2026-12-10T03:00:00Z";
+    const releasedAt = "2026-12-14T02:15:00Z";
+
+    const overdueRequest = {
+      ...SAMPLE_REQUEST,
+      holds: [
+        {
+          id: HOLD_ID,
+          requestId: REQUEST_ID,
+          minimalScope: "Giữ hạn còn hiệu lực",
+          reason: "Đang xử lý.",
+          reviewAt: futureReview,
+          notifiedAt: "2026-12-13T05:00:00Z",
+          releasedAt: null,
+        },
+        {
+          id: HOLD_ID_OVERDUE,
+          requestId: REQUEST_ID,
+          minimalScope: "Giữ đã quá hạn rà lại",
+          reason: "Cần rà soát lại ngay.",
+          reviewAt: pastReview,
+          notifiedAt: "2026-12-01T05:00:00Z",
+          releasedAt: null,
+        },
+        {
+          id: HOLD_ID_RELEASED,
+          requestId: REQUEST_ID,
+          minimalScope: "Giữ đã giải phóng",
+          reason: "Đã xong.",
+          reviewAt: pastReview,
+          notifiedAt: "2026-12-01T05:00:00Z",
+          releasedAt,
+        },
+      ],
+    };
+
+    stubPrivacyApi(() => json(200, { items: [overdueRequest], nextCursor: null }), ["PRIVACY"]);
+    const queueView = render(await PrivacyQueueView({}));
+    expect(screen.getByText("Quá hạn rà lại")).toBeTruthy();
+    queueView.unmount();
+
+    stubPrivacyApi(() => json(200, overdueRequest, { ETag: '"5"' }), ["PRIVACY"]);
+    const detailPrivacy = render(await PrivacyRequestDetailView({ requestId: REQUEST_ID }));
+    assertHeadingOrder(detailPrivacy.container);
+    assertAccessibleControls(detailPrivacy.container);
+
+    expect(screen.getByText("Đang giữ tối thiểu")).toBeTruthy();
+    expect(screen.getByText("Quá hạn rà lại")).toBeTruthy();
+    expect(screen.getByText("Đã giải phóng")).toBeTruthy();
+    expect(screen.getByText("Có quyết định giữ tối thiểu đã quá hạn rà lại. Dữ liệu vẫn được giữ nguyên cho tới khi nhân sự PRIVACY giải phóng hoặc đặt quyết định giữ tối thiểu mới.")).toBeTruthy();
+    expect(screen.getAllByText("Ngày rà lại")).toHaveLength(3);
+    expect(screen.getByText("Thời điểm giải phóng")).toBeTruthy();
+    expect(screen.getByText("09:15 14/12/2026")).toBeTruthy();
+    // Only the two unreleased holds have "Giải phóng" button; the released hold has none.
+    expect(screen.getAllByRole("button", { name: "Giải phóng" })).toHaveLength(2);
+    detailPrivacy.unmount();
+
+    // Non-PRIVACY admin (e.g. requester viewing detail without PRIVACY capability) cannot see release buttons.
+    stubPrivacyApi(() => json(200, overdueRequest, { ETag: '"5"' }), ["AUDIT"]);
+    render(await PrivacyRequestDetailView({ requestId: REQUEST_ID }));
+    expect(screen.getByText("Quá hạn rà lại")).toBeTruthy();
+    expect(screen.getByText("09:15 14/12/2026")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Giải phóng" })).toBeNull();
   });
 });

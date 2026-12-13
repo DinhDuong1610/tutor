@@ -149,6 +149,50 @@ export function summarizeStores(stores: readonly PrivacyStoreProgress[]) {
   return { total: stores.length, succeeded, failed, held };
 }
 
+export function isPrivacyHoldReleased(hold: Pick<PrivacyHold, "releasedAt">): boolean {
+  return typeof hold.releasedAt === "string" && hold.releasedAt.trim().length > 0;
+}
+
+export function isPrivacyHoldOverdue(
+  hold: Pick<PrivacyHold, "reviewAt" | "releasedAt">,
+  nowMs = Date.now(),
+): boolean {
+  if (isPrivacyHoldReleased(hold)) return false;
+  const reviewMs = Date.parse(hold.reviewAt);
+  return !Number.isNaN(reviewMs) && reviewMs <= nowMs;
+}
+
+export function privacyHoldStatusOf(
+  hold: Pick<PrivacyHold, "reviewAt" | "releasedAt">,
+  nowMs = Date.now(),
+): { label: string; tone: StatusTone } {
+  if (isPrivacyHoldReleased(hold)) {
+    return { label: "Đã giải phóng", tone: "neutral" };
+  }
+  if (isPrivacyHoldOverdue(hold, nowMs)) {
+    return { label: "Quá hạn rà lại", tone: "warning" };
+  }
+  return { label: "Đang giữ tối thiểu", tone: "info" };
+}
+
+export function summarizeHolds(
+  holds: readonly Pick<PrivacyHold, "reviewAt" | "releasedAt">[],
+  nowMs = Date.now(),
+) {
+  let active = 0;
+  let overdue = 0;
+  let released = 0;
+  for (const hold of holds) {
+    if (isPrivacyHoldReleased(hold)) {
+      released += 1;
+    } else {
+      active += 1;
+      if (isPrivacyHoldOverdue(hold, nowMs)) overdue += 1;
+    }
+  }
+  return { total: holds.length, active, overdue, released };
+}
+
 /**
  * Default local datetime string for a minimal-hold review date in days (1..30).
  * Subtracts 1 minute for 30 days to avoid clock skew exceeding the strict <= 30 day check (BR08).
