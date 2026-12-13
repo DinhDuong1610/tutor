@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class JdbcSourceOwners implements SourceOwners {
     private static final String SELECT = """
-            select v.id as source_version_id, v.material_id, m.owner_id, v.state, v.class_id
+            select v.id as source_version_id, v.material_id, m.owner_id, v.state, v.class_id, m.title
             from material_versions v join materials m on m.id=v.material_id
             """;
     private final JdbcClient jdbc;
@@ -50,6 +50,6 @@ public class JdbcSourceOwners implements SourceOwners {
 
     private static Owner owner(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         return new Owner(rs.getObject("source_version_id", UUID.class), rs.getObject("material_id", UUID.class),
-                rs.getObject("owner_id", UUID.class), rs.getString("state"), rs.getObject("class_id", UUID.class));
+                rs.getObject("owner_id", UUID.class), rs.getString("state"), rs.getObject("class_id", UUID.class), rs.getString("title"));
     }
 }

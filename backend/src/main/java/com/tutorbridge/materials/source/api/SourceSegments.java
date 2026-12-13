@@ -1,5 +1,6 @@
 package com.tutorbridge.materials.source.api;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,4 +17,15 @@ public interface SourceSegments {
      * @throws IllegalArgumentException if limit is outside 1–200
      */
     List<Segment> usable(UUID sourceVersionId, long epoch, int limit);
+
+    /**
+     * Looks up at most 200 IDs (including duplicates) across all segments of a READY version
+     * at the expected epoch, including unusable segments. Returns matches in ordinal order;
+     * missing IDs and IDs belonging to other versions are omitted. Text is capped at 20,000
+     * Unicode code points. Does not check permissions or lock; callers must recheck access
+     * and epoch at the subsequent use boundaries.
+     *
+     * @throws IllegalArgumentException if more than 200 IDs are supplied
+     */
+    List<Segment> find(UUID sourceVersionId, long epoch, Collection<UUID> segmentIds);
 }
