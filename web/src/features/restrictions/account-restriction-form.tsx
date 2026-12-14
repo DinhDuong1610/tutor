@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { CommandFeedback, useEtagLock, useRefreshOnConfirm } from "@/shared/form/etag-command";
 import { useServerCommand } from "@/shared/form/use-server-command";
@@ -57,6 +57,7 @@ export function AccountRestrictionForm({
   useRefreshOnConfirm(command.result, clearReasonOnConfirm);
 
   const reasonValue = useWatch({ control: form.control, name: "reason" }) ?? "";
+  const [submittedMode, setSubmittedMode] = useState<"lock" | "unlock" | null>(null);
 
   if (accountStatus === "DELETED") {
     return (
@@ -67,10 +68,20 @@ export function AccountRestrictionForm({
     );
   }
 
+  if (accountStatus === "UNVERIFIED") {
+    return (
+      <Notice
+        tone="info"
+        message="Tài khoản chưa xác minh email nên chưa thể thực hiện khóa hoặc mở khóa."
+      />
+    );
+  }
+
   const code = shortCode(accountId);
+  const confirmedUnlock = submittedMode ? submittedMode === "unlock" : isLocked;
   const confirmedMessage =
     command.result?.state === "confirmed"
-      ? isLocked
+      ? confirmedUnlock
         ? `Đã mở khóa tài khoản ${code} (mã lệnh ${shortCode(command.result.data.operationId)}). Người dùng có thể đăng nhập bằng phiên mới; mọi phiên cũ trước khi khóa vẫn vô hiệu.`
         : `Đã khóa tài khoản ${code} (mã lệnh ${shortCode(command.result.data.operationId)}). Mọi phiên cũ đã bị thu hồi${accountRole === "TUTOR" ? " và hồ sơ gia sư đã loại khỏi gợi ý mới" : ""}.`
       : "";
@@ -80,6 +91,7 @@ export function AccountRestrictionForm({
       noValidate
       onSubmit={form.handleSubmit((values) => {
         markSubmitted(etag);
+        setSubmittedMode(isLocked ? "unlock" : "lock");
         command.submit({
           accountId,
           etag,
@@ -105,11 +117,11 @@ export function AccountRestrictionForm({
 
       <FormField
         id="restriction-caseId"
-        label="Mã vụ việc liên quan (caseId)"
+        label="Mã vụ việc liên quan"
         hint={
           requiresCaseId
-            ? "Bắt buộc với quyền SUPPORT: nhập UUID vụ việc mở liên quan tới tài khoản này."
-            : "Tùy chọn với quyền MANAGE_SUPPORT (giữ trống nếu xử lý trực tiếp hoặc nhập UUID vụ việc)."
+            ? "Bắt buộc với nhân sự hỗ trợ: nhập UUID vụ việc mở liên quan tới tài khoản này."
+            : "Tùy chọn với nhân sự điều phối hỗ trợ (giữ trống nếu xử lý trực tiếp hoặc nhập UUID vụ việc)."
         }
         placeholder="00000000-0000-0000-0000-000000000000"
         error={form.formState.errors.caseId?.message}

@@ -106,8 +106,10 @@ describe("AD05 AccountRestrictionView", () => {
     expect(screen.getByRole("link", { name: "← Về vụ việc 22222222" }).getAttribute("href")).toBe(
       `/admin/cases/${CASE_ID}`,
     );
-    expect((screen.getByLabelText("Mã vụ việc liên quan (caseId)") as HTMLInputElement).value).toBe(CASE_ID);
+    expect((screen.getByLabelText("Mã vụ việc liên quan") as HTMLInputElement).value).toBe(CASE_ID);
     expect(screen.getByRole("button", { name: "Khóa tài khoản và thu hồi phiên" })).toBeTruthy();
+    expect(screen.getByText(/Chưa bị ẩn vì khóa tài khoản/)).toBeTruthy();
+    expect(screen.queryByText(/\(caseId\)|MANAGE_SUPPORT|SUPPORT|getAdminAccountView/)).toBeNull();
   });
 
   it("renders unlock form when account status is LOCKED", async () => {

@@ -43,7 +43,7 @@ export async function AccountLookupView({ caseIdParam }: { caseIdParam?: string 
       ) : null}
       <Notice
         tone="info"
-        message="Không có danh sách thành viên lớp toàn cục. Với thành viên lớp liên quan trong vụ việc, nhập mã tài khoản (UUID) bên dưới để máy chủ (getAdminAccountView) tự kiểm tra quyền và quan hệ lớp."
+        message="Không có danh sách thành viên lớp toàn cục. Với thành viên lớp liên quan trong vụ việc, nhập mã tài khoản (UUID) bên dưới để máy chủ tự kiểm tra quyền và quan hệ lớp."
       />
       <AccountLookupForm caseId={validCaseId} />
     </AdminPage>
@@ -140,6 +140,16 @@ export async function AccountRestrictionView({
               ? `${account.activeClassCount} lớp (giữ nguyên lớp, lịch và lịch sử giao dịch; sẽ nhận cảnh báo và đầu mối hỗ trợ nếu khóa)`
               : "0 lớp đang hoạt động"}
           </dd>
+          {account.role === "TUTOR" ? (
+            <>
+              <dt className="text-muted-foreground">Hồ sơ gia sư</dt>
+              <dd>
+                {account.status === "LOCKED"
+                  ? "Đang ẩn khỏi gợi ý ghép lớp mới trong lúc tài khoản bị khóa"
+                  : "Chưa bị ẩn vì khóa tài khoản; nếu khóa sẽ tự động loại khỏi gợi ý mới"}
+              </dd>
+            </>
+          ) : null}
           <dt className="text-muted-foreground">Phiên bản</dt>
           <dd className="tabular-nums">{account.revision}</dd>
           {validCaseId ? (
