@@ -34,6 +34,7 @@ public class MaterialGrantsDemoSeed implements LocalSeed {
         try {
             seedGrants("L1", "GS-1", "gs1");
             seedGrants("L2", "GS-2", "gs2");
+            seedGrants("L1", "GS-1", "gs1-pdf");
         } finally {
             if (previous==null) org.slf4j.MDC.remove(TraceContext.MDC_KEY);
         }
