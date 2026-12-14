@@ -64,8 +64,22 @@ public class PlanVersions {
                 """).param("class",classId).param("session",session).param("at",after==null?null:after.at().atOffset(ZoneOffset.UTC))
                 .param("id",after==null?null:after.id()).param("limit",size+1).query(UUID.class).list();
             var page=Page.of(rows.stream().map(this::find).toList(),size,r->new Cursor(r.created(),r.id()));
-            return new Page<>(page.items().stream().map(r->visible(actor,r)).toList(),page.nextCursor());
+            var items=new ArrayList<Draft>(page.items().size());
+            for(var row:page.items()) {
+                try {
+                    items.add(visible(actor,row));
+                } catch(ApiException ex) {
+                    if(!isSourceRevoked(ex)) throw ex;
+                    // MaterialAccess.lockAndCheck is MANDATORY and marks the shared transaction rollback-only on failure;
+                    // mark local rollback-only so this read-only list releases locks cleanly without UnexpectedRollbackException.
+                    s.setRollbackOnly();
+                }
+            }
+            return new Page<>(List.copyOf(items),page.nextCursor());
         });
+    }
+    private static boolean isSourceRevoked(ApiException ex) {
+        return ex.status()==HttpStatus.CONFLICT && "SOURCE_REVOKED".equals(ex.code());
     }
     public Receipted<Draft> create(Actor actor,UUID classId,UUID session,IdempotencyKey key,Input input) {
         return tx.execute(s->{
