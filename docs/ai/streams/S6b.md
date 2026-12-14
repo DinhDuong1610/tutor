@@ -6,6 +6,11 @@ Thứ tự (sau khi cắt P1, PLAN-R0 10.6): S6-prep chỉ `Checkbox`, `SegmentT
 
 ## Trạng thái
 
+### U2b — 14/12/2026 (đang làm)
+- Kế hoạch: token minh họa → GS01 + route lớp gia sư → GS02/03/04 → GS06/07 → GS08/09/10/CL06 → CL01/02/03/04/05. Giữ API, quyền và ca kiểm thử hành vi; kiểm loading/rỗng/lỗi/mất quyền, INV-06/20/23/40–46. Commit mỗi 1–3 màn, gate mobile với Jest `--maxWorkers=2`.
+- Phạm vi bổ sung theo brief: theme.ts, IllustratedHeader, bảng token và test. Không sửa HANDOFF/TASKS chung.
+- Token (`a874f9b`): 19 sắc độ `illus*` khớp path SVG gốc, chỉ trang trí; bảng màu + test đồng bộ. `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2 --testPathPatterns='(theme|IllustratedHeader).test'`: 2 suite, 10 test đạt. Lint đạt; typecheck sau sửa StatusPill đạt. Gate toàn mobile đang chạy.
+
 ### U1b — 14/12/2026 (đã xong code và test, chờ tích hợp)
 - Nhóm lịch/ngân sách: `DayChipRow`, `TimeSlotChip`, `Stepper`, `BudgetSlider`, `WeekStrip` cùng test riêng. Commit `f35fbcb`.
 - Đã chạy `npm test --workspace @tutorbridge/mobile -- --runInBand --testPathPatterns='(DayChipRow|TimeSlotChip|Stepper|BudgetSlider|WeekStrip).test'`: **5 suite, 9 test đạt**. Test dùng API async của Testing Library v14; các lần chạy đầu lỗi do thiếu await đã sửa.
@@ -44,6 +49,10 @@ Kiểm tra gần nhất sau commit code cuối (`e6f48f7`):
 2. **`ProgressMetricCard` (`UnifiedMetricStrip`)**: Hiện đặt tại `mobile/src/features/progress/components/ProgressMetricCard.tsx`. Khi hợp nhất, có muốn promote thành component dùng chung trong `mobile/src/shared/ui/` không?
 
 ## Cần từ luồng khác
+
+- U2b: S0 nối tab gia sư trong `RoleTabBar` tới `/tutor/classes` sau khi nhận route mới, giữ dock hiện trên các route CL01/CL02/GS04/GS06 theo Figma. File navigation ngoài vùng U2b nên chưa sửa.
+- U2b GS02/03: API hồ sơ không trả tên tài khoản và danh sách/tên tệp minh chứng đã nộp; dùng nhãn hồ sơ chung và trạng thái thật, không dựng tên người/tệp giả. S0 bổ sung dữ liệu nếu cần nghiệm thu giống frame.
+- U2b L1: `useAllClasses(null)` đọc đủ trang, không gửi studentId; AssignedClasses không lọc theo nextSession; seed gắn L1 với GS-1. Chưa có bằng chứng lỗi lọc ở mobile. S0 đối chiếu tài khoản/bản build demo và phản hồi GET /me/classes nếu L1 vẫn thiếu; không sửa backend trong U2b.
 
 Nhờ **S6a** (chủ các màn hình sẵn có) nối các lối vào sau (S6b đã giữ nguyên các file này, không chỉnh sửa):
 
