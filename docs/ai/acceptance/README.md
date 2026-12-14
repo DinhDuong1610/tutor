@@ -9,17 +9,27 @@ PM chỉ ghi tiêu chí và biên bản. PM không sửa code sản phẩm, khô
 | File | Luồng | UC | AT chính | Luồng việc | Trạng thái code (13/12/2026) |
 |---|---|---|---|---|---|
 | [D01](D01.md) | Đăng ký, hồ sơ con, hồ sơ gia sư, xác minh | UC01–UC03 | AT11 (phần UC01) | đã có | Có backend, mobile, web AD01/AD03/AD04 |
-| [D02](D02.md) | Nhu cầu, gợi ý B và S, đề nghị, chốt lớp | UC04–UC07 | AT01–AT04, AT08 (phần UC05), AT13 | đã có; S2 thêm S | Có, trừ điểm S và đổi mục tiêu lớp |
+| [D02](D02.md) | Nhu cầu, gợi ý B (không AI), đề nghị, chốt lớp | UC04–UC07 | AT01–AT04, AT13 | đã có | Có. Đổi mục tiêu lớp nghiệm thu ở D05 (Q2) |
 | [D03](D03.md) | Học liệu, đoạn nguồn, cấp và thu hồi quyền | UC10 | AT05–AT07, AT12 | S1, S6 | Chưa |
-| [D04](D04.md) | Soạn bài AI có nguồn, sửa, duyệt, công bố | UC11 | AT05–AT08, AT12, AT17, AT18 | S2, S6 | Chưa |
+| [D04](D04.md) | Soạn bài AI có nguồn, sửa, duyệt, công bố; AD08 cấu hình AI (Q1) | UC11 | AT05–AT08, AT12, AT17, AT18 | S2, S6 | Chưa |
 | [D05](D05.md) | Đổi lịch, hủy buổi, học bù, kết thúc lớp | UC08 (và UC04 bước 5) | AT09, AT13 | S3, S6 | Chưa |
 | [D06](D06.md) | Nhật ký buổi, phụ huynh xác nhận | UC09 | AT18 | S4, S6 | Chưa |
-| [D07](D07.md) | Giao bài, nộp, nhận xét, mở đáp án | UC12 | AT05 (đáp án), AT10, AT13 | S4, S6 | Chưa |
-| [D08](D08.md) | Tiến trình học, số đo đánh giá | UC13 | AT20 | S4, S6, S7 | Chưa |
+| [D08](D08.md) | Tiến trình học (phần buổi học), số đo đánh giá | UC13 P0 | AT20 | S4, S6, S7 | Chưa |
 | [D09](D09.md) | Hỗ trợ, quyền tạm 24 giờ, khóa tài khoản, kiểm toán | UC14 | AT11, AT15 | S5, S6, S7 | Chưa |
 | [D10](D10.md) | Yêu cầu xóa dữ liệu và xử lý | UC16 | AT07, AT19 | S5, S6, S7 | Chưa |
-| [D11](D11.md) | Mời học sinh, học sinh xem lịch và bài | UC02 P1 | AT10 (phần học sinh) | S5, S6 | Chưa |
 | [D12](D12.md) | Hộp thông báo | UC15 | AT13, AT16 (độ trễ) | mọi luồng, S0 | Có hộp thư và thông báo đề nghị |
+
+### Phạm vi lần này (FK-14, 13/12/2026)
+
+Đính chọn cách B: giữ khung 100 giờ, cắt P1. Bản nghiệm thu này là **bản P0**, theo mục 11.1 không gọi là R0 đầy đủ. Còn 10 luồng: D01–D06, D08 (phần buổi học), D09, D10, D12.
+
+| Ngoài phạm vi lần này | Lý do | Ảnh hưởng tới luồng còn lại |
+|---|---|---|
+| [D07](D07.md) Giao bài, nộp, nhận xét, mở đáp án (UC12; CL07, CL08) | P1, FK-14 | D08 bỏ phần bài tập (`assignmentCount`, bài nộp); D12 bỏ sự kiện bài tập; AT10 và AC-UC12-* ghi "ngoài phạm vi" |
+| [D11](D11.md) Mời học sinh, học sinh xem lịch và bài (UC02 P1; AUTH07, HS01, PH02 phần P1) | P1, FK-14 | Bỏ vai HS-A1 khỏi kiểm tra quyền của mọi luồng; AC-UC02-03, AC-UC02-04 ghi "ngoài phạm vi" |
+| Điểm S ngữ nghĩa của UC05 | FK-14 | D02 chỉ nghiệm thu thứ tự B có nhãn, phụ huynh chủ động chọn (INV-38); AT08 phần embedding và vế ngữ nghĩa của AC-UC05-02 ghi "ngoài phạm vi" |
+
+Hai file D07, D11 giữ nguyên để dùng khi mở lại P1. Báo cáo cuối liệt kê mọi AC, AT ngoài phạm vi kèm lý do, không ghi là đạt.
 
 AT không gắn riêng với một luồng (AT14 trợ năng, AT16 tải, AT19 khôi phục backup, AT17 phần hàng chờ) được ghi trong luồng gần nhất và trong mục "Câu hỏi cho Manager" của biên bản đầu tiên chạm tới chúng.
 
@@ -52,9 +62,12 @@ Chỉ dùng dữ liệu giả, email miền `.test`, tên trẻ dạng "Con A1".
 | GS-3 | Gia sư kinh nghiệm 0 tháng, đã duyệt | AT03, AC-UC03-01 |
 | GS-4 | Gia sư chờ duyệt hoặc bị khóa | Không được xuất hiện trong gợi ý |
 | QT-XM | Quản trị có quyền VERIFY | Người xác minh được giao |
-| QT-HT | Quản trị hỗ trợ, chưa có quyền học liệu | D9, D10 |
-| QT-KT | Quản trị có quyền kiểm toán | D9 AD10 |
-| HS-A1 | Học sinh của A1 (P1) | D11 |
+| QT-HT | Quản trị có `SUPPORT`, chưa có quyền học liệu | D9, D10 |
+| QT-HT2 | Quản trị có `SUPPORT`, không được giao vụ việc nào | D9 kiểm quyền |
+| QT-QL | Quản trị có `MANAGE_SUPPORT` | D9 AD06 phân công |
+| QT-RT | Quản trị có `PRIVACY` | D10 AD09 |
+| QT-KT | Quản trị có `AUDIT` (kiểm toán, xem tổng hợp theo K5) | D9 AD10, D8 AD02 |
+| HS-A1 | Học sinh của A1 (P1) | D11, ngoài phạm vi lần này (FK-14) |
 | L1 | Lớp GS-1 × A1, đang hoạt động, có buổi quá khứ và tương lai | D3–D8 |
 | L2 | Lớp GS-2 × B1 | Lớp của người khác để thử vượt quyền |
 
