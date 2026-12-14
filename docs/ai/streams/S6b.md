@@ -6,6 +6,12 @@ Thứ tự (sau khi cắt P1, PLAN-R0 10.6): S6-prep chỉ `Checkbox`, `SegmentT
 
 ## Trạng thái
 
+### U1b — 14/12/2026 (đang làm)
+- Nhóm lịch/ngân sách: `DayChipRow`, `TimeSlotChip`, `Stepper`, `BudgetSlider`, `WeekStrip` cùng test riêng. Commit `f35fbcb`.
+- Đã chạy `npm test --workspace @tutorbridge/mobile -- --runInBand --testPathPatterns='(DayChipRow|TimeSlotChip|Stepper|BudgetSlider|WeekStrip).test'`: **5 suite, 9 test đạt**. Test dùng API async của Testing Library v14; các lần chạy đầu lỗi do thiếu await đã sửa.
+- `npm run typecheck --workspace @tutorbridge/mobile`: đạt sau khi thêm các nhóm tiếp theo. Lint và các test nhóm thẻ/header đang kiểm tra; chưa kết luận gate toàn mobile.
+- Tiếp theo: hoàn thiện thẻ/header/tab, chạy lint/typecheck/toàn bộ test mobile. Chỉ tạo file UI mới, không sửa file thuộc U1a. Không sửa HANDOFF/TASKS chung theo giới hạn giao việc.
+
 Đã hoàn thành toàn bộ phạm vi R0-A của luồng **S6b** trên nhánh `feature/S6b-mobile-b` (không chạm file thuộc S6a, `shared/**`, `contracts/**`, `packages/api-client`, và đã cắt sạch P1 theo `PLAN-R0` mục 10.6):
 
 - **S6-prep (`Checkbox`, `SegmentTabs`)**: Dùng trực tiếp `Checkbox.tsx` và `SegmentTabs.tsx` đã có sẵn từ S6a trong `mobile/src/shared/ui/` (không chỉnh sửa `shared/ui/`).
