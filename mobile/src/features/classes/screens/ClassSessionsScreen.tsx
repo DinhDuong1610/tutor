@@ -295,7 +295,7 @@ function SessionList({
         const detail = `Buổi ${session.ordinal} trên ${total}. ${durationMinutes} phút, ${inCard}`;
         return <Pressable key={session.id} accessibilityRole="button" accessibilityLabel={`${date.weekday} ${date.day} ${date.month}, ${timeRange(session)}. ${detail}. ${status.label}`} onPress={() => onOpen(session)} style={compact ? styles.nextSession : styles.selectedSession}>
           {compact ? <View style={styles.dateCell}><MiniPaperCal weekday={date.weekday} day={date.day} size="sm" /></View> : null}
-          <View style={styles.sessionCopy}>
+          <View style={[styles.sessionCopy, compact && styles.compactCopy]}>
             <Text style={[compact ? styles.sessionTitle : styles.sessionTime, look === "cancelled" && { textDecorationLine: "line-through" }]}>{timeRange(session)}</Text>
             {!compact ? <><Text style={styles.sessionMeta}>{`${date.weekday}, ${dayMonth(vietnamDay(session.during.start))} · Buổi ${session.ordinal}/${total} · ${durationMinutes} phút`}</Text><StatusLabel {...status} /><Text style={styles.sessionTitle}>{inCard}</Text><Text style={styles.sessionMeta}>Học trực tuyến</Text><View style={styles.sessionCta}><Text style={styles.sessionTitle}>Xem chi tiết buổi học ›</Text></View></> : <><Text style={styles.sessionMeta}>{`${inCard} · Buổi ${session.ordinal}/${total} · ${durationMinutes} phút`}</Text><StatusLabel {...status} /></>}
           </View>
@@ -423,7 +423,10 @@ const styles = StyleSheet.create({
   dateCell: { alignSelf: "stretch", justifyContent: "center", flexShrink: 0 },
   selectedSession: { padding: 16, backgroundColor: colors.infoSurface, borderRadius: 16, minHeight: minTouchSize },
   nextSession: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 10, paddingHorizontal: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 16, minHeight: minTouchSize },
-  sessionCopy: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, gap: 7 },
+  // Only horizontal rows divide remaining width. A zero basis in the selected
+  // column collapses its height on web and spills the details into the next section.
+  sessionCopy: { minWidth: 0, gap: 7 },
+  compactCopy: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   sessionTime: { ...typography.heading, color: colors.text },
   sessionTitle: { ...typography.rowTitle, color: colors.text },
   sessionMeta: { ...typography.meta, color: colors.textMuted },

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import { SelectedStudentProvider } from "@/features/students/selection";
 import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
@@ -74,6 +74,20 @@ describe("CL02 Lịch lớp", () => {
     );
     return handlers;
   }
+
+  it.each(["PARENT", "TUTOR"] as const)("U2f keeps the selected %s session details in a column that grows with its content", async (role) => {
+    server = parentServer();
+    await renderScreen(<ClassSessionsScreen classId={CLASS_ID} role={role} now={BEFORE_START} onBack={jest.fn()} />, { session: fakeSession(role) });
+    const selected = await screen.findByRole("button", { name: /Buổi 1 trên 8\. 90 phút/ });
+    const copy = within(selected).getByText("18:00–19:30").parent!;
+    expect(copy).not.toHaveStyle({ flexBasis: 0 });
+    expect(copy).not.toHaveStyle({ height: 0 });
+    expect(within(selected).getByText(role === "PARENT" ? "Toán 8 với Nguyễn Thị Lan" : "Lớp Toán 8 đại số")).toBeOnTheScreen();
+    expect(within(selected).getByText("Học trực tuyến")).toBeOnTheScreen();
+    expect(within(selected).getByText("Xem chi tiết buổi học ›")).toBeOnTheScreen();
+    await act(async () => fireEvent.press(selected));
+    expect(screen.getByRole("header", { name: "Buổi 1 trên 8" })).toBeOnTheScreen();
+  });
 
   it("U2d opens the class agreement from the upcoming-session heading", async () => {
     server = parentServer();
