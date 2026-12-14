@@ -6,7 +6,15 @@ Thứ tự (sau khi cắt P1, PLAN-R0 10.6): S6-prep chỉ `Checkbox`, `SegmentT
 
 ## Trạng thái
 
-### U2b — 14/12/2026 (đang làm)
+### U2b — 14/12/2026 (đã commit phần trong vùng, chờ Manager gỡ gate)
+
+**Bàn giao cuối lượt:** đã phủ các màn được giao, route lớp gia sư và palette minh họa; **chưa đủ điều kiện báo hoàn tất/gộp** vì gate còn 6 ca hỏng thuộc phần dùng chung/ngoài vùng, và dock cần S0 nối. Chưa chụp lại app 390×844, chưa chạy Android, chưa có điểm PM FK-16. Đã đọc 12 ảnh Figma và 16 ảnh app tham chiếu hiện có; không coi ảnh tham chiếu là bằng chứng bản mới.
+
+- Gate toàn mobile gần nhất: `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2 --json --outputFile=C:/gtmp/s6b-last.json`: **108/112 suite đạt, 929/935 test đạt, 6 test hỏng**, 144,666 giây. Hai ca `ClassSessionsScreen.test.tsx` hỏng kiểm vùng chạm của tab FolderTabs; `needs/navigation.test.tsx` 1 ca, `account/navigation.test.tsx` 1 ca, `src/navigation.test.tsx` 2 ca hỏng vì đợi tiêu đề cũ. Các quyền, giao dịch, nguồn, AI, retry, bản cũ, nhật ký và xác nhận không có ca hỏng trong lượt này. Không xóa/giảm tiêu chí test để che lỗi.
+- `npm run lint --workspace @tutorbridge/mobile`: **đạt, 0 lỗi/cảnh báo** sau dọn biến không dùng (`5dce6a5`). `npm run typecheck --workspace @tutorbridge/mobile`: **đạt**. `git diff --check`: **đạt**.
+- Rà cuối GS01 (`2cd8c38`): không để tiêu đề “Việc cần làm” đứng một mình khi không có việc thiết lập. `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2 --testPathPatterns=TutorHomeScreen.test`: **1 suite, 23 test đạt** sau sửa cuối này. Không đổi số ca test.
+- Còn cho S0: xử lý hai câu hỏi về FolderTabs/test ngoài vùng bên dưới; nối `RoleTabBar` tới `/tutor/classes` và dock trên các màn được Figma chỉ định; khởi động demo từ code mới và cho PM chụp/chấm lại. Tên gia sư và tên tệp minh chứng đã nộp chưa có trong API đang đọc nên dùng thông tin thật hiện có, không dựng dữ liệu mẫu. GS04 vẫn lưu 56 ngày; dải 4 tuần là xem trước theo mẫu, không tự đổi hành vi lịch đã chốt.
+- Không push, không đổi nhánh, không merge/rebase, không sửa hợp đồng/backend/API client/HANDOFF/TASKS chung. Chỉ cập nhật file luồng này theo brief. Lệnh chạy lại là ba lệnh workspace ở trên; Jest luôn `--maxWorkers=2`.
 - Kế hoạch: token minh họa → GS01 + route lớp gia sư → GS02/03/04 → GS06/07 → GS08/09/10/CL06 → CL01/02/03/04/05. Giữ API, quyền và ca kiểm thử hành vi; kiểm loading/rỗng/lỗi/mất quyền, INV-06/20/23/40–46. Commit mỗi 1–3 màn, gate mobile với Jest `--maxWorkers=2`.
 - Phạm vi bổ sung theo brief: theme.ts, IllustratedHeader, bảng token và test. Không sửa HANDOFF/TASKS chung.
 - Token (`a874f9b`): 19 sắc độ `illus*` khớp path SVG gốc, chỉ trang trí; bảng màu + test đồng bộ. `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2 --testPathPatterns='(theme|IllustratedHeader).test'`: 2 suite, 10 test đạt. Lint đạt; typecheck sau sửa StatusPill đạt. Gate toàn mobile đang chạy.
@@ -54,7 +62,7 @@ Kiểm tra gần nhất sau commit code cuối (`e6f48f7`):
 - **U2b — FolderTabs (đang chờ trả lời):** Xin mở phạm vi thêm `mobile/src/shared/ui/FolderTabs.tsx` + test riêng để thêm `minHeight: 48` trên `styles.tab`. Hiện tab giãn theo cha cao 48 nhưng không khai kích thước trên chính nút; `assertMobileA11y()` của CL02 hỏng 2 ca. Không hạ tiêu chí test. Đã hỏi qua kênh async; chưa sửa ngoài phạm vi khi chưa được phép.
 - **U2b — test tích hợp ngoài vùng (đang chờ trả lời):** `features/account/navigation.test.tsx`, `features/needs/navigation.test.tsx`, `mobile/src/navigation.test.tsx` vẫn đợi header “Tổng quan” / “Chi tiết lớp”; v2 đổi thành “Tổng quan giảng dạy” / “Lớp học”. Xin cho sửa kỳ vọng tiêu đề ở ba file test này hoặc S0 cập nhật khi tích hợp. Không đổi luồng/tiêu chí quyền; chưa sửa file ngoài vùng.
 
-- **U1b — sắc độ minh họa:** SVG PaperClock/MathStack có các màu riêng chưa có token (ví dụ `#7CA854`, `#92BC68`, `#86B1D6`). Bản hiện tại giữ nguyên path và ánh xạ sang token trang trí hiện có, không chèn màu thô vào code. S0 xác nhận palette này hoặc thêm token minh họa vào `theme.ts` ở U1a để S6b cập nhật màu chính xác. Không chặn test/hành vi; cần chốt trước nghiệm thu hình ảnh FK-16.
+- **U1b — sắc độ minh họa (đã xử lý):** Theo DECISIONS 14/12 “Màu minh họa” và brief U2b, `a874f9b` thêm palette `illus*`, đồng bộ bảng màu/test và thay ánh xạ tạm bằng đúng màu SVG gốc. Không còn chờ quyết định ở mục này.
 
 1. **Route PH10 phía gia sư (`mobile/src/app/tutor/classes/[classId]/progress.tsx`)**: Theo `PLAN-R0` mục 4, nhánh `tutor/**` ngoài `tutor/support/**` và `tutor/privacy/**` thuộc S6a nên S6b chưa tạo file này mà đã cài sẵn nhánh `role="TUTOR"` trong `ProgressScreen`. S6a sẽ tự tạo route gia sư khi nối CL01 hay Manager muốn S6b tạo thêm trong một commit nối tiếp?
 2. **`ProgressMetricCard` (`UnifiedMetricStrip`)**: Hiện đặt tại `mobile/src/features/progress/components/ProgressMetricCard.tsx`. Khi hợp nhất, có muốn promote thành component dùng chung trong `mobile/src/shared/ui/` không?
