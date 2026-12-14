@@ -142,7 +142,7 @@ describe("PH09 Danh sách đề nghị", () => {
     for (const text of [
       "Đang chờ gia sư trả lời",
       "Nguyễn Thị Lan",
-      "Hết hạn lúc 18:00 20/11/2026 (còn 2 ngày). Chưa giữ chỗ.",
+      "Hết hạn lúc 18:00 20/11/2026 (còn 48 giờ). Chưa giữ chỗ.",
       "Gia sư đã từ chối",
       "Trần Văn Minh",
       "Lý do: không còn rảnh các giờ này.",

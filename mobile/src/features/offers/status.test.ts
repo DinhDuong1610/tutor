@@ -1,5 +1,6 @@
 import type { Offer } from "./api";
-import { offerLabel, offerLine, remaining, sortOffers, termsLine } from "./status";
+import { offerLabel, offerLine, remaining, remainingHours, remainingRing, sortOffers, termsLine } from "./status";
+import { formatRemainingRing, formatRemainingTitle } from "@/features/home/format";
 
 const NOW = new Date("2026-11-18T11:00:00Z"); // 18:00 18/11/2026 in Vietnam
 
@@ -54,9 +55,25 @@ describe("PH09 offer text", () => {
     expect(offerLine(offer({ state: "ACCEPTED" }), NOW)).toBe("Lớp và đủ 8 buổi đã được đặt.");
   });
 
-  it("counts the time left in whole days, then hours, then 'dưới 1 giờ' (Đính, #72)", () => {
-    expect(offerLine(offer(), NOW)).toBe("Hết hạn lúc 18:00 20/11/2026 (còn 2 ngày). Chưa giữ chỗ.");
-    expect(remaining("2026-11-20T11:00:00Z", new Date("2026-11-18T12:00:00Z"))).toBe("còn 1 ngày");
+  it.each([
+    [48, 48, "48h", "còn 48 giờ"],
+    [47.5, 47, "47h", "còn 47 giờ"],
+    [1.5, 1, "1h", "còn 1 giờ"],
+    [0.5, 0, "<1h", "còn dưới 1 giờ"],
+    [0, 0, "0h", "đã hết hạn"],
+    [-1, 0, "0h", "đã hết hạn"],
+  ])("U2g shares countdown units across home, list and detail at %s hours", (hours, expectedHours, ring, text) => {
+    const expiry = new Date(NOW.getTime() + Number(hours) * 3_600_000).toISOString();
+    expect(remainingHours(expiry, NOW)).toBe(expectedHours);
+    expect(remainingRing(expiry, NOW)).toBe(ring);
+    expect(remaining(expiry, NOW)).toBe(text);
+    expect(formatRemainingRing(expiry, NOW)).toBe(ring);
+    expect(formatRemainingTitle(expiry, NOW).toLowerCase()).toBe(text);
+  });
+
+  it("U2g counts the time left in whole hours, then 'dưới 1 giờ'", () => {
+    expect(offerLine(offer(), NOW)).toBe("Hết hạn lúc 18:00 20/11/2026 (còn 48 giờ). Chưa giữ chỗ.");
+    expect(remaining("2026-11-20T11:00:00Z", new Date("2026-11-18T12:00:00Z"))).toBe("còn 47 giờ");
     expect(remaining("2026-11-20T11:00:00Z", new Date("2026-11-20T05:30:00Z"))).toBe("còn 5 giờ");
     expect(remaining("2026-11-20T11:00:00Z", new Date("2026-11-20T10:30:00Z"))).toBe("còn dưới 1 giờ");
   });

@@ -1,6 +1,5 @@
 // GS05 Danh sách đề nghị nhận lớp (UC06; FR-16, FR-17). Thiết kế: docs/design/ui/screens/GS05.md
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { cycleScheduleText } from "@/features/matching/text";
 import { Notice } from "@/shared/ui/Notice";
 import { paperCardStyle } from "@/shared/ui/PaperCard";
 import { QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
@@ -73,7 +72,7 @@ function OfferCard({
       <Text style={[styles.title, !open && styles.muted]} numberOfLines={2}>
         {offer.goalSnapshot}
       </Text>
-      <Text style={styles.bodyMuted}>{`${termsLine(offer)}. ${cycleScheduleText(offer.schedule)}.`}</Text>
+      <Text style={styles.bodyMuted}>{termsLine(offer)}</Text>
       {line ? <Text style={[styles.body, !open && styles.muted]}>{line}</Text> : null}
       {/* Every card opens its detail: an ended offer says why there (frames "Đã hết hạn", "Phụ huynh đã hủy"). */}
       {offer.state === "ACCEPTED" && offer.classId ? (
@@ -94,15 +93,15 @@ function Link({ title, label, onPress }: { title: string; label: string; onPress
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.lg, paddingVertical: spacing.md },
+  content: { gap: spacing.sm, paddingVertical: spacing.sm },
   caption: { ...typography.caption, color: colors.textMuted },
   // v2 paper card, as PH09 (Figma 88:762, #278).
   card: { gap: spacing.xs, padding: spacing.md, ...paperCardStyle },
   cardMuted: { backgroundColor: colors.surface, boxShadow: "none" },
   title: { ...typography.bodyStrong, color: colors.text },
   muted: { color: colors.textMuted },
-  body: { ...typography.body, color: colors.text },
-  bodyMuted: { ...typography.body, color: colors.textMuted },
+  body: { ...typography.caption, color: colors.text },
+  bodyMuted: { ...typography.caption, color: colors.textMuted },
   link: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
   linkText: { ...typography.label, color: colors.primary },
 });

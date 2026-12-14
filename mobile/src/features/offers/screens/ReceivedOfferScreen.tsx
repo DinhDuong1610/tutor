@@ -21,7 +21,7 @@ import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, minTouchSize, radius, spacing, typography } from "@/shared/ui/theme";
 import { useAcceptOffer, useOffer, useRejectOffer, type Offer, type RejectReason } from "../api";
-import { remaining } from "../status";
+import { remaining, remainingHours, remainingRing } from "../status";
 import { endedLine, receivedLabel, receivedLine } from "../tutorStatus";
 
 type Props = {
@@ -116,7 +116,7 @@ function Detail({
   const label = receivedLabel(accepted ? { state: "ACCEPTED", reasonCode: null } : offer);
   const classId = accepted?.id ?? offer.classId;
   const count = offer.schedule.length;
-  const hoursLeft = Math.max(0, Math.ceil((Date.parse(offer.expiresAt) - now.getTime()) / 3_600_000));
+  const hoursLeft = remainingHours(offer.expiresAt, now);
 
   let bar;
   if (pending) {
@@ -170,7 +170,7 @@ function Detail({
         {/* v2 OfferDetailTicket (Figma 166:2838): state, deadline and terms on one paper card. */}
         <TicketCard tone={pending ? "accent" : "info"} emphasized={pending} stub={<>
           <View style={styles.heroRow}>
-          {pending ? <ProgressRing size={44} tone="accent" progress={hoursLeft / 48} label={`${hoursLeft}h`} accessibilityLabel={`Còn ${hoursLeft} giờ phản hồi`} /> : null}
+          {pending ? <ProgressRing size={44} tone="accent" progress={hoursLeft / 48} label={remainingRing(offer.expiresAt, now)} accessibilityLabel={`${remaining(offer.expiresAt, now)} phản hồi`} /> : null}
           <View style={{ flex: 1, gap: spacing.xs }}>
           <Text style={styles.strong}>Lớp Toán 8, đại số · Trực tuyến</Text>
           <StatusLabel label={label.label} tone={label.tone} icon={label.icon} />
@@ -181,7 +181,6 @@ function Detail({
           ) : null}
           </View></View>
           {!pending && offer.state === "REJECTED" ? <Text style={styles.body}>{receivedLine(offer, now)}</Text> : null}
-          {pending ? <StatusLabel label={`Còn ${hoursLeft}h`} tone="warning" icon="schedule" /> : null}
           <View style={styles.specs}>
             <OfferSpec label="Chu kỳ" value={`${count} buổi · ${offer.durationMinutes}p`} />
             <OfferSpec label="Học phí" value={formatVnd(offer.priceVndSession)} />
@@ -224,7 +223,7 @@ function Detail({
           </>
         ) : null}
       </ScrollView>
-      <StickyActionBar onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>{bar}</StickyActionBar>
+      <StickyActionBar flat onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>{bar}</StickyActionBar>
       <ConfirmSheet
         visible={sheet === "accept"}
         title="Chấp nhận đề nghị này?"

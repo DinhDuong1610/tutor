@@ -6,6 +6,7 @@ import { upcoming } from "@/features/classes/components/UpcomingSessions";
 import { HomeNeeds } from "@/features/needs/components/HomeNeeds";
 import { useNeeds } from "@/features/needs/api";
 import { useParentOffers } from "@/features/offers/api";
+import { remainingHours } from "@/features/offers/status";
 import { useStudents } from "@/features/students/api";
 import { studentChoices, useSelectedStudent } from "@/features/students/selection";
 import { BentoStat } from "@/shared/ui/BentoStat";
@@ -259,7 +260,7 @@ function ChildHome({
               {
                 ring: {
                   size: 42,
-                  progress: waitingOffers.length > 0 ? 0.65 : 0,
+                  progress: waitingOffers[0] ? remainingHours(waitingOffers[0].expiresAt, now) / 48 : 0,
                   label: waitingOffers[0] ? formatRemainingRing(waitingOffers[0].expiresAt, now) : String(waitingOffers.length).padStart(2, "0"),
                   tone: "accent",
                   accessibilityLabel: `Có ${waitingOffers.length} đề nghị chờ`,

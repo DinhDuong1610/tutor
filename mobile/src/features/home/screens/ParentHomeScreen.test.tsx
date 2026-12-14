@@ -372,9 +372,10 @@ describe("PH01 Trang chủ phụ huynh (v2)", () => {
       expect(screen.getByRole("header", { name: "Việc đang chờ" })).toBeOnTheScreen();
       expect(screen.getByText("Đang chờ gia sư trả lời")).toBeOnTheScreen();
       expect(
-        screen.getByText("Hết hạn lúc 18:00 20/11/2026 (còn 2 ngày). Chưa giữ chỗ cho tới khi gia sư chấp nhận."),
+        screen.getByText("Hết hạn lúc 18:00 20/11/2026 (còn 56 giờ). Chưa giữ chỗ cho tới khi gia sư chấp nhận."),
       ).toBeOnTheScreen();
       expect(screen.getAllByRole("button", { name: "Xem đề nghị ›" })).toHaveLength(1);
+      expect(screen.getAllByText("56h")).toHaveLength(2);
 
       await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem đề nghị ›" })));
       expect(onOpenOffer).toHaveBeenCalledWith(waiting.id);

@@ -4,7 +4,7 @@ import { useStudentCalendar } from "@/features/calendar/api";
 import { formatRemainingRing } from "@/features/home/format";
 import { PaperSheet, SectionHeading } from "@/features/home/components/v2Primitives";
 import { useParentOffers, useTutorNamesOf, type Offer } from "@/features/offers/api";
-import { offerLabel, remaining } from "@/features/offers/status";
+import { offerLabel, remaining, remainingHours } from "@/features/offers/status";
 import { Button } from "@/shared/ui/Button";
 import { ProgressRing } from "@/shared/ui/ProgressRing";
 import { QueryBody } from "@/shared/ui/QueryScreen";
@@ -103,7 +103,7 @@ function WaitingOffer({
       <View style={styles.offerTop}>
         <ProgressRing
           size={40}
-          progress={0.75}
+          progress={remainingHours(offer.expiresAt, now) / 48}
           label={formatRemainingRing(offer.expiresAt, now)}
           tone="accent"
           accessibilityLabel={`Hết hạn ${remaining(offer.expiresAt, now)}`}

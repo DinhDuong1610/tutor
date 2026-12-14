@@ -26,26 +26,30 @@ const BACK_TILE = 34;
  * inside a 48×48 touch target, `appBarTitle` (16.5 ExtraBold) + `meta` subtitle with `minWidth: 0`
  * (truncating on one line when `right` is present, wrapping freely at 200% font scale otherwise).
  */
-export function TopAppBar({ title, onBack, subtitle, right, tone = "default", padded = false, style }: Props) {
+export function HeaderBackButton({ onPress }: { onPress: () => void }) {
   const [backFocused, setBackFocused] = useState(false);
   return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Quay lại"
+      onPress={onPress}
+      onFocus={() => setBackFocused(true)}
+      onBlur={() => setBackFocused(false)}
+      style={styles.back}
+    >
+      {({ pressed }) => (
+        <View style={[styles.tile, pressed && styles.tilePressed, backFocused && styles.tileFocused]}>
+          <Icon name="chevron_left" color={colors.text} size={16} />
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+export function TopAppBar({ title, onBack, subtitle, right, tone = "default", padded = false, style }: Props) {
+  return (
     <View style={[styles.bar, tone === "hero" && styles.hero, padded && styles.padded, style]}>
-      {onBack ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại"
-          onPress={onBack}
-          onFocus={() => setBackFocused(true)}
-          onBlur={() => setBackFocused(false)}
-          style={styles.back}
-        >
-          {({ pressed }) => (
-            <View style={[styles.tile, pressed && styles.tilePressed, backFocused && styles.tileFocused]}>
-              <Icon name="chevron_left" color={colors.text} size={16} />
-            </View>
-          )}
-        </Pressable>
-      ) : null}
+      {onBack ? <HeaderBackButton onPress={onBack} /> : null}
       <View style={styles.heading}>
         <Text
           accessibilityRole="header"

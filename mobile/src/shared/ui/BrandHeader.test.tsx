@@ -1,7 +1,17 @@
-import { render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Text } from "react-native";
 import { BrandHeader } from "./BrandHeader";
 describe("BrandHeader v2", () => {
+  it("U2g keeps deep-link back on a paper tile before the brand and the identity at the right", async () => {
+    const onBack = jest.fn();
+    await render(<BrandHeader variant="bar" onBack={onBack} right={<Text>Con · Lớp 8</Text>} />);
+    const back = screen.getByRole("button", { name: "Quay lại" });
+    expect(back).toHaveStyle({ minWidth: 48, minHeight: 48 });
+    expect(back.children[0]).toHaveStyle({ width: 34, height: 34, borderWidth: 1 });
+    await fireEvent.press(back);
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Con · Lớp 8")).toBeOnTheScreen();
+  });
   it("renders editorial greeting, slot, action and tags", async () => {
     await render(
       <BrandHeader
