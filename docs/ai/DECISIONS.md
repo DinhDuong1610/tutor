@@ -82,3 +82,4 @@ Ghi mỗi quyết định một dòng: ngày, luồng, nội dung, căn cứ tà
 | 15/12/2026 | S0 (CLI) | S4-5: mỗi vòng nghiệm thu UI chạy trên DB demo sạch (`down.ps1 -Wipe`, seed, smoke một lần), không thêm cơ chế làm mới lịch cho DB cũ; seed không gia hạn đề nghị hay mở lại thao tác người dùng. | S4 câu hỏi S4-5 |
 | 15/12/2026 | S0 (CLI) | U3 vòng 2 (6/14): ảnh nghiệm thu chụp sau seed và trước smoke (smoke tạo dữ liệu có mã chạy). "OP-25" ở GS01 theo Figma, giữ. PH08 so với frame danh sách đề nghị nếu có, không so với "Gửi đề nghị". | report-2026-12-15b-ui.md |
 | 15/12/2026 | S0 (CLI) | S4-6: seed mới dời chuỗi L-END sang ngày kế tiếp L1, mọi buổi seed 18:00–19:30 giờ Việt Nam. | S4 câu hỏi S4-6 |
+| 15/12/2026 | S0 (CLI) | U3 vòng 4 (11/15): PH05 chip "Đã xác nhận" đúng dữ liệu (nhu cầu seed đã xác nhận), không trừ. PH06 giữ câu "Danh sách lọc không dùng AI" (câu trung thực bắt buộc cho chế độ B), avatar chữ cái đầu được. | report-2026-12-15d-ui.md |
