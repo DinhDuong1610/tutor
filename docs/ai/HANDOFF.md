@@ -177,3 +177,10 @@ Phiên desktop dừng vì Đính đổi tài khoản. Tiếp tục bằng CLI: `
 ## S0 (CLI), 15/12/2026: U2d gộp
 - U2d gộp `dev`. Full Jest mobile 976/977 khi chạy cùng Gradle S4-6; ca hỏng `TutorHomeScreen.test.tsx` chạy riêng đạt 23/23 (nghi quá thời gian khi máy tải nặng). Theo dõi ở gate sau.
 - Ảnh nghiệm thu chụp sau seed, trước smoke (DECISIONS 15/12 vòng 2).
+
+## S0 (CLI), 15/12/2026: U3 mobile đạt 15/15
+- Năm vòng nghiệm thu UI (báo cáo `docs/ai/acceptance/report-2026-12-15{,b,c,d,e}-ui.md`): 0/11 → 6/14 → 9/15 → 11/15 → 15/15. Ảnh vòng cuối `ui-2026-12-15e/`.
+- Smoke 15/16 trên DB sạch (D10 chờ Đính scope STUDENT). Smoke D02/D05 đã dời khung vào buổi tối theo seed mới (`2e8709f`). Seed: mọi gia sư rảnh 18:00–21:00, buổi 18:00–19:30 giờ Việt Nam.
+- Quy trình vòng nghiệm thu: `down.ps1 -Wipe`, up (env + `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC`), seed, chụp `shots.mjs`, rồi smoke. Ghi output ra file để Gradle daemon không giữ pipe.
+- Đang chạy: Codex U2g (đánh bóng chung, không chặn nghiệm thu).
+- Còn: web admin AD02–AD10 chụp và chấm trên `:3001` (S7); ảnh PH04 cuộn xuống mục 03–04; câu hỏi chờ Đính (scope STUDENT, nhà cung cấp AI, push, gộp nhánh PM).
