@@ -61,6 +61,17 @@ function Probe({ load }: { load: () => Promise<string[]> }) {
 }
 
 describe("QueryScreen", () => {
+  it.each([409, 412, 422])("shows a business reason for %i and reloads without claiming a connection error", async (status) => {
+    const title = "Dữ liệu đã thay đổi. Vui lòng tải lại.";
+    const error = new ApiError({type: "about:blank", status, code: "DATA_CHANGED", title, detail: title, traceId: "test-trace"});
+    const load = jest.fn().mockRejectedValueOnce(error).mockResolvedValueOnce(["Minh"]);
+    await render(wrap(<Probe load={load} />));
+    expect(await screen.findByText(title)).toBeOnTheScreen();
+    expect(screen.queryByText(/Kiểm tra kết nối/)).toBeNull();
+    await act(async () => fireEvent.press(screen.getByRole("button", {name: "Tải lại"})));
+    expect(await screen.findByText("Minh")).toBeOnTheScreen();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
   it("shows loading, then the data", async () => {
     let resolve: (items: string[]) => void = () => undefined;
     await render(wrap(<Probe load={() => new Promise((r) => (resolve = r))} />));

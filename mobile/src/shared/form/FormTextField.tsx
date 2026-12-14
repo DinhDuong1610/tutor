@@ -14,6 +14,7 @@ type Props<T extends FieldValues, TOut extends FieldValues> = InputProps & {
   label: string;
   hint?: string;
   variant?: TextFieldVariant;
+  passwordToggle?: boolean;
 };
 
 /**
