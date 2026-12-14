@@ -57,7 +57,7 @@ export function AuditFilterForm({ filters }: { filters: AuditFilterQuery }) {
       })}
       className="flex flex-col gap-4 rounded-lg border bg-background p-4"
     >
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid items-start gap-4 md:grid-cols-2 lg:grid-cols-4">
         <FormField
           id="audit-objectId"
           label="Mã đối tượng"
@@ -119,14 +119,14 @@ export function AuditFilterForm({ filters }: { filters: AuditFilterQuery }) {
           error={form.formState.errors.toLocal?.message}
           {...form.register("toLocal")}
         />
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit">Lọc nhật ký</Button>
-        {active ? (
-          <Link href="/admin/audit" className="rounded-md border px-4 py-2 text-sm font-medium text-foreground">
-            Xóa bộ lọc
-          </Link>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3 lg:pt-6.5">
+          <Button type="submit">Lọc nhật ký</Button>
+          {active ? (
+            <Link href="/admin/audit" className="rounded-md border px-4 py-2 text-sm font-medium text-foreground">
+              Xóa bộ lọc
+            </Link>
+          ) : null}
+        </div>
       </div>
     </form>
   );
