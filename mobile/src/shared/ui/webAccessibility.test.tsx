@@ -69,7 +69,13 @@ describe("Web DOM accessibility props", () => {
           <Notice tone="warning" message="Lưu ý" />
           <StatusLabel label="Sẵn sàng" tone="success" icon="check_circle" />
           <NavigationBar
-            tabs={[{ key: "home", label: "Tổng quan", icon: "home_fill", unread: 2 }]}
+            tabs={[
+              { key: "home", label: "Tổng quan", icon: "home", activeIcon: "home_fill" },
+              { key: "search", label: "Tìm gia sư", icon: "search" },
+              { key: "classes", label: "Lớp học", icon: "event" },
+              { key: "notifications", label: "Thông báo", icon: "notifications", unread: 2 },
+              { key: "account", label: "Tài khoản", icon: "person" },
+            ]}
             selectedKey="home"
             onSelect={() => undefined}
           />

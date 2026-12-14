@@ -382,54 +382,81 @@ describe("NavigationBar", () => {
     expect(onSelect).toHaveBeenCalledWith("classes");
   });
 
-  it("shows the unread count in the badge and reads it as in 05; over 99 is 99+ (PH01)", async () => {
+  it("shows the unread dot and reads the full unread count in the accessible name; over 99 is 99+ (PH01)", async () => {
     const many = TABS.map((tab) => (tab.key === "notifications" ? { ...tab, unread: 120 } : tab));
     await render(wrap(<NavigationBar tabs={many} selectedKey="home" onSelect={() => undefined} />));
 
     expect(screen.getByRole("tab", { name: "Thông báo, 99+ thông báo chưa đọc" })).toBeOnTheScreen();
-    expect(screen.getByText("99+")).toBeOnTheScreen();
+    expect(screen.getByTestId("tab-unread-notifications", { includeHiddenElements: true })).toBeTruthy();
   });
 
-  it("shows no badge when nothing is unread", async () => {
+  it("shows no unread dot when nothing is unread", async () => {
     const none = TABS.map((tab) => ({ ...tab, unread: 0 }));
     await render(wrap(<NavigationBar tabs={none} selectedKey="home" onSelect={() => undefined} />));
 
     expect(screen.getByRole("tab", { name: "Thông báo" })).toBeOnTheScreen();
-    expect(screen.queryByText("0")).toBeNull();
+    expect(screen.queryByTestId("tab-unread-notifications", { includeHiddenElements: true })).toBeNull();
   });
 
-  it("limits the tab labels and the badge count to 1.3x text (OP-22, Đính 22/11/2026 on #95)", async () => {
+  it("limits the tab labels to 1.3x text on one line while keeping the full unread count accessible (OP-22)", async () => {
     await render(wrap(<NavigationBar tabs={TABS} selectedKey="home" onSelect={() => undefined} />));
 
-    for (const tab of TABS) expect(screen.getByText(tab.label)).toHaveProp("maxFontSizeMultiplier", 1.3);
-    // At 200% a fully scaled count would cover the icon; the tab's name still reads the whole count.
-    expect(screen.getByText("2", { includeHiddenElements: true })).toHaveProp("maxFontSizeMultiplier", 1.3);
+    for (const tab of TABS) {
+      const label = screen.getByText(tab.label);
+      expect(label).toHaveProp("maxFontSizeMultiplier", 1.3);
+      expect(label).toHaveProp("numberOfLines", 1);
+    }
     expect(screen.getByRole("tab", { name: "Thông báo, 2 thông báo chưa đọc" })).toBeOnTheScreen();
   });
 
-  // v2 FloatingPaperDock (Figma 87:222, #278) replaces the v1 bar of Figma 8:232: these sizes follow v2.
-  it("draws the badge count SemiBold 11/16 (PC / Micro) on primary, on a dock floating 12 above the edge", async () => {
+  // v2 FloatingPaperDock (Figma 87:222, FK-16): maxWidth 336, radius 24, cardBorder, float shadow, 7dp accent unread dot.
+  it("draws the v2 FloatingPaperDock with cardBorder, float shadow, 10dp bottom wrap and accent unread dot", async () => {
     await render(wrap(<NavigationBar tabs={TABS} selectedKey="home" onSelect={() => undefined} />));
 
-    expect(screen.getByText("2", { includeHiddenElements: true })).toHaveStyle({ fontFamily: fonts.semiBold, fontSize: 11, lineHeight: 16 });
-    const badge = StyleSheet.flatten(screen.getByText("2", { includeHiddenElements: true }).parent?.props.style);
-    expect(badge).toMatchObject({ backgroundColor: colors.primary, minWidth: 16, minHeight: 16 });
-    // The tablist View is not itself accessible, so it is reached as the parent of a tab.
+    const dot = StyleSheet.flatten(screen.getByTestId("tab-unread-notifications", { includeHiddenElements: true }).props.style);
+    expect(dot).toMatchObject({ backgroundColor: colors.accent, width: 7, height: 7, borderRadius: radius.full });
     const dock = screen.getByRole("tab", { name: "Tổng quan" }).parent;
-    expect(StyleSheet.flatten(dock?.props.style)).toMatchObject({ backgroundColor: colors.card, boxShadow: shadows.float });
-    // The test's safe area is 0 at the bottom, so the gap below the dock is 12 alone.
-    expect(StyleSheet.flatten(dock?.parent?.props.style)).toMatchObject({ paddingBottom: 12 });
+    expect(StyleSheet.flatten(dock?.props.style)).toMatchObject({
+      maxWidth: 336,
+      borderRadius: radius.dock,
+      borderColor: colors.cardBorder,
+      backgroundColor: colors.card,
+      boxShadow: shadows.float,
+    });
+    expect(StyleSheet.flatten(dock?.parent?.props.style)).toMatchObject({ paddingBottom: 10 });
   });
 
-  it("marks the selected tab with a primary label and an accent mark, not colour alone", async () => {
+  it("marks the selected side tab with an accentSoft pill and draws the raised center Lớp học button", async () => {
     await render(wrap(<NavigationBar tabs={TABS} selectedKey="search" onSelect={() => undefined} />));
 
+    const selectedTab = screen.getByRole("tab", { name: "Tìm gia sư" });
+    expect(StyleSheet.flatten(selectedTab.props.style)).toMatchObject({ backgroundColor: colors.accentSoft, borderRadius: 14 });
     expect(screen.getByText("Tìm gia sư")).toHaveStyle({ fontFamily: fonts.bold, color: colors.primary });
     expect(screen.getByText("Tổng quan")).toHaveStyle({ color: colors.textMuted });
-    // The mark is decoration (the tab's selected state is read out), hence includeHiddenElements.
-    const mark = (key: string) => StyleSheet.flatten(screen.getByTestId(`tab-mark-${key}`, { includeHiddenElements: true }).props.style);
-    expect(mark("search")).toMatchObject({ backgroundColor: colors.accent });
-    expect(mark("home")?.backgroundColor).toBeUndefined();
+
+    const idleCenter = StyleSheet.flatten(screen.getByTestId("nav-center-classes", { includeHiddenElements: true }).props.style);
+    expect(idleCenter).toMatchObject({ backgroundColor: colors.secondarySurface, boxShadow: shadows.tactileSecondary, width: 44, height: 44 });
+    expect(screen.getByText("Lớp học")).toHaveStyle({ fontFamily: fonts.semiBold, color: colors.secondaryText });
+
+    await render(wrap(<NavigationBar tabs={TABS} selectedKey="classes" onSelect={() => undefined} />));
+    const activeCenter = StyleSheet.flatten(screen.getByTestId("nav-center-classes", { includeHiddenElements: true }).props.style);
+    expect(activeCenter).toMatchObject({ backgroundColor: colors.primary, boxShadow: shadows.tactilePrimary });
+    expect(screen.getByText("Lớp học")).toHaveStyle({ fontFamily: fonts.bold, color: colors.primary });
+  });
+
+  it("supports parent and tutor 5-tab role variants directly (FK-16)", async () => {
+    const onNavigate = jest.fn();
+    await render(wrap(<NavigationBar role="tutor" active="home" unread={{ inbox: 3 }} onNavigate={onNavigate} />));
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.props.accessibilityLabel)).toEqual([
+      "Tổng quan",
+      "Đề nghị",
+      "Lớp học",
+      "Thông báo, 3 thông báo chưa đọc",
+      "Tài khoản",
+    ]);
+    await fireEvent.press(screen.getByRole("tab", { name: "Lớp học" }));
+    expect(onNavigate).toHaveBeenCalledWith("classes");
   });
 
 });

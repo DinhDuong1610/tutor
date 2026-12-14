@@ -6,23 +6,24 @@ type Role = "PARENT" | "TUTOR";
 type Tab = Omit<NavigationTab, "unread"> & { href: Href; path: string };
 
 /**
- * The tabs of each role (05-dieu-huong-luong.md), only those with a screen in Lát 1. The tutor has no class
- * list (CL01's list frame is the parent's, Đính #73, 01/12/2026), so the tutor's "Lớp học" tab is hidden until
- * one exists: CL01, CL02 and GS04 stay reachable from GS01 (#205).
+ * The tabs of each role (v2 `FloatingPaperDock`, FK-16). Both parent and tutor show 5 tabs with
+ * "Lớp học" as the raised center action. For the tutor, "Lớp học" currently opens GS04
+ * (`/tutor/calendar`, matching Figma GS04 `90:742` where the "Lớp học" dock item is active).
  */
 const TABS: Record<Role, Tab[]> = {
   PARENT: [
-    { key: "home", label: "Tổng quan", icon: "home_fill", href: "/parent", path: "/parent" },
+    { key: "home", label: "Tổng quan", icon: "home", activeIcon: "home_fill", href: "/parent", path: "/parent" },
     { key: "search", label: "Tìm gia sư", icon: "search", href: "/parent/needs", path: "/parent/needs" },
     { key: "classes", label: "Lớp học", icon: "event", href: "/parent/classes", path: "/parent/classes" },
-    { key: "notifications", label: "Thông báo", icon: "notifications_fill", href: "/parent/notifications", path: "/parent/notifications" },
-    { key: "account", label: "Tài khoản", icon: "person_fill", href: "/parent/account", path: "/parent/account" },
+    { key: "notifications", label: "Thông báo", icon: "notifications", activeIcon: "notifications_fill", href: "/parent/notifications", path: "/parent/notifications" },
+    { key: "account", label: "Tài khoản", icon: "person", activeIcon: "person_fill", href: "/parent/account", path: "/parent/account" },
   ],
   TUTOR: [
-    { key: "home", label: "Tổng quan", icon: "home_fill", href: "/tutor", path: "/tutor" },
-    { key: "offers", label: "Đề nghị", icon: "description_fill", href: "/tutor/offers", path: "/tutor/offers" },
-    { key: "notifications", label: "Thông báo", icon: "notifications_fill", href: "/tutor/notifications", path: "/tutor/notifications" },
-    { key: "account", label: "Tài khoản", icon: "person_fill", href: "/tutor/account", path: "/tutor/account" },
+    { key: "home", label: "Tổng quan", icon: "home", activeIcon: "home_fill", href: "/tutor", path: "/tutor" },
+    { key: "offers", label: "Đề nghị", icon: "mark_email_unread", href: "/tutor/offers", path: "/tutor/offers" },
+    { key: "classes", label: "Lớp học", icon: "event", href: "/tutor/calendar", path: "/tutor/calendar" },
+    { key: "notifications", label: "Thông báo", icon: "notifications", activeIcon: "notifications_fill", href: "/tutor/notifications", path: "/tutor/notifications" },
+    { key: "account", label: "Tài khoản", icon: "person", activeIcon: "person_fill", href: "/tutor/account", path: "/tutor/account" },
   ],
 };
 
@@ -51,7 +52,13 @@ function Bar({ tabs, selectedKey }: { tabs: Tab[]; selectedKey: string }) {
   const unread = useUnreadNotifications(BADGE_ENOUGH)?.length ?? 0;
   return (
     <NavigationBar
-      tabs={tabs.map(({ key, label, icon }) => ({ key, label, icon, unread: key === "notifications" ? unread : undefined }))}
+      tabs={tabs.map(({ key, label, icon, activeIcon }) => ({
+        key,
+        label,
+        icon,
+        activeIcon,
+        unread: key === "notifications" ? unread : undefined,
+      }))}
       selectedKey={selectedKey}
       onSelect={(key) => {
         const tab = tabs.find((t) => t.key === key);

@@ -68,6 +68,7 @@ export const shadows = {
   paper: "0px 3px 10px 0px rgba(107, 69, 36, 0.06), 0px 1px 2px 0px rgba(107, 69, 36, 0.03)",
   stackedPaper: "0px 3px 0px 0px #DBCCB8, 0px 8px 18px 0px rgba(97, 61, 31, 0.08)",
   float: "0px 8px 22px 0px rgba(89, 56, 26, 0.12)",
+  sticky: "0px -4px 14px 0px rgba(31, 41, 69, 0.06)",
   tactilePrimary: "0px 3px 0px 0px #8F3F08, 0px 6px 12px 0px rgba(107, 61, 26, 0.14)",
   tactileSecondary: "0px 2.5px 0px 0px #B0C9E0, 0px 4px 8px 0px rgba(61, 97, 133, 0.08)",
 } as const;

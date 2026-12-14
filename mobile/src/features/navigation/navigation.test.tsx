@@ -158,17 +158,21 @@ describe("parent tab bar", () => {
 });
 
 describe("tutor tab bar", () => {
-  it("shows the tutor tabs with a screen in Lát 1; Lớp học is hidden until a tutor class list exists", async () => {
+  it("shows the 5 v2 tutor tabs including the center Lớp học tab (FK-16)", async () => {
     storeSession(fakeSession("TUTOR"));
     server = tutorApi();
     await renderRouter("./src/app", { initialUrl: "/tutor" });
 
     expect(await screen.findByText("Bước 1")).toBeOnTheScreen();
-    expect(tabs()).toEqual(["Tổng quan", "Đề nghị", "Thông báo", "Tài khoản"]);
+    expect(tabs()).toEqual(["Tổng quan", "Đề nghị", "Lớp học", "Thông báo", "Tài khoản"]);
 
     await pressTab("Đề nghị");
     expect(screen).toHavePathname("/tutor/offers");
     expect(screen.getByRole("tab", { name: "Đề nghị" })).toBeSelected();
+
+    await pressTab("Lớp học");
+    expect(screen).toHavePathname("/tutor/calendar");
+    expect(screen.getByRole("tab", { name: "Lớp học" })).toBeSelected();
   });
 
   it("Tài khoản lists GS02, GS03, AUTH06, COM02, and COM04", async () => {
