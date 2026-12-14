@@ -20,9 +20,11 @@ import { Notice } from "./Notice";
 import { PaperCard } from "./PaperCard";
 import { StatusLabel } from "./StatusLabel";
 import { StickyActionBar } from "./StickyActionBar";
+import { StudentChip, StudentPill, StudentSwitcher } from "./StudentSwitcher";
 import { TextField } from "./TextField";
 import { TimeChip } from "./TimeChip";
 import { TopAppBar } from "./TopAppBar";
+import { VerificationLabel } from "./VerificationLabel";
 import { WashiNoteCard } from "./WashiNoteCard";
 import { colors, fonts, radius, shadows, typography } from "./theme";
 
@@ -270,8 +272,49 @@ describe("Button", () => {
     await render(<Button title="Đăng xuất khỏi thiết bị này" onPress={() => undefined} />);
     const label = screen.getByText("Đăng xuất khỏi thiết bị này");
 
-    expect(label).toHaveStyle({ flexShrink: 1, ...typography.bodyStrong });
+    expect(label).toHaveStyle({ flexShrink: 1, ...typography.buttonLg });
     expect(label.props.numberOfLines).toBeUndefined();
+  });
+
+  it("supports v2 neutral, outline, dangerOutline variants, sm/md/lg hitSlop sizes, trailingChevron and loading (FK-16)", async () => {
+    expect(StyleSheet.flatten(buttonStyle("neutral", false, false))).toMatchObject({
+      backgroundColor: colors.field,
+      borderColor: colors.cardBorder,
+    });
+    expect(StyleSheet.flatten(buttonStyle("outline", false, false))).toMatchObject({
+      backgroundColor: colors.card,
+      borderColor: colors.border,
+      boxShadow: shadows.tactileSecondary,
+    });
+    expect(StyleSheet.flatten(buttonStyle("dangerOutline", false, false))).toMatchObject({
+      backgroundColor: colors.card,
+      borderColor: colors.dangerBorder,
+    });
+
+    await render(
+      <>
+        <Button label="Tìm gia sư" variant="primary" size="md" trailingChevron onPress={() => undefined} />
+        <Button label="Chi tiết" variant="outline" size="sm" onPress={() => undefined} />
+        <Button label="Từ chối" variant="neutral" mutedText singleLine onPress={() => undefined} />
+        <Button label="Rút đề nghị" variant="dangerOutline" onPress={() => undefined} />
+        <Button label="Đang gửi" loading onPress={() => undefined} />
+      </>,
+    );
+
+    const mdBtn = screen.getByRole("button", { name: "Tìm gia sư ›" });
+    expect(StyleSheet.flatten(mdBtn.props.style)).toMatchObject({ minHeight: 40 });
+    expect(mdBtn.props.hitSlop).toEqual({ top: 4, bottom: 4 });
+
+    const smBtn = screen.getByRole("button", { name: "Chi tiết" });
+    expect(StyleSheet.flatten(smBtn.props.style)).toMatchObject({ minHeight: 32 });
+    expect(smBtn.props.hitSlop).toEqual({ top: 8, bottom: 8 });
+
+    const neutralText = screen.getByText("Từ chối");
+    expect(neutralText).toHaveStyle({ color: colors.textMuted });
+    expect(neutralText.props.numberOfLines).toBe(1);
+
+    expect(screen.getByText("Rút đề nghị")).toHaveStyle({ color: colors.danger });
+    expect(screen.getByRole("button", { name: "Đang gửi" })).toBeDisabled();
   });
 
   it.each(["primary", "secondary"] as const)(
@@ -397,12 +440,68 @@ describe("StickyActionBar", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it("is set apart by the divider line, not a shadow", async () => {
+  it("uses v2 sheet bar tokens: card surface, top rule line, 22dp top radius and sticky shadow (FK-16)", async () => {
     await render(wrap(<StickyActionBar><Text>Hành động</Text></StickyActionBar>));
 
     let bar = screen.getByText("Hành động").parent;
     while (bar && !StyleSheet.flatten(bar.props.style)?.borderTopWidth) bar = bar.parent;
-    expect(StyleSheet.flatten(bar?.props.style)).toMatchObject({ borderTopColor: colors.divider });
+    expect(StyleSheet.flatten(bar?.props.style)).toMatchObject({
+      backgroundColor: colors.card,
+      borderTopColor: colors.rule,
+      borderTopLeftRadius: radius.sheet,
+      borderTopRightRadius: radius.sheet,
+      boxShadow: shadows.sticky,
+    });
+  });
+
+  it("renders summary/price and keeps neutral secondary hugging content beside flex:1 primary on one row (FK-16)", async () => {
+    const onReject = jest.fn();
+    const onAccept = jest.fn();
+    await render(
+      wrap(
+        <StickyActionBar
+          summary={{ left: "Tổng thời gian", right: "2 buổi/tuần" }}
+          secondary={{ label: "Từ chối", onPress: onReject }}
+          primary={{ label: "Đồng ý nhận", onPress: onAccept }}
+        />,
+      ),
+    );
+
+    expect(screen.getByText("Tổng thời gian")).toBeOnTheScreen();
+    expect(screen.getByText("2 buổi/tuần")).toBeOnTheScreen();
+
+    const secondaryBtn = screen.getByRole("button", { name: "Từ chối" });
+    const primaryBtn = screen.getByRole("button", { name: "Đồng ý nhận" });
+    expect(StyleSheet.flatten(secondaryBtn.parent?.props.style)).toMatchObject({ flexDirection: "row" });
+    expect(StyleSheet.flatten(secondaryBtn.props.style)).toMatchObject({
+      backgroundColor: colors.field,
+      flexShrink: 0,
+    });
+    expect(screen.getByText("Từ chối")).toHaveStyle({ color: colors.textMuted });
+    expect(screen.getByText("Từ chối").props.numberOfLines).toBe(1);
+    expect(StyleSheet.flatten(primaryBtn.props.style)).toMatchObject({
+      backgroundColor: colors.primary,
+      flex: 1,
+      minWidth: 0,
+    });
+    expect(screen.getByText("Đồng ý nhận").props.numberOfLines).toBe(1);
+
+    await fireEvent.press(secondaryBtn);
+    await fireEvent.press(primaryBtn);
+    expect(onReject).toHaveBeenCalledTimes(1);
+    expect(onAccept).toHaveBeenCalledTimes(1);
+
+    await render(
+      wrap(
+        <StickyActionBar
+          price={{ value: "300.000đ", unit: "/ buổi 90 phút", aside: "Còn 2 slot" }}
+          primary={{ label: "Đặt học thử", onPress: () => undefined }}
+        />,
+      ),
+    );
+    expect(screen.getByText("300.000đ")).toBeOnTheScreen();
+    expect(screen.getByText("/ buổi 90 phút")).toBeOnTheScreen();
+    expect(screen.getByText("Còn 2 slot")).toBeOnTheScreen();
   });
 });
 
@@ -720,8 +819,52 @@ describe("SegmentTabs and Checkbox (GS06, GS07)", () => {
 
     expect(screen.getByRole("tab", { name: "Học liệu" })).toBeSelected();
     expect(screen.getByRole("tab", { name: "Tổng quan lớp" })).not.toBeSelected();
+    expect(StyleSheet.flatten(screen.getByRole("tab", { name: "Học liệu" }).props.style)).toMatchObject({
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+      minHeight: 32,
+    });
+    expect(screen.getByRole("tab", { name: "Học liệu" }).props.hitSlop).toEqual({ top: 8, bottom: 8 });
+    expect(StyleSheet.flatten(screen.getByRole("tab", { name: "Tổng quan lớp" }).props.style)).toMatchObject({
+      backgroundColor: colors.field,
+      borderColor: colors.rule,
+    });
     await fireEvent.press(screen.getByRole("tab", { name: "Tổng quan lớp" }));
     expect(onSelect).toHaveBeenCalledWith("overview");
+  });
+
+  it("supports v2 equal-width tile radio variant with tactile shadow and 48dp hitSlop (FK-16)", async () => {
+    const onSelect = jest.fn();
+    await render(
+      <SegmentTabs
+        variant="tile"
+        label="Nhân vật"
+        tabs={[
+          { key: "parent", label: "Phụ huynh" },
+          { key: "tutor", label: "Gia sư" },
+        ]}
+        selectedKey="parent"
+        onSelect={onSelect}
+      />,
+    );
+
+    const parentTile = screen.getByRole("radio", { name: "Phụ huynh" });
+    const tutorTile = screen.getByRole("radio", { name: "Gia sư" });
+    expect(parentTile).toBeChecked();
+    expect(tutorTile).not.toBeChecked();
+    expect(StyleSheet.flatten(parentTile.props.style)).toMatchObject({
+      flex: 1,
+      minHeight: 36,
+      backgroundColor: colors.primary,
+      boxShadow: shadows.tactilePrimary,
+    });
+    expect(parentTile.props.hitSlop).toEqual({ top: 6, bottom: 6 });
+    expect(StyleSheet.flatten(tutorTile.props.style)).toMatchObject({
+      backgroundColor: colors.field,
+      borderColor: colors.rule,
+    });
+    await fireEvent.press(tutorTile);
+    expect(onSelect).toHaveBeenCalledWith("tutor");
   });
 
   it("toggles Checkbox and reports disabled or error states", async () => {
@@ -784,6 +927,144 @@ describe("WashiNoteCard (#4, CL05)", () => {
       />,
     );
     expect(screen.getByText("Gia sư chưa ghi thêm nội dung cho buổi học này.")).toBeOnTheScreen();
+  });
+
+  it("draws v2 paperNote card with SVG washi tape, ruled quote lines, tags and footer (FK-16)", async () => {
+    await render(
+      <WashiNoteCard
+        title="Nhận xét buổi 3"
+        icon="edit"
+        meta="15/11"
+        quote="Con làm bài tập về nhà rất đều."
+        tags={["Toán 8", "Đại số"]}
+        footer={{ signature: "Cô Lan · Gia sư", tag: { label: "Đã xác nhận", tone: "success" } }}
+      />,
+    );
+
+    expect(screen.getByTestId("washi-tape", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId("icon-edit", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText("15/11")).toBeOnTheScreen();
+    expect(screen.getByText("Toán 8")).toBeOnTheScreen();
+    expect(screen.getByText("Đại số")).toBeOnTheScreen();
+    expect(screen.getByText("Cô Lan · Gia sư")).toBeOnTheScreen();
+    expect(screen.getByText("Đã xác nhận")).toBeOnTheScreen();
+
+    let card = screen.getByText("Con làm bài tập về nhà rất đều.").parent;
+    while (card && !StyleSheet.flatten(card.props.style)?.boxShadow) card = card.parent;
+    expect(StyleSheet.flatten(card?.props.style)).toMatchObject({
+      backgroundColor: colors.paperNote,
+      borderColor: colors.paperNoteBorder,
+      borderRadius: radius.lg,
+      boxShadow: shadows.paper,
+    });
+
+    await fireEvent(screen.getByText("Con làm bài tập về nhà rất đều."), "textLayout", {
+      nativeEvent: { lines: [{ y: 0, height: 21 }, { y: 21, height: 21 }] },
+    });
+    expect(screen.getByTestId("washi-rule-0", { includeHiddenElements: true })).toHaveStyle({
+      backgroundColor: colors.rule,
+      top: 20,
+    });
+    expect(screen.getByTestId("washi-rule-1", { includeHiddenElements: true })).toHaveStyle({
+      backgroundColor: colors.rule,
+      top: 41,
+    });
+  });
+});
+
+describe("StudentChip, StudentPill and StudentSwitcher v2 (FK-16)", () => {
+  const CHOICES = [
+    { id: "c1", label: "Minh An, lớp 8", name: "Minh An", detail: "Lớp 8 · Toán" },
+    { id: "c2", label: "Gia Bảo, lớp 6", name: "Gia Bảo", detail: "Lớp 6 · Tiếng Anh" },
+  ] as const;
+
+  it("renders StudentChip with 48dp touch hitSlop and hides chevron when disabled", async () => {
+    const onPress = jest.fn();
+    await render(<StudentChip name="Minh An" grade={8} onPress={onPress} />);
+    const chip = screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" });
+    expect(StyleSheet.flatten(chip.props.style)).toMatchObject({ minHeight: 40, borderRadius: radius.full });
+    expect(chip.props.hitSlop).toEqual({ top: 4, bottom: 4 });
+    expect(screen.getByTestId("icon-expand_more", { includeHiddenElements: true })).toBeTruthy();
+
+    await render(<StudentChip name="Minh An" grade={8} disabled onPress={onPress} />);
+    expect(screen.queryByTestId("icon-expand_more", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByRole("button", { name: "Minh An, Lớp 8" })).toBeDisabled();
+  });
+
+  it("renders read-only StudentPill with hidden dot and formatted name · grade", async () => {
+    await render(<StudentPill name="Minh An" grade={8} />);
+    expect(screen.getByText("Minh An · Lớp 8")).toBeOnTheScreen();
+  });
+
+  it("opens v2 StudentSwitcher sheet from chip, switches child and triggers + Thêm hồ sơ con khác", async () => {
+    const onSelect = jest.fn();
+    const onManage = jest.fn();
+    const onAddStudent = jest.fn();
+    await render(
+      wrap(
+        <StudentSwitcher
+          variant="chip"
+          choices={CHOICES}
+          selectedId="c1"
+          onSelect={onSelect}
+          onManage={onManage}
+          onAddStudent={onAddStudent}
+        />,
+      ),
+    );
+
+    await fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" }));
+    expect(screen.getByRole("header", { name: "Chọn con" })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "+ Thêm hồ sơ con khác" }));
+    expect(onAddStudent).toHaveBeenCalledTimes(1);
+    expect(onManage).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" }));
+    await fireEvent.press(screen.getByRole("radio", { name: "Gia Bảo. Lớp 6 · Tiếng Anh" }));
+    expect(onSelect).toHaveBeenCalledWith("c2");
+  });
+});
+
+describe("VerificationLabel (FK-16)", () => {
+  it("formats known and unknown raw enum/scope codes into Vietnamese without leaking UPPER_SNAKE_CASE", async () => {
+    await render(
+      <>
+        <VerificationLabel kind="verified" scope="MATH8_ALGEBRA" />
+        <VerificationLabel kind="verified" scope="PHYSICS9_OPTICS" />
+        <VerificationLabel kind="self" text="SELF_DECLARED" />
+      </>,
+    );
+
+    expect(screen.getByText("Đã xác minh: Toán 8, đại số")).toBeOnTheScreen();
+    expect(screen.getByText("Đã xác minh: phạm vi đã kiểm")).toBeOnTheScreen();
+    expect(screen.getByText("Tự khai")).toBeOnTheScreen();
+    expect(screen.queryByText(/MATH8_ALGEBRA|PHYSICS9_OPTICS|SELF_DECLARED/)).toBeNull();
+  });
+
+  it("supports v2 pill variant for verified and self states", async () => {
+    await render(
+      <>
+        <VerificationLabel kind="verified" scope="MATH8_ALGEBRA" variant="pill" />
+        <VerificationLabel kind="self" scope="SELF_DECLARED" variant="pill" />
+      </>,
+    );
+
+    const verifiedText = screen.getByText("Đã xác minh: Toán 8, đại số");
+    expect(verifiedText).toHaveStyle({ color: colors.successStrong });
+    expect(StyleSheet.flatten(verifiedText.parent?.props.style)).toMatchObject({
+      backgroundColor: colors.successSoft,
+      borderColor: colors.successBorder,
+      borderRadius: radius.full,
+    });
+
+    const selfText = screen.getByText("Tự khai");
+    expect(selfText).toHaveStyle({ color: colors.textMuted });
+    expect(StyleSheet.flatten(selfText.parent?.props.style)).toMatchObject({
+      backgroundColor: colors.field,
+      borderColor: colors.rule,
+      borderRadius: radius.full,
+    });
   });
 });
 
