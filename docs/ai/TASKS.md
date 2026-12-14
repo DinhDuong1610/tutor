@@ -16,7 +16,7 @@ Cập nhật 13/12/2026: **tạm dừng chờ hồi token** (Đính). Không lư
 | S4 | Codex | A | S4-1..S4-4 (tiến trình, chỉ số AUDIT), seed, smoke | Rảnh |
 | S5 | Codex | B | S5-1..S5-6 (hỗ trợ, hold FK-15, retry, audit) | Chờ Đính về scope STUDENT |
 | S6 | Codex | S6a/S6b | U1, U2a–U2f gộp; U3 mobile 15/15 | Đang làm U2g (đánh bóng) |
-| S7 | Gemini | 2 | Web admin R0, hold FK-15, S7-6 (WEB01–02, AD02–AD10 theo đặc tả, 288/288) | Nghiệm thu AD trên :3001 ở U3 |
+| S7 | Codex | 2 | Web admin R0, S7-6/7/8; nghiệm thu web 9/9 (AD02–AD10, 15/12), Vitest 297/297 | Xong; còn ca trạng thái phụ (AD04 chờ, AD08 sau lưu, độ rộng khác 1440) |
 
 ## Việc của S0 khi làm tiếp
 - [ ] Giao lượt tiếp theo cho cả 5 khe theo cột "Lát tiếp theo".

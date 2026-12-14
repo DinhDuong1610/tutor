@@ -101,7 +101,14 @@ try {
   for (const spec of shots) {
     const [name, path] = spec.split("=");
     await go(path);
-    const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+    // TB_SHOT_FULL=1 captures the whole page height, for forms below the fold.
+    const full = process.env.TB_SHOT_FULL === "1";
+    const height = full ? await evaluate("Math.ceil(document.documentElement.scrollHeight)") : 900;
+    const { data } = await send("Page.captureScreenshot", {
+      format: "png",
+      captureBeyondViewport: full,
+      ...(full ? { clip: { x: 0, y: 0, width: 1440, height, scale: 1 } } : {}),
+    });
     writeFileSync(join(outDir, `${name}.png`), Buffer.from(data, "base64"));
     console.log(`saved ${name}.png`);
   }

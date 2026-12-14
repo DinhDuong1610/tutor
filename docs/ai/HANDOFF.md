@@ -2,6 +2,12 @@
 
 Cập nhật: 13/12/2026, Claude (S0).
 
+## 15/12/2026 tối: web quản trị đạt 9/9 (S0)
+- CORS: khi đặt `cors-origins` (Expo web), admin origins được gộp vào để web quản trị đăng nhập được (`75ce38b`). Next dev không còn ghi tham số server action (từng lộ mật khẩu demo vào `tutor-runs/*.log`; đã xóa log; **khuyên Đính đổi `TB_DEMO_PASSWORD` rồi wipe + seed**).
+- S7-7, S7-8 (web), S4-7 (`qt-ai@demo.test`, chỉ `CONFIGURE_AI`) đã gộp `dev`. Nghiệm thu web: 4/6 → 7/9 → 9/9, báo cáo `docs/ai/acceptance/report-2026-12-15-web{,2,3}.md`. Smoke 15/16 (D10 chờ phạm vi STUDENT).
+- Chụp web: bật backend demo với `TUTORBRIDGE_SECURITY_ADMIN_ORIGINS=http://localhost:3000,http://localhost:3001`, web `TB_API_URL=http://127.0.0.1:8080/api/v1 TB_WEB_ORIGIN=http://localhost:3001 npx next dev -p 3001`, rồi `node scripts/demo/admin-shots.mjs <dir> qt-xx@demo.test NAME=/admin/...` (`TB_SHOT_FULL=1` để chụp cả trang). Vai: QT-KT overview/audit, QT-XM verifications, QT-QL accounts, QT-HT cases, QT-AI ai-policy, QT-RT privacy.
+- Còn: cổng đầy đủ sau CORS (backend chỉ chạy nhóm platform.web + ArchitectureTest), các ca trạng thái phụ của web, quyết định của Đính (STUDENT/D10, nhà cung cấp AI, push, gộp nhánh PM).
+
 ## Đã làm
 - Kế hoạch [PLAN-R0.md](PLAN-R0.md) qua 3 vòng rà, Đính duyệt phương án B (FK-14: cắt P1). Vòng 4 rà riêng hợp đồng: các quyết định ghi ở DECISIONS, mục "S0 vòng 4".
 - Hợp đồng: public 150 thao tác, nội bộ 8 (`e66ab52`). Backend trả `accountId`, capability quản trị, `Session.makeupForId`. `resultState` chưa bắt buộc tới khi S3 làm bản chiếu.
