@@ -29,6 +29,36 @@ class DemoSeedTest extends HttpTest {
     @Autowired com.tutorbridge.classes.api.ClassAccess classAccess;
     @Autowired AccountSecrets secrets;
     @Autowired PasswordHasher hasher;
+    @Test void S4_7_seed_ai_admin_with_only_configure_ai_and_preserves_existing_credentials() {
+        String password=UUID.randomUUID().toString();
+        byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
+        var identity=new IdentityDemoSeed(jdbc,secrets,hasher,clock,password,
+                com.tutorbridge.identity.internal.Totp.base32(secret));
+        identity.seed();
+        UUID admin=IdentityDemoSeed.id("QT-AI");
+        assertThat(jdbc.sql("select role from accounts where id=?").param(admin).query(String.class).single()).isEqualTo("ADMIN");
+        assertThat(jdbc.sql("select display_name from accounts where id=?").param(admin).query(String.class).single()).isEqualTo("[DEMO] QT-AI");
+        byte[] email=jdbc.sql("select email_ciphertext from accounts where id=?").param(admin).query(byte[].class).single();
+        assertThat(secrets.decryptEmail(admin,email)).isEqualTo("qt-ai@demo.test");
+        var assignments=jdbc.sql("select account_id,capability from admin_assignments order by account_id,capability").query().listOfRows();
+        assertThat(jdbc.sql("select capability from admin_assignments where account_id=?").param(admin).query(String.class).list())
+                .containsExactly("CONFIGURE_AI");
+        assertThat(jdbc.sql("select account_id from admin_assignments where capability='CONFIGURE_AI'").query(UUID.class).list())
+                .containsExactly(admin);
+        String hash=jdbc.sql("select password_hash from account_credentials where account_id=?").param(admin).query(String.class).single();
+        assertThat(hasher.matches(password,hash)).isTrue();
+        String enrollment=jdbc.sql("select secret_handle from admin_mfa_enrollments where account_id=?").param(admin).query(String.class).single();
+        assertThat(secrets.decryptTotpSecret(admin,enrollment)).containsExactly(secret);
+        byte[] replacement=new byte[20]; new java.security.SecureRandom().nextBytes(replacement);
+        new IdentityDemoSeed(jdbc,secrets,hasher,clock,UUID.randomUUID().toString(),
+                com.tutorbridge.identity.internal.Totp.base32(replacement)).seed();
+        assertThat(jdbc.sql("select count(*) from accounts where id=? or email_digest=?")
+                .params(admin,secrets.emailDigest("qt-ai@demo.test")).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select password_hash from account_credentials where account_id=?").param(admin).query(String.class).single()).isEqualTo(hash);
+        assertThat(jdbc.sql("select secret_handle from admin_mfa_enrollments where account_id=?").param(admin).query(String.class).single()).isEqualTo(enrollment);
+        assertThat(jdbc.sql("select account_id,capability from admin_assignments order by account_id,capability").query().listOfRows())
+                .isEqualTo(assignments);
+    }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings={"2026-12-14T23:45:00Z","2026-12-15T19:20:00Z"})
     void S4_6_seed_uses_vietnam_evenings_and_preserves_replaced_calendar(String instant) throws Exception {

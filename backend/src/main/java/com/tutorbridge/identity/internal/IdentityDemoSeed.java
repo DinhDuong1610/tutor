@@ -34,7 +34,7 @@ public class IdentityDemoSeed implements LocalSeed {
     }
     public static UUID id(String key) { return UUID.nameUUIDFromBytes(("tutorbridge-demo-v1:"+key).getBytes(StandardCharsets.UTF_8)); }
     @Override public void seed() {
-        for (String key:List.of("PH-A","PH-B","GS-1","GS-2","GS-3","GS-4","QT-XM","QT-HT","QT-HT2","QT-QL","QT-RT","QT-KT")) {
+        for (String key:List.of("PH-A","PH-B","GS-1","GS-2","GS-3","GS-4","QT-XM","QT-HT","QT-HT2","QT-QL","QT-RT","QT-KT","QT-AI")) {
             String role=key.startsWith("PH") ? "PARENT" : key.startsWith("GS") ? "TUTOR" : "ADMIN";
             UUID account=id(key);
             String email=key.toLowerCase(java.util.Locale.ROOT)+"@demo.test";
@@ -47,7 +47,7 @@ public class IdentityDemoSeed implements LocalSeed {
             if (role.equals("ADMIN")) jdbc.sql("insert into admin_mfa_enrollments(account_id,secret_handle,enrolled_at) values (?,?,now()) on conflict do nothing")
                     .params(account,secrets.encryptTotpSecret(account,mfa)).update();
         }
-        Map.of("QT-XM","VERIFY","QT-HT","SUPPORT","QT-HT2","SUPPORT","QT-QL","MANAGE_SUPPORT","QT-RT","PRIVACY","QT-KT","AUDIT")
+        Map.of("QT-XM","VERIFY","QT-HT","SUPPORT","QT-HT2","SUPPORT","QT-QL","MANAGE_SUPPORT","QT-RT","PRIVACY","QT-KT","AUDIT","QT-AI","CONFIGURE_AI")
                 .forEach((key,cap)->jdbc.sql("insert into admin_assignments(account_id,capability,granted_by) values (?,?,?) on conflict do nothing")
                         .params(id(key),cap,id(key)).update());
         for (String key:List.of("A1","A2","B1")) {
