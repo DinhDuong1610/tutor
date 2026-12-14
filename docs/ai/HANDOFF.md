@@ -163,3 +163,7 @@ Phiên desktop dừng vì Đính đổi tài khoản. Tiếp tục bằng CLI: `
 - Claude Code dừng lượt Codex U2a và lượt Antigravity S2-4 vì máy thiếu RAM. Không tự chạy lại.
 - U2a (`tutor-wt/S6`): đã commit PH02, PH03–PH05, PH06–PH09, GS05. Còn 39 file chưa commit (AUTH, COM02–04 hỗ trợ/quyền riêng tư, PH10 tiến độ, `FormTextField`, `QueryScreen`), chưa kiểm. Lượt sau: kiểm và làm tiếp từ đó.
 - S2-4 (`tutor-wt/S2`): mới có brief, chưa có thay đổi code.
+
+## S0 (CLI), 14/12/2026 tối: U2a gộp `dev`
+- U2a xong (Codex): PH02–PH10, GS05, COM02–COM04, AUTH01–AUTH06. S0 sửa 5 bộ test đợi tiêu đề cũ ("Chào mừng trở lại", "Tổng quan học tập", nhãn lớp không có id) trong `7bc581d`. Mobile Jest 940/940 (`--maxWorkers=1`), lint, typecheck OK.
+- Còn: S2-4 (danh sách bản soạn bỏ bản lệch epoch), gate đầy đủ, U3 (demo sạch, smoke, PM chấm lại theo Figma).
