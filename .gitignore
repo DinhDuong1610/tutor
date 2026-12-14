@@ -42,3 +42,8 @@ web/.next/
 web/out/
 *.tsbuildinfo
 next-env.d.ts
+
+# Local runtime artefacts
+backend/var/
+hs_err_pid*.log
+replay_pid*.log

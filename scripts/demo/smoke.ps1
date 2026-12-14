@@ -216,8 +216,8 @@ try {
         $draft = @{contextId=$context.Data.id;title="$tag Algebra";goal="$tag Practice algebra";activities=@(@{ordinal=1;kind='PRACTICE';content="$tag Solve x + 1 = 2";minutes=90});homework='';privateDraftAnswer='[DEMO] x = 1';citations=@(@{materialVersionId=$state.source;segmentId=$state.segment.id;materialTitle='[DEMO] Authored seed';locator=$state.segment.locator;excerpt=$state.segment.text;activityOrdinal=1})}
         $p = Invoke-Api GS-1 POST "/classes/$l1/sessions/$($session.id)/plan-versions" $draft @{'If-None-Match'='*'} @(201)
         $null = Invoke-Api PH-A GET "/plan-versions/$($p.Data.id)" -Expected @(403,404)
-        $p = Invoke-Api GS-1 POST "/plan-versions/$($p.Data.id)/approve" @{reviewed=$true} @{'If-Match'=$p.ETag}
-        $null = Invoke-Api GS-1 POST "/classes/$l1/sessions/$($session.id)/publication" @{planVersionId=$p.Data.id} @{'If-None-Match'='*'}
+        $p = Invoke-Api GS-1 POST "/plan-versions/$($p.Data.id)/approve" @{checkedMath=$true;checkedSources=$true;checkedDuration=$true;resolvedWarnings=$true} @{'If-Match'=$p.ETag}
+        $null = Invoke-Api GS-1 POST "/classes/$l1/sessions/$($session.id)/publication" @{planVersionId=$p.Data.id} @{'If-Match'=('"{0}"' -f $p.Data.planRevision)}
         $pub = Invoke-Api PH-A GET "/classes/$l1/sessions/$($session.id)/publication"
         Assert-Smoke ($null -eq $pub.Data.PSObject.Properties['privateDraftAnswer']) 'Cong bo lo dap an rieng.'
         $null = Invoke-Api PH-B GET "/classes/$l1/sessions/$($session.id)/publication" -Expected @(404)
@@ -269,9 +269,11 @@ try {
         Assert-Smoke (@($h.Data.items).Count -gt 0) 'Lich su xac nhan rong.'
     }
     Run-Step D08 'Tien trinh buoi hoc va cach ly gia dinh' {
-        $p = Invoke-Api PH-A GET "/students/$a1/classes/$l1/progress"
+        $to = [DateTimeOffset]::UtcNow.AddDays(1).ToString('o'); $from = [DateTimeOffset]::UtcNow.AddDays(-28).ToString('o')
+        $q = "from=$([uri]::EscapeDataString($from))&to=$([uri]::EscapeDataString($to))"
+        $p = Invoke-Api PH-A GET "/students/$a1/classes/$l1/progress?$q"
         Assert-Smoke ([bool]$p.Data.asOf) 'Tien trinh thieu asOf.'
-        $null = Invoke-Api PH-B GET "/students/$a1/classes/$l1/progress" -Expected @(403,404)
+        $null = Invoke-Api PH-B GET "/students/$a1/classes/$l1/progress?$q" -Expected @(403,404)
     }
     Run-Step D08 'So do xac nhan buoi hoc theo quyen AUDIT' {
         $null = Invoke-Api QT-KT GET '/admin/evaluation-metrics?metric=SESSION_CONFIRMATION'
@@ -289,11 +291,11 @@ try {
     Run-Step D09 'Quyen tam VIEW_ORIGINAL chi chu nguon duyet, thu hoi' {
         Require-State case; Require-State source
         $c = Invoke-Api QT-HT GET "/support/cases/$($state.case)"
-        $until = [DateTimeOffset]::UtcNow.AddHours(1).ToString('o')
+        $until = [DateTimeOffset]::UtcNow.AddHours(1).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
         $r = Invoke-Api QT-HT POST "/admin/cases/$($state.case)/grant-requests" @{materialVersionId=$state.source;purpose="$tag temporary inspection";requestedUntil=$until;capability='VIEW_ORIGINAL'} @{'If-Match'=$c.ETag} @(201)
         $g = Invoke-Api GS-1 POST "/support/grant-requests/$($r.Data.id)/approve" @{expiresAt=$until;capability='VIEW_ORIGINAL'} @{'If-Match'=$r.ETag} @(200,201)
-        $null = Invoke-Api QT-HT GET "/support/grants/$($g.Data.id)/original"
-        $null = Invoke-Api GS-1 DELETE "/support/grants/$($g.Data.id)" @{reason="$tag revoke"} @{'If-Match'=$g.ETag}
+        try { $null = Invoke-Api QT-HT GET "/support/grants/$($g.Data.id)/original" }
+        finally { $null = Invoke-Api GS-1 DELETE "/support/grants/$($g.Data.id)" @{reason="$tag revoke"} @{'If-Match'=$g.ETag} }
         $null = Invoke-Api QT-HT GET "/support/grants/$($g.Data.id)/original" -Expected @(403,404)
     }
     Run-Step D10 'Yeu cau xoa hoc sinh synthetic moi va theo doi PRIVACY' {
