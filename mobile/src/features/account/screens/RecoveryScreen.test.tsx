@@ -20,6 +20,15 @@ describe("AUTH04 RecoveryScreen", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
+  it("returns to sign-in from the header without submitting recovery", async () => {
+    server = mockApi({});
+    const onGoToSignIn = jest.fn();
+    await renderScreen(<RecoveryScreen onGoToSignIn={onGoToSignIn} />);
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    expect(onGoToSignIn).toHaveBeenCalledTimes(1);
+    expect(server.requests).toHaveLength(0);
+  });
+
   it("sends the trimmed email and shows only the approved conditional answer", async () => {
     server = mockApi({ "POST /auth/recovery": () => json(202, ACK) });
     await show();

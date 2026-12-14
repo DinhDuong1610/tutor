@@ -4,5 +4,5 @@ import { SessionsScreen } from "@/features/account/screens/SessionsScreen";
 
 export default function SecurityRoute() {
   const router = useRouter();
-  return <SessionsScreen onChangePassword={() => router.push("/tutor/change-password")} />;
+  return <SessionsScreen onBack={() => router.canGoBack() ? router.back() : router.replace("/tutor/account")} onChangePassword={() => router.push("/tutor/change-password")} />;
 }

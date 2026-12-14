@@ -27,7 +27,7 @@ async function signIn(onResendVerification = jest.fn()) {
       <SessionStatus />
     </>,
   );
-  await fireEvent.changeText(screen.getByLabelText("Email"), "phu.huynh@example.test");
+  await fireEvent.changeText(screen.getByLabelText("Email đăng nhập"), "phu.huynh@example.test");
   await fireEvent.changeText(screen.getByLabelText("Mật khẩu"), PASSWORD);
   await act(async () => fireEvent.press(screen.getByRole("button", { name: "Đăng nhập" })));
   return onResendVerification;
@@ -71,7 +71,7 @@ describe("AUTH03 SignInScreen", () => {
     expect(await screen.findByText("Email hoặc mật khẩu chưa đúng.")).toBeOnTheScreen();
     expect(screen.queryByText(/Không có tài khoản/)).toBeNull();
     expect(screen.getByText("signed out")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Email")).toHaveDisplayValue("phu.huynh@example.test");
+    expect(screen.getByLabelText("Email đăng nhập")).toHaveDisplayValue("phu.huynh@example.test");
     expect(storedSession()).toBeUndefined();
   });
 

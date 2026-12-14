@@ -11,10 +11,10 @@ async function show({ termsVersion }: { termsVersion?: string } = { termsVersion
 }
 
 async function fillValidForm() {
-  await fireEvent.changeText(screen.getByLabelText("Email"), "  phu.huynh@example.test ");
+  await fireEvent.changeText(screen.getByLabelText("Email đăng nhập"), "  phu.huynh@example.test ");
   await fireEvent.changeText(screen.getByLabelText("Tên hiển thị"), "Phụ huynh A");
-  await fireEvent.changeText(screen.getByLabelText("Mật khẩu"), PASSWORD);
-  await fireEvent.press(screen.getByRole("radio", { name: "Phụ huynh. Tìm gia sư và theo dõi việc học của con." }));
+  await fireEvent.changeText(screen.getByLabelText("Mật khẩu (15–128 ký tự)"), PASSWORD);
+  await fireEvent.press(screen.getByRole("radio", { name: "Phụ huynh. Tìm gia sư" }));
   await fireEvent.press(screen.getByRole("checkbox", { name: /^Tôi đồng ý với Điều khoản sử dụng/ }));
 }
 
@@ -32,8 +32,8 @@ describe("AUTH01 RegisterScreen", () => {
 
     const roles = screen.getAllByRole("radio").map((node) => node.props.accessibilityLabel);
     expect(roles).toEqual([
-      "Phụ huynh. Tìm gia sư và theo dõi việc học của con.",
-      "Gia sư. Nhận lớp và chuẩn bị bài cho học sinh.",
+      "Phụ huynh. Tìm gia sư",
+      "Gia sư. Nhận lớp dạy",
     ]);
   });
 
@@ -44,7 +44,7 @@ describe("AUTH01 RegisterScreen", () => {
 
     await pressRegister();
 
-    expect(await screen.findByRole("header", { name: "Kiểm tra email của bạn" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Kiểm tra hộp thư email" })).toBeOnTheScreen();
     expect(screen.getByText(ACK.message)).toBeOnTheScreen();
     expect(screen.getByText("Liên kết có hạn 30 phút.")).toBeOnTheScreen();
     // AUTH01 "Đã tạo" has no Spam sentence; that one belongs to AUTH04 (Đính's review of #179).
@@ -79,7 +79,7 @@ describe("AUTH01 RegisterScreen", () => {
     await show();
     await fillValidForm();
     // 14 emoji are 28 UTF-16 units but only 14 characters: still too short.
-    await fireEvent.changeText(screen.getByLabelText("Mật khẩu"), "🙂".repeat(14));
+    await fireEvent.changeText(screen.getByLabelText("Mật khẩu (15–128 ký tự)"), "🙂".repeat(14));
 
     await pressRegister();
 
@@ -100,9 +100,9 @@ describe("AUTH01 RegisterScreen", () => {
     await pressRegister();
 
     expect(await screen.findByText("Lỗi: Tên không hợp lệ.")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Email")).toHaveDisplayValue("  phu.huynh@example.test ");
-    expect(screen.getByLabelText("Mật khẩu")).toHaveDisplayValue(PASSWORD);
-    expect(screen.queryByRole("header", { name: "Kiểm tra email của bạn" })).toBeNull();
+    expect(screen.getByLabelText("Email đăng nhập")).toHaveDisplayValue("  phu.huynh@example.test ");
+    expect(screen.getByLabelText("Mật khẩu (15–128 ký tự)")).toHaveDisplayValue(PASSWORD);
+    expect(screen.queryByRole("header", { name: "Kiểm tra hộp thư email" })).toBeNull();
   });
 
   it("shows the server's message after too many attempts", async () => {
@@ -131,11 +131,11 @@ describe("AUTH01 RegisterScreen", () => {
 
     await pressRegister();
     expect(await screen.findByText(/Chưa rõ kết quả/)).toBeOnTheScreen();
-    expect(screen.queryByRole("header", { name: "Kiểm tra email của bạn" })).toBeNull();
+    expect(screen.queryByRole("header", { name: "Kiểm tra hộp thư email" })).toBeNull();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Thử lại" })));
 
-    expect(await screen.findByRole("header", { name: "Kiểm tra email của bạn" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Kiểm tra hộp thư email" })).toBeOnTheScreen();
     expect(attempts).toBe(2);
   });
 

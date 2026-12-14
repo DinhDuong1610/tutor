@@ -18,7 +18,7 @@ export function RecoveryScreen({ onGoToSignIn }: Props) {
   const recovery = useRequestRecovery();
 
   return (
-    <AuthLayout title="Quên mật khẩu" lead="Nhập email của tài khoản. Chúng tôi sẽ gửi liên kết đặt lại mật khẩu, có hạn 15 phút.">
+    <AuthLayout title="Quên mật khẩu" onBack={onGoToSignIn} lead="Nhập email của tài khoản. Chúng tôi sẽ gửi liên kết đặt lại mật khẩu, có hạn 15 phút.">
       <PaperCard>
         <EmailRequestForm command={recovery} submitTitle="Gửi liên kết" confirmedMessage={SENT} />
       </PaperCard>

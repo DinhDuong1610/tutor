@@ -66,12 +66,12 @@ export function SignInScreen({ onGoToRegister, onForgotPassword, onResendVerific
   const endedBy = session.status === "signedOut" && signIn.state === "idle" ? session.endedBy : null;
 
   return (
-    <AuthLayout title="Đăng nhập" lead="Dành cho phụ huynh và gia sư.">
+    <AuthLayout title="Chào mừng trở lại" lead="Đăng nhập để theo dõi lịch học và trao đổi minh bạch.">
       <PaperCard>
         <AccountTextField
           control={form.control}
           name="email"
-          label="Email"
+          label="Email đăng nhập"
           autoCapitalize="none"
           autoComplete="email"
           keyboardType="email-address"

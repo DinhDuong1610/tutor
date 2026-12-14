@@ -5,6 +5,7 @@ import { Button } from "@/shared/ui/Button";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { LinkButton } from "@/shared/ui/LinkButton";
 import { PaperCard } from "@/shared/ui/PaperCard";
+import { Icon } from "@/shared/ui/Icon";
 import { colors, spacing, typography } from "@/shared/ui/theme";
 import { useResendVerification, useVerifyEmail } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
@@ -72,7 +73,8 @@ export function VerifyEmailScreen({ token, onGoToSignIn }: Props) {
   }
 
   return (
-    <AuthLayout title="Xác minh email">
+    <AuthLayout title="Kiểm tra hộp thư email" lead="Chỉ còn 1 bước nhỏ để kích hoạt tài khoản của bạn.">
+      <View style={styles.illustration}><Icon name="mark_email_unread" size={78} color={colors.primary} /></View>
       {validToken ? (
         <PaperCard>
           {linkState ? (
@@ -127,6 +129,7 @@ export function VerifyEmailScreen({ token, onGoToSignIn }: Props) {
 }
 
 const styles = StyleSheet.create({
+  illustration: { alignItems: "center" },
   section: { gap: spacing.sm },
   subtitle: { ...typography.heading, color: colors.text },
   body: { ...typography.body, color: colors.text },
