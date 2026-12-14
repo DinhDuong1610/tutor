@@ -71,7 +71,7 @@ export function ProgressRing({
         style={{
           fontFamily: fonts.extraBold,
           fontSize: size === 76 ? 20 : 11,
-          lineHeight: size === 76 ? 28 : 16,
+          lineHeight: size === 76 ? 26 : 16,
           color:
             size === 76
               ? colors.text

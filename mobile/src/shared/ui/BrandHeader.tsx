@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { BrandMark } from "./BrandMark";
+import Svg, { Path } from "react-native-svg";
+import { svgAccessibilityProps } from "./svgAccessibility";
 import { colors, fonts, radius, typography } from "./theme";
 
 export type BrandHeaderProps = {
@@ -11,6 +12,8 @@ export type BrandHeaderProps = {
   subtitle?: string;
   tags?: { label: string; tone: "success" | "accent" }[];
   action?: ReactNode;
+  /** Editorial frames use 22, 23 or 24dp; auth always uses its 22dp title. */
+  titleSize?: 22 | 23 | 24;
 };
 /** The student/tutor chip is supplied by the screen; this header never changes the active child. */
 export function BrandHeader({
@@ -21,6 +24,7 @@ export function BrandHeader({
   subtitle,
   tags,
   action,
+  titleSize = 24,
 }: BrandHeaderProps) {
   return (
     <View
@@ -31,7 +35,46 @@ export function BrandHeader({
       ]}
     >
       <View style={styles.logoRow}>
-        <BrandMark />
+        <View style={styles.brand}>
+          <Svg
+            width={30}
+            height={20}
+            viewBox="0 0 36 24"
+            fill="none"
+            {...svgAccessibilityProps()}
+          >
+            <Path
+              d="M3 19.5C3 10.875 9.75 4.5 18 4.5C26.25 4.5 33 10.875 33 19.5"
+              strokeWidth={3.375}
+              strokeLinecap="round"
+              stroke={colors.accent}
+            />
+            <Path
+              d="M1.5 19.5H34.5"
+              strokeWidth={2.625}
+              strokeLinecap="round"
+              stroke={colors.accent}
+            />
+            <Path
+              d="M9 18.75V11.625M13.5 18.75V7.875M18 18.75V6.375M22.5 18.75V7.875M27 18.75V11.625"
+              strokeWidth={1.95}
+              strokeLinecap="round"
+              stroke={colors.accent}
+            />
+          </Svg>
+          <Text
+            style={[
+              styles.brandName,
+              variant === "auth" && {
+                fontFamily: fonts.extraBold,
+                fontSize: 17,
+                lineHeight: 24,
+              },
+            ]}
+          >
+            TutorBridge
+          </Text>
+        </View>
         {right}
       </View>
       {variant !== "bar" && (title || eyebrow || subtitle || action) ? (
@@ -43,7 +86,12 @@ export function BrandHeader({
                 accessibilityRole="header"
                 style={[
                   styles.title,
-                  variant === "auth" && typography.authTitle,
+                  variant === "auth"
+                    ? typography.authTitle
+                    : {
+                        fontSize: titleSize,
+                        lineHeight: Math.ceil(titleSize * 1.4),
+                      },
                 ]}
               >
                 {title}
@@ -82,6 +130,14 @@ export function BrandHeader({
   );
 }
 const styles = StyleSheet.create({
+  brand: { flexDirection: "row", alignItems: "center", gap: 8 },
+  brandName: {
+    fontFamily: fonts.bold,
+    fontSize: 18,
+    lineHeight: 26,
+    letterSpacing: -0.1,
+    color: colors.text,
+  },
   frame: {
     backgroundColor: colors.background,
     paddingTop: 14,

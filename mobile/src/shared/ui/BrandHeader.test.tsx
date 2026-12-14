@@ -39,5 +39,20 @@ describe("BrandHeader v2", () => {
     );
     expect(screen.getByRole("header", { name: "Tạo tài khoản" })).toBeTruthy();
     expect(screen.getByText("Bắt đầu cùng TutorBridge")).toBeTruthy();
+    expect(screen.getByText("TutorBridge")).toHaveStyle({ fontSize: 17 });
+    expect(screen.getByRole("header")).toHaveStyle({ fontSize: 22 });
   });
+  it.each([22, 23, 24] as const)(
+    "supports the %s editorial title from its screen frame",
+    async (titleSize) => {
+      await render(
+        <BrandHeader
+          variant="editorial"
+          title="Lớp học"
+          titleSize={titleSize}
+        />,
+      );
+      expect(screen.getByRole("header")).toHaveStyle({ fontSize: titleSize });
+    },
+  );
 });
