@@ -54,7 +54,7 @@ export function EvaluationFilterForm({ filters }: { filters: EvaluationFilterQue
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <SelectField
           id="eval-metric"
-          label="Chỉ số (metric)"
+          label="Chỉ số"
           error={form.formState.errors.metric?.message}
           {...form.register("metric")}
         >
@@ -68,7 +68,7 @@ export function EvaluationFilterForm({ filters }: { filters: EvaluationFilterQue
 
         <SelectField
           id="eval-funnelMode"
-          label="Chế độ phễu (funnelMode)"
+          label="Chế độ phễu"
           error={form.formState.errors.funnelMode?.message}
           {...form.register("funnelMode")}
         >

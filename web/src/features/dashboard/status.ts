@@ -62,6 +62,30 @@ export function completenessStatusOf(completeness: EvaluationCompleteness): { la
   }
 }
 
+const EVALUATION_STEP_LABELS: Record<string, string> = {
+  NEED_CONFIRMED: "Nhu cầu đã xác nhận",
+  B_RUN_COMPLETED: "Đã chạy đối sánh",
+  OFFER_SENT: "Đã gửi đề nghị học thử",
+  CLASS_CREATED_WITHIN_7_DAYS: "Tạo lớp trong 7 ngày",
+  CLASS_STARTED_ELIGIBLE_28_DAYS: "Lớp đủ hạn theo dõi 28 ngày",
+  CLASS_STARTED_NOT_YET_28_DAYS: "Lớp chưa đủ hạn 28 ngày",
+  CLASS_COMPLETED_DAYS_22_TO_28: "Lớp hoàn tất từ ngày 22 đến 28",
+  CLASS_ENDED_BEFORE_28_DAYS: "Lớp kết thúc trước 28 ngày",
+  DUE: "Buổi học đến hạn xác nhận",
+  COMPLETED: "Buổi học đã hoàn tất",
+  ABSENT: "Buổi học vắng mặt",
+  CANCELLED: "Buổi học đã hủy",
+  AWAITING_PARENT: "Đang chờ phụ huynh xác nhận",
+  DISPUTED: "Buổi học đang tranh chấp",
+  AWAITING_TUTOR: "Đang chờ gia sư xác nhận",
+  FIRST_APPROVAL_ELIGIBLE_14_DAYS: "Bài soạn duyệt lần đầu đủ hạn 14 ngày",
+  APPROVED_AGAIN_DAYS_2_TO_14: "Bài soạn được duyệt lại trong 2 đến 14 ngày",
+};
+
+export function stepLabelOf(name: string): string {
+  return EVALUATION_STEP_LABELS[name] ?? name;
+}
+
 /**
  * Formats Ratio per INV-70: N = 0 or NOT_APPLICABLE is always shown as "Không áp dụng (N = 0)",
  * never 0%.
@@ -146,7 +170,7 @@ export function parseEvaluationSearchParams(
   if (metricRaw) {
     const metric = parseMetric(metricRaw);
     if (!metric) {
-      return { ok: false, message: "Chỉ số đánh giá (metric) trên đường dẫn chưa hợp lệ.", filters: partial };
+      return { ok: false, message: "Chỉ số đánh giá trên đường dẫn chưa hợp lệ.", filters: partial };
     }
     partial.metric = metric;
   }
@@ -154,7 +178,7 @@ export function parseEvaluationSearchParams(
   if (funnelRaw) {
     const funnelMode = parseFunnelMode(funnelRaw);
     if (!funnelMode) {
-      return { ok: false, message: "Chế độ phễu (funnelMode) trên đường dẫn chưa hợp lệ.", filters: partial };
+      return { ok: false, message: "Chế độ phễu trên đường dẫn chưa hợp lệ.", filters: partial };
     }
     partial.funnelMode = funnelMode;
   }
@@ -163,7 +187,7 @@ export function parseEvaluationSearchParams(
   if (fromRaw) {
     const parsed = parseEvaluationInstant(fromRaw);
     if (!parsed) {
-      return { ok: false, message: "Thời điểm bắt đầu (from) chưa đúng định dạng.", filters: partial };
+      return { ok: false, message: "Thời điểm bắt đầu chưa đúng định dạng.", filters: partial };
     }
     fromIso = parsed;
     partial.from = parsed;
@@ -173,7 +197,7 @@ export function parseEvaluationSearchParams(
   if (toRaw) {
     const parsed = parseEvaluationInstant(toRaw);
     if (!parsed) {
-      return { ok: false, message: "Thời điểm kết thúc (to) chưa đúng định dạng.", filters: partial };
+      return { ok: false, message: "Thời điểm kết thúc chưa đúng định dạng.", filters: partial };
     }
     toIso = parsed;
     partial.to = parsed;
