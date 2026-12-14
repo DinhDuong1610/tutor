@@ -132,6 +132,7 @@ v2 dùng đổ bóng giấy, thay quy tắc "không bóng" của v1 cho mobile. 
 | `PC / Paper Card` | `paper` | Thẻ giấy thường |
 | `PC / Stacked Paper Card` | `stackedPaper` | Phiếu buổi học, sổ chu kỳ |
 | `PC / Paper Float` | `float` | Dock nổi, bảng chọn |
+| `PC / Sticky Bar` | `sticky` | Thanh tác vụ cố định dưới đáy (`StickyActionBar`, FK-16) |
 | `PC / Tactile Button Orange` | `tactilePrimary` | Nút chính; mép dày dùng `primaryPressed` thay `#B04D0A` để mép vẫn đậm hơn nền nút |
 | `PC / Tactile Button Blue` | `tactileSecondary` | Nút phụ |
 

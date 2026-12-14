@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { colors, fonts, minTouchSize, radius, spacing, typography } from "./theme";
+import { colors, fonts, radius, shadows, spacing } from "./theme";
 
 export type SegmentTab<K extends string = string> = {
   key: K;
@@ -11,31 +12,52 @@ type Props<K extends string> = {
   selectedKey: K;
   onSelect: (key: K) => void;
   label?: string;
+  /** `"pill"` (GS06 ClassTabs, default) or `"tile"` (PH04 equal-width boxes with tactile shadow). */
+  variant?: "pill" | "tile";
 };
 
 /**
- * Pill-shaped segmented tabs for switching views inside a screen (GS06 "Tổng quan lớp" / "Học liệu").
- * Selected tab differs by solid fill, border and bold text as well as accessibilityState.
+ * Segmented selector per Figma v2 (`Segment.png`, `GS06-figma.png`, `PH04-figma.png`, FK-16):
+ * compact pills (`tablist`/`tab`) or equal-width boxes (`radiogroup`/`radio`). Both expand touch
+ * targets via `hitSlop` to meet 48dp accessibility while matching Figma's visual proportions.
  */
-export function SegmentTabs<K extends string>({ tabs, selectedKey, onSelect, label }: Props<K>) {
+export function SegmentTabs<K extends string>({ tabs, selectedKey, onSelect, label, variant = "pill" }: Props<K>) {
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const isTile = variant === "tile";
+
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={label} style={styles.row}>
+    <View
+      accessibilityRole={isTile ? "radiogroup" : "tablist"}
+      accessibilityLabel={label}
+      style={[styles.row, isTile ? styles.rowTile : styles.rowPill]}
+    >
       {tabs.map((tab) => {
         const selected = tab.key === selectedKey;
+        const focused = focusedKey === tab.key;
         return (
           <Pressable
             key={tab.key}
-            accessibilityRole="tab"
+            accessibilityRole={isTile ? "radio" : "tab"}
             accessibilityLabel={tab.label}
-            accessibilityState={{ selected }}
+            accessibilityState={isTile ? { checked: selected } : { selected }}
+            hitSlop={isTile ? { top: 6, bottom: 6 } : { top: 8, bottom: 8 }}
             onPress={() => onSelect(tab.key)}
+            onFocus={() => setFocusedKey(tab.key)}
+            onBlur={() => setFocusedKey((current) => (current === tab.key ? null : current))}
             style={({ pressed }) => [
-              styles.tab,
-              selected ? styles.tabSelected : styles.tabIdle,
-              pressed && (selected ? styles.tabSelectedPressed : styles.tabIdlePressed),
+              isTile ? styles.tile : styles.pill,
+              selected
+                ? [styles.selected, isTile && styles.tileSelected]
+                : isTile
+                  ? styles.tileIdle
+                  : styles.pillIdle,
+              pressed && (selected ? styles.selectedPressed : styles.idlePressed),
+              focused && styles.focused,
             ]}
           >
-            <Text style={[styles.text, selected ? styles.textSelected : styles.textIdle]}>{tab.label}</Text>
+            <Text style={[styles.text, selected ? styles.textSelected : isTile ? styles.textTileIdle : styles.textPillIdle]}>
+              {tab.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -44,21 +66,37 @@ export function SegmentTabs<K extends string>({ tabs, selectedKey, onSelect, lab
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  tab: {
-    minHeight: minTouchSize,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+  row: { flexDirection: "row", flexWrap: "wrap" },
+  rowPill: { gap: spacing.sm },
+  rowTile: { gap: 7 },
+  pill: {
+    minHeight: 32,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: radius.full,
     borderWidth: 1,
     justifyContent: "center",
     alignItems: "center",
   },
-  tabSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  tabSelectedPressed: { backgroundColor: colors.primaryPressed, borderColor: colors.primaryPressed },
-  tabIdle: { backgroundColor: colors.card, borderColor: colors.border },
-  tabIdlePressed: { backgroundColor: colors.surface },
-  text: { ...typography.label },
-  textSelected: { fontFamily: fonts.bold, color: colors.onPrimary },
-  textIdle: { color: colors.text },
+  tile: {
+    flex: 1,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    paddingVertical: spacing.sm,
+    borderRadius: 10,
+    borderWidth: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  selected: { backgroundColor: colors.primary, borderColor: colors.primary },
+  tileSelected: { boxShadow: shadows.tactilePrimary },
+  selectedPressed: { backgroundColor: colors.primaryPressed, borderColor: colors.primaryPressed },
+  pillIdle: { backgroundColor: colors.field, borderColor: colors.rule },
+  tileIdle: { backgroundColor: colors.field, borderColor: colors.rule },
+  idlePressed: { backgroundColor: colors.surface },
+  focused: { borderWidth: 2, borderColor: colors.primary },
+  text: { fontFamily: fonts.extraBold, fontSize: 12, lineHeight: 17 },
+  textSelected: { color: colors.onPrimary },
+  textPillIdle: { color: colors.textMuted },
+  textTileIdle: { color: colors.text },
 });
