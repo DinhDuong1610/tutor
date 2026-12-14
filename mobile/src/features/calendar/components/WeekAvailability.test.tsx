@@ -7,11 +7,12 @@ import { WeekAvailability } from "./WeekAvailability";
 const metrics = { frame: { x: 0, y: 0, width: 360, height: 800 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 
 /** The component with its state, as PH04 and GS04 hold it; `changes` records every pattern it sends. */
-function Harness({ initial, saved, changes }: { initial: WeekPattern; saved: WeekPattern; changes: WeekPattern[] }) {
+function Harness({ initial, saved, changes, compact = false }: { initial: WeekPattern; saved: WeekPattern; changes: WeekPattern[]; compact?: boolean }) {
   const [value, setValue] = useState(initial);
   return (
     <SafeAreaProvider initialMetrics={metrics}>
       <WeekAvailability
+        compact={compact}
         value={value}
         saved={saved}
         onChange={(next) => {
@@ -24,6 +25,21 @@ function Harness({ initial, saved, changes }: { initial: WeekPattern; saved: Wee
 }
 
 const monday = addSlot(emptyWeek(), 0, { start: "18:00", end: "21:00" });
+
+it("AC-UC07-01 U2e groups identical days and removes only the named group's slot", async () => {
+  const grouped = addSlot(addSlot(monday, 2, { start: "18:00", end: "21:00" }), 5, { start: "08:00", end: "11:00" });
+  const changes: WeekPattern[] = [];
+  await render(<Harness compact initial={grouped} saved={grouped} changes={changes} />);
+  expect(screen.getByRole("header", { name: "Thứ 2, Thứ 4" })).toBeTruthy();
+  expect(screen.getByRole("header", { name: "Thứ 7" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "+ Thêm khung giờ rảnh" })).toBeTruthy();
+  await act(async () => fireEvent.press(screen.getByRole("button", { name: "Bỏ khung Thứ 2, Thứ 4 18:00–21:00" })));
+  expect(changes.at(-1)?.[0]).toEqual([]);
+  expect(changes.at(-1)?.[2]).toEqual([]);
+  expect(changes.at(-1)?.[5]).toEqual([{ start: "08:00", end: "11:00" }]);
+  await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: /^Thứ 4,/ })));
+  expect(screen.getByRole("header", { name: "Thêm khung giờ rảnh, Thứ 4" })).toBeTruthy();
+});
 
 describe("WeekAvailability", () => {
   it("lists the 7 days, Thứ 2 to Chủ nhật, with 'Không rảnh' for a day without slots", async () => {

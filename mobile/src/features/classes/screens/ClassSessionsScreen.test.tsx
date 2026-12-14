@@ -306,7 +306,7 @@ describe("CL02 Lịch lớp", () => {
     });
 
     expect(await screen.findByRole("tab", { name: "Lịch học", selected: true })).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: new RegExp("Buổi 1 trên 8. 90 phút, lớp Toán 8 đại số") })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: new RegExp("Buổi 1 trên 8. 90 phút, Lớp Toán 8 đại số") })).toBeOnTheScreen();
     expect(screen.queryByText(/Đổi con/)).toBeNull();
     expect(screen.queryByText(/Minh An/)).toBeNull();
     // Only the class reads: no listStudents, no getTutorPublic.

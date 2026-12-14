@@ -193,7 +193,7 @@ function Week({
   // Parent: "Toán 8 với Nguyễn Thị Lan". Tutor: the fixed scope, as in the Figma "Gia sư" frame; the
   // student's name comes with studentDisplayName (#97, OP-25).
   const classTitle = parent ? (tutorName ? `Toán 8 với ${tutorName}` : "Toán 8") : "Lớp Toán 8 đại số";
-  const inCard = parent ? classTitle : "lớp Toán 8 đại số";
+  const inCard = parent ? classTitle : "Lớp Toán 8 đại số";
   const total = loaded.sessions.length;
   const openOrigin = open?.makeupForId ? loaded.sessions.find((s) => s.id === open.makeupForId) : undefined;
 
@@ -297,8 +297,7 @@ function SessionList({
           {compact ? <View style={styles.dateCell}><MiniPaperCal weekday={date.weekday} day={date.day} size="sm" /></View> : null}
           <View style={styles.sessionCopy}>
             <Text style={[compact ? styles.sessionTitle : styles.sessionTime, look === "cancelled" && { textDecorationLine: "line-through" }]}>{timeRange(session)}</Text>
-            <Text style={styles.sessionMeta}>{`${date.weekday}, ${dayMonth(vietnamDay(session.during.start))} · Buổi ${session.ordinal}/${total} · ${durationMinutes} phút`}</Text>
-            {!compact ? <><StatusLabel {...status} /><Text style={styles.sessionTitle}>{inCard}</Text><Text style={styles.sessionMeta}>Học trực tuyến</Text><View style={styles.sessionCta}><Text style={styles.sessionTitle}>Xem chi tiết buổi học ›</Text></View></> : <><Text style={styles.sessionMeta}>{inCard}</Text><StatusLabel {...status} /></>}
+            {!compact ? <><Text style={styles.sessionMeta}>{`${date.weekday}, ${dayMonth(vietnamDay(session.during.start))} · Buổi ${session.ordinal}/${total} · ${durationMinutes} phút`}</Text><StatusLabel {...status} /><Text style={styles.sessionTitle}>{inCard}</Text><Text style={styles.sessionMeta}>Học trực tuyến</Text><View style={styles.sessionCta}><Text style={styles.sessionTitle}>Xem chi tiết buổi học ›</Text></View></> : <><Text style={styles.sessionMeta}>{`${inCard} · Buổi ${session.ordinal}/${total} · ${durationMinutes} phút`}</Text><StatusLabel {...status} /></>}
           </View>
           {compact ? <Text style={styles.sessionMeta}>›</Text> : null}
         </Pressable>;
@@ -421,17 +420,17 @@ function Field({ label, value }: { label: string; value: string }) {
 
 
 const styles = StyleSheet.create({
-  dateCell: { alignSelf: "center", flexShrink: 0 },
+  dateCell: { alignSelf: "stretch", justifyContent: "center", flexShrink: 0 },
   selectedSession: { padding: 16, backgroundColor: colors.infoSurface, borderRadius: 16, minHeight: minTouchSize },
   nextSession: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 10, paddingHorizontal: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 16, minHeight: minTouchSize },
-  sessionCopy: { flex: 1, gap: 7 },
+  sessionCopy: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, gap: 7 },
   sessionTime: { ...typography.heading, color: colors.text },
   sessionTitle: { ...typography.rowTitle, color: colors.text },
   sessionMeta: { ...typography.meta, color: colors.textMuted },
   sessionCta: { paddingVertical: 11, paddingHorizontal: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 13, alignItems: "center" },
   // Undoes QueryScreen's padding so the switcher bar spans the screen, as on PH01.
   edgeToEdge: { marginHorizontal: -spacing.md },
-  content: { gap: spacing.md, paddingBottom: spacing.xl + spacing.md },
+  content: { gap: spacing.md, paddingBottom: spacing.xl * 4 },
   padded: { paddingHorizontal: spacing.md, gap: spacing.md },
   lead: { ...typography.body, color: colors.textMuted },
   list: { gap: spacing.sm },
