@@ -4,6 +4,24 @@ Bộ tài liệu giao diện của TutorBridge. Dùng khi thiết kế trên Fig
 
 **Trạng thái (08/11/2026):** đã có [file Figma](https://www.figma.com/design/uuEo9SH3LxWcFbbHHFFBgl) với Foundations, 17 component, đủ 26 màn hình Lát 1 (23 mobile, 3 web quản trị), đã duyệt v1 ngày 10/11/2026 ([07](07-figma.md#đã-có-trong-file-08112026)). 
 
+## Nguồn v2 (FK-16)
+Từ 14/12/2026, giao diện mobile dựng lại theo frame v2 trên trang Figma [`87:2` "Xưởng hình giấy / Final Unified System"](https://www.figma.com/design/uuEo9SH3LxWcFbbHHFFBgl?node-id=87-2) ([FK-16](../../ai/DECISIONS.md)): bố cục, component, cỡ chữ, khoảng cách, câu chữ theo Figma; giữ nút chính `#B04D0A` và font Be Vietnam Pro. Agent không mở được Figma đọc:
+- [v2/components.md](v2/components.md): token, typography v2, đặc tả từng component (props, số đo, màu, trạng thái, node).
+- [v2/screens.md](v2/screens.md): cấu trúc và câu chữ từng màn. Ảnh Figma ở `docs/ai/acceptance/ui-2026-12-14/<MÃ>-figma.png`, ảnh component ở `v2/img/`.
+
+| Mã | Node v2 | Mã | Node v2 | Mã | Node v2 |
+|---|---|---|---|---|---|
+| PH01 | `88:28` | PH08 | `88:670` | GS05 | `90:816` |
+| PH02 | `90:1062` | PH09 | `88:762` | GS06 | `206:470` |
+| PH03 | `88:136` | CL01 | `89:562` | GS06 tải lên | `206:826` |
+| PH04 | `88:205` | CL02 | `89:347` | GS07 | `207:646` |
+| PH05 | `88:268` | CL06 | `210:1094` | GS08 | `209:512` |
+| PH06 | `88:338` | COM01 | `89:773` | GS09 | `209:854` |
+| PH07 | `88:589` | GS01 | `90:582` | GS10 | `225:527` |
+| AUTH01 | `90:901` | GS02–03 | `90:1126` | Dock | `87:222` |
+| AUTH02 | `90:961` | GS04 | `90:742` | | |
+| AUTH03 | `90:991` | AUTH06 | `90:1016` | | |
+
 ## Đọc gì
 | Bạn đang làm | Đọc |
 |---|---|
@@ -31,6 +49,8 @@ Bộ tài liệu giao diện của TutorBridge. Dùng khi thiết kế trên Fig
 Thiết kế đã duyệt quyết định **phần nhìn và bố cục**. Hành vi, trạng thái, quyền, phạm vi theo `docs/baseline/`, `docs/decisions/`, `contracts/`. Figma vẽ khác các nguồn đó thì nguồn đó thắng: agent dừng phần bị ảnh hưởng và báo Đính, không làm theo Figma.
 
 ## Trạng thái màn hình Lát 1
+**Node trong bảng này là v1 (section Lát 1), chỉ để lịch sử.** Dựng giao diện mobile theo node v2 ở mục "Nguồn v2 (FK-16)".
+
 Cập nhật khi đổi trạng thái. **Chưa vẽ** → **Nháp** → **Đã duyệt vN**. Issue giao diện chỉ bắt đầu khi màn hình là "Đã duyệt"; phần TBD của màn hình chưa được làm cho tới khi OP tương ứng có kết luận.
 
 **Duyệt v1 (Đính, 10/11/2026):** Foundations, 17 component và cả 26 màn hình, phần đã vẽ; khung TBD còn mở. Duyệt v1 gồm cả các giá trị ghi "(đề xuất)" đã vẽ trong Figma ở [02](02-nen-thiet-ke.md), [03](03-thanh-phan.md), [04](04-trang-thai-cau-chu.md), và việc không hiện điểm trên thẻ gia sư. Named version trong Figma: `Lát 1 v1 2026-11-10`.
@@ -65,7 +85,7 @@ Cập nhật khi đổi trạng thái. **Chưa vẽ** → **Nháp** → **Đã d
 | AD04 | Thẩm định hồ sơ và minh chứng | Web | F01 | Chưa có | Đã duyệt v1, TBD còn mở | [41:675](https://www.figma.com/design/uuEo9SH3LxWcFbbHHFFBgl?node-id=41-675) (section), [đặc tả](screens/AD04.md) |
 
 ## Trạng thái màn hình Lát 2
-**Duyệt v1 (Đính, 09/12/2026, #325):** 7 màn Lát 2 theo đề xuất của agent, vẽ theo v2 "Xưởng hình giấy" trên trang `✦ Xưởng hình giấy / Final Unified System`. Tab Học liệu nằm trong chi tiết lớp của gia sư (Đính, 09/12/2026). Named version Figma đề xuất `Lát 2 v1 2026-12-09`, Đính lưu tay. Mỗi màn một section con, ảnh là cả section.
+**Duyệt v1 (Đính, 09/12/2026, #325):** 7 màn Lát 2 theo đề xuất của agent, vẽ theo v2 "Xưởng hình giấy" trên trang `✦ Xưởng hình giấy / Final Unified System`. Tab Học liệu nằm trong chi tiết lớp của gia sư (Đính, 09/12/2026). Named version Figma đề xuất `Lát 2 v1 2026-12-09`, Đính lưu tay. Mỗi màn một section con, ảnh là cả section. Node section `212:5xx` ở bảng dưới là section chứa; frame v2 để dựng nằm ở bảng "Nguồn v2".
 
 | Mã | Màn hình | Kênh | Luồng | Issue giao diện | Thiết kế | Node |
 |---|---|---|---|---|---|---|
