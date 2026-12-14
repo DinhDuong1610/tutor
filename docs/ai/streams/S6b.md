@@ -10,6 +10,7 @@ Thứ tự (sau khi cắt P1, PLAN-R0 10.6): S6-prep chỉ `Checkbox`, `SegmentT
 - Kế hoạch: token minh họa → GS01 + route lớp gia sư → GS02/03/04 → GS06/07 → GS08/09/10/CL06 → CL01/02/03/04/05. Giữ API, quyền và ca kiểm thử hành vi; kiểm loading/rỗng/lỗi/mất quyền, INV-06/20/23/40–46. Commit mỗi 1–3 màn, gate mobile với Jest `--maxWorkers=2`.
 - Phạm vi bổ sung theo brief: theme.ts, IllustratedHeader, bảng token và test. Không sửa HANDOFF/TASKS chung.
 - Token (`a874f9b`): 19 sắc độ `illus*` khớp path SVG gốc, chỉ trang trí; bảng màu + test đồng bộ. `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2 --testPathPatterns='(theme|IllustratedHeader).test'`: 2 suite, 10 test đạt. Lint đạt; typecheck sau sửa StatusPill đạt. Gate toàn mobile đang chạy.
+- GS01 + danh sách lớp gia sư: commit `4ba677d`. BrandHeader, phiếu đề nghị, bento, buổi dạy gọn, ACTIVE đứng trước ENDED, route `/tutor/classes`, rỗng/mất quyền/đọc đủ trang. `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2 --testPathPatterns='(TutorHomeScreen|TutorClassListScreen|tutor-home/navigation|tutor-home/derive).test'`: **4 suite, 47 test đạt**. Lint/typecheck mobile đạt. Gate toàn mobile lần 1: **907/932 test đạt, 25 hỏng** do kỳ vọng UI cũ và FolderTabs; các ca trong vùng S6b đang được cập nhật đúng FK-16, không xóa ca quyền/giao dịch.
 
 ### U1b — 14/12/2026 (đã xong code và test, chờ tích hợp)
 - Nhóm lịch/ngân sách: `DayChipRow`, `TimeSlotChip`, `Stepper`, `BudgetSlider`, `WeekStrip` cùng test riêng. Commit `f35fbcb`.
@@ -43,6 +44,9 @@ Kiểm tra gần nhất sau commit code cuối (`e6f48f7`):
 
 ## Câu hỏi cho Manager
 
+- **U2b — FolderTabs (đang chờ trả lời):** Xin mở phạm vi thêm `mobile/src/shared/ui/FolderTabs.tsx` + test riêng để thêm `minHeight: 48` trên `styles.tab`. Hiện tab giãn theo cha cao 48 nhưng không khai kích thước trên chính nút; `assertMobileA11y()` của CL02 hỏng 2 ca. Không hạ tiêu chí test. Đã hỏi qua kênh async; chưa sửa ngoài phạm vi khi chưa được phép.
+- **U2b — test tích hợp ngoài vùng (đang chờ trả lời):** `features/account/navigation.test.tsx`, `features/needs/navigation.test.tsx`, `mobile/src/navigation.test.tsx` vẫn đợi header “Tổng quan” / “Chi tiết lớp”; v2 đổi thành “Tổng quan giảng dạy” / “Lớp học”. Xin cho sửa kỳ vọng tiêu đề ở ba file test này hoặc S0 cập nhật khi tích hợp. Không đổi luồng/tiêu chí quyền; chưa sửa file ngoài vùng.
+
 - **U1b — sắc độ minh họa:** SVG PaperClock/MathStack có các màu riêng chưa có token (ví dụ `#7CA854`, `#92BC68`, `#86B1D6`). Bản hiện tại giữ nguyên path và ánh xạ sang token trang trí hiện có, không chèn màu thô vào code. S0 xác nhận palette này hoặc thêm token minh họa vào `theme.ts` ở U1a để S6b cập nhật màu chính xác. Không chặn test/hành vi; cần chốt trước nghiệm thu hình ảnh FK-16.
 
 1. **Route PH10 phía gia sư (`mobile/src/app/tutor/classes/[classId]/progress.tsx`)**: Theo `PLAN-R0` mục 4, nhánh `tutor/**` ngoài `tutor/support/**` và `tutor/privacy/**` thuộc S6a nên S6b chưa tạo file này mà đã cài sẵn nhánh `role="TUTOR"` trong `ProgressScreen`. S6a sẽ tự tạo route gia sư khi nối CL01 hay Manager muốn S6b tạo thêm trong một commit nối tiếp?
@@ -52,7 +56,7 @@ Kiểm tra gần nhất sau commit code cuối (`e6f48f7`):
 
 - U2b: S0 nối tab gia sư trong `RoleTabBar` tới `/tutor/classes` sau khi nhận route mới, giữ dock hiện trên các route CL01/CL02/GS04/GS06 theo Figma. File navigation ngoài vùng U2b nên chưa sửa.
 - U2b GS02/03: API hồ sơ không trả tên tài khoản và danh sách/tên tệp minh chứng đã nộp; dùng nhãn hồ sơ chung và trạng thái thật, không dựng tên người/tệp giả. S0 bổ sung dữ liệu nếu cần nghiệm thu giống frame.
-- U2b L1: `useAllClasses(null)` đọc đủ trang, không gửi studentId; AssignedClasses không lọc theo nextSession; seed gắn L1 với GS-1. Chưa có bằng chứng lỗi lọc ở mobile. S0 đối chiếu tài khoản/bản build demo và phản hồi GET /me/classes nếu L1 vẫn thiếu; không sửa backend trong U2b.
+- U2b L1: ảnh GS01-app vẫn có buổi của L1 trong “Buổi sắp tới”, nhưng đầu “Lớp đang phụ trách” chỉ thấy L-END. API sắp newest-first, seed tạo L-END sau L1, AssignedClasses giữ nguyên thứ tự nên lớp kết thúc đứng trước và đẩy lớp đang học xuống dưới vùng nhìn. Đã ưu tiên ACTIVE → WAITING → ENDED, giữ thứ tự API trong mỗi nhóm và vẫn đọc đủ trang; test kiểm thứ tự mở lớp. S0/PM chụp lại bản build mới để xác nhận hiển thị trên demo.
 
 Nhờ **S6a** (chủ các màn hình sẵn có) nối các lối vào sau (S6b đã giữ nguyên các file này, không chỉnh sửa):
 
