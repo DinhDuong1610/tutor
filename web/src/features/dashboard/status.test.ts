@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   completenessStatusOf,
+  definitionVersionLabel,
   evaluationHref,
   formatRatioDisplay,
   funnelModeLabelOf,
@@ -10,6 +11,14 @@ import {
 } from "./status";
 
 describe("AD02 evaluation status helpers", () => {
+  it("AD02 labels current metric definitions and never exposes an unknown configuration code", () => {
+    expect(definitionVersionLabel("matching-seven-day-retention-v2")).toBe("Ghép lớp trong 7 ngày và duy trì lớp – phiên bản 2");
+    expect(definitionVersionLabel("session-confirmation-v1")).toBe("Xác nhận buổi học – phiên bản 1");
+    expect(definitionVersionLabel("planning-return-fourteen-day-v1")).toBe("Quay lại soạn bài trong 14 ngày – phiên bản 1");
+    expect(definitionVersionLabel("unavailable-s-v1")).toBe("Chưa áp dụng đánh giá xếp hạng S – phiên bản 1");
+    expect(definitionVersionLabel("future-config-v3")).toBe("Định nghĩa đánh giá khác");
+  });
+
   it("never shows 0% when denominator is 0 or status is NOT_APPLICABLE (INV-70)", () => {
     expect(formatRatioDisplay({ numerator: 0, denominator: 0, value: null, status: "NOT_APPLICABLE" })).toEqual({
       applicable: false,

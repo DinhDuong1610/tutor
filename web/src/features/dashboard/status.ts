@@ -29,6 +29,17 @@ export type EvaluationFilterQuery = {
 
 export type EvaluationSearchInput = Partial<Record<keyof EvaluationFilterQuery, string | string[] | undefined>>;
 
+const DEFINITION_LABELS: Record<string, string> = {
+  "matching-seven-day-retention-v2": "Ghép lớp trong 7 ngày và duy trì lớp – phiên bản 2",
+  "session-confirmation-v1": "Xác nhận buổi học – phiên bản 1",
+  "planning-return-fourteen-day-v1": "Quay lại soạn bài trong 14 ngày – phiên bản 1",
+  "unavailable-s-v1": "Chưa áp dụng đánh giá xếp hạng S – phiên bản 1",
+};
+
+export function definitionVersionLabel(version: string): string {
+  return DEFINITION_LABELS[version] ?? "Định nghĩa đánh giá khác";
+}
+
 export function metricLabelOf(metric: EvaluationMetric): string {
   switch (metric) {
     case "MATCH_FUNNEL":

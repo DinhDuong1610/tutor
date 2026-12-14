@@ -42,6 +42,7 @@ describe("AccountRestrictionForm (AD05)", () => {
       />,
     );
 
+    expect(screen.getByLabelText("Mã vụ việc liên quan").getAttribute("placeholder")).toBe("Nhập mã vụ việc liên quan");
     await userEvent.type(screen.getByLabelText("Lý do khóa tài khoản"), "Vi phạm quy tắc lớp học.");
     await userEvent.click(screen.getByRole("button", { name: "Khóa tài khoản và thu hồi phiên" }));
     expect(await screen.findByText("Lỗi: Nhập mã vụ việc mở liên quan đúng định dạng UUID.")).toBeTruthy();
@@ -253,6 +254,7 @@ describe("AccountRestrictionForm (AD05)", () => {
 describe("AccountLookupForm (AD05 class member lookup)", () => {
   it("validates UUID and preserves caseId when navigating to AD05 account detail", async () => {
     render(<AccountLookupForm caseId={CASE_ID} />);
+    expect(screen.getByLabelText("Mã tài khoản (UUID)").getAttribute("placeholder")).toBe("Nhập mã tài khoản cần tra cứu");
 
     await userEvent.type(screen.getByLabelText("Mã tài khoản (UUID)"), "not-uuid");
     await userEvent.click(screen.getByRole("button", { name: "Mở hồ sơ hạn chế tài khoản" }));
