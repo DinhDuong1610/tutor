@@ -428,6 +428,7 @@ describe("COM01 routes", () => {
       read: true,
     };
     server = mockApi({
+      "GET /students": () => json(200, { items: [], nextCursor: null }),
       "GET /me/notifications": () => json(200, { items: [caseNote, privacyNote], nextCursor: null }),
       "POST /notifications/{notificationId}/read": () => json(200, { ...caseNote, read: true }),
       "GET /support/cases/{caseId}": () =>

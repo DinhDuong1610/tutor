@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ProgressRing } from "./ProgressRing";
 import type { ProgressRingProps } from "./ProgressRing";
-import { colors, fonts, radius, shadows } from "./theme";
+import { colors, fonts, minTouchSize, radius, shadows } from "./theme";
 
 type StatItem = {
   ring: ProgressRingProps;
@@ -92,6 +92,7 @@ const styles = StyleSheet.create({
   },
   item: {
     flex: 1,
+    minHeight: minTouchSize,
     flexDirection: "row",
     gap: 10,
     alignItems: "center",

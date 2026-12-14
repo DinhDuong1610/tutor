@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon } from "./Icon";
-import { colors, fonts, radius } from "./theme";
+import { colors, fonts, minTouchSize, radius } from "./theme";
 
 export type IconTileRowProps = {
   icon?: ComponentProps<typeof Icon>["name"];
@@ -13,6 +13,8 @@ export type IconTileRowProps = {
   unread?: boolean;
   trailing?: ReactNode;
   onPress?: () => void;
+  disabled?: boolean;
+  accessibilityLabel?: string;
 };
 export function IconTileRow({
   icon,
@@ -23,6 +25,8 @@ export function IconTileRow({
   unread,
   trailing,
   onPress,
+  disabled = false,
+  accessibilityLabel,
 }: IconTileRowProps) {
   const [focused, setFocused] = useState(false);
   const palette = {
@@ -59,19 +63,24 @@ export function IconTileRow({
       {trailing}
     </>
   );
-  const label = [title, subtitle, meta, unread ? "Chưa đọc" : undefined]
-    .filter(Boolean)
-    .join(", ");
+  const label =
+    accessibilityLabel ??
+    [title, subtitle, meta, unread ? "Chưa đọc" : undefined]
+      .filter(Boolean)
+      .join(", ");
   return onPress ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => [
         styles.row,
-        pressed && { backgroundColor: colors.field },
+        pressed && !disabled && { backgroundColor: colors.field },
+        disabled && { opacity: 0.6 },
         focused && styles.focus,
       ]}
     >
@@ -90,6 +99,7 @@ export function IconTileRow({
 }
 const styles = StyleSheet.create({
   row: {
+    minHeight: minTouchSize,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,

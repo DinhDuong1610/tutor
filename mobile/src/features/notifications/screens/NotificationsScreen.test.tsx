@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -767,6 +768,44 @@ describe("COM01 Hộp thông báo", () => {
       expect(screen.getByText("Lịch học đã được đổi")).toBeOnTheScreen();
       expect(screen.getByText("Bạn có thông báo mới")).toBeOnTheScreen();
       expect(screen.queryByText("Gia sư đã gửi nhật ký buổi học, cần bạn xác nhận")).toBeNull();
+    });
+  });
+
+  describe("v2 layout, grouping, filters, and mark all read (FK-16)", () => {
+    it("groups notifications into HÔM NAY and TRƯỚC ĐÓ, filters by unread/offer/class, and marks all unread read", async () => {
+      const TODAY = new Date("2026-11-18T08:00:00Z");
+      const todayOffer = note("10000000-0000-4000-8000-000000000001", "OFFER_REJECTED", "2026-11-18T02:15:00Z");
+      const earlierClass = note("10000000-0000-4000-8000-000000000002", "CLASS_CREATED", "2026-11-17T14:02:00Z");
+      const earlierRead = note("10000000-0000-4000-8000-000000000003", "OFFER_EXPIRED", "2026-11-15T11:00:00Z", true);
+
+      server = mockApi({
+        "GET /me/notifications": () => page([todayOffer, earlierClass, earlierRead]),
+        "POST /notifications/{notificationId}/read": (req) => {
+          if (req.url.includes(todayOffer.id)) return markedRead(todayOffer);
+          return markedRead(earlierClass);
+        },
+      });
+      await renderScreen(<NotificationsScreen role="PARENT" now={TODAY} />, { session: fakeSession("PARENT") });
+
+      expect(await screen.findByRole("header", { name: "Hôm nay" })).toBeOnTheScreen();
+      expect(screen.getByRole("header", { name: "Trước đó" })).toBeOnTheScreen();
+      expect(screen.getByText("1 mới")).toBeOnTheScreen();
+      expect(screen.getByText("09:15")).toBeOnTheScreen();
+      assertMobileA11y();
+
+      const pressTab = (name: string) => act(async () => fireEvent.press(screen.getByRole("tab", { name })));
+      await pressTab("Đề nghị");
+      expect(screen.getByText("Gia sư đã trả lời đề nghị của bạn")).toBeOnTheScreen();
+      expect(screen.queryByText("Lớp học đã được chốt")).toBeNull();
+
+      await pressTab("Chưa đọc (2)");
+      expect(screen.getByText("Lớp học đã được chốt")).toBeOnTheScreen();
+      expect(screen.queryByText("Một đề nghị của bạn đã hết hạn")).toBeNull();
+
+      await pressTab("Tất cả");
+      await press("Đánh dấu đã đọc");
+      await waitFor(() => expect(posts(server)).toHaveLength(2));
+      expect(screen.queryByRole("button", { name: "Đánh dấu đã đọc" })).toBeNull();
     });
   });
 });
