@@ -157,3 +157,9 @@ Phiên desktop dừng vì Đính đổi tài khoản. Tiếp tục bằng CLI: `
 - Route tiến độ gia sư `tutor/classes/[classId]/progress.tsx` đã có sẵn, không cần quyết thêm.
 - U2a: nhánh S6 đã gộp `dev`; Codex (không phải Gemini) đang làm tiếp từ 7 file PH02 dở, brief ở `docs/ai/streams/S6.md` mục "Tiếp U2a".
 - Chạy tuần tự để đỡ RAM: sau U2a mới giao lại S2-3, rồi gate đầy đủ, rồi U3.
+
+## S0 (CLI), 14/12/2026 chiều: hai lượt nền bị dừng vì thiếu RAM
+- Đã gộp `dev`: S7-6 (web WEB01–02, AD02–AD10 theo đặc tả, S0 sửa bảng lưu trữ WEB02 theo BR08), S2-3 (test tái hiện 409; quyết định danh sách bản soạn trong DECISIONS).
+- Claude Code dừng lượt Codex U2a và lượt Antigravity S2-4 vì máy thiếu RAM. Không tự chạy lại.
+- U2a (`tutor-wt/S6`): đã commit PH02, PH03–PH05, PH06–PH09, GS05. Còn 39 file chưa commit (AUTH, COM02–04 hỗ trợ/quyền riêng tư, PH10 tiến độ, `FormTextField`, `QueryScreen`), chưa kiểm. Lượt sau: kiểm và làm tiếp từ đó.
+- S2-4 (`tutor-wt/S2`): mới có brief, chưa có thay đổi code.
