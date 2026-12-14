@@ -136,7 +136,6 @@ export function ConfirmAttendanceScreen({
       placesStaleNotice
     >
       {(loaded, staleNotice) => {
-        const child = loaded.students.find((s) => s.id === loaded.cls.studentId);
         const switcher = null;
         const target = loaded.sessions.find((s) => s.id === sessionId);
         if (!target) {
