@@ -2,6 +2,8 @@
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNeed, type NeedRevision } from "@/features/needs/api";
 import { useStudents } from "@/features/students/api";
+import { AvatarBadge, SectionHeading } from "@/features/home/components/v2Primitives";
+import { WashiNoteCard } from "@/shared/ui/WashiNoteCard";
 import { ApiError } from "@/shared/api/errors";
 import { Button } from "@/shared/ui/Button";
 import { Notice } from "@/shared/ui/Notice";
@@ -72,7 +74,7 @@ export function TutorDetailScreen({
     refetch: () => Promise.all([run.refetch(), current.refetch(), need.refetch(), students.refetch()]),
   };
   return (
-    <QueryScreen title="Thông tin gia sư" onBack={onBack} query={query}>
+    <QueryScreen title="Hồ sơ gia sư" headerTone="hero" onBack={onBack} query={query}>
       {(loaded) => {
         const candidate = loaded.run.candidates.find((c) => c.tutor.tutorId === tutorId);
         const child = loaded.students.find((s) => s.id === loaded.need.data.studentId);
@@ -100,7 +102,7 @@ export function TutorDetailScreen({
                   childName={child?.displayName ?? null}
                   durationMinutes={loaded.need.data.draft.durationMinutes ?? 0}
                 />
-                <StickyActionBar>
+                <StickyActionBar price={{value: `${candidate.priceVndSession.toLocaleString("vi-VN")} ₫`, unit: `/ buổi ${loaded.need.data.draft.durationMinutes ?? 0}p`}}>
                   <Button title="Gửi đề nghị" onPress={onSendOffer} />
                 </StickyActionBar>
               </>
@@ -141,6 +143,8 @@ function Detail({
       {expired ? (
         <Notice tone="warning" message="Kết quả này đã cũ. Tìm lại để có danh sách theo giá và lịch hiện tại." />
       ) : null}
+      <View style={{backgroundColor: colors.brandBar, borderRadius: 26, padding: 15, gap: 12}}>
+      <AvatarBadge name={tutor.displayName} size={62} tone="info" />
       <Text accessibilityRole="header" style={styles.name}>
         {tutor.displayName}
       </Text>
@@ -151,19 +155,19 @@ function Detail({
         {verified.more ? <VerificationLabel kind="verified" text={verified.more} /> : null}
         <VerificationLabel kind="self" text={`Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`} />
       </View>
+      </View>
       <Text style={styles.caption}>Nhãn xác minh chỉ nói phạm vi đã kiểm minh chứng, không bảo đảm chất lượng giảng dạy.</Text>
       <View style={styles.section}>
         <Text style={styles.heading}>{childName ? `Học phí cho nhu cầu của ${childName}` : "Học phí cho nhu cầu"}</Text>
         <PriceBlock priceVndSession={candidate.priceVndSession} durationMinutes={durationMinutes} rateVnd60={tutor.rateVnd60} />
       </View>
-      <View style={styles.section}>
-        <Text style={styles.heading}>Cách dạy (tự giới thiệu)</Text>
-        <Text style={styles.body}>{tutor.description}</Text>
-      </View>
+      <SectionHeading number="01" label="LỊCH RẢNH KHỚP CON" right={{kind: "note", text: "Giờ VN"}} />
       <View style={styles.section}>
         <Text style={styles.heading}>Giờ chung trong chu kỳ</Text>
         <Text style={styles.body}>{detailScheduleText(candidate.commonSchedule)}</Text>
       </View>
+      <SectionHeading number="02" label="PHƯƠNG PHÁP GIẢNG DẠY" />
+      <WashiNoteCard title="Cách dạy (tự giới thiệu)" meta="Tự khai" quote={tutor.description} emptyMessage="Gia sư chưa giới thiệu phương pháp dạy." />
     </ScrollView>
   );
 }

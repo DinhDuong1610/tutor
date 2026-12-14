@@ -150,7 +150,7 @@ describe("PH08 Xem lại và gửi đề nghị", () => {
     await renderSend();
 
     expect(await screen.findByText(GOAL)).toBeTruthy();
-    expect(screen.getByRole("header", { name: "Xem lại đề nghị" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Gửi đề nghị học kèm" })).toBeTruthy();
     for (const text of [
       "Gia sư",
       "Nguyễn Thị Lan",

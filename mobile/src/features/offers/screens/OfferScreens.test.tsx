@@ -186,6 +186,17 @@ describe("PH09 Danh sách đề nghị", () => {
     expect(onFindTutors).toHaveBeenCalled();
   });
 
+  it("PH09 filters pending and accepted offers and shows an empty group", async () => {
+    api = routes([offer(LAN)]);
+    await renderList();
+    await screen.findByText("Nguyễn Thị Lan");
+    await act(async () => fireEvent.press(screen.getByRole("tab", {name: "Đã chốt (0)"})));
+    expect(screen.getByText("Không có đề nghị trong nhóm này.")).toBeOnTheScreen();
+    expect(screen.queryByText("Nguyễn Thị Lan")).toBeNull();
+    await act(async () => fireEvent.press(screen.getByRole("tab", {name: "Chờ trả lời (1)"})));
+    expect(screen.getByText("Nguyễn Thị Lan")).toBeOnTheScreen();
+  });
+
   it("a later page that fails stops the reading of pages until the parent asks again (Codex, #277)", async () => {
     // Page 1 has a next page; page 2 answers 429 after a short delay, as a real server would.
     api = routes([], {

@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNeed, type Need, type NeedRevision } from "@/features/needs/api";
 import { useStudents } from "@/features/students/api";
+import { AvatarBadge, FilterChips, PaperSheet } from "@/features/home/components/v2Primitives";
+import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { Button } from "@/shared/ui/Button";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { Notice } from "@/shared/ui/Notice";
@@ -49,7 +51,7 @@ export function MatchesScreen({ needId, onBack, onEdit, onOpenTutor, onOtherChil
     refetch: () => Promise.all([need.refetch(), students.refetch()]),
   };
   return (
-    <QueryScreen title="Gia sư phù hợp" onBack={onBack} query={query}>
+    <QueryScreen title="Tìm gia sư phù hợp" header={<></>} onBack={onBack} query={query}>
       {(loaded) => (
         <Matches
           revision={loaded.need}
@@ -85,6 +87,7 @@ function Matches({
   onReload: () => Promise<void>;
 } & Omit<Props, "needId" | "now"> & { now: () => Date }) {
   const run = useCreateMatchingRun();
+  const [sort, setSort] = useState<"all" | "price" | "experience">("all");
   const need = revision.data;
   // The terms of the version searched, kept with its run: a later version of the need (read again on focus)
   // must not change the duration or the conditions shown next to the old run's prices (Codex, #274).
@@ -104,7 +107,7 @@ function Matches({
   };
 
   const header = (
-    <ChildOfNeed students={students} childId={need.studentId} onOtherChild={onOtherChild} onManageStudents={onManageStudents} />
+    <BrandHeader variant="bar" right={<ChildOfNeed students={students} childId={need.studentId} onOtherChild={onOtherChild} onManageStudents={onManageStudents} />} />
   );
 
   if (need.status !== "CONFIRMED") {
@@ -182,6 +185,7 @@ function Matches({
     }
     return (
       <Body header={header} bar={searchAgain}>
+        <FilterChips options={[{key: "all", label: `Tất cả (${result.candidates.length})`}, {key: "price", label: "Giá thấp → cao"}, {key: "experience", label: "Có kinh nghiệm"}]} value={sort} onChange={setSort} />
         {mutedNotice ?? (
           <>
             <Notice
@@ -191,7 +195,7 @@ function Matches({
             <Text style={styles.caption}>Gợi ý chưa giữ chỗ. Lớp chỉ được chốt khi gia sư chấp nhận đề nghị.</Text>
           </>
         )}
-        {result.candidates.map((candidate) => (
+        {[...result.candidates].sort((a, b) => sort === "price" ? a.priceVndSession - b.priceVndSession : sort === "experience" ? b.tutor.experienceMonths - a.tutor.experienceMonths : a.rank - b.rank).map((candidate) => (
           <TutorCard
             key={candidate.tutor.tutorId}
             candidate={candidate}
@@ -241,7 +245,7 @@ function Body({ header, bar, children }: { header: ReactNode; bar?: ReactNode; c
   return (
     <View style={styles.fill}>
       {header}
-      <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+      <ScrollView contentContainerStyle={styles.content}><Text accessibilityRole="header" style={styles.heading}>Tìm gia sư phù hợp</Text>{children}</ScrollView>
       {bar}
     </View>
   );
@@ -265,7 +269,7 @@ function TutorCard({
   return (
     <View style={[styles.card, muted ? styles.cardMuted : null]}>
       <View style={styles.cardHeader}>
-        <Text style={styles.rank}>{candidate.rank}</Text>
+        <AvatarBadge name={tutor.displayName} size={44} tone="info" />
         <Text style={styles.name} numberOfLines={2}>
           {tutor.displayName}
         </Text>
@@ -275,6 +279,10 @@ function TutorCard({
         <VerificationLabel kind="self" text={`Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`} />
       </View>
       <PriceBlock priceVndSession={candidate.priceVndSession} durationMinutes={durationMinutes} rateVnd60={tutor.rateVnd60} />
+      <PaperSheet style={{backgroundColor: colors.paperNote, padding: 10}}>
+        <Text style={styles.caption}>Phương pháp dạy</Text>
+        <Text style={styles.body}>{tutor.description || "Gia sư chưa giới thiệu phương pháp dạy."}</Text>
+      </PaperSheet>
       <Text style={styles.body}>{commonScheduleText(candidate.commonSchedule)}</Text>
       <View style={styles.reasons}>
         {reasons.lines.map((line, index) => (
