@@ -28,6 +28,72 @@ class DemoSeedTest extends HttpTest {
     @Autowired com.tutorbridge.classes.api.ClassAccess classAccess;
     @Autowired AccountSecrets secrets;
     @Autowired PasswordHasher hasher;
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"2026-12-14T23:45:00Z","2026-12-15T19:20:00Z"})
+    void S4_6_seed_uses_vietnam_evenings_and_preserves_replaced_calendar(String instant) throws Exception {
+        var fixed=Clock.fixed(java.time.Instant.parse(instant),java.time.ZoneOffset.UTC);
+        byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
+        new IdentityDemoSeed(jdbc,secrets,hasher,fixed,UUID.randomUUID().toString(),
+                com.tutorbridge.identity.internal.Totp.base32(secret)).seed();
+        var seed=new ClassesDemoSeed(jdbc,fixed);
+        seed.seed();
+        jdbc.sql("set constraints all immediate").update();
+        var zone=java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+        var today=fixed.instant().atZone(zone).toLocalDate();
+        var l2=jdbc.sql("select lower(during) from lesson_sessions where class_id=? order by ordinal")
+                .param(IdentityDemoSeed.id("L2")).query(OffsetDateTime.class).list();
+        assertThat(l2).hasSize(8);
+        for (int i=0;i<8;i++) {
+            var local=l2.get(i).atZoneSameInstant(zone);
+            assertThat(local.toLocalTime()).isEqualTo(java.time.LocalTime.of(18,0));
+            assertThat(local.toLocalDate()).isEqualTo(today.minusDays(21).plusDays(i/2*7+i%2*3));
+        }
+        assertThat(jdbc.sql("select upper(during) at time zone 'Asia/Ho_Chi_Minh' from lesson_sessions where class_id=?")
+                .param(IdentityDemoSeed.id("L2")).query(java.time.LocalDateTime.class).list())
+                .allSatisfy(end->assertThat(end.toLocalTime()).isEqualTo(java.time.LocalTime.of(19,30)));
+        var classStarts=jdbc.sql("select lower(during) from lesson_sessions where class_id in (?,?,?) order by id")
+                .params(IdentityDemoSeed.id("L1"),IdentityDemoSeed.id("L2"),IdentityDemoSeed.id("L-END"))
+                .query(OffsetDateTime.class).list();
+        var offered=jdbc.sql("select lower(during) from offer_sessions where offer_id=? order by ordinal")
+                .param(IdentityDemoSeed.id("UI-pending-offer")).query(OffsetDateTime.class).list();
+        var candidates=jdbc.sql("select lower(during) from matching_candidate_sessions where run_id=? order by ordinal")
+                .param(IdentityDemoSeed.id("UI-open-run")).query(OffsetDateTime.class).list();
+        assertThat(candidates).containsExactlyElementsOf(offered);
+        assertThat(offered).hasSize(8).allSatisfy(start->
+                assertThat(start.atZoneSameInstant(zone).toLocalTime()).isEqualTo(java.time.LocalTime.of(18,0)));
+        assertThat(jdbc.sql("select upper(during) at time zone 'Asia/Ho_Chi_Minh' from offer_sessions where offer_id=?")
+                .param(IdentityDemoSeed.id("UI-pending-offer")).query(java.time.LocalDateTime.class).list())
+                .allSatisfy(end->assertThat(end.toLocalTime()).isEqualTo(java.time.LocalTime.of(19,30)));
+        assertThat(offered.getFirst().atZoneSameInstant(zone).toLocalDate()).isEqualTo(today.plusDays(2));
+        var calendar=IdentityDemoSeed.id("GS-1-calendar");
+        var windows=jdbc.sql("select lower(during) from availability_windows where calendar_id=? order by lower(during)")
+                .param(calendar).query(OffsetDateTime.class).list();
+        assertThat(windows).hasSize(84).allSatisfy(start->
+                assertThat(start.atZoneSameInstant(zone).toLocalTime()).isEqualTo(java.time.LocalTime.of(18,0)));
+        for (int day=0;day<56;day++) {
+            assertThat(windows.get(day+28).atZoneSameInstant(zone).toLocalDate()).isEqualTo(today.plusDays(day));
+        }
+        var tutor=new Actor(IdentityDemoSeed.id("GS-1"),Actor.Role.TUTOR,UUID.randomUUID());
+        mvc.perform(get("/api/v1/me/tutor-calendar").with(sessions().as(tutor)))
+                .andExpect(status().isOk()).andExpect(Contract.matches())
+                .andExpect(jsonPath("$.windows.length()").value(84));
+        jdbc.sql("update calendars set effective=false where id=?").param(calendar).update();
+        UUID replacement=UUID.randomUUID();
+        jdbc.sql("insert into calendars(id,owner_kind,owner_id,version,effective) values (?,'TUTOR',?,2,true)")
+                .params(replacement,tutor.accountId()).update();
+        jdbc.sql("set constraints all deferred").update();
+        new ClassesDemoSeed(jdbc,Clock.offset(fixed,java.time.Duration.ofDays(30))).seed();
+        jdbc.sql("set constraints all immediate").update();
+        assertThat(jdbc.sql("select id from calendars where owner_id=? and effective")
+                .param(tutor.accountId()).query(UUID.class).single()).isEqualTo(replacement);
+        assertThat(jdbc.sql("select lower(during) from availability_windows where calendar_id=? order by lower(during)")
+                .param(calendar).query(OffsetDateTime.class).list()).containsExactlyElementsOf(windows);
+        assertThat(jdbc.sql("select lower(during) from offer_sessions where offer_id=? order by ordinal")
+                .param(IdentityDemoSeed.id("UI-pending-offer")).query(OffsetDateTime.class).list()).containsExactlyElementsOf(offered);
+        assertThat(jdbc.sql("select lower(during) from lesson_sessions where class_id in (?,?,?) order by id")
+                .params(IdentityDemoSeed.id("L1"),IdentityDemoSeed.id("L2"),IdentityDemoSeed.id("L-END"))
+                .query(OffsetDateTime.class).list()).containsExactlyElementsOf(classStarts);
+    }
     @Test void S4_5_seed_has_open_need_pending_offer_upcoming_and_awaiting_parent() throws Exception {
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
         var identity=new IdentityDemoSeed(jdbc,secrets,hasher,clock,UUID.randomUUID().toString(),

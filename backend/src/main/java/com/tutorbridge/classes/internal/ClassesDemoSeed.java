@@ -4,6 +4,7 @@ import com.tutorbridge.platform.api.LocalSeed;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Component;
 @Component @Profile("local") @Order(20)
 @ConditionalOnBooleanProperty("tutorbridge.demo-seed.enabled")
 public class ClassesDemoSeed implements LocalSeed {
+    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     private final JdbcClient jdbc;
     private final Clock clock;
     public ClassesDemoSeed(JdbcClient jdbc, Clock clock) { this.jdbc=jdbc; this.clock=clock; }
@@ -24,21 +26,35 @@ public class ClassesDemoSeed implements LocalSeed {
         OffsetDateTime now=clock.instant().atOffset(ZoneOffset.UTC).withNano(0);
         for (String key:List.of("A1","A2","B1","GS-1","GS-2","GS-3","GS-4")) {
             String kind=key.startsWith("GS") ? "TUTOR" : "STUDENT";
-            jdbc.sql("insert into calendars(id,owner_kind,owner_id,version,effective) values (?,?,?,1,true) on conflict do nothing")
+            int created=jdbc.sql("insert into calendars(id,owner_kind,owner_id,version,effective) values (?,?,?,1,true) on conflict do nothing")
                     .params(id(key+"-calendar"),kind,id(key)).update();
+            if (key.equals("GS-1")) {
+                if (created>0) {
+                    // Finite daily evening slots form a weekly pattern, including the demo's weekend sessions.
+                    for (int day=-28;day<56;day++) {
+                        OffsetDateTime start=evening(now).plusDays(day);
+                        jdbc.sql("insert into availability_windows(id,calendar_id,during,kind) values (?,?,tstzrange(?,?,'[)'),'AVAILABLE')")
+                                .params(id(key+"-window-"+day),id(key+"-calendar"),start,start.plusHours(3)).update();
+                    }
+                }
+                continue;
+            }
             jdbc.sql("insert into availability_windows(id,calendar_id,during,kind) values (?,?,tstzrange(?,?,'[)'),'AVAILABLE') on conflict do nothing")
                     .params(id(key+"-window"),id(key+"-calendar"),now.minusDays(30),now.plusDays(60)).update();
         }
         classroom("L1","A1","GS-1",now);
-        classroom("L2","B1","GS-2",now.plusHours(2));
+        classroom("L2","B1","GS-2",evening(now));
         classroom("L-END","A2","GS-1",now.plusHours(4));
         pendingOffer(now);
+    }
+    private static OffsetDateTime evening(OffsetDateTime time) {
+        return time.atZoneSameInstant(VIETNAM).toLocalDate().atTime(18,0).atZone(VIETNAM).toOffsetDateTime();
     }
     private void pendingOffer(OffsetDateTime now) {
         // Never reopen a need, renew an offer or overwrite a user's later demo actions.
         if (jdbc.sql("select count(*) from learning_needs where id=? or (student_id=? and status<>'CLOSED')")
                 .params(id("UI-open-need"),id("A2")).query(Integer.class).single()>0) return;
-        OffsetDateTime first=now.plusDays(2).withHour(10).withMinute(0).withSecond(0);
+        OffsetDateTime first=evening(now).plusDays(2);
         var startDate=first.atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate();
         jdbc.sql("insert into learning_needs(id,student_id,status) values (?,?,'CONFIRMED')")
                 .params(id("UI-open-need"),id("A2")).update();
