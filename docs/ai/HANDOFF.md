@@ -72,3 +72,39 @@ cd ai-worker; $env:UV_SYSTEM_CERTS=1; uv sync --locked; uv run pytest
 - Đang chạy: Codex S4-3 (`getClassProgress`, `getEvaluationMetrics`), Codex S5-3 (hold UC16), Gemini S6-polish-2 (cảnh báo React prop `acc…` trên Expo web). Brief ở cuối từng `docs/ai/streams/S#.md`.
 - Ảnh tiến độ ở `docs/ai/progress/r0-13-12/` (chụp bằng `scripts/demo/shots.mjs`, chạy trong Git Bash cần `MSYS_NO_PATHCONV=1`).
 - Tiếp theo: rà và gộp ba nhánh, seed privacy (S8-2), chạy lại `smoke.ps1`. Vẫn chờ Đính: nhà cung cấp/model AI và khóa trong `.env`, quyền push, OK gộp nhánh PM.
+
+## S0, 14/12/2026: chuyển sang Claude Code CLI (bàn giao giữa chừng)
+Phiên desktop dừng vì Đính đổi tài khoản. Tiếp tục bằng CLI: `claude --resume e4973c5a-8dc7-42aa-b3c0-23e4a9818568` trong `D:\IT\JOB\app\tutor`.
+
+**Đã xong hôm nay (trên `dev`):**
+- Đã gộp S5-4 (FK-15, giải phóng hold, migration V55), S6 (cảnh báo prop SVG trên web), S7 (nút giải phóng hold), S4-3 (`getClassProgress`, `getEvaluationMetrics`, cổng `ClassSchedule`), S1 (seed nguồn PDF).
+- Gate gần nhất VERIFY OK: backend 1410, mobile 855, web 271, worker 161, đều đạt (trước khi gộp S1; chưa chạy lại sau S1).
+- `scripts/ai/dispatch.ps1`: thêm bộ canh cho Codex. Xong rồi mà không thoát thì dừng sau 2 phút; không có output 45 phút thì cũng dừng.
+- Sửa `smoke.ps1`. Smoke hiện đạt 14/16; hỏng D09 `/admin/audit` (S5-5 đang làm) và D10 scope STUDENT (chờ Đính).
+- PM nghiệm thu khắt khe, có hai báo cáo:
+  - `docs/ai/acceptance/report-2026-12-14-functional.md`: khoảng 66% bản P0.
+  - `docs/ai/acceptance/report-2026-12-14-ui.md`: 1/21 màn khớp Figma.
+- Đính duyệt FK-16: dựng lại giao diện mobile theo Figma v2. Kế hoạch ở `docs/ai/PLAN-UI-V2.md`.
+- Đã ghi vào DECISIONS: FK-15 (hold không tự hết hạn), FK-16, và số đo AUDIT (B = ALL).
+
+**Đang chạy lúc dừng (sẽ chết khi đóng app, cần kiểm lại):**
+- Codex S4-4: chỉ số MATCH_FUNNEL B=ALL, giữ chân 28 ngày. Brief ở cuối `docs/ai/streams/S4.md`. Log mới nhất `..\tutor-runs\S4-codex-*.log`.
+- Codex S5-5: `listAuditEvents`, `retryPrivacyStores`. Brief ở cuối `docs/ai/streams/S5.md`.
+- Subagent soạn đặc tả Figma v2: cần ra `docs/design/ui/v2/components.md`, `docs/design/ui/v2/screens.md` và cập nhật `docs/design/ui/README.md`. Nếu chưa có file thì chạy lại (cần Figma MCP; file Figma `uuEo9SH3LxWcFbbHHFFBgl`, trang `87:2`, danh sách node trong `report-2026-12-14-ui.md`).
+- Demo: backend `:8080`, Expo `:8081`, web admin `:3001`. Dừng bằng `scripts/demo/down.ps1`; tiến trình web 3001 chạy riêng bằng `npx next dev -p 3001`. Không đụng cổng 3000 (dự án khác của Đính).
+
+**Việc tiếp theo, theo thứ tự:**
+1. Kiểm worktree S4 và S5: có commit mới thì rà rồi gộp. Chưa xong thì giao lại cùng brief.
+2. Khi đã có đặc tả v2, giao U1 song song theo `docs/ai/PLAN-UI-V2.md`:
+   - U1a cho Gemini: `dispatch.ps1 -Agent antigravity -Stream S6`.
+   - U1b cho Codex: `-Stream S6b`.
+
+   Sau đó gộp, chạy gate rồi đến U2, U3.
+3. Chạy gate sau khi gộp S1, S4-4, S5-5: `powershell -File scripts/verify.ps1 -Backend`.
+4. Chờ Đính quyết: xóa hồ sơ con (scope STUDENT) giữ hay cắt; nhà cung cấp AI; quyền push; gộp nhánh PM.
+
+**Lưu ý môi trường:**
+- `TB_ERASURE_LEDGER_KEY` trong `.env` phải là base64 của 32 byte (đã sửa).
+- Seed và smoke chạy trong Git Bash: `set -a; . <(tr -d '\r' < .env); set +a`.
+- Khi chạy `shots.mjs` cần `MSYS_NO_PATHCONV=1`.
+- Thư mục object store cũ đã chuyển sang `..\tutor-runs\backend-var-old*`.
