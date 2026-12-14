@@ -173,3 +173,7 @@ Phiên desktop dừng vì Đính đổi tài khoản. Tiếp tục bằng CLI: `
 - Demo sạch (`down -Wipe`, seed, smoke): 15/16, D10 hỏng chờ Đính về scope STUDENT. Lưu ý: `seed.ps1` để lại Gradle daemon giữ pipe output, lệnh nền trông như treo dù seed đã xong.
 - PM chấm lại (`docs/ai/acceptance/report-2026-12-15-ui.md`, ảnh `ui-2026-12-15/`): 0/11 màn đạt (3 lệch nặng PH02, PH04, CL01; 8 cần sửa). Quyết định ở DECISIONS 15/12 "U3 vòng 1".
 - Đang chạy: Codex U2c trên `tutor-wt/S6` (brief cuối `docs/ai/streams/S6.md`). Demo đã tắt để đỡ RAM (dữ liệu còn). Sau U2c: gộp, bật lại demo (không -Wipe), chụp lại, PM chấm vòng 2. Seed còn thiếu nhu cầu đang mở, đề nghị chờ, buổi sắp tới cho ảnh: giao S4 sau.
+
+## S0 (CLI), 15/12/2026: U2d gộp
+- U2d gộp `dev`. Full Jest mobile 976/977 khi chạy cùng Gradle S4-6; ca hỏng `TutorHomeScreen.test.tsx` chạy riêng đạt 23/23 (nghi quá thời gian khi máy tải nặng). Theo dõi ở gate sau.
+- Ảnh nghiệm thu chụp sau seed, trước smoke (DECISIONS 15/12 vòng 2).
