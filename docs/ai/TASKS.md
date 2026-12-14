@@ -11,12 +11,12 @@ Cập nhật 13/12/2026: **tạm dừng chờ hồi token** (Đính). Không lư
 | S0 | Claude Manager | — | W0 xong | Xem "Việc của S0" |
 | PM | Claude PM | — | chưa (nhánh `claude/pm-acceptance-50f51e`, D01–D12 theo FK-14, `eb4084d`) | Chờ Đính cho gộp |
 | S1 | Codex | C | S1-1..S1-3, SourceOwners, `find`/`title`, `usable` | Rảnh |
-| S2 | Codex | C | S2-1, S2-2, S2-3 dở (GET plan-version 409, 2 file chưa commit) | Giao lại S2-3 khi đủ RAM |
+| S2 | Gemini (S2-3) | C | S2-1, S2-2 | Đang làm S2-3 (GET plan-version 409) |
 | S3 | Codex | B | S3-1, S3-2, AccountClasses, ClassGoals.effective | Rảnh |
 | S4 | Codex | A | S4-1..S4-4 (tiến trình, chỉ số AUDIT), seed, smoke | Rảnh |
 | S5 | Codex | B | S5-1..S5-6 (hỗ trợ, hold FK-15, retry, audit) | Chờ Đính về scope STUDENT |
 | S6 | Codex (thay Gemini) | S6a/S6b | U1a, U2b gộp `dev` (935/935); U2a: PH01+COM01 commit, đang làm PH02 trở đi | Chờ U2a xong rồi gộp |
-| S7 | Gemini | 2 | Web admin R0, nút giải phóng hold | Nghiệm thu AD02–AD10 trên :3001 sau U2 |
+| S7 | Gemini | 2 | Web admin R0, hold FK-15, S7-6 (WEB01–02, AD02–AD10 theo đặc tả, 288/288) | Nghiệm thu AD trên :3001 ở U3 |
 
 ## Việc của S0 khi làm tiếp
 - [ ] Giao lượt tiếp theo cho cả 5 khe theo cột "Lát tiếp theo".
