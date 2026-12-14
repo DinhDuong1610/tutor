@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { useForm } from "react-hook-form";
+import { StyleSheet } from "react-native";
+import { colors } from "@/shared/ui/theme";
 import { Button } from "@/shared/ui/Button";
 import { FormTextField } from "./FormTextField";
 
@@ -35,7 +37,7 @@ function ErrorForm() {
   const form = useForm<{ name: string }>({ defaultValues: { name: "" } });
   return (
     <>
-      <FormTextField control={form.control} name="name" label="Tên hiển thị" hint="Không cần họ tên đầy đủ." />
+      <FormTextField control={form.control} name="name" label="Tên hiển thị" hint="Không cần họ tên đầy đủ." variant="form" />
       <Button title="Báo lỗi" onPress={() => form.setError("name", { type: "server", message: "Nhập tên hiển thị." })} />
     </>
   );
@@ -58,6 +60,7 @@ function AriaLabelForm() {
 describe("FormTextField", () => {
   it("reads the field's error to a screen reader, and the hint while there is no error", async () => {
     await render(<ErrorForm />);
+    expect(StyleSheet.flatten(screen.getByLabelText("Tên hiển thị").props.style)).toMatchObject({ backgroundColor: colors.card });
     expect(screen.getByLabelText("Tên hiển thị").props.accessibilityHint).toBe("Không cần họ tên đầy đủ.");
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Báo lỗi" })));

@@ -209,7 +209,7 @@ describe("COM01 routes", () => {
     storeSession(fakeSession("PARENT"));
     await renderRouter("./src/app", { initialUrl: "/parent/notifications" });
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     await waitFor(() => expect(storedSession()).toBeUndefined());
   });
 
@@ -403,7 +403,7 @@ describe("COM01 routes", () => {
       ),
     );
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     await waitFor(() => expect(storedSession()).toBeUndefined());
   });
 
@@ -428,6 +428,7 @@ describe("COM01 routes", () => {
       read: true,
     };
     server = mockApi({
+      "GET /students": () => json(200, { items: [], nextCursor: null }),
       "GET /me/notifications": () => json(200, { items: [caseNote, privacyNote], nextCursor: null }),
       "POST /notifications/{notificationId}/read": () => json(200, { ...caseNote, read: true }),
       "GET /support/cases/{caseId}": () =>
@@ -478,7 +479,7 @@ describe("COM01 routes", () => {
     await act(async () =>
       fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Chưa đọc, 21:02 17/11/2026" })),
     );
-    expect(await screen.findByRole("header", { name: `Vụ việc #${CASE_ID.slice(0, 8)}` })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Theo dõi hỗ trợ" })).toBeOnTheScreen();
     expect(screen).toHavePathname(`/parent/support/${CASE_ID}`);
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
@@ -487,7 +488,7 @@ describe("COM01 routes", () => {
     await act(async () =>
       fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Đã đọc, 21:02 16/11/2026" })),
     );
-    expect(await screen.findByRole("header", { name: `Yêu cầu xóa #${PRIVACY_ID.slice(0, 8)}` })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Theo dõi yêu cầu xóa" })).toBeOnTheScreen();
     expect(screen).toHavePathname(`/parent/privacy/${PRIVACY_ID}`);
     expect(server.unexpected).toEqual([]);
   });
@@ -598,14 +599,14 @@ describe("COM01 routes", () => {
     await act(async () =>
       fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Đã đọc, 21:02 16/11/2026" })),
     );
-    expect(await screen.findByRole("header", { name: `Vụ việc #${CASE_ID.slice(0, 8)}` })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Theo dõi hỗ trợ" })).toBeOnTheScreen();
     expect(screen).toHavePathname(`/tutor/support/${CASE_ID}`);
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
     await act(async () =>
       fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Đã đọc, 21:02 15/11/2026" })),
     );
-    expect(await screen.findByRole("header", { name: `Yêu cầu xóa #${PRIVACY_ID.slice(0, 8)}` })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Theo dõi yêu cầu xóa" })).toBeOnTheScreen();
     expect(screen).toHavePathname(`/tutor/privacy/${PRIVACY_ID}`);
     expect(server.unexpected).toEqual([]);
   });

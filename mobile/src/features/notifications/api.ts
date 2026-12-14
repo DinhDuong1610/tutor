@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import type { components } from "@tutorbridge/api-client";
+import { newIdempotencyKey } from "@tutorbridge/shared";
 import { useEffect } from "react";
 import { api } from "@/shared/api/client";
 import { useCommand } from "@/shared/api/command";
@@ -82,6 +83,40 @@ export function useMarkNotificationRead() {
     }
   }, [marked, queryClient]);
   return command;
+}
+
+/**
+ * Sequentially marks a batch of loaded unread notifications as read using individual idempotency keys
+ * and updates the cached notification list as each request is confirmed by the server.
+ */
+export function useMarkAllNotificationsRead() {
+  const queryClient = useQueryClient();
+  return useMutation<number, Error, readonly string[]>({
+    mutationFn: async (notificationIds) => {
+      let markedCount = 0;
+      for (const notificationId of notificationIds) {
+        const marked = await call(
+          api.POST("/notifications/{notificationId}/read", {
+            params: { path: { notificationId }, header: { "Idempotency-Key": newIdempotencyKey() } },
+          }),
+        );
+        markedCount += 1;
+        queryClient.setQueryData<InfiniteData<NotificationPage, string | null>>(NOTIFICATIONS_KEY, (data) =>
+          data === undefined
+            ? data
+            : {
+                ...data,
+                pages: data.pages.map((page) => ({
+                  ...page,
+                  items: page.items.map((item) => (item.id === marked.id ? marked : item)),
+                })),
+              },
+        );
+      }
+      return markedCount;
+    },
+    retry: false,
+  });
 }
 
 export type NotificationTargetRef =

@@ -26,7 +26,7 @@ describe("root layout fonts", () => {
     mockedUseFonts.mockReturnValue([true, null]);
     await renderRouter("./src/app", { initialUrl: "/" });
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     expect(Object.keys(mockedUseFonts.mock.calls[0][0] as object)).toEqual([fonts.regular, fonts.medium, fonts.semiBold, fonts.bold, fonts.extraBold]);
   });
 
@@ -34,7 +34,7 @@ describe("root layout fonts", () => {
     mockedUseFonts.mockReturnValue([false, null]);
     await renderRouter("./src/app", { initialUrl: "/" });
 
-    expect(screen.queryByRole("header", { name: "Đăng nhập" })).not.toBeOnTheScreen();
+    expect(screen.queryByRole("header", { name: "Chào mừng trở lại" })).not.toBeOnTheScreen();
     // expo-router wraps the root layout in its own SafeAreaProvider; inside it there is nothing.
     expect(screen.toJSON()).toMatchObject({ type: "RNCSafeAreaProvider", children: [] });
   });
@@ -43,6 +43,6 @@ describe("root layout fonts", () => {
     mockedUseFonts.mockReturnValue([false, new Error("font download failed")]);
     await renderRouter("./src/app", { initialUrl: "/" });
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
   });
 });

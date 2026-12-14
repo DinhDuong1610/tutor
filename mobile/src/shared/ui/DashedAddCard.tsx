@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
-import { colors, fonts, minTouchSize, radius } from "./theme";
+import { colors, fonts, radius } from "./theme";
 
 export type DashedAddCardProps = {
   label: string;
@@ -22,12 +22,13 @@ export function DashedAddCard({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={size === "sm" ? (minTouchSize - 30) / 2 : 2}
+      hitSlop={size === "sm" ? { top: 9, bottom: 9 } : { top: 2, bottom: 2 }}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       style={({ pressed }) => [
         styles.card,
         {
+          minHeight: size === "lg" ? 44 : 30,
           backgroundColor: pressed
             ? colors.accentSoft
             : size === "lg"

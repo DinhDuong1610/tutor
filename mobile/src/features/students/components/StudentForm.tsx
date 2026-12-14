@@ -8,7 +8,7 @@ import { lengthOf } from "@/shared/form/length";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
-import { colors, spacing, typography } from "@/shared/ui/theme";
+import { colors, radius, spacing, typography } from "@/shared/ui/theme";
 import { GRADE, type StudentFormInput } from "../schemas";
 
 /**
@@ -18,12 +18,13 @@ import { GRADE, type StudentFormInput } from "../schemas";
 export function StudentFields({ control }: { control: Control<StudentFormInput> }) {
   const goal = useWatch({ control, name: "shortGoal" }) ?? "";
   return (
-    <PaperCard>
+    <PaperCard style={styles.card}>
       <FormTextField
         control={control}
         name="displayName"
         label="Tên hiển thị của con"
         hint="Tên gọi để bạn và gia sư nhận ra, không cần họ tên đầy đủ."
+        variant="form"
       />
       <View style={styles.grade}>
         <Text style={styles.label}>Lớp</Text>
@@ -35,6 +36,7 @@ export function StudentFields({ control }: { control: Control<StudentFormInput> 
         name="shortGoal"
         label="Mục tiêu ngắn"
         hint={`${formatCount(lengthOf(goal))}/2.000 ký tự. Có thể để trống và bổ sung sau.`}
+        variant="form"
         multiline
       />
       <Text style={styles.caption}>Không cần ảnh, ngày sinh, tên trường hay địa chỉ.</Text>
@@ -81,6 +83,7 @@ function formatCount(value: number) {
 }
 
 const styles = StyleSheet.create({
+  card: { borderRadius: radius.lg, borderColor: colors.cardBorder, padding: 15 },
   grade: { gap: spacing.xs },
   label: { ...typography.label, color: colors.text },
   body: { ...typography.body, color: colors.text },

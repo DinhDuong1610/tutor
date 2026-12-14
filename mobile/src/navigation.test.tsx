@@ -23,7 +23,7 @@ describe("navigation without a session", () => {
   it.each(["/", "/parent", "/tutor"])("sends %s to sign-in", async (url) => {
     await renderRouter("./src/app", { initialUrl: url });
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/sign-in");
   });
 
@@ -39,7 +39,7 @@ describe("navigation without a session", () => {
     storeSession("{not json");
     await renderRouter("./src/app", { initialUrl: "/" });
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     await waitFor(() => expect(storedSession()).toBeUndefined());
   });
 
@@ -47,14 +47,14 @@ describe("navigation without a session", () => {
     storeSession(fakeSession("PARENT", { absoluteExpiresAt: "2020-01-01T00:00:00Z" }));
     await renderRouter("./src/app", { initialUrl: "/parent" });
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     await waitFor(() => expect(storedSession()).toBeUndefined());
   });
 });
 
 describe("navigation with a session", () => {
   it.each([
-    ["PARENT", "/parent", "Tổng quan"],
+    ["PARENT", "/parent", "Tổng quan học tập"],
     ["TUTOR", "/tutor", "Tổng quan giảng dạy"],
   ] as const)("sends a %s to %s", async (role, home, title) => {
     storeSession(fakeSession(role));
@@ -68,7 +68,7 @@ describe("navigation with a session", () => {
     storeSession(fakeSession("PARENT"));
     await renderRouter("./src/app", { initialUrl: "/tutor" });
 
-    expect(await screen.findByRole("header", { name: "Tổng quan" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Tổng quan học tập" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/parent");
   });
 
@@ -87,7 +87,7 @@ describe("navigation with a session", () => {
     expect(await screen.findByRole("header", { name: "Tài khoản này chưa dùng được trên ứng dụng" })).toBeOnTheScreen();
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Đăng xuất" })));
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     expect(storedSession()).toBeUndefined();
   });
 });
@@ -124,7 +124,7 @@ describe("session end", () => {
       { initialUrl: "/parent" },
     );
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/sign-in");
     expect(storedSession()).toBeUndefined();
   });

@@ -104,8 +104,8 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     const { onSendOffer } = await renderDetail();
 
     expect(await screen.findByRole("header", { name: "Nguyễn Thị Lan" })).toBeTruthy();
-    expect(screen.getByRole("header", { name: "Thông tin gia sư" })).toBeTruthy();
-    expect(screen.getByLabelText("Đổi con. Đang xem Minh An, lớp 8")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Hồ sơ gia sư" })).toBeTruthy();
+    expect(screen.getByText("Minh An · Lớp 8")).toBeTruthy();
     for (const text of [
       "Đã xác minh: Toán 8, đại số",
       "Kinh nghiệm 24 tháng (tự khai)",
@@ -220,8 +220,8 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     const { onOtherChild } = await renderDetail();
     await screen.findByRole("header", { name: "Nguyễn Thị Lan" });
 
-    await act(async () => fireEvent.press(screen.getByLabelText("Đổi con. Đang xem Minh An, lớp 8")));
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Lan Chi. Lớp 8." })));
-    expect(onOtherChild).toHaveBeenCalled();
+    expect(screen.getByText("Minh An · Lớp 8")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", {name: /Đổi con/})).toBeNull();
+    expect(onOtherChild).not.toHaveBeenCalled();
   });
 });

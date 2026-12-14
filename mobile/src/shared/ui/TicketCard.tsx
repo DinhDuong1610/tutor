@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Line } from "react-native-svg";
 import { svgAccessibilityProps } from "./svgAccessibility";
-import { colors, radius, shadows } from "./theme";
+import { colors, minTouchSize, radius, shadows } from "./theme";
 
 export type TicketCardProps = {
   tone: "info" | "accent";
@@ -68,6 +68,7 @@ export function TicketCard({
 const styles = StyleSheet.create({
   frame: {
     width: "100%",
+    minHeight: minTouchSize,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.cardBorder,

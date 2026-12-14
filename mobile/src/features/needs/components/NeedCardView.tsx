@@ -1,6 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { IconName } from "@/shared/ui/Icon";
 import { StatusLabel, type StatusTone } from "@/shared/ui/StatusLabel";
+import { Button } from "@/shared/ui/Button";
+import { TicketCard } from "@/shared/ui/TicketCard";
+import { formatVnd } from "@tutorbridge/shared";
 import { colors, minTouchSize, radius, shadows, spacing, typography } from "@/shared/ui/theme";
 import type { Need, NeedAction, NeedCard } from "../summary";
 
@@ -15,7 +18,19 @@ const LABELS: Record<Need["status"], { label: string; tone: StatusTone; icon: Ic
  * A need's card, as PH03 lists them and PH01 shows a draft under "Việc đang chờ". v2 (Figma 142:1115,
  * 142:1150, #278): a paper card; a closed need stays on the plain surface, for reference only.
  */
-export function NeedCardView({ card, onAction }: { card: NeedCard; onAction: (action: NeedAction) => void }) {
+export function NeedCardView({ card, onAction, draft }: { card: NeedCard; onAction: (action: NeedAction) => void; draft?: Need["draft"] }) {
+  if (card.status === "CONFIRMED" && draft) {
+    return <TicketCard tone="info" stub={<>
+      <StatusLabel {...LABELS.CONFIRMED} />
+      <Text style={styles.title}>{card.title}</Text>
+      <View style={styles.specs}>
+        <Spec label="Nhịp học" value={draft.frequencyPer7Days ? `${draft.frequencyPer7Days} buổi/tuần` : "Chưa có"} />
+        <Spec label="Thời lượng" value={draft.durationMinutes ? `${draft.durationMinutes} phút` : "Chưa có"} />
+        <Spec label="Ngân sách" value={draft.budgetVndSession ? formatVnd(draft.budgetVndSession) : "Chưa có"} />
+      </View>
+      <Text style={styles.body}>{card.body}</Text>
+    </>} body={<View style={styles.actions}>{card.actions.map((action) => <Button key={action.kind} size="md" style={{flex: 1}} variant={action.kind === "matches" ? "primary" : "secondary"} title={action.title} onPress={() => onAction(action)} />)}</View>} />;
+  }
   return (
     <View style={[styles.card, card.status === "CLOSED" && styles.closedCard]}>
       <StatusLabel {...LABELS[card.status]} />
@@ -26,6 +41,10 @@ export function NeedCardView({ card, onAction }: { card: NeedCard; onAction: (ac
       ))}
     </View>
   );
+}
+
+function Spec({ label, value }: {label: string; value: string}) {
+  return <View style={styles.spec}><Text style={styles.specLabel}>{label}</Text><Text style={styles.specValue}>{value}</Text></View>;
 }
 
 export function TextAction({ title, onPress, disabled = false }: { title: string; onPress: () => void; disabled?: boolean }) {
@@ -44,6 +63,11 @@ export function TextAction({ title, onPress, disabled = false }: { title: string
 }
 
 const styles = StyleSheet.create({
+  specs: { flexDirection: "row", backgroundColor: colors.card, borderRadius: radius.md, paddingVertical: 7 },
+  spec: { flex: 1, alignItems: "center", paddingHorizontal: 4, borderRightWidth: 1, borderRightColor: colors.rule },
+  specLabel: { ...typography.meta, color: colors.textMuted },
+  specValue: { ...typography.buttonSm, color: colors.text },
+  actions: {flexDirection: "row", gap: 10},
   card: {
     gap: spacing.xs,
     padding: spacing.md,

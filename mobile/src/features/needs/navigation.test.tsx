@@ -82,7 +82,7 @@ describe("PH03 routes", () => {
   });
 
   it.each([
-    ["Tìm gia sư", `/parent/needs/${CONFIRMED.id}/matches`, "Gia sư phù hợp"],
+    ["Tìm gia sư", `/parent/needs/${CONFIRMED.id}/matches`, "Tìm gia sư phù hợp"],
     ["Xem đề nghị", `/parent/needs/${CONFIRMED.id}/offers`, "Đề nghị đã gửi"],
   ])("a confirmed need's %s opens %s", async (action, path, title) => {
     serve([CONFIRMED]);
@@ -103,7 +103,7 @@ describe("PH03 routes", () => {
     await press("Tiếp tục nhập");
 
     // PH04 opens on the draft it continues (#70 PR 3a).
-    expect(await screen.findByRole("header", { name: "Nhu cầu học kèm" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Nhập nhu cầu học" })).toBeOnTheScreen();
     expect(await screen.findByDisplayValue("ôn thi học kỳ 2")).toBeOnTheScreen();
     expect(screen).toHavePathname(`/parent/needs/${DRAFT.id}/edit`);
   });
@@ -124,9 +124,9 @@ describe("PH03 routes", () => {
     await renderRouter("./src/app", { initialUrl: "/parent/needs" });
     await screen.findByText("Toán 8: nhân chia đa thức");
 
-    await press("Tạo nhu cầu mới");
+    await press("+ Tạo mới");
 
-    expect(await screen.findByRole("header", { name: "Nhu cầu học kèm" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Nhập nhu cầu học" })).toBeOnTheScreen();
     expect(await screen.findByText("Minh An, lớp 8")).toBeOnTheScreen();
     expect(screen).toHavePathname("/parent/needs/new");
   });

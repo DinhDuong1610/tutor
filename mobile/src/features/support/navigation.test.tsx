@@ -141,16 +141,16 @@ describe("S6b routes (COM02, COM03, COM04, PH10)", () => {
   it.each([
     ["PARENT", "/parent/support", "Yêu cầu hỗ trợ"],
     ["PARENT", "/parent/support/new", "Tạo yêu cầu hỗ trợ"],
-    ["PARENT", `/parent/support/${CASE_ID}`, `Vụ việc #${CASE_ID.slice(0, 8)}`],
+    ["PARENT", `/parent/support/${CASE_ID}`, "Theo dõi hỗ trợ"],
     ["PARENT", `/parent/support/grant-requests/${GRANT_REQUEST_ID}`, "Yêu cầu quyền tạm học liệu"],
     ["TUTOR", "/tutor/support", "Yêu cầu hỗ trợ"],
     ["TUTOR", "/tutor/support/new", "Tạo yêu cầu hỗ trợ"],
-    ["TUTOR", `/tutor/support/${CASE_ID}`, `Vụ việc #${CASE_ID.slice(0, 8)}`],
+    ["TUTOR", `/tutor/support/${CASE_ID}`, "Theo dõi hỗ trợ"],
     ["TUTOR", `/tutor/support/grant-requests/${GRANT_REQUEST_ID}`, "Yêu cầu quyền tạm học liệu"],
     ["PARENT", "/parent/privacy", "Quyền dữ liệu và yêu cầu xóa"],
-    ["PARENT", `/parent/privacy/${REQUEST_ID}`, `Yêu cầu xóa #${REQUEST_ID.slice(0, 8)}`],
+    ["PARENT", `/parent/privacy/${REQUEST_ID}`, "Theo dõi yêu cầu xóa"],
     ["TUTOR", "/tutor/privacy", "Quyền dữ liệu và yêu cầu xóa"],
-    ["TUTOR", `/tutor/privacy/${REQUEST_ID}`, `Yêu cầu xóa #${REQUEST_ID.slice(0, 8)}`],
+    ["TUTOR", `/tutor/privacy/${REQUEST_ID}`, "Theo dõi yêu cầu xóa"],
     ["PARENT", `/parent/classes/${CLASS_ID}/progress`, "Tiến trình học"],
   ] as const)("renders %s route %s", async (role, url, heading) => {
     storeSession(fakeSession(role, { accountId: PARENT_ACCOUNT }));
@@ -177,10 +177,10 @@ describe("S6b routes (COM02, COM03, COM04, PH10)", () => {
     server = baseApi();
     await renderRouter("./src/app", { initialUrl: "/parent/privacy" });
 
-    expect(await screen.findByText(`Mã #${REQUEST_ID.slice(0, 8)}`)).toBeOnTheScreen();
+    expect(await screen.findByText("Yêu cầu xóa dữ liệu")).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole("button", { name: "Theo dõi chi tiết ›" }));
     expect(
-      await screen.findByRole("header", { name: `Yêu cầu xóa #${REQUEST_ID.slice(0, 8)}` }),
+      await screen.findByRole("header", { name: "Theo dõi yêu cầu xóa" }),
     ).toBeOnTheScreen();
     expect(screen).toHavePathname(`/parent/privacy/${REQUEST_ID}`);
   });

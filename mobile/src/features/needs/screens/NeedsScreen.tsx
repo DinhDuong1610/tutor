@@ -2,11 +2,12 @@
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStudents } from "@/features/students/api";
+import { SectionHeading } from "@/features/home/components/v2Primitives";
+import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { studentChoices, useSelectedStudent } from "@/features/students/selection";
 import { Button } from "@/shared/ui/Button";
 import { Notice } from "@/shared/ui/Notice";
 import { QueryBody, QueryScreen } from "@/shared/ui/QueryScreen";
-import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { StudentSwitcher } from "@/shared/ui/StudentSwitcher";
 import { colors, spacing, typography } from "@/shared/ui/theme";
 import { useFirstOffers, useNeeds, useTutorNames } from "../api";
@@ -28,8 +29,7 @@ type StudentItem = { id: string; displayName: string; grade: number };
 export function NeedsScreen(props: Props) {
   const students = useStudents();
   return (
-    // Figma names this screen after its tab, "Tìm gia sư".
-    <QueryScreen title="Tìm gia sư" query={students} placesStaleNotice>
+    <QueryScreen title="Nhu cầu học tập" header={<></>} query={students} placesStaleNotice>
       {(data, staleNotice) => <Needs {...props} items={data.pages.flatMap((page) => page.items)} staleNotice={staleNotice} />}
     </QueryScreen>
   );
@@ -42,6 +42,7 @@ function Needs({ items, staleNotice, onAddStudent, onManageStudents, onCreate, o
     // Without a child every parent tab leads to PH02 with this reminder (05-dieu-huong-luong.md); PH01's words.
     return (
       <ScrollView contentContainerStyle={styles.content}>
+        <BrandHeader variant="editorial" title="Nhu cầu học tập" titleSize={23} />
         {staleNotice}
         <Notice tone="info" message="Tạo hồ sơ cho con trước. Mọi việc tìm gia sư, lịch và lớp đều gắn với một con." />
         <Button title="Thêm hồ sơ con" onPress={onAddStudent} />
@@ -50,19 +51,15 @@ function Needs({ items, staleNotice, onAddStudent, onManageStudents, onCreate, o
   }
 
   const switcher = (
-    <StudentSwitcher choices={studentChoices(items)} selectedId={selected.id} onSelect={select} onManage={onManageStudents} />
+    <StudentSwitcher variant="chip" choices={studentChoices(items)} selectedId={selected.id} onSelect={select} onManage={onManageStudents} onAddStudent={onAddStudent} />
   );
   return (
     // Keyed by the child: changing child starts a fresh list, never the previous child's (AC-UC02-01).
     <ChildNeeds
       key={selected.id}
       student={selected}
-      header={
-        <>
-          {switcher}
-          {staleNotice ? <View style={styles.padded}>{staleNotice}</View> : null}
-        </>
-      }
+      header={switcher}
+      staleNotice={staleNotice}
       onCreate={onCreate}
       onAction={onAction}
     />
@@ -72,11 +69,13 @@ function Needs({ items, staleNotice, onAddStudent, onManageStudents, onCreate, o
 function ChildNeeds({
   student,
   header,
+  staleNotice,
   onCreate,
   onAction,
 }: {
   student: StudentItem;
   header: ReactNode;
+  staleNotice: ReactNode;
   onCreate: () => void;
   onAction: (action: NeedAction) => void;
 }) {
@@ -100,8 +99,16 @@ function ChildNeeds({
   return (
     <View style={styles.area}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-        {header}
+        <BrandHeader
+          variant="editorial"
+          title="Nhu cầu học tập"
+          titleSize={23}
+          eyebrow={`Hồ sơ học tập · ${student.displayName}`}
+          right={header}
+          action={canCreate ? <Button size="sm" title="+ Tạo mới" onPress={onCreate} /> : undefined}
+        />
         <View style={styles.padded}>
+          {staleNotice}
           <QueryBody
             query={needs}
             empty={{
@@ -116,7 +123,12 @@ function ChildNeeds({
                   <Text style={styles.lead}>
                     Mỗi nhu cầu là một lần tìm gia sư. Sửa nhu cầu đã xác nhận sẽ tạo bản nháp mới; lớp đã chốt không đổi.
                   </Text>
-                  {loaded.map((need) => (
+                  {loaded.some((need) => need.status === "CONFIRMED") ? <SectionHeading label="ĐANG HOẠT ĐỘNG" /> : null}
+                  {loaded.filter((need) => need.status === "CONFIRMED").map((need) => (
+                    <NeedCardView key={need.id} draft={need.draft} card={needCard(need, facts.get(need.id) ?? { pending: 0 }, freeTime)} onAction={onAction} />
+                  ))}
+                  {loaded.some((need) => need.status !== "CONFIRMED") ? <SectionHeading label="BẢN NHÁP & LỊCH SỬ" right={{kind: "note", text: `${loaded.filter((need) => need.status !== "CONFIRMED").length} mục`}} /> : null}
+                  {loaded.filter((need) => need.status !== "CONFIRMED").map((need) => (
                     <NeedCardView key={need.id} card={needCard(need, facts.get(need.id) ?? { pending: 0 }, freeTime)} onAction={onAction} />
                   ))}
                   {needs.hasNextPage ? (
@@ -132,12 +144,6 @@ function ChildNeeds({
           </QueryBody>
         </View>
       </ScrollView>
-      {canCreate ? (
-        <StickyActionBar>
-          {/* Figma: "Tạo nhu cầu học kèm" on the empty frame, "Tạo nhu cầu mới" below a list. */}
-          <Button title={isEmpty ? "Tạo nhu cầu học kèm" : "Tạo nhu cầu mới"} onPress={onCreate} />
-        </StickyActionBar>
-      ) : null}
     </View>
   );
 }

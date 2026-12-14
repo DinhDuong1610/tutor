@@ -1,5 +1,5 @@
 import { Controller, type Control, type FieldValues, type Path } from "react-hook-form";
-import { TextField, type TextFieldInputProps } from "@/shared/ui/TextField";
+import { TextField, type TextFieldInputProps, type TextFieldVariant } from "@/shared/ui/TextField";
 
 /**
  * TextInput options a form may set. The value and its events belong to react-hook-form; the
@@ -13,6 +13,8 @@ type Props<T extends FieldValues, TOut extends FieldValues> = InputProps & {
   name: Path<T>;
   label: string;
   hint?: string;
+  variant?: TextFieldVariant;
+  passwordToggle?: boolean;
 };
 
 /**

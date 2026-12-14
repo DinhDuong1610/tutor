@@ -398,6 +398,9 @@ describe("COM04 PrivacyRequestDetailScreen (6 stores, PARTIAL_FAILURE & HELD_MIN
 
     expect(await screen.findByText("Lỗi ở một số kho")).toBeOnTheScreen();
     expect(screen.getByText("6 kho")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Theo dõi yêu cầu xóa" })).toBeOnTheScreen();
+    expect(screen.queryByText(REQUEST_ID)).toBeNull();
+    expect(screen.queryByText(STUDENT_ID)).toBeNull();
     expect(screen.getByText("Cơ sở dữ liệu nội dung")).toBeOnTheScreen();
     expect(screen.getByText("Kho tệp gốc và phiên bản")).toBeOnTheScreen();
     expect(screen.getByText("Đoạn văn bản đã trích xuất")).toBeOnTheScreen();

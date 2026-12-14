@@ -171,6 +171,9 @@ export function isLostAccess(error: unknown): boolean {
 
 function LoadError({ error, retry }: { error: Error | null; retry: () => void }) {
   if (error instanceof ApiError) {
+    if ([409, 412, 422].includes(error.problem.status)) {
+      return <Notice tone="warning" message={error.problem.title} action={<Button variant="secondary" title="Tải lại" onPress={retry} />} />;
+    }
     switch (error.kind) {
       case "session-expired":
         return null;

@@ -11,28 +11,35 @@ import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
-import { SectionHeader } from "@/shared/ui/SectionHeader";
+import { SectionHeading } from "@/features/home/components/v2Primitives";
 import { colors, radius, shadows, spacing, typography } from "@/shared/ui/theme";
 import { OWN_SESSIONS_KEY, useLogout, useOwnSessions, useRevokeSession } from "../api";
 
 type SessionMetadata = components["schemas"]["SessionMetadata"];
 
-export function SessionsScreen({ onChangePassword }: { onChangePassword: () => void }) {
+export function SessionsScreen({ onChangePassword, onBack }: { onChangePassword: () => void; onBack?: () => void }) {
   const sessions = useOwnSessions();
 
   return (
     // No `empty` on QueryScreen: it would replace the content and hide "Đổi mật khẩu".
-    <QueryScreen title="Bảo mật và phiên" query={sessions}>
+    <QueryScreen title="Bảo mật và phiên" onBack={onBack} query={sessions}>
       {(data) => (
         <ScrollView contentContainerStyle={styles.list}>
+          <SectionHeading number="01" label="TRẠNG THÁI TÀI KHOẢN" />
+          <PaperCard>
+            <Text style={styles.device}>Đang đăng nhập</Text>
+            <Text style={styles.note}>Sau khi đổi, mọi thiết bị, kể cả máy này, sẽ bị đăng xuất.</Text>
+            <Button variant="neutral" title="Đổi mật khẩu" onPress={onChangePassword} />
+          </PaperCard>
           {/* v2 ruled heading (Figma 166:3029), without its "01": these sections are not a sequence (08-chong-ai-slop.md).
               "2 phiên" is left out: the list is paged, so the app does not know the total. */}
-          <SectionHeader title="Thiết bị đang đăng nhập" />
-          {data.pages.every((page) => page.items.length === 0) ? (
+          <SectionHeading number="02" label="THIẾT BỊ ĐANG ĐĂNG NHẬP" />
+          {data.pages.every((page) => page.items.every((item) => item.revoked)) ? (
             <Notice tone="info" message="Không có phiên đăng nhập nào." />
           ) : null}
           {data.pages
             .flatMap((page) => page.items)
+            .filter((item) => !item.revoked)
             .map((item) => (item.current ? <CurrentSession key={item.id} session={item} /> : <OtherSession key={item.id} session={item} />))}
           {sessions.hasNextPage ? (
             <Button
@@ -42,12 +49,6 @@ export function SessionsScreen({ onChangePassword }: { onChangePassword: () => v
               onPress={() => void sessions.fetchNextPage()}
             />
           ) : null}
-          <SectionHeader title="Mật khẩu" />
-          <PaperCard>
-            {/* Đính 13/11/2026 (#143): every device, this one too (UC01, AC-UC01-03). */}
-            <Text style={styles.note}>Sau khi đổi, mọi thiết bị, kể cả máy này, sẽ bị đăng xuất.</Text>
-            <Button variant="secondary" title="Đổi mật khẩu" onPress={onChangePassword} />
-          </PaperCard>
         </ScrollView>
       )}
     </QueryScreen>
@@ -135,7 +136,7 @@ function OtherSession({ session }: { session: SessionMetadata }) {
         />
       ) : (
         <Button
-          variant="secondary"
+          variant="dangerOutline"
           title="Đăng xuất"
           busy={revoke.state === "sending"}
           onPress={() => setConfirming(true)}

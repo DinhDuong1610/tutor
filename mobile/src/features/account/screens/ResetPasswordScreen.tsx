@@ -61,7 +61,7 @@ export function ResetPasswordScreen({ token, onGoToSignIn, onRequestNewLink }: P
   }
 
   return (
-    <AuthLayout title="Đặt lại mật khẩu" lead={validToken ? "Đặt mật khẩu mới cho tài khoản của bạn." : undefined}>
+    <AuthLayout title="Đặt lại mật khẩu" onBack={onGoToSignIn} lead={validToken ? "Đặt mật khẩu mới cho tài khoản của bạn." : undefined}>
       {validToken ? (
         <PaperCard>
           <AccountTextField

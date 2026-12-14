@@ -33,7 +33,7 @@ describe("GS01 with the session", () => {
 
     answerVerification(problem(401, "AUTHENTICATION_REQUIRED", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."));
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     await waitFor(() => expect(storedSession()).toBeUndefined());
   });
 
@@ -47,7 +47,7 @@ describe("GS01 with the session", () => {
     storeSession(fakeSession("TUTOR"));
     await renderRouter("./src/app", { initialUrl: "/tutor" });
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     await waitFor(() => expect(storedSession()).toBeUndefined());
   });
 

@@ -14,26 +14,26 @@ beforeEach(() => {
 describe("account routes", () => {
   it("goes from sign-in to registration and back", async () => {
     await renderRouter("./src/app", { initialUrl: "/sign-in" });
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Tạo tài khoản" })));
 
-    expect(await screen.findByRole("header", { name: "Tạo tài khoản" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Tạo tài khoản mới" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/register");
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Tôi đã có tài khoản" })));
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/sign-in");
   });
 
   it("opens registration from a link without a history to go back to", async () => {
     await renderRouter("./src/app", { initialUrl: "/register" });
-    expect(await screen.findByRole("header", { name: "Tạo tài khoản" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Tạo tài khoản mới" })).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Tôi đã có tài khoản" })));
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/sign-in");
   });
 
@@ -43,15 +43,15 @@ describe("account routes", () => {
     });
     try {
       await renderRouter("./src/app", { initialUrl: "/sign-in" });
-      expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
-      await fireEvent.changeText(screen.getByLabelText("Email"), "phu.huynh@example.test");
+      expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
+      await fireEvent.changeText(screen.getByLabelText("Email đăng nhập"), "phu.huynh@example.test");
       await fireEvent.changeText(screen.getByLabelText("Mật khẩu"), "mat khau rat bi mat 2026");
       await act(async () => fireEvent.press(screen.getByRole("button", { name: "Đăng nhập" })));
 
       const resend = await screen.findByRole("button", { name: "Gửi lại liên kết" });
       await act(async () => fireEvent.press(resend));
 
-      expect(await screen.findByRole("header", { name: "Xác minh email" })).toBeOnTheScreen();
+      expect(await screen.findByRole("header", { name: "Kiểm tra hộp thư email" })).toBeOnTheScreen();
       expect(screen).toHavePathname("/verify-email");
       expect(screen.getByRole("button", { name: "Gửi lại liên kết" })).toBeOnTheScreen();
       // No token here: a neutral lead, not the error for a broken link.
@@ -64,7 +64,7 @@ describe("account routes", () => {
 
   it("goes from sign-in to password recovery and back", async () => {
     await renderRouter("./src/app", { initialUrl: "/sign-in" });
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quên mật khẩu?" })));
 
@@ -73,11 +73,11 @@ describe("account routes", () => {
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại đăng nhập" })));
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
   });
 
   it.each([
-    ["/verify-email?token=fake-verification-token-0001", "Xác minh email", "Xác minh email"],
+    ["/verify-email?token=fake-verification-token-0001", "Kiểm tra hộp thư email", "Xác minh email"],
     ["/reset-password?token=fake-reset-token-000000001", "Đặt lại mật khẩu", "Đặt mật khẩu mới"],
   ])("opens the email link %s with its token", async (initialUrl, header, button) => {
     await renderRouter("./src/app", { initialUrl });
@@ -91,7 +91,7 @@ describe("account routes", () => {
     storeSession(fakeSession("PARENT"));
     await renderRouter("./src/app", { initialUrl: "/verify-email?token=fake-verification-token-0001" });
 
-    expect(await screen.findByRole("header", { name: "Xác minh email" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Kiểm tra hộp thư email" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/verify-email");
   });
 
@@ -151,7 +151,7 @@ describe("account routes", () => {
   it("sends a signed-out user from session security to sign-in", async () => {
     await renderRouter("./src/app", { initialUrl: "/parent/security" });
 
-    expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/sign-in");
   });
 
@@ -163,7 +163,7 @@ describe("account routes", () => {
     try {
       await renderRouter("./src/app", { initialUrl: "/parent/security" });
 
-      expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+      expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
       expect(screen).toHavePathname("/sign-in");
       expect(screen.getByText("Phiên đăng nhập đã hết. Vui lòng đăng nhập lại. Bản nháp đã lưu vẫn còn.")).toBeOnTheScreen();
     } finally {
@@ -191,7 +191,7 @@ describe("account routes", () => {
 
       await act(async () => fireEvent.press(signOut));
 
-      expect(await screen.findByRole("header", { name: "Đăng nhập" })).toBeOnTheScreen();
+      expect(await screen.findByRole("header", { name: "Chào mừng trở lại" })).toBeOnTheScreen();
       expect(screen.getByText("Bạn đã đăng xuất.")).toBeOnTheScreen();
       expect(screen.queryByText(/Phiên đăng nhập đã hết/)).toBeNull();
     } finally {

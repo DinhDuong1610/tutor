@@ -37,7 +37,7 @@ describe("AUTH02 VerifyEmailScreen", () => {
     server = mockApi({ "POST /auth/verify": noContent });
     await show(TOKEN);
 
-    expect(screen.getByRole("header", { name: "Xác minh email" })).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Kiểm tra hộp thư email" })).toBeOnTheScreen();
     expect(server.requests).toHaveLength(0);
   });
 

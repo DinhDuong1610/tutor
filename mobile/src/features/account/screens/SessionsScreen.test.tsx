@@ -39,9 +39,8 @@ describe("AUTH06 SessionsScreen", () => {
     expect(await screen.findByText("Thiết bị này")).toBeOnTheScreen();
     expect(screen.getByText("Máy tính bảng")).toBeOnTheScreen();
     expect(within(screen.getByLabelText("Máy tính bảng")).getByText("Hoạt động gần nhất: 09:00 07/11/2026")).toBeOnTheScreen();
-    const revoked = screen.getByLabelText("Máy cũ");
-    expect(within(revoked).getByText("Đã thu hồi")).toBeOnTheScreen();
-    expect(within(revoked).queryByRole("button", { name: "Đăng xuất" })).toBeNull();
+    expect(screen.queryByLabelText("Máy cũ")).toBeNull();
+    expect(screen.getByText("TRẠNG THÁI TÀI KHOẢN")).toBeOnTheScreen();
     expect(new URL(server.requests[0].url).searchParams.get("limit")).toBe("50");
     expect(server.unexpected).toEqual([]);
   });
@@ -99,12 +98,11 @@ describe("AUTH06 SessionsScreen", () => {
     await press("Đăng xuất");
     await press("Đăng xuất thiết bị");
 
-    expect(await screen.findByText("Đã đăng xuất Máy tính bảng.")).toBeOnTheScreen();
     const deletes = server.requests.filter((request) => request.method === "DELETE");
     expect(deletes).toHaveLength(1);
     expect(new URL(deletes[0].url).pathname).toBe(`/api/v1/me/sessions/${OTHER.id}`);
     await waitFor(() => expect(server.requests.filter((request) => request.method === "GET")).toHaveLength(2));
-    expect(await screen.findByText("Đã thu hồi")).toBeOnTheScreen();
+    await waitFor(() => expect(screen.queryByLabelText("Máy tính bảng")).toBeNull());
   });
 
   it("shows the server's answer when a session cannot be revoked, without claiming success", async () => {

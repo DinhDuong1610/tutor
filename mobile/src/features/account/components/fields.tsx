@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Controller, type Control, type FieldValues, type Path } from "react-hook-form";
 import { Pressable, StyleSheet, Text, View, type TextInputProps } from "react-native";
 import { FormTextField } from "@/shared/form/FormTextField";
@@ -20,7 +19,6 @@ export function AccountTextField<T extends FieldValues>({
   secureTextEntry,
   ...input
 }: { control: Control<T>; name: Path<T>; label: string; hint?: string } & InputProps) {
-  const [revealed, setRevealed] = useState(false);
   return (
     <View style={styles.group}>
       <FormTextField
@@ -29,18 +27,9 @@ export function AccountTextField<T extends FieldValues>({
         name={name}
         label={label}
         hint={hint}
-        secureTextEntry={secureTextEntry === true && !revealed}
+        secureTextEntry={secureTextEntry}
+        passwordToggle={secureTextEntry === true}
       />
-      {secureTextEntry ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${revealed ? "Ẩn" : "Hiện"} ${label.toLowerCase()}`}
-          onPress={() => setRevealed((value) => !value)}
-          style={styles.reveal}
-        >
-          <Text style={styles.revealText}>{revealed ? "Ẩn" : "Hiện"} {label.toLowerCase()}</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }
@@ -69,7 +58,7 @@ export function RadioField<T extends FieldValues, V extends string>({
       name={name}
       render={({ field, fieldState }) => (
         <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.group}>
-          <Text style={styles.label}>{label}</Text>
+          {layout === "list" ? <Text style={styles.label}>{label}</Text> : null}
           <View style={layout === "tiles" ? styles.tiles : styles.group}>
             {options.map((option) => (
               <Choice
@@ -126,7 +115,7 @@ function Choice({
       onPress={onPress}
       style={[styles.choice, tile && styles.tile, tile && selected && styles.tileSelected]}
     >
-      {tile ? null : <Mark role={role} selected={selected} />}
+      {tile ? <View style={styles.avatar}><Icon name="person" size={24} color={colors.primary} /></View> : <Mark role={role} selected={selected} />}
       <View style={styles.choiceBody}>
         <View style={styles.choiceTitle}>
           <Text style={[styles.choiceText, tile && styles.tileText, tile && selected && styles.tileTextSelected]}>{label}</Text>
@@ -164,13 +153,12 @@ function FieldError({ message }: { message?: string }) {
 
 const styles = StyleSheet.create({
   group: { gap: spacing.xs },
-  reveal: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
-  revealText: { ...typography.label, color: colors.primary },
   label: { ...typography.label, color: colors.text },
   choice: { minHeight: minTouchSize, minWidth: minTouchSize, flexDirection: "row", alignItems: "center", gap: spacing.sm },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   // The unselected edge is `border` (3:1), so each tile reads as a control.
-  tile: { flexGrow: 1, flexBasis: 140, padding: spacing.sm, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card },
+  tile: { flexGrow: 1, flexBasis: 140, padding: 10, borderRadius: 16, borderWidth: 1.5, borderColor: colors.cardBorder, backgroundColor: colors.card },
+  avatar: { width: 34, height: 34, borderRadius: radius.md, backgroundColor: colors.brandBar, alignItems: "center", justifyContent: "center" },
   tileSelected: { borderColor: colors.primary, backgroundColor: colors.accentSurface },
   choiceBody: { flexShrink: 1, gap: spacing.xs },
   choiceTitle: { flexDirection: "row", alignItems: "center", gap: spacing.xs },

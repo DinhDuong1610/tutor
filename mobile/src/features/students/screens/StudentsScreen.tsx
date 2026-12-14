@@ -1,15 +1,18 @@
-// PH02 Hồ sơ các con: danh sách (UC02, FR-03). Thiết kế: docs/design/ui/screens/PH02.md
+// PH02 Hồ sơ các con: danh sách (UC02, FR-03). Thiết kế: docs/design/ui/v2/screens.md & PH02-figma.png
 import { useQueryClient } from "@tanstack/react-query";
 import type { components } from "@tutorbridge/api-client";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AvatarBadge, PaperSheet, SectionHeading, SheetDivider } from "@/features/home/components/v2Primitives";
+import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { Button } from "@/shared/ui/Button";
-import { Icon } from "@/shared/ui/Icon";
+import { DashedAddCard } from "@/shared/ui/DashedAddCard";
 import { Notice } from "@/shared/ui/Notice";
-import { PaperCard } from "@/shared/ui/PaperCard";
-import { QueryScreen } from "@/shared/ui/QueryScreen";
+import { isLostAccess, QueryScreen } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
-import { colors, minTouchSize, radius, spacing, typography } from "@/shared/ui/theme";
+import { colors, fonts, minTouchSize, radius, shadows, spacing, typography } from "@/shared/ui/theme";
 import { savedStudentKey, useStudents } from "../api";
+import { ParentStudentHeaderChip } from "../components/ParentStudentHeaderChip";
+import { useOptionalSelectedStudent } from "../selection";
 
 type Student = components["schemas"]["Student"];
 
@@ -17,27 +20,46 @@ type Props = {
   onBack: () => void;
   onAdd: () => void;
   onEdit: (studentId: string) => void;
+  onNeeds?: (studentId: string) => void;
+  onSecurity?: () => void;
+  onPrivacy?: () => void;
   /** Id of the profile just saved. Its name is read from the list, never passed in the route. */
   savedId?: string;
 };
 
 const LEAD = "Mỗi thao tác tìm gia sư, lịch và lớp đều gắn với một con. Chỉ bạn quản lý các hồ sơ này.";
 
-export function StudentsScreen({ onBack, onAdd, onEdit, savedId }: Props) {
+export function StudentsScreen({ onBack, onAdd, onEdit, onNeeds, onSecurity, onPrivacy, savedId }: Props) {
   const students = useStudents();
   const queryClient = useQueryClient();
   // Confirmed by the server when it was created, so the notice shows even if the list fails to reload.
   const confirmed = savedId ? queryClient.getQueryData<Student>(savedStudentKey(savedId)) : undefined;
+  const loadedItems = isLostAccess(students.error) ? [] : students.data?.pages.flatMap((page) => page.items) ?? [];
+
+  const header = (
+    <View style={styles.headerShell}>
+      <BrandHeader
+        variant="editorial"
+        title="Hồ sơ các con"
+        titleSize={23}
+        eyebrow="Tài khoản Phụ huynh"
+        right={loadedItems.length > 0 ? <ParentStudentHeaderChip onManageStudents={() => undefined} onAddStudent={onAdd} /> : undefined}
+        action={loadedItems.length > 0 ? <Button size="sm" title="+ Thêm con" onPress={onAdd} /> : undefined}
+      />
+      <Button variant="neutral" size="sm" title="Quay lại" onPress={onBack} />
+    </View>
+  );
 
   return (
-    // No `empty` on QueryScreen: the empty state keeps the lead and has its own action bar.
-    <QueryScreen title="Hồ sơ các con" onBack={onBack} query={students}>
-      {(data) => {
+    <QueryScreen title="Hồ sơ các con" onBack={onBack} header={header} placesStaleNotice query={students}>
+      {(data, staleNotice) => {
         const items = data.pages.flatMap((page) => page.items);
         // The list holds the latest name when it loaded; otherwise the profile the server confirmed.
         const saved = (savedId ? items.find((item) => item.id === savedId) : undefined) ?? confirmed;
-        const header = (
+
+        const topNotices = (
           <>
+            {staleNotice}
             {saved ? <Notice tone="success" message={`Đã lưu hồ sơ ${saved.displayName}.`} /> : null}
             <Text style={styles.lead}>{LEAD}</Text>
           </>
@@ -47,7 +69,7 @@ export function StudentsScreen({ onBack, onAdd, onEdit, savedId }: Props) {
           return (
             <View style={styles.fill}>
               <ScrollView contentContainerStyle={styles.content}>
-                {header}
+                {topNotices}
                 <Notice tone="info" message="Chưa có hồ sơ con nào. Tạo hồ sơ cho con để bắt đầu tìm gia sư." />
               </ScrollView>
               <StickyActionBar>
@@ -59,9 +81,19 @@ export function StudentsScreen({ onBack, onAdd, onEdit, savedId }: Props) {
 
         return (
           <ScrollView contentContainerStyle={styles.list}>
-            {header}
+            {topNotices}
+            <SectionHeading
+              label="ĐANG THEO HỌC"
+              accessibilityLabel="Đang theo học"
+              right={{ kind: "note", text: `${items.length} học sinh` }}
+            />
             {items.map((student) => (
-              <StudentCard key={student.id} student={student} onEdit={() => onEdit(student.id)} />
+              <ChildCard
+                key={student.id}
+                student={student}
+                onEdit={() => onEdit(student.id)}
+                onNeeds={onNeeds ? () => onNeeds(student.id) : undefined}
+              />
             ))}
             {students.hasNextPage ? (
               <Button
@@ -71,7 +103,22 @@ export function StudentsScreen({ onBack, onAdd, onEdit, savedId }: Props) {
                 onPress={() => void students.fetchNextPage()}
               />
             ) : null}
-            <AddSlot title="Thêm hồ sơ con" onPress={onAdd} />
+            <DashedAddCard label="+ Thêm hồ sơ con khác" size="lg" onPress={onAdd} />
+
+            {onSecurity || onPrivacy ? (
+              <View style={styles.settingsBlock}>
+                <SectionHeading label="CÀI ĐẶT TÀI KHOẢN" accessibilityLabel="Cài đặt tài khoản" />
+                <PaperSheet style={styles.settingsSheet}>
+                  {onSecurity ? (
+                    <SettingsRow label="Bảo mật & phiên đăng nhập" onPress={onSecurity} />
+                  ) : null}
+                  {onSecurity && onPrivacy ? <SheetDivider /> : null}
+                  {onPrivacy ? (
+                    <SettingsRow label="Quyền dữ liệu và điều khoản" onPress={onPrivacy} />
+                  ) : null}
+                </PaperSheet>
+              </View>
+            ) : null}
           </ScrollView>
         );
       }}
@@ -80,93 +127,209 @@ export function StudentsScreen({ onBack, onAdd, onEdit, savedId }: Props) {
 }
 
 /**
- * Name up to 2 lines and goal up to 3 lines, then cut; the full text is in the edit screen (PH02).
- * v2 `ChildCard` (Figma 166:3084, #278): a paper card, the edit action as a cream tile under a rule.
- * The frame's progress ring, "Đang học", tutor and "Xem nhu cầu" need class data a `Student` does not
- * have, so they are left out (#278 decision 3).
+ * v2 ChildCard (`screens.md` line 38, PH02-figma.png).
+ * Keeps Student-only data without inventing class counts or tutor names; shows optional "Xem nhu cầu ›"
+ * when wired from the route tree.
  */
-function StudentCard({ student, onEdit }: { student: Student; onEdit: () => void }) {
+function ChildCard({
+  student,
+  onEdit,
+  onNeeds,
+}: {
+  student: Student;
+  onEdit: () => void;
+  onNeeds?: () => void;
+}) {
   const goal = student.shortGoal?.trim() ?? "";
+  const selectedCtx = useOptionalSelectedStudent([student]);
+  const initial = student.displayName.trim().charAt(0).toUpperCase() || "H";
+
   return (
-    <PaperCard style={styles.card}>
-      <View style={styles.cardText}>
-        <Text style={styles.name} numberOfLines={2}>
-          {student.displayName}
-        </Text>
-        <Text style={styles.muted}>Lớp {student.grade}</Text>
-        <Text style={styles.body} numberOfLines={3}>
-          {goal === "" ? "Chưa ghi mục tiêu." : `Mục tiêu: ${goal}`}
-        </Text>
+    <PaperSheet style={styles.card}>
+      <View style={styles.cardTop}>
+        <AvatarBadge name={initial} tone="accent" size={44} />
+        <View style={styles.cardMeta}>
+          <View style={styles.nameRow}>
+            <Text style={styles.name} numberOfLines={2}>
+              {student.displayName}
+            </Text>
+            <View style={styles.gradePill}>
+              <Text style={styles.gradePillText}>{`Lớp ${student.grade}`}</Text>
+            </View>
+          </View>
+          <Text style={styles.goalText} numberOfLines={3}>
+            {goal === "" ? "Chưa ghi mục tiêu." : `Mục tiêu: ${goal}`}
+          </Text>
+        </View>
       </View>
-      <View style={styles.rule} />
-      {/* The visible text is the same on every card; the accessible name says whose profile it opens. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Sửa hồ sơ ${student.displayName}`}
-        onPress={onEdit}
-        style={({ pressed }) => [styles.edit, pressed && styles.editPressed]}
-      >
-        <Text style={styles.editText}>Sửa hồ sơ</Text>
-      </Pressable>
-    </PaperCard>
+
+      <SheetDivider />
+
+      <View style={styles.actionsRow}>
+        {/* Accessible name identifies whose profile opens while keeping visible label concise. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Sửa hồ sơ ${student.displayName}`}
+          onPress={onEdit}
+          style={({ pressed }) => [styles.actionBtn, styles.editBtn, pressed && styles.editBtnPressed]}
+        >
+          <Text style={styles.editText}>Chỉnh sửa hồ sơ</Text>
+        </Pressable>
+
+        {onNeeds ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Xem nhu cầu ${student.displayName}`}
+            onPress={() => {
+              selectedCtx?.select(student.id);
+              onNeeds();
+            }}
+            style={({ pressed }) => [styles.actionBtn, styles.needsBtn, pressed && styles.needsBtnPressed]}
+          >
+            <Text style={styles.needsText}>{"Xem nhu cầu ›"}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </PaperSheet>
   );
 }
 
-/** v2 `AddSlot` (Figma 166:3103): a dashed paper slot that adds one more profile. */
-function AddSlot({ title, onPress }: { title: string; onPress: () => void }) {
+function SettingsRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.addSlot, pressed && styles.addSlotPressed]}
+      style={({ pressed }) => [styles.settingsRow, pressed && styles.settingsRowPressed]}
     >
-      <Icon name="add" color={colors.primary} size={20} />
-      <Text style={styles.addText}>{title}</Text>
+      <Text style={styles.settingsLabel}>{label}</Text>
+      <Text style={styles.settingsLabel}>›</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  // Lets the action bar reach the screen edges inside QueryScreen's padding.
+  headerShell: {
+    marginHorizontal: -spacing.md,
+    gap: 4,
+    backgroundColor: colors.background,
+  },
+  // Lets the action bar reach screen edges inside QueryScreen's padding.
   fill: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
   content: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
-  list: { gap: spacing.md, paddingBottom: spacing.md },
-  lead: { ...typography.body, color: colors.textMuted },
-  card: { gap: spacing.sm },
-  cardText: { gap: spacing.xs },
-  name: { ...typography.heading, color: colors.text },
-  muted: { ...typography.caption, color: colors.textMuted },
-  body: { ...typography.body, color: colors.text },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.divider },
-  edit: {
+  list: { gap: 13, paddingTop: 10, paddingBottom: spacing.lg },
+  lead: { ...typography.bodySm, color: colors.textMuted },
+  card: {
+    borderRadius: radius.card,
+    borderColor: colors.cardBorder,
+    paddingVertical: 14,
+    paddingHorizontal: 15,
+    gap: 11,
+    boxShadow: shadows.paper,
+  },
+  cardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+  },
+  cardMeta: {
+    flex: 1,
+    gap: 4,
+  },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  name: {
+    fontFamily: fonts.extraBold,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.text,
+    flexShrink: 1,
+  },
+  gradePill: {
+    backgroundColor: colors.successSoft,
+    paddingVertical: 2,
+    paddingHorizontal: 8,
+    borderRadius: radius.full,
+  },
+  gradePillText: {
+    fontFamily: fonts.bold,
+    fontSize: 10,
+    lineHeight: 14,
+    color: colors.successStrong,
+  },
+  goalText: {
+    fontFamily: fonts.medium,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textMuted,
+  },
+  actionsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  actionBtn: {
+    flex: 1,
     minHeight: minTouchSize,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  editBtn: {
     borderWidth: 1,
     borderColor: colors.divider,
-    backgroundColor: colors.background,
+    backgroundColor: colors.field,
   },
-  editPressed: { backgroundColor: colors.surface },
-  // text on background: 12.96:1.
-  editText: { ...typography.bodyStrong, color: colors.text },
-  addSlot: {
+  editBtnPressed: {
+    backgroundColor: colors.surface,
+  },
+  editText: {
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.text,
+  },
+  needsBtn: {
+    backgroundColor: colors.secondarySurface,
+  },
+  needsBtnPressed: {
+    backgroundColor: colors.infoSurface,
+  },
+  needsText: {
+    fontFamily: fonts.extraBold,
+    fontSize: 12,
+    lineHeight: 16,
+    color: colors.info,
+  },
+  settingsBlock: {
+    gap: 8,
+    marginTop: 4,
+  },
+  settingsSheet: {
+    borderRadius: radius.lg,
+    borderColor: colors.cardBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+  },
+  settingsRow: {
     minHeight: minTouchSize,
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderStyle: "dashed",
-    borderColor: colors.accent,
-    backgroundColor: colors.card,
+    justifyContent: "space-between",
+    paddingVertical: 11,
   },
-  addSlotPressed: { backgroundColor: colors.accentSurface },
-  // primary on card: 5.37:1.
-  addText: { ...typography.bodyStrong, color: colors.primary },
+  settingsRowPressed: {
+    backgroundColor: colors.field,
+  },
+  settingsLabel: {
+    fontFamily: fonts.semiBold,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.text,
+  },
 });

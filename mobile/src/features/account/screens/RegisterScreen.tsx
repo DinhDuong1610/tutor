@@ -8,6 +8,7 @@ import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { LinkButton } from "@/shared/ui/LinkButton";
 import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
+import { Icon } from "@/shared/ui/Icon";
 import { colors, typography } from "@/shared/ui/theme";
 import { useRegister } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
@@ -29,8 +30,8 @@ type Props = {
 };
 
 const ROLES = [
-  { value: "PARENT", label: "Phụ huynh", description: "Tìm gia sư và theo dõi việc học của con." },
-  { value: "TUTOR", label: "Gia sư", description: "Nhận lớp và chuẩn bị bài cho học sinh." },
+  { value: "PARENT", label: "Phụ huynh", description: "Tìm gia sư" },
+  { value: "TUTOR", label: "Gia sư", description: "Nhận lớp dạy" },
 ] as const;
 
 export function RegisterScreen({ termsVersion, onGoToSignIn, onResendVerification }: Props) {
@@ -46,8 +47,9 @@ export function RegisterScreen({ termsVersion, onGoToSignIn, onResendVerificatio
     // The server's sentence stays instead of AUTH01's "Đã gửi email xác minh tới địa chỉ bạn vừa nhập.":
     // a taken email gets no email, so that sentence would be untrue there (#142, for Đính).
     return (
-      <AuthLayout title="Kiểm tra email của bạn">
+      <AuthLayout title="Kiểm tra hộp thư email" lead="Chỉ còn 1 bước nhỏ để kích hoạt tài khoản của bạn.">
         <PaperCard>
+          <Icon name="mark_email_unread" size={78} color={colors.primary} />
           <Notice tone="success" message={register.result.message} />
           <Text style={styles.body}>Liên kết có hạn 30 phút.</Text>
           <Button title="Gửi lại email xác minh" onPress={onResendVerification} />
@@ -58,7 +60,7 @@ export function RegisterScreen({ termsVersion, onGoToSignIn, onResendVerificatio
   }
 
   return (
-    <AuthLayout title="Tạo tài khoản">
+    <AuthLayout title="Tạo tài khoản mới" lead="Chọn vai trò phù hợp để bắt đầu cùng TutorBridge.">
       <RadioField
         control={form.control}
         name="role"
@@ -70,12 +72,12 @@ export function RegisterScreen({ termsVersion, onGoToSignIn, onResendVerificatio
         <AccountTextField
           control={form.control}
           name="email"
-          label="Email"
+          label="Email đăng nhập"
           autoCapitalize="none"
           autoComplete="email"
           keyboardType="email-address"
           inputMode="email"
-          hint="Dùng để đăng nhập và nhận liên kết xác minh."
+          hint="Nhận liên kết xác minh có hạn 30 phút."
         />
         <AccountTextField
           control={form.control}
@@ -87,7 +89,7 @@ export function RegisterScreen({ termsVersion, onGoToSignIn, onResendVerificatio
         <AccountTextField
           control={form.control}
           name="password"
-          label="Mật khẩu"
+          label={`Mật khẩu (${PASSWORD_MIN}–${PASSWORD_MAX} ký tự)`}
           hint={`${PASSWORD_MIN}–${PASSWORD_MAX} ký tự.`}
           secureTextEntry
           autoCapitalize="none"
@@ -96,7 +98,7 @@ export function RegisterScreen({ termsVersion, onGoToSignIn, onResendVerificatio
         <CheckboxField
           control={form.control}
           name="termsAccepted"
-          label={termsVersion ? `Tôi đồng ý với Điều khoản sử dụng (phiên bản ${termsVersion}).` : "Tôi đồng ý với Điều khoản sử dụng."}
+          label="Tôi đồng ý với Điều khoản sử dụng."
         />
       </PaperCard>
       {termsVersion ? null : <Notice tone="danger" message="Ứng dụng chưa cấu hình phiên bản điều khoản." />}

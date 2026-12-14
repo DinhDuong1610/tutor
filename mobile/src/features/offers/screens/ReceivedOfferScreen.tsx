@@ -8,7 +8,9 @@ import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { ConfirmSheet } from "@/shared/ui/ConfirmSheet";
 import { CycleStrip } from "@/shared/ui/CycleStrip";
 import { Notice } from "@/shared/ui/Notice";
-import { PaperCard, paperCardStyle } from "@/shared/ui/PaperCard";
+import { paperCardStyle } from "@/shared/ui/PaperCard";
+import { TicketCard } from "@/shared/ui/TicketCard";
+import { WashiNoteCard } from "@/shared/ui/WashiNoteCard";
 import { PriceBlock } from "@/shared/ui/PriceBlock";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
@@ -162,7 +164,7 @@ function Detail({
         {ended && active.error ? <Notice tone="danger" message={active.error.problem.title} /> : null}
         <Text style={styles.caption}>{`Phụ huynh gửi lúc ${formatDateTime(offer.sentAt)}`}</Text>
         {/* v2 OfferDetailTicket (Figma 166:2838): state, deadline and terms on one paper card. */}
-        <View style={styles.ticket}>
+        <TicketCard tone="info" stub={<>
           <StatusLabel label={label.label} tone={label.tone} icon={label.icon} />
           {pending ? (
             <Text style={styles.strong}>
@@ -171,8 +173,7 @@ function Detail({
           ) : null}
           {!pending && offer.state === "REJECTED" ? <Text style={styles.body}>{receivedLine(offer, now)}</Text> : null}
           <PriceBlock priceVndSession={offer.priceVndSession} durationMinutes={offer.durationMinutes} rateVnd60={offer.rateVnd60} />
-        </View>
-        {offer.state === "ACCEPTED" || accepted ? (
+        </>} body={offer.state === "ACCEPTED" || accepted ? (
           <CycleStrip
             heading={cycleScheduleText(offer.schedule)}
             marks={Array.from({ length: 4 }, () => Array.from({ length: offer.frequencyPer7Days }, () => "scheduled" as const))}
@@ -184,15 +185,13 @@ function Detail({
             perWeek={offer.frequencyPer7Days}
             caption="Vòng nét đứt: buổi trong đề nghị, chưa chốt, chưa giữ chỗ."
           />
-        )}
+        )} />
         {pending ? (
           // v2 OP25Note (Figma 166:2885), without the internal code "OP-25" (GS05.md).
           <Notice tone="info" message="Tên học sinh được ẩn cho đến khi bạn chấp nhận và lớp được chốt." />
         ) : null}
         <SectionHeader title="Mục tiêu học tập từ phụ huynh" />
-        <PaperCard>
-          <Text style={styles.body}>{`“${offer.goalSnapshot}”`}</Text>
-        </PaperCard>
+        <WashiNoteCard title="Mục tiêu từ phụ huynh" quote={`“${offer.goalSnapshot}”`} />
         {pending ? (
           <>
             <View style={styles.sessions}>

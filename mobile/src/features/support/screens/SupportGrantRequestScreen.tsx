@@ -33,7 +33,6 @@ import {
   computeGrantExpiresAt,
   GRANT_DURATION_OPTIONS,
   GRANT_REQUEST_STATE_LABELS,
-  shortSupportId,
   type GrantDurationChoice,
   type SupportAccessGrant,
   type SupportGrantRequest,
@@ -228,17 +227,16 @@ function GrantRequestBody({
 
         <Notice
           tone="info"
-          message="Yêu cầu quyền xem bản gốc (VIEW_ORIGINAL). Nhân sự hỗ trợ chỉ xem trực tiếp bản gốc trong thời hạn bạn chọn (tối đa 24 giờ), không tải hàng loạt, không dùng AI và không xem đáp án. Bạn có thể thu hồi bất kỳ lúc nào."
+          message="Yêu cầu quyền xem bản gốc. Nhân sự hỗ trợ chỉ xem trực tiếp bản gốc trong thời hạn bạn chọn (tối đa 24 giờ), không tải hàng loạt, không dùng AI và không xem đáp án. Bạn có thể thu hồi bất kỳ lúc nào."
         />
 
         <PaperCard style={styles.card}>
-          <Field label="Mã yêu cầu" value={`#${shortSupportId(request.id)}`} />
-          <Field label="Vụ việc liên quan" value={`#${shortSupportId(request.caseId)}`} />
+          <Field label="Vụ việc liên quan" value="Yêu cầu hỗ trợ của bạn" />
           <Field
             label="Học liệu"
-            value={materialTitle ?? `#${shortSupportId(request.materialVersionId)}`}
+            value={materialTitle ?? "Học liệu liên quan"}
           />
-          <Field label="Phạm vi quyền" value="VIEW_ORIGINAL (chỉ xem tại chỗ bản gốc)" />
+          <Field label="Phạm vi quyền" value="Chỉ xem tại chỗ bản gốc" />
           <Field label="Lý do hỗ trợ" value={request.purpose} />
           <Field label="Thời hạn đề nghị" value={formatDateTime(request.requestedUntil)} />
         </PaperCard>
@@ -269,7 +267,7 @@ function GrantRequestBody({
                           accessibilityState={{ checked: selected, disabled: busy }}
                           disabled={busy}
                           onPress={() => setDurationChoice(opt.value as GrantDurationChoice)}
-                          style={[styles.choiceChip, selected && styles.choiceChipSelected]}
+                          style={[styles.choiceChip, opt.value === "keep" && styles.requestedDuration, selected && styles.choiceChipSelected]}
                         >
                           {selected ? <Icon name="check" color={colors.onPrimary} size={16} /> : null}
                           <Text
@@ -337,7 +335,7 @@ function GrantRequestBody({
             <PaperCard style={styles.card}>
               {activeGrantRevision ? (
                 <>
-                  <Field label="Phạm vi" value="VIEW_ORIGINAL" />
+                  <Field label="Phạm vi" value="Chỉ xem tại chỗ bản gốc" />
                   <Field
                     label="Hết hạn lúc"
                     value={formatDateTime(activeGrantRevision.data.expiresAt)}
@@ -482,7 +480,7 @@ const styles = StyleSheet.create({
   durationRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   choiceChip: {
     flexGrow: 1,
-    flexBasis: 120,
+    flexBasis: 72,
     minHeight: minTouchSize,
     flexDirection: "row",
     alignItems: "center",
@@ -500,6 +498,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     boxShadow: shadows.tactilePrimary,
   },
+  requestedDuration: { flexBasis: "100%" },
   choiceText: { ...typography.body, color: colors.text, flexShrink: 1, textAlign: "center" },
   choiceTextSelected: { ...typography.bodyStrong, color: colors.onPrimary },
   inlineActions: { gap: spacing.xs },

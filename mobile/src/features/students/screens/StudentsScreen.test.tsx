@@ -1,4 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
+import { SelectedStudentProvider } from "@/features/students/selection";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -65,7 +67,7 @@ describe("PH02 Hồ sơ các con: danh sách", () => {
     const { onAdd } = await renderList();
 
     await screen.findByText("Minh An");
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Thêm hồ sơ con" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "+ Thêm hồ sơ con khác" })));
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
@@ -74,7 +76,7 @@ describe("PH02 Hồ sơ các con: danh sách", () => {
     const { onEdit } = await renderList();
     await screen.findByText("Minh An");
 
-    expect(screen.getAllByText("Sửa hồ sơ")).toHaveLength(2);
+    expect(screen.getAllByText("Chỉnh sửa hồ sơ")).toHaveLength(2);
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Sửa hồ sơ Bảo Ngọc" })));
 
     expect(onEdit).toHaveBeenCalledWith(NGOC.id);
@@ -143,5 +145,37 @@ describe("PH02 Hồ sơ các con: danh sách", () => {
 
     expect(await screen.findByText("Bạn không còn quyền xem nội dung này.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Thêm hồ sơ con" })).toBeNull();
+  });
+
+  it("renders v2 PH02 sections, header chip, and meets AT14 accessibility requirements", async () => {
+    server = mockApi({ "GET /students": () => page([MINH, NGOC]) });
+    const onNeeds = jest.fn();
+    const onSecurity = jest.fn();
+    const onPrivacy = jest.fn();
+    await renderScreen(
+      <SelectedStudentProvider>
+        <StudentsScreen
+          onBack={jest.fn()}
+          onAdd={jest.fn()}
+          onEdit={jest.fn()}
+          onNeeds={onNeeds}
+          onSecurity={onSecurity}
+          onPrivacy={onPrivacy}
+        />
+      </SelectedStudentProvider>,
+      { session: fakeSession("PARENT") },
+    );
+
+    expect(await screen.findByText("ĐANG THEO HỌC")).toBeOnTheScreen();
+    expect(screen.getByText("2 học sinh")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "+ Thêm con" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Bảo mật & phiên đăng nhập" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Quyền dữ liệu và điều khoản" })).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem nhu cầu Bảo Ngọc" })));
+    expect(onNeeds).toHaveBeenCalledWith(NGOC.id);
+
+    assertMobileA11y();
   });
 });

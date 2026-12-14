@@ -49,7 +49,6 @@ import {
   countPurgedStores,
   PRIVACY_SCOPE_LABELS,
   PRIVACY_STATE_LABELS,
-  shortPrivacyId,
   type PrivacyRequest,
   type PrivacyRequestScope,
 } from "../labels";
@@ -478,12 +477,11 @@ function PrivacyRequestCard({
   onPress: () => void;
 }) {
   const status = PRIVACY_STATE_LABELS[request.state];
-  const shortId = shortPrivacyId(request.id);
   const purged = countPurgedStores(request.stores);
   return (
     <PaperCard style={styles.card}>
       <View style={styles.topRow}>
-        <Text style={styles.code}>{`Mã #${shortId}`}</Text>
+        <Text style={styles.code}>Yêu cầu xóa dữ liệu</Text>
         <StatusLabel {...status} />
       </View>
       <Text style={styles.cardTitle}>{PRIVACY_SCOPE_LABELS[request.scope]}</Text>

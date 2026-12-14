@@ -106,8 +106,8 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     await renderMatches();
 
     expect(await screen.findByText(`Tìm gia sư cho nhu cầu "${GOAL}"`)).toBeTruthy();
-    expect(screen.getByRole("header", { name: "Gia sư phù hợp" })).toBeTruthy();
-    expect(screen.getByLabelText("Đổi con. Đang xem Minh An, lớp 8")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Tìm gia sư phù hợp" })).toBeTruthy();
+    expect(screen.getByText("Minh An · Lớp 8")).toBeTruthy();
     expect(
       screen.getByText(
         "Hiện chưa dùng xếp hạng AI. Bạn sẽ thấy tối đa 5 gia sư đáp ứng đủ điều kiện: đúng phạm vi, giá một buổi trong ngân sách, rảnh đủ cả chu kỳ 28 ngày và hồ sơ đã được xác minh.",
@@ -382,14 +382,14 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     expect(screen.queryByRole("button", { name: "Xem danh sách lọc theo điều kiện" })).toBeNull();
   });
 
-  it("choosing another child leaves the need, which is this child's", async () => {
+  it("AC-UC02-01 keeps the need scoped to its child with a read-only identity", async () => {
     server = mockApi({ "GET /needs/{needId}": () => withEtag(need()), "GET /students": students });
     const { onOtherChild } = await renderMatches();
     await screen.findByText(`Tìm gia sư cho nhu cầu "${GOAL}"`);
 
-    await press("Đổi con. Đang xem Minh An, lớp 8");
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Lan Chi. Lớp 8." })));
-    expect(onOtherChild).toHaveBeenCalled();
+    expect(screen.getByText("Minh An · Lớp 8")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", {name: /Đổi con/})).toBeNull();
+    expect(onOtherChild).not.toHaveBeenCalled();
   });
 
   it("AT14 exposes loading status label and accessible controls", async () => {

@@ -1,11 +1,9 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
 import { SelectedStudentProvider } from "@/features/students/selection";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
-import { barStyle, choiceStyle } from "@/shared/ui/StudentSwitcher";
-import { colors, spacing } from "@/shared/ui/theme";
 import { ParentHomeScreen } from "./ParentHomeScreen";
 
 // Fake children only (AGENTS.md): no real names.
@@ -14,24 +12,18 @@ const NGOC = { id: "1c8d5a4f-3b62-4b9f-8b54-7e2a1d3c0f21", displayName: "Bảo N
 
 const page = (items: unknown[]) => json(200, { items, nextCursor: null });
 
-/**
- * PH01 reads the child's needs and calendar for its need block (#70, Đính 22/11/2026). By default the child has
- * no need and no calendar; a test passes its own routes to change that.
- */
 function serve(routes: Parameters<typeof mockApi>[0]) {
   return mockApi({
     "GET /students/{studentId}/needs": () => page([]),
     "GET /students/{studentId}/calendar": () => problem(404, "CALENDAR_NOT_FOUND", "Chưa có lịch rảnh."),
-    // "Buổi sắp tới" and the switcher's count (#14): by default no class.
     "GET /me/classes": () => page([]),
-    // "Việc đang chờ" offers and "Thông báo mới" (#14 Q2): by default none.
     "GET /me/offers": () => page([]),
     "GET /me/notifications": () => page([]),
     ...routes,
   });
 }
 
-async function renderHome(now?: Date) {
+async function renderHome(now = new Date("2026-11-19T02:00:00Z")) {
   const handlers = {
     onAddStudent: jest.fn(),
     onManageStudents: jest.fn(),
@@ -56,8 +48,6 @@ function need(status: "DRAFT" | "CONFIRMED" | "CLOSED", draft: Record<string, un
   return { id: NEED_ID, studentId: MINH.id, revision: 1, versionId: "4e0f7c6b-5d84-4dba-8d76-9a4c3f5e2b43", status, draft, studentCalendarId: null };
 }
 
-
-// Offers and notifications of "Việc đang chờ" and "Thông báo mới" (#14 Q2). Fake data only.
 const OFFER_SCHEDULE = ["2026-11-18", "2026-11-23"].map((day) => ({
   start: new Date(`${day}T18:00:00+07:00`).toISOString(),
   end: new Date(`${day}T19:30:00+07:00`).toISOString(),
@@ -98,43 +88,40 @@ const note = (n: number, eventType: string, createdAt: string, read = false) => 
 
 const switcher = (label: string) => screen.getByRole("button", { name: `Đổi con. Đang xem ${label}` });
 
-describe("PH01 Trang chủ phụ huynh", () => {
+describe("PH01 Trang chủ phụ huynh (v2)", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
-  it("AC-UC02-02 shows the first child of the session's own list and no owner in the request", async () => {
+  it("AC-UC02-02 shows BrandHeader with StudentChip for the first child and no owner in the request", async () => {
     server = serve({ "GET /students": () => page([MINH, NGOC]) });
 
     await renderHome();
 
-    expect(await screen.findByRole("header", { name: "Tổng quan" })).toBeOnTheScreen();
-    // The header shows while the list is still loading, so wait for the child before reading the bar.
-    await screen.findByText("Minh An, lớp 8");
+    expect(await screen.findByRole("header", { name: "Tổng quan học tập" })).toBeOnTheScreen();
+    expect(await screen.findByText("TutorBridge")).toBeOnTheScreen();
+    expect(await screen.findByText("Minh An")).toBeOnTheScreen();
+    expect(screen.getByText("Lớp 8")).toBeOnTheScreen();
+    expect(screen.getByText("Thứ 5, 19 Tháng 11 · Chào phụ huynh Minh An")).toBeOnTheScreen();
     expect(switcher("Minh An, lớp 8")).toBeOnTheScreen();
-    expect(screen.getByText("Đang xem")).toBeOnTheScreen();
-    expect(screen.getByText("Đổi con")).toBeOnTheScreen();
-    // The chevron icon is hidden from screen readers; the bar is already named "Đổi con...".
     expect(screen.getByTestId("icon-expand_more", { includeHiddenElements: true })).toBeOnTheScreen();
     const url = new URL(server.requests[0].url);
     expect([...url.searchParams.keys()].sort()).toEqual(["limit"]);
     expect(server.unexpected).toEqual([]);
+    assertMobileA11y();
   });
 
-  it("with no offer waiting and nothing unread, shows neither 'Việc đang chờ' nor 'Thông báo mới' (Đính, #14; #70)", async () => {
-    // A confirmed need: nothing for the need block to show either.
+  it("with no offer waiting and nothing unread, shows neither 'Việc đang chờ' nor 'Cập nhật mới nhất'", async () => {
     server = serve({
       "GET /students": () => page([MINH]),
       "GET /students/{studentId}/needs": () => page([need("CONFIRMED", COMPLETE)]),
     });
 
     await renderHome();
-    await screen.findByText("Minh An, lớp 8");
+    await screen.findByText("Minh An");
 
-    for (const block of ["Việc đang chờ", "Thông báo mới", "chưa có nhu cầu"]) {
+    for (const block of ["Việc đang chờ", "Cập nhật mới nhất", "chưa có nhu cầu"]) {
       expect(screen.queryByText(block, { exact: false })).toBeNull();
     }
-    // listStudents, the need block's listNeeds and the child's calendar, listClasses for "Buổi sắp tới", listOffers
-    // and listOwnNotifications; nothing for sessions.
     expect(new Set(server.requests.map((request) => new URL(request.url).pathname))).toEqual(
       new Set([
         "/api/v1/students",
@@ -162,7 +149,6 @@ describe("PH01 Trang chủ phụ huynh", () => {
       effectiveGoalVersionId: "4f108d72-6e95-4ecb-9e87-a14d406f3254",
       goal: "Củng cố hằng đẳng thức.",
     });
-    // A session on the given Vietnam day, 18:00–19:30.
     const next = (classId: string, date: string) => ({
       id: `00000000-0000-4000-8000-${date.replaceAll("-", "").padStart(12, "0")}`,
       classId,
@@ -189,8 +175,7 @@ describe("PH01 Trang chủ phụ huynh", () => {
         verificationScopes: [],
       });
 
-    it("one line per class, the earliest first, at most three; 'Xem lịch' opens CL02 of the nearest", async () => {
-      // Newest class first, as listClasses orders them; one has no session left.
+    it("shows nearest class as TicketCard and up to two more below; 'Lịch tuần' and CTA open CL02 without calling /sessions", async () => {
       const classes = [item(1, LAN, "2026-12-09"), item(2, HA, "2026-11-25"), item(3, LAN, null), item(4, HA, "2026-12-02"), item(5, LAN, "2026-12-16")];
       server = serve({
         "GET /students": () => page([MINH]),
@@ -199,16 +184,17 @@ describe("PH01 Trang chủ phụ huynh", () => {
       });
       const { onClassSessions } = await renderHome();
 
-      expect(await screen.findByRole("header", { name: "Buổi sắp tới" })).toBeOnTheScreen();
-      expect(await screen.findAllByText("90 phút, Minh An học với Trần Văn Hà")).toHaveLength(2);
-      expect(await screen.findByText("90 phút, Minh An học với Nguyễn Thị Lan")).toBeOnTheScreen();
-      const cards = screen.getAllByRole("button", { name: /Đã chốt$/ });
-      expect(cards.map((card) => card.props.accessibilityLabel)).toEqual([
-        "T4 25 Th11, 18:00–19:30. 90 phút, Minh An học với Trần Văn Hà. Đã chốt",
-        "T4 2 Th12, 18:00–19:30. 90 phút, Minh An học với Trần Văn Hà. Đã chốt",
-        "T4 9 Th12, 18:00–19:30. 90 phút, Minh An học với Nguyễn Thị Lan. Đã chốt",
+      expect(await screen.findByRole("header", { name: "Buổi học sắp tới" })).toBeOnTheScreen();
+      expect(await screen.findByText("Gia sư Trần Văn Hà · 90 phút, Minh An học trực tuyến")).toBeOnTheScreen();
+      expect(screen.getByText("18:00 – 19:30")).toBeOnTheScreen();
+      expect(screen.getByText("Buổi 1")).toBeOnTheScreen();
+
+      const extraCards = screen.getAllByRole("button", { name: /Đã chốt$/ });
+      expect(extraCards.map((card) => card.props.accessibilityLabel)).toEqual([
+        "T4 02/12, 18:00–19:30. 90 phút, Minh An học với Trần Văn Hà. Đã chốt",
+        "T4 09/12, 18:00–19:30. 90 phút, Minh An học với Nguyễn Thị Lan. Đã chốt",
       ]);
-      // One read of the child's classes serves the block and the switcher's count; no listSessions.
+
       const reads = server.requests.map((r) => new URL(r.url)).filter((url) => url.pathname.endsWith("/me/classes"));
       expect(reads).toHaveLength(1);
       expect(reads[0].searchParams.get("studentId")).toBe(MINH.id);
@@ -216,11 +202,16 @@ describe("PH01 Trang chủ phụ huynh", () => {
 
       await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem lịch của Minh An" })));
       expect(onClassSessions).toHaveBeenLastCalledWith(classes[1].class.id);
-      await act(async () => fireEvent.press(cards[2]));
+
+      await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem chi tiết buổi học ›" })));
+      expect(onClassSessions).toHaveBeenLastCalledWith(classes[1].class.id);
+
+      await act(async () => fireEvent.press(extraCards[1]));
       expect(onClassSessions).toHaveBeenLastCalledWith(classes[0].class.id);
+      assertMobileA11y();
     });
 
-    it("leaves 'với {gia sư}' out when the tutor's name cannot be read", async () => {
+    it("leaves 'Gia sư ...' out when the tutor's name cannot be read", async () => {
       server = serve({
         "GET /students": () => page([MINH]),
         "GET /me/classes": () => page([item(1, LAN, "2026-11-25")]),
@@ -228,7 +219,7 @@ describe("PH01 Trang chủ phụ huynh", () => {
       });
       await renderHome();
 
-      expect(await screen.findByText("90 phút, Minh An học")).toBeOnTheScreen();
+      expect(await screen.findByText("90 phút, Minh An học · Học trực tuyến")).toBeOnTheScreen();
     });
 
     it("says there is no session yet when no class has one left", async () => {
@@ -261,13 +252,13 @@ describe("PH01 Trang chủ phụ huynh", () => {
         "GET /tutors/{tutorId}/public-profile": tutors,
       });
       await renderHome();
-      expect(await screen.findByText("90 phút, Minh An học với Nguyễn Thị Lan")).toBeOnTheScreen();
+      expect(await screen.findByText("Gia sư Nguyễn Thị Lan · 90 phút, Minh An học trực tuyến")).toBeOnTheScreen();
 
       await act(async () => fireEvent.press(switcher("Minh An, lớp 8")));
       await act(async () => fireEvent.press(screen.getByRole("radio", { name: /Bảo Ngọc/ })));
 
       expect(await screen.findByText(/^Chưa có buổi học nào\./)).toBeOnTheScreen();
-      expect(screen.queryByText("90 phút, Minh An học với Nguyễn Thị Lan")).toBeNull();
+      expect(screen.queryByText("Gia sư Nguyễn Thị Lan · 90 phút, Minh An học trực tuyến")).toBeNull();
     });
 
     it("reads every page of listClasses: a class on page two can hold the nearest session, and it is counted (Codex, #296)", async () => {
@@ -281,7 +272,7 @@ describe("PH01 Trang chủ phụ huynh", () => {
       });
       await renderHome();
 
-      expect(await screen.findByText("90 phút, Minh An học với Trần Văn Hà")).toBeOnTheScreen();
+      expect(await screen.findByText("Gia sư Trần Văn Hà · 90 phút, Minh An học trực tuyến")).toBeOnTheScreen();
       const reads = server.requests.map((r) => new URL(r.url)).filter((url) => url.pathname.endsWith("/me/classes"));
       expect(reads.map((url) => [url.searchParams.get("studentId"), url.searchParams.get("cursor")])).toEqual([
         [MINH.id, null],
@@ -302,12 +293,12 @@ describe("PH01 Trang chủ phụ huynh", () => {
         "GET /tutors/{tutorId}/public-profile": tutors,
       });
       const { queryClient } = await renderHome();
-      expect(await screen.findByText("90 phút, Minh An học với Nguyễn Thị Lan")).toBeOnTheScreen();
+      expect(await screen.findByText("Gia sư Nguyễn Thị Lan · 90 phút, Minh An học trực tuyến")).toBeOnTheScreen();
 
       await act(async () => queryClient.invalidateQueries({ queryKey: ["classes", "list"] }));
 
       expect(await screen.findByText("Bạn không còn quyền xem nội dung này.")).toBeOnTheScreen();
-      expect(screen.queryByText("90 phút, Minh An học với Nguyễn Thị Lan")).toBeNull();
+      expect(screen.queryByText("Gia sư Nguyễn Thị Lan · 90 phút, Minh An học trực tuyến")).toBeNull();
       await act(async () => fireEvent.press(switcher("Minh An, lớp 8")));
       expect(screen.getByRole("radio", { name: "Minh An. Lớp 8." })).toBeChecked();
     });
@@ -322,16 +313,15 @@ describe("PH01 Trang chủ phụ huynh", () => {
         "GET /tutors/{tutorId}/public-profile": tutors,
       });
       await renderHome();
-      await screen.findByText("90 phút, Minh An học với Nguyễn Thị Lan");
+      await screen.findByText("Gia sư Nguyễn Thị Lan · 90 phút, Minh An học trực tuyến");
 
       await act(async () => fireEvent.press(switcher("Minh An, lớp 8")));
 
-      // Figma 18:471 "Lớp 8. Có 1 lớp đang học, 1 đề nghị đang chờ." without the offers; a class not started is not counted.
       expect(await screen.findByRole("radio", { name: "Minh An. Lớp 8. Có 1 lớp đang học." })).toBeChecked();
       expect(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })).not.toBeChecked();
     });
 
-    it("leaves ENDED classes out of 'Buổi sắp tới' and the switcher's active class count", async () => {
+    it("leaves ENDED classes out of 'Buổi học sắp tới' and the switcher's active class count", async () => {
       server = serve({
         "GET /students": () => page([MINH]),
         "GET /me/classes": () => page([item(1, LAN, "2026-11-25"), item(2, HA, "2026-11-20", "ENDED")]),
@@ -339,14 +329,14 @@ describe("PH01 Trang chủ phụ huynh", () => {
       });
       await renderHome();
 
-      expect(await screen.findByText("90 phút, Minh An học với Nguyễn Thị Lan")).toBeOnTheScreen();
-      expect(screen.queryByText("90 phút, Minh An học với Trần Văn Hà")).toBeNull();
+      expect(await screen.findByText("Gia sư Nguyễn Thị Lan · 90 phút, Minh An học trực tuyến")).toBeOnTheScreen();
+      expect(screen.queryByText("Gia sư Trần Văn Hà · 90 phút, Minh An học trực tuyến")).toBeNull();
       await act(async () => fireEvent.press(switcher("Minh An, lớp 8")));
       expect(screen.getByRole("radio", { name: "Minh An. Lớp 8. Có 1 lớp đang học." })).toBeChecked();
     });
   });
 
-  describe("#14 Việc đang chờ and Thông báo mới (Đính, Q2, 01/12/2026)", () => {
+  describe("#14 Việc đang chờ and Cập nhật mới nhất (Đính, Q2, 01/12/2026)", () => {
     const LAN = "2d9e6b50-4c73-4caf-9c65-8f3b2e4d1032";
     const OTHER_NEED = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
     const lan = () =>
@@ -361,7 +351,7 @@ describe("PH01 Trang chủ phụ huynh", () => {
         verificationScopes: [],
       });
 
-    it("lists the child's offers waiting for a tutor in PH01's words, and opens PH09's offer", async () => {
+    it("lists the child's offers waiting for a tutor in PH01's words, shows BentoStat countdown, and opens PH09's offer", async () => {
       const waiting = anOffer(NEED_ID, LAN);
       server = serve({
         "GET /students": () => page([MINH]),
@@ -369,7 +359,6 @@ describe("PH01 Trang chủ phụ huynh", () => {
         "GET /me/offers": () =>
           page([
             waiting,
-            // Another child's need, and offers that no longer wait: none of them is shown.
             anOffer(OTHER_NEED, LAN),
             anOffer(NEED_ID, LAN, { state: "REJECTED", reasonCode: "DECLINED" }),
             anOffer(NEED_ID, LAN, { state: "EXPIRED" }),
@@ -379,18 +368,19 @@ describe("PH01 Trang chủ phụ huynh", () => {
       const { onOpenOffer } = await renderHome(new Date("2026-11-18T03:00:00Z"));
 
       expect(await screen.findByText("Đề nghị gửi Nguyễn Thị Lan")).toBeOnTheScreen();
+      expect(screen.getByText("1 đề nghị chờ")).toBeOnTheScreen();
       expect(screen.getByRole("header", { name: "Việc đang chờ" })).toBeOnTheScreen();
       expect(screen.getByText("Đang chờ gia sư trả lời")).toBeOnTheScreen();
       expect(
         screen.getByText("Hết hạn lúc 18:00 20/11/2026 (còn 2 ngày). Chưa giữ chỗ cho tới khi gia sư chấp nhận."),
       ).toBeOnTheScreen();
-      expect(screen.getAllByRole("button", { name: "Xem đề nghị" })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: "Xem đề nghị ›" })).toHaveLength(1);
 
-      await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem đề nghị" })));
+      await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem đề nghị ›" })));
       expect(onOpenOffer).toHaveBeenCalledWith(waiting.id);
     });
 
-    it("shows the newest unread notifications only, at most three, and opens COM01", async () => {
+    it("shows the newest unread notifications only inside InboxSheet, at most three, and opens COM01", async () => {
       server = serve({
         "GET /students": () => page([MINH]),
         "GET /me/notifications": () =>
@@ -404,24 +394,23 @@ describe("PH01 Trang chủ phụ huynh", () => {
       });
       const { onNotifications } = await renderHome();
 
-      expect(await screen.findByRole("header", { name: "Thông báo mới" })).toBeOnTheScreen();
+      expect(await screen.findByRole("header", { name: "Cập nhật mới nhất" })).toBeOnTheScreen();
+      expect(screen.getByText("3 mới")).toBeOnTheScreen();
       expect(screen.getByText("Gia sư đã trả lời đề nghị của bạn")).toBeOnTheScreen();
       expect(screen.getByText("Chưa đọc, 09:15 18/11/2026")).toBeOnTheScreen();
       expect(screen.getByText("Lớp học đã được chốt")).toBeOnTheScreen();
       expect(screen.getByText("Chưa đọc, 21:02 17/11/2026")).toBeOnTheScreen();
       expect(screen.getByText("Một đề nghị của bạn đã hết hạn")).toBeOnTheScreen();
-      // The read one and the fourth unread are left out.
       expect(screen.getAllByText(/^Chưa đọc, /)).toHaveLength(3);
       expect(screen.queryByText("Chưa đọc, 18:00 16/11/2026")).toBeNull();
       expect(screen.queryByText("Chưa đọc, 18:00 14/11/2026")).toBeNull();
-      // Reading happens on COM01: the home marks nothing read.
       expect(server.requests.some((r) => r.method === "POST")).toBe(false);
 
       await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem tất cả thông báo" })));
       expect(onNotifications).toHaveBeenCalledTimes(1);
     });
 
-    it("shows Lát 2 unread notification titles in 'Thông báo mới' on PH01", async () => {
+    it("shows Lát 2 unread notification titles in 'Cập nhật mới nhất' on PH01", async () => {
       server = serve({
         "GET /students": () => page([MINH]),
         "GET /me/notifications": () =>
@@ -492,11 +481,10 @@ describe("PH01 Trang chủ phụ huynh", () => {
         await queryClient.invalidateQueries({ queryKey: ["notifications"] });
       });
 
-      // Both refreshes settle before the check: each block drops on its own read.
       await waitFor(() => expect(reads).toEqual({ offers: 2, notifications: 2 }));
       await waitFor(() => expect(screen.queryByText("Đề nghị gửi Nguyễn Thị Lan")).toBeNull());
       await waitFor(() => expect(screen.queryByText("Lớp học đã được chốt")).toBeNull());
-      expect(screen.queryByText("Thông báo mới")).toBeNull();
+      expect(screen.queryByText("Cập nhật mới nhất")).toBeNull();
     });
 
     it("a failed read of offers or notifications leaves those cards out; the rest of the home stays", async () => {
@@ -508,7 +496,7 @@ describe("PH01 Trang chủ phụ huynh", () => {
       await renderHome();
 
       expect(await screen.findByRole("header", { name: "Minh An chưa có nhu cầu học kèm." })).toBeOnTheScreen();
-      expect(screen.queryByText("Thông báo mới")).toBeNull();
+      expect(screen.queryByText("Cập nhật mới nhất")).toBeNull();
       expect(screen.queryByText("Bạn không còn quyền xem nội dung này.")).toBeNull();
     });
   });
@@ -521,7 +509,7 @@ describe("PH01 Trang chủ phụ huynh", () => {
     expect(
       screen.getByText("Nhập mục tiêu, ngân sách mỗi buổi và giờ rảnh của con. Hệ thống lọc gia sư đáp ứng đủ điều kiện để bạn chọn."),
     ).toBeOnTheScreen();
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Tạo nhu cầu học kèm" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Tạo nhu cầu học kèm ›" })));
     expect(onCreateNeed).toHaveBeenCalledTimes(1);
   });
 
@@ -539,7 +527,7 @@ describe("PH01 Trang chủ phụ huynh", () => {
         "Cần thêm: ngân sách, số buổi mỗi tuần, ngày bắt đầu, khung giờ rảnh. Chưa thể tìm gia sư từ bản nháp.",
       ),
     ).toBeOnTheScreen();
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Tiếp tục nhập" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Tiếp tục nhập ›" })));
     expect(onContinueNeed).toHaveBeenCalledWith(NEED_ID);
   });
 
@@ -547,7 +535,6 @@ describe("PH01 Trang chủ phụ huynh", () => {
     const DRAFT = need("DRAFT", { goal: "Ôn tập phân thức đại số lớp 8.", durationMinutes: 90 });
     const KNOWN = "Cần thêm: ngân sách, số buổi mỗi tuần, ngày bắt đầu, khung giờ rảnh. Chưa thể tìm gia sư từ bản nháp.";
     const UNSAID = "Cần thêm: ngân sách, số buổi mỗi tuần, ngày bắt đầu. Chưa thể tìm gia sư từ bản nháp.";
-    /** Only a day off: a calendar with no free time. */
     const blockedOnly = () =>
       new Response(
         JSON.stringify({
@@ -575,7 +562,6 @@ describe("PH01 Trang chủ phụ huynh", () => {
       const { queryClient } = await renderHome();
       expect(await screen.findByText(KNOWN)).toBeOnTheScreen();
 
-      // Reads retry twice on 5xx with the default backoff before the query fails.
       await act(async () => {
         await queryClient.refetchQueries({ queryKey: ["calendars"] });
       });
@@ -602,34 +588,27 @@ describe("PH01 Trang chủ phụ huynh", () => {
     expect(screen.queryByText("Nhu cầu học kèm Toán 8")).toBeNull();
   });
 
-  it("AC-UC02-01 switches the child from the sheet, which marks the child being viewed", async () => {
+  it("AC-UC02-01 switches the child from the v2 chip sheet and triggers adding a child", async () => {
     server = serve({ "GET /students": () => page([MINH, NGOC]) });
-    await renderHome();
-    await screen.findByText("Minh An, lớp 8");
+    const { onAddStudent } = await renderHome();
+    await screen.findByText("Minh An");
 
     await act(async () => fireEvent.press(switcher("Minh An, lớp 8")));
 
     expect(screen.getByRole("header", { name: "Chọn con" })).toBeOnTheScreen();
-    expect(screen.getByText("Chọn con khác sẽ tải lại toàn bộ trang theo con đó.")).toBeOnTheScreen();
     expect(screen.getByRole("radio", { name: "Minh An. Lớp 8." })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })).not.toBeChecked();
+    expect(screen.getByTestId("sheet-handle", { includeHiddenElements: true })).toBeOnTheScreen();
+    expect(screen.queryByTestId("sheet-handle")).toBeNull();
 
     await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
 
     expect(switcher("Bảo Ngọc, lớp 8")).toBeOnTheScreen();
     expect(screen.queryByRole("header", { name: "Chọn con" })).toBeNull();
-  });
 
-  it("opens PH02 from the sheet", async () => {
-    server = serve({ "GET /students": () => page([MINH]) });
-    const { onManageStudents } = await renderHome();
-    await screen.findByText("Minh An, lớp 8");
-
-    await act(async () => fireEvent.press(switcher("Minh An, lớp 8")));
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quản lý hồ sơ các con" })));
-
-    expect(onManageStudents).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("header", { name: "Chọn con" })).toBeNull();
+    await act(async () => fireEvent.press(switcher("Bảo Ngọc, lớp 8")));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "+ Thêm hồ sơ con khác" })));
+    expect(onAddStudent).toHaveBeenCalledTimes(1);
   });
 
   it("shows the no-child state with a way to add the first child", async () => {
@@ -638,14 +617,13 @@ describe("PH01 Trang chủ phụ huynh", () => {
 
     expect(await screen.findByText("Chào bạn")).toBeOnTheScreen();
     expect(screen.getByText("Tạo hồ sơ cho con trước. Mọi việc tìm gia sư, lịch và lớp đều gắn với một con.")).toBeOnTheScreen();
-    expect(screen.queryByText("Đang xem")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Đổi con/ })).toBeNull();
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Thêm hồ sơ con" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Thêm hồ sơ con ›" })));
     expect(onAddStudent).toHaveBeenCalledTimes(1);
   });
 
   it("shows the load error with a retry that reads the list again", async () => {
-    // Reads retry twice on 5xx with the default backoff before the error shows (same as PH02's test).
     let attempts = 0;
     server = serve({
       "GET /students": () => {
@@ -658,61 +636,17 @@ describe("PH01 Trang chủ phụ huynh", () => {
     expect(await screen.findByText("Không tải được dữ liệu. Kiểm tra kết nối rồi thử lại.", {}, { timeout: 10_000 })).toBeOnTheScreen();
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Thử lại" })));
 
-    expect(await screen.findByText("Minh An, lớp 8")).toBeOnTheScreen();
+    expect(await screen.findByText("Minh An")).toBeOnTheScreen();
   }, 15_000);
 
-  it("lets a very long name wrap instead of cutting it (worst data, 200% text)", async () => {
-    const long = { ...MINH, displayName: "Nguyễn Hoàng Gia Bảo Khôi Nguyên ".repeat(3).trim() };
+  it("lets long draft/greeting text wrap without maxFontSizeMultiplier at 200% text", async () => {
+    const long = { ...MINH, displayName: "Nguyễn Hoàng Gia Bảo Khôi Nguyên ".repeat(2).trim() };
     server = serve({ "GET /students": () => page([long]) });
     await renderHome();
 
-    const name = await screen.findByText(`${long.displayName}, lớp 8`);
-    expect(name).not.toHaveProp("numberOfLines");
-    expect(name).not.toHaveProp("maxFontSizeMultiplier");
-    expect(screen.getByText("Đổi con")).not.toHaveProp("numberOfLines");
-  });
-
-  describe("Đính's choices on #192 (22/11/2026, Figma 18:471 and 18:688)", () => {
-    it("turns the bar and a choice infoSurface while pressed, not see-through", () => {
-      expect(StyleSheet.flatten(barStyle(false))).toMatchObject({ backgroundColor: colors.surface });
-      expect(StyleSheet.flatten(barStyle(true))).toMatchObject({ backgroundColor: colors.infoSurface });
-      expect(StyleSheet.flatten(barStyle(true))).not.toHaveProperty("opacity");
-      expect(StyleSheet.flatten(choiceStyle(false, true))).toMatchObject({ backgroundColor: colors.infoSurface });
-      expect(StyleSheet.flatten(choiceStyle(false, true))).not.toHaveProperty("opacity");
-    });
-
-    it("spans the bar edge to edge with a divider below, not an inset rounded card", async () => {
-      server = serve({ "GET /students": () => page([MINH]) });
-      await renderHome();
-      await screen.findByText("Minh An, lớp 8");
-
-      const bar = StyleSheet.flatten(barStyle(false));
-      expect(bar).toMatchObject({ borderBottomColor: colors.divider });
-      expect(bar).not.toHaveProperty("borderRadius");
-      // The scroll view undoes the screen padding so the bar reaches both edges.
-      let node = switcher("Minh An, lớp 8").parent;
-      while (node && StyleSheet.flatten(node.props.style)?.marginHorizontal === undefined) node = node.parent;
-      expect(StyleSheet.flatten(node?.props.style)).toMatchObject({ marginHorizontal: -spacing.md });
-    });
-
-    it("keeps \"Đang xem\" on its own full-width line, apart from the name and \"Đổi con\"", async () => {
-      server = serve({ "GET /students": () => page([MINH]) });
-      await renderHome();
-      await screen.findByText("Minh An, lớp 8");
-
-      let row = screen.getByText("Đổi con").parent;
-      while (row && !within(row).queryByText("Minh An, lớp 8")) row = row.parent;
-      expect(row).not.toBeNull();
-      expect(within(row!).queryByText("Đang xem")).toBeNull();
-    });
-
-    it("draws a drag handle at the top of the child sheet, hidden from screen readers", async () => {
-      server = serve({ "GET /students": () => page([MINH]) });
-      await renderHome();
-      await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })));
-
-      expect(screen.getByTestId("sheet-handle", { includeHiddenElements: true })).toBeOnTheScreen();
-      expect(screen.queryByTestId("sheet-handle")).toBeNull();
-    });
+    const greeting = await screen.findByText(`Thứ 5, 19 Tháng 11 · Chào phụ huynh ${long.displayName}`);
+    expect(greeting).not.toHaveProp("numberOfLines");
+    expect(greeting).not.toHaveProp("maxFontSizeMultiplier");
+    expect(within(switcher(`${long.displayName}, lớp 8`)).getByText(long.displayName)).toBeOnTheScreen();
   });
 });

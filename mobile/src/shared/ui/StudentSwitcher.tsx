@@ -209,6 +209,7 @@ export function StudentSwitcher({
                 })}
               </View>
               {isChip ? (
+                <>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="+ Thêm hồ sơ con khác"
@@ -220,6 +221,15 @@ export function StudentSwitcher({
                 >
                   <Text style={styles.dashedAddText}>+ Thêm hồ sơ con khác</Text>
                 </Pressable>
+                <Button
+                  variant="neutral"
+                  title="Quản lý hồ sơ các con"
+                  onPress={() => {
+                    setOpen(false);
+                    onManage();
+                  }}
+                />
+                </>
               ) : (
                 <>
                   <Text style={styles.caption}>Chọn con khác sẽ tải lại toàn bộ trang theo con đó.</Text>

@@ -474,7 +474,7 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
     expect(screen).toHavePathname("/parent/support/new");
     expect(await screen.findByRole("header", { name: "Tạo yêu cầu hỗ trợ" })).toBeOnTheScreen();
     expect(screen.getByRole("radio", { name: "Tranh chấp buổi học" })).toBeChecked();
-    expect(await screen.findByRole("radio", { name: new RegExp(`#${CLASS_ID.slice(0, 8)}`) })).toBeChecked();
+    expect(await screen.findByRole("radio", { name: /^Lớp Toán 8 · / })).toBeChecked();
 
     // 3. Tutor CL01 -> Tutor PH10 (no /students or /public-profile) -> Tutor CL04 session log
     clearStore();

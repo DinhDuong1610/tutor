@@ -8,14 +8,16 @@ import { Button } from "@/shared/ui/Button";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { ConfirmSheet } from "@/shared/ui/ConfirmSheet";
 import { CycleStrip } from "@/shared/ui/CycleStrip";
+import { DayChipRow } from "@/shared/ui/DayChipRow";
 import { Notice } from "@/shared/ui/Notice";
-import { PaperCard } from "@/shared/ui/PaperCard";
+import { StepProgressHeader } from "@/shared/ui/StepProgressHeader";
+import { TicketCard } from "@/shared/ui/TicketCard";
 import { QueryBody, QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, spacing, typography } from "@/shared/ui/theme";
 import { useConfirmNeed, useNeed, type NeedRevision } from "../api";
 import { FREE_TIME, hasFreeTime } from "../freeTime";
-import { budgetText, cycleText, sessionText, weekText } from "../review";
+import { cycleText, weekText } from "../review";
 import { missingFields } from "../summary";
 
 type Child = { id: string; displayName: string; grade: number };
@@ -47,7 +49,7 @@ export function NeedReviewScreen({ needId, onBack, onEdit, onFindTutors, now = (
   };
   const confirmed = need.data?.data.status === "CONFIRMED";
   return (
-    <QueryScreen title={confirmed ? "Nhu cầu đã xác nhận" : "Xem lại nhu cầu"} onBack={onBack} query={query}>
+    <QueryScreen title={confirmed ? "Nhu cầu đã xác nhận" : "Xem lại nhu cầu"} header={<StepProgressHeader title={confirmed ? "Nhu cầu đã xác nhận" : "Xem lại nhu cầu"} stepLabel="Bước 2/2 · Kiểm tra & xác nhận" current={2} total={2} onBack={onBack} />} query={query}>
       {(loaded) => (
         <Review
           revision={loaded.need}
@@ -129,39 +131,32 @@ function Review({
               ) : null}
               <Text style={styles.body}>Kiểm tra lại trước khi tìm gia sư. Đây là bản đang lưu trên hệ thống.</Text>
               {/* v2 ConfirmationTicket (Figma 151:1099, #278): the saved version on one paper card. */}
-              <PaperCard style={styles.ticket}>
+              <TicketCard tone="info" stub={<>
                 <Row label="Cho con" value={child ? `${child.displayName}, lớp ${child.grade}` : ""} />
-                <Row label="Phạm vi" value="Toán 8, đại số, học trực tuyến" />
-                <Row label="Mục tiêu" value={draft.goal ?? ""} />
-                {draft.durationMinutes && draft.frequencyPer7Days ? <Row label="Mỗi buổi" value={sessionText(draft)} /> : null}
-                {draft.budgetVndSession && draft.durationMinutes ? <Row label="Ngân sách tối đa" value={budgetText(draft)} /> : null}
+                <Text accessibilityRole="header" style={styles.ticketTitle}>Toán 8, đại số, học trực tuyến</Text>
+                <View style={styles.goal}><Row label="Mục tiêu" value={draft.goal ?? ""} last /></View>
+                <View style={styles.specs}>
+                  <View style={styles.spec}><Row label="Nhịp học" value={draft.frequencyPer7Days ? `${draft.frequencyPer7Days} buổi/tuần` : "Chưa chọn"} last /></View>
+                  <View style={styles.spec}><Row label="Thời lượng" value={draft.durationMinutes ? `${draft.durationMinutes} phút` : "Chưa chọn"} last /></View>
+                  <View style={styles.spec}><Row label="Trần / buổi" value={draft.budgetVndSession ? `${draft.budgetVndSession.toLocaleString("vi-VN")} ₫` : "Chưa nhập"} last /></View>
+                </View>
+                <DayChipRow size="xs" days={(["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const).map((key, day) => ({ key, state: week.available[day].length ? "selected" : "idle" }))} />
                 <Row label="Giờ con rảnh" value={weekText(week.available)} />
                 <Row label="Giờ ưu tiên" value={weekText(week.preferred)} last />
-              </PaperCard>
-              {draft.frequencyPer7Days && draft.cycleStartDate ? (
+              </>} body={draft.frequencyPer7Days && draft.cycleStartDate ? (
                 <CycleStrip
                   heading={cycleText({ frequencyPer7Days: draft.frequencyPer7Days, cycleStartDate: draft.cycleStartDate })}
                   perWeek={draft.frequencyPer7Days}
                   caption="Vòng nét đứt: số buổi cần mỗi tuần. Giờ cụ thể có khi gửi đề nghị cho gia sư."
                 />
-              ) : null}
+              ) : <Text style={styles.body}>Chưa đủ dữ liệu chu kỳ.</Text>} />
             </ScrollView>
             {need.status === "CLOSED" ? null : (
-              <StickyActionBar>
+              <StickyActionBar
+                primary={need.status === "CONFIRMED" ? {title: "Tìm gia sư", onPress: () => onFindTutors(need.id)} : {title: "Xác nhận nhu cầu", busy, disabled: !complete || stale || confirm.state === "unknown", onPress: () => setAsking({needId: need.id, etag: revision.etag})}}
+                secondary={need.status === "DRAFT" ? {title: "Sửa", disabled: busy, onPress: () => onEdit(need.id)} : undefined}
+              >
                 {stale || confirm.state === "confirmed" ? null : <CommandStatus command={confirm} confirmedMessage="" />}
-                {need.status === "CONFIRMED" ? (
-                  <Button title="Tìm gia sư" onPress={() => onFindTutors(need.id)} />
-                ) : (
-                  <>
-                    <Button
-                      title="Xác nhận nhu cầu"
-                      busy={busy}
-                      disabled={!complete || stale || confirm.state === "unknown"}
-                      onPress={() => setAsking({ needId: need.id, etag: revision.etag })}
-                    />
-                    <Button variant="secondary" title="Sửa" disabled={busy} onPress={() => onEdit(need.id)} />
-                  </>
-                )}
               </StickyActionBar>
             )}
             <ConfirmSheet
@@ -193,7 +188,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { gap: spacing.lg, paddingBottom: spacing.lg },
   body: { ...typography.body, color: colors.textMuted },
-  ticket: { gap: 0, paddingVertical: spacing.xs },
+  ticketTitle: { ...typography.appBarTitle, color: colors.text, marginVertical: spacing.sm },
+  goal: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.infoBorder, borderRadius: 10, paddingHorizontal: 11 },
+  specs: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.infoBorder, marginBottom: spacing.sm },
+  spec: { flexGrow: 1, flexBasis: 75 },
   row: { gap: spacing.xs, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   lastRow: { borderBottomWidth: 0 },
   label: { ...typography.caption, color: colors.textMuted },

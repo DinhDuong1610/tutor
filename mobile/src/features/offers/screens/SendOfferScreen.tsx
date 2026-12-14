@@ -15,6 +15,7 @@ import { CycleStrip } from "@/shared/ui/CycleStrip";
 import { Notice } from "@/shared/ui/Notice";
 import { paperCardStyle } from "@/shared/ui/PaperCard";
 import { PriceBlock } from "@/shared/ui/PriceBlock";
+import { TicketCard } from "@/shared/ui/TicketCard";
 import { QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { ProposedSessionCard } from "@/shared/ui/SessionCard";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
@@ -60,7 +61,7 @@ export function SendOfferScreen({ needId, runId, tutorId, onBack, onFindAgain, o
   };
   const sent = send.state === "confirmed" ? send.result : undefined;
   return (
-    <QueryScreen title={sent ? "Đề nghị đã gửi" : "Xem lại đề nghị"} onBack={onBack} query={query}>
+    <QueryScreen title={sent ? "Đề nghị đã gửi" : "Gửi đề nghị học kèm"} onBack={onBack} query={query}>
       {(loaded) => {
         const header = (
           <ChildOfNeed
@@ -190,7 +191,7 @@ function Review({
         ) : null}
         {shown ? (
           <>
-            <View style={styles.terms}>
+            <TicketCard tone="info" stub={<>
               <Text style={styles.label}>Gia sư</Text>
               <Text style={styles.body}>{shown.tutor.displayName}</Text>
               <Text style={styles.label}>Mục tiêu</Text>
@@ -201,7 +202,7 @@ function Review({
                 durationMinutes={draft.durationMinutes ?? 0}
                 rateVnd60={shown.tutor.rateVnd60}
               />
-            </View>
+            </>} body={<>
             {draft.frequencyPer7Days && draft.cycleStartDate ? (
               <CycleStrip
                 heading={cycleText({ frequencyPer7Days: draft.frequencyPer7Days, cycleStartDate: draft.cycleStartDate })}
@@ -215,6 +216,7 @@ function Review({
                 <ProposedSessionCard key={window.start} date={sessionDate(window.start)} time={sessionTime(window)} />
               ))}
             </View>
+            </>} />
             <Text style={styles.bodyMuted}>
               Gia sư có 48 giờ để trả lời, hoặc ít hơn nếu buổi đầu bắt đầu sớm hơn. Đề nghị chưa giữ chỗ cho tới khi gia sư chấp nhận.
             </Text>

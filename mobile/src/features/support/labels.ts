@@ -70,6 +70,14 @@ export function shortSupportId(id: string): string {
   return id.slice(0, 8);
 }
 
+/** Legacy category codes are labels, never instructions or new product scope. */
+export function supportCategoryLabel(category: string): string {
+  const labels: Record<string, string> = { MATERIAL: "Học liệu", SCHEDULE: "Lịch học", ACCOUNT: "Tài khoản", PRIVACY: "Quyền dữ liệu", OTHER: "Khác" };
+  return Object.hasOwn(labels, category)
+    ? labels[category]
+    : (/^[A-Z][A-Z0-9_]*$/.test(category) ? "Yêu cầu hỗ trợ" : category);
+}
+
 export function isOpenCaseState(state: SupportCaseState): boolean {
   return state === "NEW" || state === "IN_PROGRESS" || state === "WAITING_INFO";
 }

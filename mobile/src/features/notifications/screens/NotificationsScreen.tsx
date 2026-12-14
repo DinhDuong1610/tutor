@@ -1,16 +1,22 @@
-// COM01 Hộp thông báo (UC15, FR-41, TX30). Thiết kế: docs/design/ui/screens/COM01.md
+// COM01 Hộp thông báo (UC15, FR-41, TX30). Thiết kế v2: docs/design/ui/v2/screens.md (node 89:773, FK-16)
 // Mở thông báo: đánh dấu đã đọc rồi tới CL01 (lớp), PH09/GS05 (đề nghị), CL03 (đổi lịch), CL05/CL04 (nhật ký),
 // GS07 (học liệu), COM03 (hỗ trợ/quyền tạm) hoặc COM04 (yêu cầu xóa).
 import { formatDateTime } from "@tutorbridge/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { notificationTileStyle } from "@/features/home/components/HomeInboxSection";
+import { FilterChips, PaperSheet, SectionHeading, SheetDivider } from "@/features/home/components/v2Primitives";
+import { formatInboxMeta, vietnamDayIndex } from "@/features/home/format";
 import { ApiError } from "@/shared/api/errors";
+import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { Button } from "@/shared/ui/Button";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
+import { IconTileRow } from "@/shared/ui/IconTileRow";
 import { Notice } from "@/shared/ui/Notice";
 import { QueryScreen, isLostAccess } from "@/shared/ui/QueryScreen";
-import { colors, fonts, minTouchSize, radius, shadows, spacing, typography } from "@/shared/ui/theme";
+import { colors, fonts, minTouchSize, spacing, typography } from "@/shared/ui/theme";
 import {
+  useMarkAllNotificationsRead,
   useMarkNotificationRead,
   useNotifications,
   useResolveNotificationTarget,
@@ -22,23 +28,21 @@ import { eventTitle, type InboxRole } from "../eventTitle";
 const EMPTY = "Chưa có thông báo. Phản hồi đề nghị và lớp đã chốt sẽ hiện ở đây.";
 const NO_ACCESS = "Bạn không còn quyền xem nội dung này.";
 
+type InboxFilter = "ALL" | "UNREAD" | "OFFER" | "CLASS";
+
 type Props = {
   role: InboxRole;
-  /** CL01 of the class a notification is about; the server checks the reader's access again there. */
+  /** Optional `StudentChip` supplied by parent route for `BrandHeader`. */
+  headerRight?: ReactNode;
+  /** For deterministic day grouping in tests. */
+  now?: Date;
   onOpenClass?: (classId: string) => void;
-  /** The offer a notification is about: PH09 for the parent, GS05 for the tutor; the server checks access again there too. */
   onOpenOffer?: (offerId: string) => void;
-  /** CL03 schedule change detail of the request; classId is resolved from getScheduleChange. */
   onOpenScheduleChange?: (target: { classId: string; requestId: string }) => void;
-  /** CL05 (parent) or CL04 (tutor) of the session whose lesson log version was notified. */
   onOpenLessonLog?: (target: { classId: string; sessionId: string }) => void;
-  /** GS07 material detail for tutor extraction notifications. */
   onOpenMaterial?: (target: { classId: string; materialVersionId: string }) => void;
-  /** COM03 support case detail for UC14 notifications; the server checks access again there. */
   onOpenSupportCase?: (caseId: string) => void;
-  /** COM03 temporary access grant request detail for UC14 source-owner notifications. */
   onOpenSupportGrantRequest?: (grantRequestId: string) => void;
-  /** COM04 privacy deletion request detail for UC16 notifications. */
   onOpenPrivacyRequest?: (requestId: string) => void;
 };
 
@@ -56,7 +60,6 @@ export function targetOf(notification: Notification): Target | null {
   switch (notification.targetType) {
     case "CLASS":
       return { kind: "class", id: notification.targetId };
-    // targetId of an OFFER notification is the offer's id, which PH09 and GS05 read with getOffer.
     case "OFFER":
       return { kind: "offer", id: notification.targetId };
     case "SCHEDULE_CHANGE":
@@ -109,8 +112,28 @@ function hasHandler(target: Target, handlers: Handlers): boolean {
   }
 }
 
+function matchesFilter(item: Notification, filter: InboxFilter): boolean {
+  switch (filter) {
+    case "ALL":
+      return true;
+    case "UNREAD":
+      return !item.read;
+    case "OFFER":
+      return item.targetType === "OFFER";
+    case "CLASS":
+      return (
+        item.targetType === "CLASS" ||
+        item.targetType === "SCHEDULE_CHANGE" ||
+        item.targetType === "LESSON_LOG_VERSION" ||
+        item.targetType === "MATERIAL_VERSION"
+      );
+  }
+}
+
 export function NotificationsScreen({
   role,
+  headerRight,
+  now = new Date(),
   onOpenClass,
   onOpenOffer,
   onOpenScheduleChange,
@@ -122,8 +145,9 @@ export function NotificationsScreen({
 }: Props) {
   const notifications = useNotifications();
   const markRead = useMarkNotificationRead();
+  const markAllRead = useMarkAllNotificationsRead();
   const resolveTarget = useResolveNotificationTarget();
-  // The notification of the last mark, so a retry after an unknown outcome goes to the same one.
+  const [filter, setFilter] = useState<InboxFilter>("ALL");
   const [markedId, setMarkedId] = useState<string | null>(null);
   const markedTargetRef = useRef<Target | null>(null);
 
@@ -142,8 +166,6 @@ export function NotificationsScreen({
     return target !== null && hasHandler(target, handlers);
   };
 
-  // Once the server confirms the mark, go on to its screen, once per confirmed mark. A mark that failed or is in
-  // doubt stays here with its message and retry, as before (COM01.md: mark read, then open).
   const latestHandlers = useRef(handlers);
   useEffect(() => {
     latestHandlers.current = handlers;
@@ -212,11 +234,11 @@ export function NotificationsScreen({
 
   function open(notification: Notification) {
     resolveTarget.reset();
+    markAllRead.reset();
     const target = targetOf(notification);
     if (notification.read) {
       markedTargetRef.current = null;
       if (markRead.state === "unknown") markRead.reset();
-      // Already read: nothing to mark, only the screen to open.
       if (target) openTarget(target);
       return;
     }
@@ -226,8 +248,6 @@ export function NotificationsScreen({
         void markRead.retry();
         return;
       }
-      // Another notification is another command: it must not reuse the key kept for the retry,
-      // which the server would reject as reused with a different payload (409).
       markRead.reset();
     }
     setMarkedId(notification.id);
@@ -235,30 +255,88 @@ export function NotificationsScreen({
     void markRead.submit(notification.id);
   }
 
-  // 403 or 404: not this member's notification or target any more (AC-UC15-03). Same words for both, so
-  // nothing tells whether it exists (04-trang-thai-cau-chu.md).
+  const allItems = notifications.data?.pages.flatMap((page) => page.items) ?? [];
+  const unreadIds = allItems.filter((item) => !item.read).map((item) => item.id);
+  const unreadCount = unreadIds.length;
+  const busy = markRead.state === "sending" || resolveTarget.isPending || markAllRead.isPending;
+
   const lostAccess =
     (markRead.state === "failed" && isLostAccess(markRead.error)) ||
-    (resolveTarget.isError && isLostAccess(resolveTarget.error));
+    (resolveTarget.isError && isLostAccess(resolveTarget.error)) ||
+    (markAllRead.isError && isLostAccess(markAllRead.error));
   const resolveRateLimited =
     resolveTarget.isError && resolveTarget.error instanceof ApiError && resolveTarget.error.kind === "rate-limited";
-  const busy = markRead.state === "sending" || resolveTarget.isPending;
 
   return (
     <QueryScreen
       title="Thông báo"
+      padded={false}
       query={notifications}
       empty={{ when: (data) => data.pages.every((page) => page.items.length === 0), message: EMPTY }}
+      header={
+        <View style={styles.headerBlock}>
+          <BrandHeader
+            variant="editorial"
+            titleSize={23}
+            right={headerRight}
+            title="Thông báo"
+            action={
+              unreadCount > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Đánh dấu đã đọc"
+                  accessibilityState={{ disabled: busy }}
+                  disabled={busy}
+                  onPress={() => markAllRead.mutate(unreadIds)}
+                  style={({ pressed }) => [styles.markAllTouch, pressed && { opacity: 0.7 }]}
+                >
+                  <Text style={[styles.markAllText, busy && { color: colors.textMuted }]}>Đánh dấu đã đọc</Text>
+                </Pressable>
+              ) : undefined
+            }
+          />
+          {allItems.length > 0 ? (
+            <View style={styles.filterWrap}>
+              <FilterChips
+                value={filter}
+                onChange={setFilter}
+                idleTone="muted"
+                accessibilityLabel="Lọc thông báo"
+                options={[
+                  { key: "ALL", label: "Tất cả" },
+                  { key: "UNREAD", label: unreadCount > 0 ? `Chưa đọc (${unreadCount})` : "Chưa đọc" },
+                  { key: "OFFER", label: "Đề nghị" },
+                  { key: "CLASS", label: "Lớp học" },
+                ]}
+              />
+            </View>
+          ) : null}
+        </View>
+      }
     >
       {(data) => {
         const items = data.pages.flatMap((page) => page.items);
+        const filtered = items.filter((item) => matchesFilter(item, filter));
+        const todayDay = vietnamDayIndex(now);
+        const todayItems = filtered.filter((item) => vietnamDayIndex(item.createdAt) === todayDay);
+        const earlierItems = filtered.filter((item) => vietnamDayIndex(item.createdAt) < todayDay);
+        const todayUnread = todayItems.filter((item) => !item.read).length;
         const retryRef = resolveTarget.variables;
+
         return (
-          <ScrollView contentContainerStyle={styles.list}>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
             {lostAccess ? (
               <Notice tone="danger" message={NO_ACCESS} />
             ) : resolveTarget.isPending ? (
               <Notice tone="info" message="Đang mở nội dung…" />
+            ) : markAllRead.isPending ? (
+              <Notice tone="info" message="Đang đánh dấu đã đọc…" />
+            ) : markAllRead.isError ? (
+              <Notice
+                tone="danger"
+                message="Không đánh dấu được tất cả thông báo. Vui lòng thử lại."
+                action={<Button variant="secondary" size="sm" title="Thử lại" onPress={() => markAllRead.mutate(unreadIds)} />}
+              />
             ) : resolveTarget.isError && !(resolveTarget.error instanceof ApiError && resolveTarget.error.kind === "session-expired") ? (
               <Notice
                 tone={resolveRateLimited ? "warning" : "danger"}
@@ -274,21 +352,51 @@ export function NotificationsScreen({
                 }
               />
             ) : markRead.state === "confirmed" ? null : (
-              // Sending, unknown outcome with a retry on the same key, or another failure.
               <CommandStatus command={markRead} confirmedMessage="" />
             )}
-            {items.map((item) => (
-              <NotificationItem
-                key={item.id}
-                notification={item}
-                title={eventTitle(role, item.eventType)}
-                opens={opens(item)}
-                disabled={busy}
-                onOpen={() => open(item)}
+
+            {filtered.length === 0 ? (
+              <Notice
+                tone="info"
+                message="Không có thông báo nào trong mục này."
+                action={<Button variant="secondary" size="sm" title="Xem tất cả" onPress={() => setFilter("ALL")} />}
               />
-            ))}
+            ) : null}
+
+            {todayItems.length > 0 ? (
+              <View style={styles.group}>
+                <SectionHeading
+                  label="HÔM NAY"
+                  accessibilityLabel="Hôm nay"
+                  right={todayUnread > 0 ? { kind: "badge", text: `${todayUnread} mới`, tone: "accent" } : undefined}
+                />
+                <NotificationGroupSheet
+                  items={todayItems}
+                  role={role}
+                  now={now}
+                  busy={busy}
+                  opens={opens}
+                  onOpen={open}
+                />
+              </View>
+            ) : null}
+
+            {earlierItems.length > 0 ? (
+              <View style={styles.group}>
+                <SectionHeading label="TRƯỚC ĐÓ" accessibilityLabel="Trước đó" />
+                <NotificationGroupSheet
+                  items={earlierItems}
+                  role={role}
+                  now={now}
+                  busy={busy}
+                  opens={opens}
+                  onOpen={open}
+                />
+              </View>
+            ) : null}
+
             {notifications.hasNextPage ? (
-              <>
+              <View style={styles.more}>
                 <Text style={styles.muted}>Đang hiện {items.length} thông báo mới nhất.</Text>
                 <Button
                   variant="secondary"
@@ -296,7 +404,7 @@ export function NotificationsScreen({
                   busy={notifications.isFetchingNextPage}
                   onPress={() => void notifications.fetchNextPage()}
                 />
-              </>
+              </View>
             ) : null}
           </ScrollView>
         );
@@ -305,71 +413,78 @@ export function NotificationsScreen({
   );
 }
 
-type ItemProps = { notification: Notification; title: string; opens: boolean; disabled: boolean; onOpen: () => void };
-
-/**
- * Figma `NotificationItem`: unread has the tinted background, a dot, a heavier title and the words
- * "Chưa đọc", so the state never depends on colour alone. An unread item can be pressed to mark it read; a read
- * one only when it leads to a screen (CL01, PH09, GS05, CL03, CL04/CL05, GS07, COM03, COM04).
- */
-function NotificationItem({ notification, title, opens, disabled, onOpen }: ItemProps) {
-  const unread = !notification.read;
-  const status = `${unread ? "Chưa đọc" : "Đã đọc"}, ${formatDateTime(notification.createdAt)}`;
-  const content = (
-    <>
-      {unread ? <View style={styles.dot} /> : null}
-      <View style={styles.text}>
-        <Text style={[styles.title, unread && styles.titleUnread]}>{title}</Text>
-        <Text style={styles.muted}>{status}</Text>
-      </View>
-    </>
-  );
-
-  if (!unread && !opens) {
-    return (
-      <View accessible accessibilityLabel={`${title}, ${status}`} style={styles.item}>
-        {content}
-      </View>
-    );
-  }
+function NotificationGroupSheet({
+  items,
+  role,
+  now,
+  busy,
+  opens,
+  onOpen,
+}: {
+  items: Notification[];
+  role: InboxRole;
+  now: Date;
+  busy: boolean;
+  opens: (n: Notification) => boolean;
+  onOpen: (n: Notification) => void;
+}) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${status}`}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onOpen}
-      style={({ pressed }) => [styles.item, unread && styles.itemUnread, pressed && styles.pressed]}
-    >
-      {content}
-    </Pressable>
+    <PaperSheet>
+      {items.map((item, index) => {
+        const unread = !item.read;
+        const title = eventTitle(role, item.eventType);
+        const status = `${unread ? "Chưa đọc" : "Đã đọc"}, ${formatDateTime(item.createdAt)}`;
+        const { icon, tileTone } = notificationTileStyle(item.eventType);
+        const canPress = unread || opens(item);
+        return (
+          <Fragment key={item.id}>
+            {index > 0 ? <SheetDivider /> : null}
+            <IconTileRow
+              icon={icon}
+              tileTone={tileTone}
+              title={title}
+              subtitle={status}
+              meta={formatInboxMeta(item.createdAt, now)}
+              unread={unread}
+              disabled={busy}
+              accessibilityLabel={`${title}, ${status}`}
+              onPress={canPress ? () => onOpen(item) : undefined}
+            />
+          </Fragment>
+        );
+      })}
+    </PaperSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.sm, paddingBottom: spacing.md },
-  // v2: each notification is a paper row (Figma 89:345, #278).
-  item: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-    minHeight: minTouchSize,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.divider,
-    backgroundColor: colors.card,
-    boxShadow: shadows.paper,
+  headerBlock: {
+    backgroundColor: colors.background,
+    gap: 6,
+    paddingBottom: 6,
   },
-  // text on accentSurface: 12.26:1, textMuted 5.52:1.
-  itemUnread: { backgroundColor: colors.accentSurface },
-  // Not see-through when pressed (Đính, #192).
-  pressed: { backgroundColor: colors.surface },
-  // Centred on the first line of the title.
-  dot: { width: spacing.sm, height: spacing.sm, marginTop: (typography.body.lineHeight - spacing.sm) / 2, borderRadius: radius.full, backgroundColor: colors.primary },
-  text: { flex: 1, gap: spacing.xs },
-  title: { ...typography.body, color: colors.text },
-  titleUnread: { fontFamily: fonts.semiBold },
+  filterWrap: {
+    paddingHorizontal: spacing.md,
+  },
+  markAllTouch: {
+    minHeight: minTouchSize,
+    minWidth: minTouchSize,
+    justifyContent: "center",
+    alignItems: "flex-end",
+  },
+  markAllText: {
+    fontFamily: fonts.bold,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.primary,
+  },
+  list: {
+    paddingTop: 10,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.lg,
+    gap: 12,
+  },
+  group: { gap: spacing.sm },
+  more: { gap: spacing.sm, paddingTop: spacing.xs },
   muted: { ...typography.caption, color: colors.textMuted },
 });
