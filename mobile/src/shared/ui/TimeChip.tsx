@@ -15,6 +15,7 @@ type Props = {
    * effect only on save. A booked session is never edited here (UC07), so it has no ×.
    */
   onRemove?: () => void;
+  compact?: boolean;
 };
 
 // `03-thanh-phan.md`: three variants differ by shape and words, not only by color.
@@ -28,7 +29,7 @@ const VARIANTS = {
  * Figma `TimeChip` (PH04, GS04): one slot of a day in `WeekAvailability`. v2 (Figma 90:580, #278): a slot in
  * effect is a green pill with a tick, a draft keeps its dashed edge and the word "nháp", a booked one is filled.
  */
-export function TimeChip({ label, variant, day, onRemove }: Props) {
+export function TimeChip({ label, variant, day, onRemove, compact = false }: Props) {
   const v = VARIANTS[variant];
   const booked = variant === "booked";
   const removable = onRemove && !booked;
@@ -40,6 +41,7 @@ export function TimeChip({ label, variant, day, onRemove }: Props) {
         variant === "draft" && styles.draft,
         booked && styles.booked,
         removable && styles.removable,
+        compact && styles.compact,
       ]}
     >
       <View accessible accessibilityLabel={`${label}, ${v.spoken}`} style={styles.content}>
@@ -54,7 +56,8 @@ export function TimeChip({ label, variant, day, onRemove }: Props) {
           accessibilityRole="button"
           accessibilityLabel={`Bỏ khung ${day} ${label}`}
           onPress={onRemove}
-          style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+          hitSlop={compact ? 12 : undefined}
+          style={({ pressed }) => [styles.remove, compact && styles.compactRemove, pressed && styles.pressed]}
         >
           <Icon name="close" color={colors.text} size={20} />
         </Pressable>
@@ -64,6 +67,8 @@ export function TimeChip({ label, variant, day, onRemove }: Props) {
 }
 
 const styles = StyleSheet.create({
+  compact: { minHeight: 28, borderRadius: 8, paddingVertical: 4 },
+  compactRemove: { minWidth: 24, minHeight: 24 },
   chip: {
     minHeight: minTouchSize,
     flexDirection: "row",

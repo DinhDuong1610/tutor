@@ -157,7 +157,7 @@ function NeedForm({
   // parent is typing. It moves to the server's answer after a save, or to the newest one on "Tải lại".
   const [base, setBase] = useState<NeedRevision | null>(latest);
   const [seenEtag, setSeenEtag] = useState<string | null>(latest?.etag ?? null);
-  const loadedValues = toFormValues(base?.data.draft ?? { durationMinutes: 90, frequencyPer7Days: 2 });
+  const loadedValues = toFormValues(base?.data.draft ?? { durationMinutes: 90, frequencyPer7Days: 2, cycleStartDate: today });
   const form = useForm<DraftFormValues, unknown, DraftForm>({
     resolver: zodResolver(schema),
     values: loadedValues,
@@ -350,16 +350,15 @@ function NeedForm({
               {fieldState.error ? <Text accessibilityRole="alert" style={styles.caption}>{fieldState.error.message}</Text> : null}
             </>}
           />
-          <View style={styles.startDate}>
-          <Icon name="event" size={16} color={colors.info} />
-          <View style={{ flex: 1 }}><FormTextField
+          <FormTextField
             control={form.control}
             name="cycleStartDate"
             label="Ngày bắt đầu chu kỳ"
             placeholder="dd/mm/yyyy"
+            leadingIcon="event"
             hint={start ? `${weekdayLabel(start)}. ${startDateHint(today)}` : startDateHint(today)}
             keyboardType="numbers-and-punctuation"
-          /></View></View>
+          />
         </PaperCard>
         <SectionHeading number="03" label="NGÂN SÁCH TRẦN / BUỔI" />
         <PaperCard>
@@ -404,7 +403,7 @@ function NeedForm({
         </View>
       </ScrollView>
       <StickyActionBar
-        summary={values.frequencyPer7Days && values.durationMinutes && values.budgetVndSession ? {left: `${Number(values.frequencyPer7Days) * 4} buổi · ${values.durationMinutes} phút · Trần ${values.budgetVndSession} ₫/buổi`, right: draftNow?.budgetVndSession && draftNow?.frequencyPer7Days ? `≤ ${formatThousands(draftNow.budgetVndSession * draftNow.frequencyPer7Days * 4)} ₫ / 28 ngày` : undefined} : undefined}
+        summary={{left: `${Number(values.frequencyPer7Days || 0) * 4} buổi · ${values.durationMinutes || "Chưa chọn"} phút · Trần ${values.budgetVndSession ? `${values.budgetVndSession} ₫/buổi` : "chưa nhập"}`, right: draftNow?.budgetVndSession && draftNow?.frequencyPer7Days ? `≤ ${formatThousands(draftNow.budgetVndSession * draftNow.frequencyPer7Days * 4)} ₫ / 28 ngày` : undefined}}
         secondary={{title: "Lưu nháp", busy, disabled: blocked, onPress: () => void submit(false)}}
         primary={{title: "Xem lại nhu cầu ›", disabled: busy || blocked || missingNow === null || missingNow.length > 0 || notEnough !== null, onPress: () => (base && !unsaved ? onReview(base.data.id) : void submit(true))}}
       >
@@ -435,7 +434,7 @@ function NeedForm({
 const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
   // v2 PH04 (Figma 88:205, #278): the fields grouped on paper cards.
-  form: { gap: spacing.md, paddingBottom: spacing.xl },
+  form: { gap: spacing.md, paddingBottom: spacing.xl * 4 },
   scope: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: colors.infoSurface, padding: 8, borderRadius: 7 },
   scopeText: { ...typography.micro, color: colors.info, flexShrink: 1 },
   suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 6 },

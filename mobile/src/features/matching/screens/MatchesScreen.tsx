@@ -197,9 +197,8 @@ function Matches({
     return (
       <Body header={header} bar={searchAgain}>
         <FilterChips options={[{key: "all", label: `Tất cả (${result.candidates.length})`}, {key: "price", label: "Giá thấp → cao"}, {key: "experience", label: "Có kinh nghiệm"}]} value={sort} onChange={setSort} />
-        <Notice tone="success" message={`Học phí khớp: ${vnd(Math.min(...result.candidates.map((candidate) => candidate.priceVndSession)))} – ${vnd(Math.max(...result.candidates.map((candidate) => candidate.priceVndSession)))} / buổi · Đều ≤ ${vnd(terms.budgetVndSession)}`} />
+        <Notice tone="success" message={`Học phí khớp: ${vnd(Math.min(...result.candidates.map((candidate) => candidate.priceVndSession)))} – ${vnd(Math.max(...result.candidates.map((candidate) => candidate.priceVndSession)))} / buổi · Đều ≤ ${vnd(terms.budgetVndSession)}\nDanh sách lọc không dùng AI · Chưa giữ chỗ`} />
         {mutedNotice}
-        <Text style={styles.caption}>Danh sách lọc không dùng AI · Chưa giữ chỗ</Text>
         {[...result.candidates].sort((a, b) => sort === "price" ? a.priceVndSession - b.priceVndSession : sort === "experience" ? b.tutor.experienceMonths - a.tutor.experienceMonths : a.rank - b.rank).map((candidate) => (
           <TutorCard
             key={candidate.tutor.tutorId}
@@ -285,11 +284,12 @@ function TutorCard({
         <Text style={styles.match} accessibilityLabel={`${verified ?? "Chưa có thông tin xác minh"}. Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`}>{`${verified ? "✓ " : ""}Toán 8 · ${tutor.experienceMonths} thg (tự khai)`}</Text></View>
         <View style={{ alignItems: "flex-end" }}><Text style={styles.price}>{vnd(candidate.priceVndSession)}</Text><Text style={styles.caption}>{`/ buổi ${durationMinutes}p`}</Text></View>
       </View>
+      {budgetVndSession !== undefined && candidate.priceVndSession < budgetVndSession ? <Text style={styles.match}>Tiết kiệm</Text> : null}
       <PaperSheet style={{backgroundColor: colors.paperNote, padding: 10}}>
         <View style={styles.methodHeader}><Text style={styles.match}>Phương pháp dạy</Text><Pressable style={styles.reasonToggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Lý do phù hợp ${tutor.displayName}`} accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)}><Text style={styles.match}>Lý do khớp ›</Text></Pressable></View>
         <Text style={styles.cardBody}>{tutor.description || "Gia sư chưa giới thiệu phương pháp dạy."}</Text>
       </PaperSheet>
-      <View style={styles.scheduleRow}><View style={{ flex: 1 }}><Text style={styles.cardBody}>{[...new Set(candidate.commonSchedule.map(sessionTime))].join(" · ")}</Text><Text style={styles.match}>{`Khớp đủ ${candidate.commonSchedule.length} buổi`}</Text></View>
+      <View style={styles.scheduleRow}><View style={{ gap: spacing.xs }}>{[...new Set(candidate.commonSchedule.map(sessionTime))].map((time) => <Text key={time} style={styles.match} numberOfLines={1}>{time}</Text>)}<Text style={styles.match}>{`Khớp đủ ${candidate.commonSchedule.length} buổi`}</Text></View>
         <DayChipRow size="xs" readOnlyTone="muted" days={(["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const).map((key) => ({ key, state: candidate.commonSchedule.some((window) => sessionDate(window.start).weekday === key) ? "selected" : "idle" }))} />
       </View>
       {expanded ? <View style={styles.reasons}>

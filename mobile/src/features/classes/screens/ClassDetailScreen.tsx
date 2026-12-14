@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   confirmed: { ...typography.bodyStrong, color: colors.success },
   // Undoes QueryScreen's padding so the switcher bar and the action bar span the screen, as on CL02.
   edgeToEdge: { flex: 1, marginHorizontal: -spacing.md },
-  content: { gap: spacing.md, paddingBottom: spacing.lg },
+  content: { gap: spacing.md, paddingBottom: spacing.xl * 4 },
   padded: { paddingHorizontal: spacing.md, gap: spacing.lg },
   people: { gap: spacing.sm },
   section: { gap: spacing.sm },

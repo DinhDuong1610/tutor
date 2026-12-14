@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   weekTitle: { ...typography.sectionLabel, color: colors.text },
   weekCount: { ...typography.sectionLabel, color: colors.successStrong },
   // The days carry their own rules and padding.
-  week: { gap: 0, paddingVertical: spacing.sm },
+  week: { gap: 0, paddingTop: spacing.md, paddingBottom: spacing.sm },
   fill: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: spacing.lg },
   heading: { ...typography.heading, color: colors.text },

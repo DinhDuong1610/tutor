@@ -27,6 +27,7 @@ type Props = TextFieldInputProps & {
   disabled?: boolean;
   /** Adds an inline eye toggle icon button for password inputs when explicitly requested. */
   passwordToggle?: boolean;
+  leadingIcon?: import("./Icon").IconName;
 };
 
 // TypeScript does not check hyphenated JSX attributes, so `aria-label` can still be passed: drop
@@ -52,6 +53,7 @@ export function TextField({
   minHeight,
   disabled = false,
   passwordToggle = false,
+  leadingIcon,
   multiline,
   editable,
   secureTextEntry,
@@ -95,6 +97,7 @@ export function TextField({
         variantInputStyle,
         { minHeight: resolvedMinHeight },
         hasToggle ? styles.inputWithToggle : null,
+        leadingIcon ? { paddingLeft: 38 } : null,
         isDisabled ? styles.inputDisabled : null,
         !isDisabled && focused ? styles.inputFocused : null,
         error ? styles.inputError : null,
@@ -105,10 +108,11 @@ export function TextField({
   return (
     <View style={variant === "soft" ? styles.containerSoft : styles.containerForm}>
       <Text style={variant === "soft" ? styles.labelSoft : styles.labelForm}>{label}</Text>
-      {hasToggle ? (
+      {hasToggle || leadingIcon ? (
         <View style={styles.inputWrap}>
           {inputElement}
-          <Pressable
+          {leadingIcon ? <View pointerEvents="none" style={{ position: "absolute", left: 12 }}><Icon name={leadingIcon} size={16} color={colors.info} /></View> : null}
+          {hasToggle ? <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${revealed ? "Ẩn" : "Hiện"} ${label.toLowerCase()}`}
             disabled={isDisabled}
@@ -116,7 +120,7 @@ export function TextField({
             style={styles.toggleButton}
           >
             <Icon name={revealed ? "visibility_off" : "visibility"} size={18} color={colors.textMuted} />
-          </Pressable>
+          </Pressable> : null}
         </View>
       ) : (
         inputElement

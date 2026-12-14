@@ -132,13 +132,13 @@ describe("PH09 Danh sách đề nghị", () => {
     api = routes([rejected, expired, pending, elsewhere]);
     const { onOpenOffer } = await renderList();
 
-    expect(await screen.findByText(`Nhu cầu: ${GOAL}`)).toBeTruthy();
+    expect(await screen.findByText("Theo dõi lời mời")).toBeTruthy();
     // Names come from the public profiles, read after the list.
     expect(await screen.findByText("Trần Văn Minh")).toBeTruthy();
     expect(screen.getByRole("header", { name: "Đề nghị đã gửi" })).toBeTruthy();
     expect(
-      screen.getByText("Bạn có thể gửi đề nghị cho nhiều gia sư. Khi một gia sư chấp nhận, lớp được chốt và các đề nghị còn lại tự kết thúc."),
-    ).toBeTruthy();
+      screen.queryByText("Bạn có thể gửi đề nghị cho nhiều gia sư. Khi một gia sư chấp nhận, lớp được chốt và các đề nghị còn lại tự kết thúc."),
+    ).toBeNull();
     for (const text of [
       "Đang chờ gia sư trả lời",
       "Nguyễn Thị Lan",
@@ -158,6 +158,86 @@ describe("PH09 Danh sách đề nghị", () => {
     expect(screen.getAllByRole("button", { name: /^Xem chi tiết/ })).toHaveLength(1);
     await press("Xem chi tiết đề nghị gửi Nguyễn Thị Lan");
     expect(onOpenOffer).toHaveBeenCalledWith(pending.id);
+  });
+
+  it("AC-UC06-01 U2e withdraws from the list only after confirmation, with the current ETag", async () => {
+    const pending = offer(LAN);
+    let current = pending;
+    api = routes([pending], {
+      "GET /offers/{offerId}": () => withEtag(current, 7),
+      "POST /offers/{offerId}/cancel": () => {
+        current = { ...pending, state: "CANCELLED", reasonCode: "PARENT_CANCELLED" };
+        return json(200, current);
+      },
+    });
+    await renderList();
+    await screen.findByText("Nguyễn Thị Lan");
+    await press("Rút đề nghị");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Xác nhận rút đề nghị" })).toBeEnabled());
+    expect(api.requests.filter((r) => r.method === "POST")).toHaveLength(0);
+    await press("Xác nhận rút đề nghị");
+    await waitFor(() => expect(screen.queryByRole("header", { name: "Rút đề nghị gửi Nguyễn Thị Lan?" })).toBeNull());
+    const request = api.requests.find((r) => r.method === "POST")!;
+    expect(request.headers.get("If-Match")).toBe('"7"');
+    expect(request.headers.get("Idempotency-Key")).toBeTruthy();
+    expect(await request.json()).toEqual({ reasonCode: "PARENT_CANCELLED" });
+  });
+
+  it("INV-23 U2e reloads a stale offer before allowing another withdrawal", async () => {
+    const pending = offer(LAN);
+    let revision = 7;
+    api = routes([pending], {
+      "GET /offers/{offerId}": () => withEtag(pending, revision++),
+      "POST /offers/{offerId}/cancel": () => problem(412, "STALE_VERSION", "Bản đã thay đổi."),
+    });
+    await renderList();
+    await screen.findByText("Nguyễn Thị Lan");
+    await press("Rút đề nghị");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Xác nhận rút đề nghị" })).toBeEnabled());
+    await press("Xác nhận rút đề nghị");
+    expect(await screen.findByText("Đề nghị đã thay đổi. Tải lại trước khi rút.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Xác nhận rút đề nghị" })).toBeDisabled();
+    await press("Tải lại");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Xác nhận rút đề nghị" })).toBeEnabled());
+  });
+
+  it("INV-20 U2e retries an unknown list withdrawal with the same key and ETag", async () => {
+    const pending = offer(LAN);
+    let attempts = 0;
+    api = routes([pending], {
+      "GET /offers/{offerId}": () => withEtag(pending, 7),
+      "POST /offers/{offerId}/cancel": () => ++attempts === 1
+        ? problem(503, "UNAVAILABLE", "Dịch vụ tạm gián đoạn.")
+        : json(200, { ...pending, state: "CANCELLED", reasonCode: "PARENT_CANCELLED" }),
+    });
+    await renderList();
+    await screen.findByText("Nguyễn Thị Lan");
+    await press("Rút đề nghị");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Xác nhận rút đề nghị" })).toBeEnabled());
+    await press("Xác nhận rút đề nghị");
+    expect(await screen.findByText("Chưa rõ kết quả. Yêu cầu có thể đã được ghi nhận. Thử lại sẽ không tạo bản trùng.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Xác nhận rút đề nghị" })).toBeDisabled();
+    await press("Thử lại");
+    await waitFor(() => expect(screen.queryByRole("header", { name: "Rút đề nghị gửi Nguyễn Thị Lan?" })).toBeNull());
+    const writes = api.requests.filter((r) => r.method === "POST");
+    expect(writes).toHaveLength(2);
+    expect(writes[1].headers.get("Idempotency-Key")).toBe(writes[0].headers.get("Idempotency-Key"));
+    expect(writes[1].headers.get("If-Match")).toBe('"7"');
+  });
+
+  it.each(["forbidden", "answered"] as const)("INV-06 U2e blocks withdrawal when the offer is %s", async (state) => {
+    const pending = offer(LAN);
+    api = routes([pending], {
+      "GET /offers/{offerId}": () => state === "forbidden"
+        ? problem(403, "ACCESS_UNAVAILABLE", "Bạn không có quyền.")
+        : withEtag({ ...pending, state: "ACCEPTED" }, 8),
+    });
+    await renderList();
+    await screen.findByText("Nguyễn Thị Lan");
+    await press("Rút đề nghị");
+    expect(await screen.findByText(state === "forbidden" ? "Bạn không còn quyền xem nội dung này." : "Đề nghị không còn chờ trả lời. Không thể rút.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Xác nhận rút đề nghị" })).toBeDisabled();
+    expect(api.requests.filter((r) => r.method === "POST")).toHaveLength(0);
   });
 
   it("an accepted offer opens its class, and the one the system ended says why", async () => {

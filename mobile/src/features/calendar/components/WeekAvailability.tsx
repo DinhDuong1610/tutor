@@ -29,24 +29,32 @@ export function WeekAvailability({ value, onChange, saved, compact = false }: Pr
   const [adding, setAdding] = useState<number | null>(null);
   const [selectedDay, setSelectedDay] = useState(0);
   const keys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const;
+  const groups: number[][] = [];
+  value.forEach((slots, day) => {
+    if (compact && slots.length === 0) return;
+    const group = compact ? groups.find(([first]) => JSON.stringify(value[first]) === JSON.stringify(slots) && JSON.stringify(saved[first]) === JSON.stringify(saved[day])) : undefined;
+    if (group) group.push(day);
+    else groups.push([day]);
+  });
   return (
     <View>
-      {compact ? <DayChipRow size="md" days={keys.map((key, day) => ({ key, state: value[day].length > 0 ? "selected" : "idle" }))} onToggle={(key) => { const day = keys.indexOf(key); setSelectedDay(day); setAdding(day); }} /> : null}
-      {DAY_NAMES.map((name, day) => (
-        compact && value[day].length === 0 ? null :
-        <View key={name} style={[styles.day, day > 0 && styles.divided]}>
+      {compact ? <View style={styles.dayChips}><DayChipRow size="md" days={keys.map((key, day) => ({ key, state: value[day].length > 0 ? "selected" : "idle" }))} onToggle={(key) => { const day = keys.indexOf(key); setSelectedDay(day); setAdding(day); }} /></View> : null}
+      {groups.map((days, index) => {
+        const day = days[0];
+        const name = days.map((index) => DAY_NAMES[index]).join(", ");
+        return <View key={name} style={[styles.day, compact && styles.compactDay, (compact || index > 0) && styles.divided]}>
           <View style={styles.dayHeader}>
-            <Text accessibilityRole="header" style={styles.dayName}>
+            <Text accessibilityRole="header" style={[styles.dayName, compact && styles.compactDayName]}>
               {name}
             </Text>
-            <Pressable
+            {!compact ? <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Thêm giờ, ${name}`}
               onPress={() => setAdding(day)}
               style={styles.addLink}
             >
               <Text style={styles.addText}>Thêm giờ</Text>
-            </Pressable>
+            </Pressable> : null}
           </View>
           {value[day].length === 0 ? (
             <Text style={styles.none}>Không rảnh</Text>
@@ -54,17 +62,18 @@ export function WeekAvailability({ value, onChange, saved, compact = false }: Pr
             <View style={styles.chips}>
               {value[day].map((slot) => (
                 <TimeChip
+                  compact={compact}
                   key={label(slot)}
                   label={label(slot)}
                   day={name}
                   variant={saved[day].some((s) => same(s, slot)) ? "effective" : "draft"}
-                  onRemove={() => onChange(removeSlot(value, day, slot))}
+                  onRemove={() => onChange(days.reduce((week, day) => removeSlot(week, day, slot), value))}
                 />
               ))}
             </View>
           )}
-        </View>
-      ))}
+        </View>;
+      })}
       {compact ? <DashedAddCard label="+ Thêm khung giờ rảnh" size="sm" onPress={() => setAdding(selectedDay)} /> : null}
       <AddSlotSheet
         day={adding}
@@ -141,6 +150,9 @@ function AddSlotSheet({ day, onClose, onAdd }: SheetProps) {
 }
 
 const styles = StyleSheet.create({
+  dayChips: { paddingTop: spacing.sm, paddingBottom: spacing.md },
+  compactDay: { paddingVertical: spacing.sm },
+  compactDayName: { ...typography.caption },
   day: { gap: spacing.sm, paddingVertical: spacing.md },
   divided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
   dayHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },

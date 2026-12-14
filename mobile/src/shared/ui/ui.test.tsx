@@ -28,6 +28,17 @@ import { VerificationLabel } from "./VerificationLabel";
 import { WashiNoteCard } from "./WashiNoteCard";
 import { colors, fonts, radius, shadows, typography } from "./theme";
 
+it("U2e places the date icon inside the input while preserving its label and editable value", async () => {
+  const change = jest.fn();
+  await render(<TextField label="Ngày bắt đầu chu kỳ" leadingIcon="event" value="18/11/2026" onChangeText={change} />);
+  const input = screen.getByLabelText("Ngày bắt đầu chu kỳ");
+  expect(screen.getByTestId("icon-event", { includeHiddenElements: true }).parent).toBeTruthy();
+  expect(input.props.leadingIcon).toBeUndefined();
+  expect(StyleSheet.flatten(input.props.style).paddingLeft).toBeGreaterThan(16);
+  await act(async () => fireEvent.changeText(input, "19/11/2026"));
+  expect(change).toHaveBeenCalledWith("19/11/2026");
+});
+
 const problem = (status: number, title = "Không được phép.") =>
   new ApiError({
     type: "urn:tutorbridge:problem:TEST",
