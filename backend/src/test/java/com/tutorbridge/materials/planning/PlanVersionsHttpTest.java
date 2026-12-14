@@ -285,9 +285,10 @@ class PlanVersionsHttpTest extends HttpTest {
         assertThat(jdbc.sql("select count(*) from command_receipts where actor_id=? and idempotency_key=?").params(tutor.accountId(),key).query(Integer.class).single()).isZero();
         create(tutor,key,body(true)).andExpect(status().isCreated());
     }
-    ResultActions revokeSource() throws Exception {
+    ResultActions revokeSource() throws Exception { return revokeSource(1); }
+    ResultActions revokeSource(long revision) throws Exception {
         return mvc.perform(post("/api/v1/material-versions/"+source+"/revoke").with(sessions().as(tutor))
-                .header("If-Match","\"1\"").header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json")
+                .header("If-Match","\""+revision+"\"").header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json")
                 .content("{\"reason\":\"Synthetic withdrawal\"}")).andExpect(Contract.matches());
     }
     void tutorOwnedSource() {
@@ -388,5 +389,105 @@ class PlanVersionsHttpTest extends HttpTest {
         var events=jdbc.sql("select payload::text from outbox_events where aggregate_id=? and event_type like 'evaluation.plan.%'")
                 .param(UUID.fromString(com.jayway.jsonpath.JsonPath.read(read(tutor,id).andReturn().getResponse().getContentAsString(),"$.planId"))).query(String.class).list();
         assertThat(events).hasSize(2).allSatisfy(p->assertThat(p).doesNotContain("Synthetic","Private",parent.accountId().toString(),tutor.accountId().toString()));
+    }
+    @Test void S2_4_list_skips_epoch_mismatched_version_and_returns_only_fresh_version() throws Exception {
+        tutorOwnedSource();
+        UUID oldDraft=id(create(tutor,UUID.randomUUID().toString(),
+                body(true).replace("Synthetic lesson","Stale epoch lesson").replace("Private synthetic answer","Stale private answer"))
+                .andExpect(status().isCreated()));
+        // Advance access_epoch without revoking the material itself (same mechanism as grant creation/revocation).
+        var granted=mvc.perform(post("/api/v1/material-versions/"+source+"/grants").with(sessions().as(tutor))
+                .header("If-Match","\"1\"").header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json")
+                .content("{\"audience\":\"CLASS_MEMBERS\",\"capability\":\"DOWNLOAD_ORIGINAL\",\"basis\":\"Synthetic grant\"}"))
+                .andExpect(Contract.matches()).andExpect(status().isCreated());
+        UUID grant=id(granted);
+        mvc.perform(delete("/api/v1/material-versions/"+source+"/grants/"+grant).with(sessions().as(tutor))
+                .header("If-Match","\"2\"").header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json")
+                .content("{\"reason\":\"Synthetic grant cleanup\"}"))
+                .andExpect(Contract.matches()).andExpect(status().isOk());
+        UUID freshDraft=id(create(tutor,UUID.randomUUID().toString(),
+                body(true).replace("Synthetic lesson","Fresh epoch lesson"))
+                .andExpect(status().isCreated()));
+        mvc.perform(get(path()+"/plan-versions").with(sessions().as(tutor))).andExpect(Contract.matches())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(freshDraft.toString()))
+                .andExpect(jsonPath("$.items[0].title").value("Fresh epoch lesson"))
+                .andExpect(jsonPath("$.nextCursor").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(oldDraft.toString()))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Stale epoch lesson"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Stale private answer"))));
+        read(tutor,oldDraft).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SOURCE_REVOKED"));
+        mvc.perform(get(path()+"/plan-versions").with(sessions().as(parent))).andExpect(Contract.matches()).andExpect(status().isNotFound());
+        mvc.perform(get(path()+"/plan-versions").with(sessions().as(newActor(Actor.Role.TUTOR)))).andExpect(Contract.matches()).andExpect(status().isNotFound());
+        mvc.perform(get(path()+"/plan-versions").with(sessions().as(newActor(Actor.Role.ADMIN)))).andExpect(Contract.matches()).andExpect(status().isNotFound());
+        mvc.perform(get(path()+"/plan-versions")).andExpect(Contract.matches()).andExpect(status().isUnauthorized());
+    }
+    @Test void S2_4_list_preserves_original_cursor_and_reads_valid_items_after_skipped_ones() throws Exception {
+        tutorOwnedSource();
+        UUID oldestManual=id(create(tutor,UUID.randomUUID().toString(),
+                body(false).replace("Synthetic lesson","Oldest manual lesson")).andExpect(status().isCreated()));
+        UUID middleRevoked=id(create(tutor,UUID.randomUUID().toString(),
+                body(true).replace("Synthetic lesson","Middle revoked lesson").replace("Private synthetic answer","Middle private answer"))
+                .andExpect(status().isCreated()));
+        jdbc.sql("update material_versions set access_epoch=access_epoch+1,revision=revision+1 where id=?").param(source).update();
+        UUID newestValid=id(create(tutor,UUID.randomUUID().toString(),
+                body(true).replace("Synthetic lesson","Newest valid lesson")).andExpect(status().isCreated()));
+        jdbc.sql("update plan_versions set created_at=now()-interval '3 minutes' where id=?").param(oldestManual).update();
+        jdbc.sql("update plan_versions set created_at=now()-interval '2 minutes' where id=?").param(middleRevoked).update();
+        jdbc.sql("update plan_versions set created_at=now()-interval '1 minute' where id=?").param(newestValid).update();
+        var page1=mvc.perform(get(path()+"/plan-versions?limit=2").with(sessions().as(tutor))).andExpect(Contract.matches())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(newestValid.toString()))
+                .andExpect(jsonPath("$.nextCursor").isString())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Middle revoked lesson"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Middle private answer"))));
+        String cursor1=com.jayway.jsonpath.JsonPath.read(page1.andReturn().getResponse().getContentAsString(),"$.nextCursor");
+        mvc.perform(get(path()+"/plan-versions").param("limit","2").param("cursor",cursor1).with(sessions().as(tutor)))
+                .andExpect(Contract.matches()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(oldestManual.toString()))
+                .andExpect(jsonPath("$.nextCursor").value(org.hamcrest.Matchers.nullValue()));
+        // Now revoke the source completely: the two newest items become SOURCE_REVOKED ahead of oldestManual.
+        revokeSource(2).andExpect(status().isOk());
+        var emptyPage1=mvc.perform(get(path()+"/plan-versions?limit=1").with(sessions().as(tutor))).andExpect(Contract.matches())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.nextCursor").isString());
+        String c1=com.jayway.jsonpath.JsonPath.read(emptyPage1.andReturn().getResponse().getContentAsString(),"$.nextCursor");
+        var emptyPage2=mvc.perform(get(path()+"/plan-versions").param("limit","1").param("cursor",c1).with(sessions().as(tutor)))
+                .andExpect(Contract.matches()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.nextCursor").isString());
+        String c2=com.jayway.jsonpath.JsonPath.read(emptyPage2.andReturn().getResponse().getContentAsString(),"$.nextCursor");
+        mvc.perform(get(path()+"/plan-versions").param("limit","1").param("cursor",c2).with(sessions().as(tutor)))
+                .andExpect(Contract.matches()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(oldestManual.toString()))
+                .andExpect(jsonPath("$.nextCursor").value(org.hamcrest.Matchers.nullValue()));
+    }
+    @Test void S2_4_list_reads_later_source_backed_version_after_skipping_earlier_revoked_item() throws Exception {
+        tutorOwnedSource();
+        UUID secondMaterial=UUID.randomUUID(),secondSource=UUID.randomUUID(),secondSegment=UUID.randomUUID();
+        jdbc.sql("insert into materials(id,class_id,owner_id,title) values (?,?,?,'Second synthetic source')")
+                .params(secondMaterial,classId,tutor.accountId()).update();
+        jdbc.sql("""
+            insert into material_versions(id,material_id,class_id,version,object_key,media_type,size_bytes,sha256,state,
+                teacher_reviewed_at,extracted_characters,pdf_pages,created_at,expires_at,filename,permission_basis)
+            values (?,?,?,1,?,'application/pdf',10,?,'READY',now(),50,1,now(),now()+interval '60 seconds','second.pdf','Synthetic test')
+            """).params(secondSource,secondMaterial,classId,secondSource.toString(),"b".repeat(64)).update();
+        jdbc.sql("insert into source_segments(id,material_version_id,class_id,ordinal,locator,text_content,usable) values (?,?,?,1,'Page 1','Second source evidence',true)")
+                .params(secondSegment,secondSource,classId).update();
+        String validBody=body(true).replace(source.toString(),secondSource.toString()).replace(segment.toString(),secondSegment.toString())
+                .replace("Synthetic algebra evidence","Second source evidence").replace("Synthetic lesson","Older source-backed lesson");
+        UUID olderValid=id(create(tutor,UUID.randomUUID().toString(),validBody).andExpect(status().isCreated()));
+        UUID newerRevoked=id(create(tutor,UUID.randomUUID().toString(),body(true).replace("Synthetic lesson","Newer revoked lesson"))
+                .andExpect(status().isCreated()));
+        jdbc.sql("update plan_versions set created_at=now()-interval '2 minutes' where id=?").param(olderValid).update();
+        jdbc.sql("update plan_versions set created_at=now()-interval '1 minute' where id=?").param(newerRevoked).update();
+        revokeSource().andExpect(status().isOk());
+        mvc.perform(get(path()+"/plan-versions").with(sessions().as(tutor))).andExpect(Contract.matches())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(olderValid.toString()))
+                .andExpect(jsonPath("$.items[0].citations[0].materialTitle").value("Second synthetic source"));
     }
 }
