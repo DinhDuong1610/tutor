@@ -84,8 +84,7 @@ describe("GS01 Trang chủ gia sư", () => {
     server = serve({});
     const { onOpen } = await renderHome();
 
-    expect(await screen.findByRole("header", { name: "Tổng quan" })).toBeOnTheScreen();
-    expect(screen.getByText("Chào bạn")).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Tổng quan giảng dạy" })).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Hồ sơ khi phụ huynh tìm" })).toBeOnTheScreen();
     expect(screen.getByText("Hồ sơ của bạn chưa xuất hiện khi phụ huynh tìm gia sư: chưa gửi xác minh và chưa có lịch rảnh.")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Việc cần làm" })).toBeOnTheScreen();
@@ -168,7 +167,7 @@ describe("GS01 Trang chủ gia sư", () => {
     server = serve({ classes: () => json(200, { items: [at(1, "2026-12-02"), at(2, "2026-11-25")], nextCursor: null }) });
     const { onClassSessions } = await renderHome();
 
-    expect(await screen.findByRole("header", { name: "Buổi sắp tới" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Buổi dạy sắp tới" })).toBeOnTheScreen();
     const cards = screen.getAllByRole("button", { name: /Đã chốt$/ });
     expect(cards.map((card) => card.props.accessibilityLabel)).toEqual([
       "T4 25 Th11, 18:00–19:30. 90 phút, lớp Toán 8 đại số. Đã chốt",
@@ -230,7 +229,7 @@ describe("GS01 Trang chủ gia sư", () => {
     const { onOpenOffer } = await renderHome();
 
     expect(await screen.findByText("Đề nghị nhận lớp mới, Toán 8 đại số")).toBeOnTheScreen();
-    expect(screen.getByText("Đề nghị đang chờ bạn")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Đề nghị chờ trả lời" })).toBeOnTheScreen();
     // NOW is 22/11/2026 10:00 Vietnam time.
     expect(screen.getByText("2 buổi, 90 phút, 375.000 ₫ / buổi. Hết hạn lúc 18:00 24/11/2026 (còn 2 ngày).")).toBeOnTheScreen();
     expect(screen.getAllByText("Đề nghị nhận lớp mới, Toán 8 đại số")).toHaveLength(1);
@@ -238,7 +237,7 @@ describe("GS01 Trang chủ gia sư", () => {
     const texts = screen.getAllByText(/^(Đề nghị nhận lớp mới|Bước 1)/).map((node) => node.props.children);
     expect(texts[0]).toBe("Đề nghị nhận lớp mới, Toán 8 đại số");
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem đề nghị" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem & Trả lời đề nghị ›" })));
     expect(onOpenOffer).toHaveBeenCalledWith(waiting.id);
   });
 
@@ -257,7 +256,7 @@ describe("GS01 Trang chủ gia sư", () => {
     await act(async () => queryClient.invalidateQueries({ queryKey: ["offers"] }));
 
     await waitFor(() => expect(screen.queryByText("Đề nghị nhận lớp mới, Toán 8 đại số")).toBeNull());
-    expect(screen.queryByRole("button", { name: "Xem đề nghị" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Xem & Trả lời đề nghị ›" })).toBeNull();
   });
 
   it("#14 the tutor's unread notifications, and 'Xem tất cả thông báo' to COM01", async () => {
@@ -466,7 +465,7 @@ describe("GS01 Trang chủ gia sư", () => {
     expect(openButtons).toHaveLength(3);
     await act(async () => fireEvent.press(openButtons[0]));
     await act(async () => fireEvent.press(openButtons[1]));
-    expect(onOpenClass.mock.calls).toEqual([[class1Id], [class2Id]]);
+    expect(onOpenClass.mock.calls).toEqual([[class1Id], [class3Id]]);
   });
 
   it("INV-06 drops 'Lớp đang phụ trách' on refresh 403", async () => {

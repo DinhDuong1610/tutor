@@ -5,6 +5,7 @@ import { sessionWhen } from "@/features/classes/cycle";
 import { CLASS_LABELS } from "@/features/classes/labels";
 import { LinkButton } from "@/shared/ui/LinkButton";
 import { PaperCard } from "@/shared/ui/PaperCard";
+import { Notice } from "@/shared/ui/Notice";
 import { isLostAccess } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
@@ -23,15 +24,20 @@ export function AssignedClasses({
   query: UseQueryResult<{ items: ClassListItem[] }>;
   onOpenClass?: (classId: string) => void;
 }) {
-  if (!onOpenClass || isLostAccess(query.error) || !query.data || query.data.items.length === 0) {
+  if (!onOpenClass || isLostAccess(query.error) || !query.data) {
     return null;
   }
+  // /me/classes is newest first: the demo's newer ended class used to push L1 below the viewport.
+  // Keep the API order within each group while showing current teaching before class history.
+  const rank = { ACTIVE: 0, WAITING: 1, ENDED: 2 } as const;
+  const items = [...query.data.items].sort((a, b) => rank[a.class.state] - rank[b.class.state]);
 
   return (
     <View style={styles.section}>
       <SectionHeader title="Lớp đang phụ trách" />
+      {query.data.items.length === 0 ? <Notice tone="info" message="Bạn chưa có lớp nào. Lớp sẽ hiện sau khi bạn chấp nhận đề nghị." /> : null}
       <View style={styles.cards}>
-        {query.data.items.map((item) => {
+        {items.map((item) => {
           const { class: cls, nextSession } = item;
           const label = CLASS_LABELS[cls.state];
           const title = cls.studentDisplayName ? `Toán 8 · ${cls.studentDisplayName}` : "Toán 8";

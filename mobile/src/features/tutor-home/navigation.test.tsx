@@ -123,7 +123,7 @@ describe("GS01 with the session", () => {
 
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Cập nhật lịch rảnh" })));
 
-    expect(await screen.findByRole("header", { name: "Lịch rảnh" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Lịch rảnh 28 ngày" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/tutor/calendar");
     expect(server.unexpected).toEqual([]);
   });
