@@ -40,6 +40,8 @@ if ($Backend) {
     $log = Join-Path $logs "verify-backend-$stamp.log"
     New-Item -ItemType Directory -Force 'C:\gtmp' | Out-Null
     $env:TEMP = 'C:\gtmp'; $env:TMP = 'C:\gtmp'
+    # PostgreSQL rejects some Windows-derived JVM zone ids (e.g. Asia/Saigon) at connect time.
+    if (-not $env:JAVA_TOOL_OPTIONS) { $env:JAVA_TOOL_OPTIONS = '-Duser.timezone=UTC' }
     if (-not $env:JAVA_HOME) {
         $jdk = Get-ChildItem (Join-Path $env:USERPROFILE '.gradle\jdks') -Directory -Filter '*25*' -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($jdk) { $env:JAVA_HOME = $jdk.FullName }
