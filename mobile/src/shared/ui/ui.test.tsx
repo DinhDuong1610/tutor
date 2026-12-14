@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { Platform, StyleSheet, Text } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ApiError, UnknownOutcomeError } from "@/shared/api/errors";
 import { Button, buttonStyle } from "./Button";
@@ -133,6 +133,58 @@ describe("QueryScreen", () => {
     expect(screen.queryByText(/Không tải được/)).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
+
+  it("hides scrollbars on web via a single stylesheet injection and supports scroll/header options", async () => {
+    const originalOs = Platform.OS;
+    const g = globalThis as { document?: unknown };
+    const prevDoc = g.document;
+    const appended: { id?: string; textContent?: string | null }[] = [];
+    const mockDoc = {
+      head: { appendChild: (el: { id?: string; textContent?: string | null }) => appended.push(el) },
+      getElementById: (id: string) => appended.find((el) => el.id === id) ?? null,
+      createElement: () => ({ id: "", textContent: "" }),
+    };
+
+    try {
+      Platform.OS = "web";
+      g.document = mockDoc;
+      await render(
+        wrap(
+          <QueryScreen
+            title="Hồ sơ"
+            scroll
+            query={{ isPending: false, isError: false, error: null, data: ["A"], refetch: () => undefined }}
+          >
+            {(items) => <Text>{items[0]}</Text>}
+          </QueryScreen>,
+        ),
+      );
+      expect(appended).toHaveLength(1);
+      expect(appended[0].textContent).toContain("scrollbar-width:none");
+      expect(screen.getByTestId("query-screen-scroll").props).toMatchObject({
+        showsVerticalScrollIndicator: false,
+        showsHorizontalScrollIndicator: false,
+      });
+
+      await render(
+        wrap(
+          <QueryScreen
+            title="Bị thay"
+            header={<View><Text accessibilityRole="header">Tiêu đề riêng</Text></View>}
+            query={{ isPending: false, isError: false, error: null, data: ["B"], refetch: () => undefined }}
+          >
+            {(items) => <Text>{items[0]}</Text>}
+          </QueryScreen>,
+        ),
+      );
+      expect(appended).toHaveLength(1);
+      expect(screen.getByRole("header", { name: "Tiêu đề riêng" })).toBeOnTheScreen();
+    } finally {
+      Platform.OS = originalOs;
+      if (prevDoc === undefined) delete g.document;
+      else g.document = prevDoc;
+    }
+  });
 });
 
 describe("TextField", () => {
@@ -143,17 +195,17 @@ describe("TextField", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Lỗi: Nhập tên hiển thị.");
   });
 
-  it("draws a primary edge while focused and still calls the form's focus handlers (v2, #278)", async () => {
+  it("uses light soft border at rest, 1.3dp primary edge while focused and keeps focus handlers (FK-16)", async () => {
     const onFocus = jest.fn();
     const onBlur = jest.fn();
     await render(<TextField label="Email" value="" onChangeText={() => undefined} onFocus={onFocus} onBlur={onBlur} />);
     const input = screen.getByLabelText("Email");
 
-    expect(input).toHaveStyle({ borderColor: colors.border, borderWidth: 1 });
+    expect(input).toHaveStyle({ backgroundColor: colors.field, borderColor: colors.rule, borderWidth: 1 });
     await fireEvent(input, "focus");
-    expect(input).toHaveStyle({ borderColor: colors.primary, borderWidth: 2 });
+    expect(input).toHaveStyle({ borderColor: colors.primary, borderWidth: 1.3 });
     await fireEvent(input, "blur");
-    expect(input).toHaveStyle({ borderColor: colors.border, borderWidth: 1 });
+    expect(input).toHaveStyle({ borderColor: colors.rule, borderWidth: 1 });
     expect(onFocus).toHaveBeenCalledTimes(1);
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
@@ -163,7 +215,34 @@ describe("TextField", () => {
     const input = screen.getByLabelText("Email");
 
     await fireEvent(input, "focus");
-    expect(input).toHaveStyle({ borderColor: colors.danger, borderWidth: 2 });
+    expect(input).toHaveStyle({ borderColor: colors.danger, borderWidth: 1.3 });
+  });
+
+  it("supports form, paper, disabled and optional password toggle variants", async () => {
+    await render(<TextField label="Chủ đề" variant="form" value="" onChangeText={() => undefined} multiline />);
+    expect(screen.getByLabelText("Chủ đề")).toHaveStyle({
+      backgroundColor: colors.card,
+      borderColor: colors.divider,
+      minHeight: 72,
+    });
+
+    await render(<TextField label="Lời nhắn" variant="paper" value="" onChangeText={() => undefined} />);
+    expect(screen.getByLabelText("Lời nhắn")).toHaveStyle({
+      backgroundColor: colors.paperNote,
+      borderColor: colors.paperNoteBorder,
+    });
+
+    await render(<TextField label="Khóa" value="Chỉ đọc" onChangeText={() => undefined} disabled />);
+    const disabledInput = screen.getByLabelText("Khóa");
+    expect(disabledInput).toHaveStyle({ backgroundColor: colors.surface, color: colors.textMuted });
+    expect(disabledInput.props.editable).toBe(false);
+    await fireEvent(disabledInput, "focus");
+    expect(disabledInput).toHaveStyle({ borderColor: colors.rule });
+
+    await render(<TextField label="Mật khẩu" value="secret-passphrase" onChangeText={() => undefined} secureTextEntry passwordToggle />);
+    expect(screen.getByLabelText("Mật khẩu").props.secureTextEntry).toBe(true);
+    await fireEvent.press(screen.getByRole("button", { name: "Hiện mật khẩu" }));
+    expect(screen.getByLabelText("Mật khẩu").props.secureTextEntry).toBe(false);
   });
 });
 
@@ -285,14 +364,27 @@ describe("TopAppBar", () => {
     expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
   });
 
-  it("uses the heading size below a back button and the title size on a top-level screen (v2 166:3004, #278)", async () => {
-    await render(<TopAppBar title="Bảo mật và phiên" onBack={() => undefined} />);
-    expect(screen.getByRole("header", { name: "Bảo mật và phiên" })).toHaveStyle(typography.heading);
+  it("uses appBarTitle on one line below a back button and title on a top-level screen (v2, FK-16)", async () => {
+    await render(
+      <TopAppBar
+        title="Xác nhận tham gia buổi học rất dài không được vỡ dòng"
+        subtitle="Buổi 4 · Thứ 5"
+        right={<StatusLabel label="Chờ phụ huynh" tone="info" icon="schedule" />}
+        onBack={() => undefined}
+      />,
+    );
+    const header = screen.getByRole("header", { name: "Xác nhận tham gia buổi học rất dài không được vỡ dòng" });
+    expect(header).toHaveStyle(typography.appBarTitle);
+    expect(header).toHaveProp("numberOfLines", 1);
+    expect(header).toHaveProp("ellipsizeMode", "tail");
+    expect(StyleSheet.flatten(header.parent?.props.style)).toMatchObject({ flex: 1, minWidth: 0 });
     const back = StyleSheet.flatten(screen.getByRole("button", { name: "Quay lại" }).props.style);
     expect(back).toMatchObject({ minWidth: 48, minHeight: 48 });
 
-    await render(<TopAppBar title="Trang chủ" />);
-    expect(screen.getByRole("header", { name: "Trang chủ" })).toHaveStyle(typography.title);
+    await render(<TopAppBar title="Trang chủ" tone="hero" />);
+    const topHeader = screen.getByRole("header", { name: "Trang chủ" });
+    expect(topHeader).toHaveStyle(typography.title);
+    expect(StyleSheet.flatten(topHeader.parent?.parent?.props.style)).toMatchObject({ backgroundColor: colors.brandBar });
   });
 });
 
@@ -315,9 +407,9 @@ describe("StickyActionBar", () => {
 });
 
 describe("Notice", () => {
-  const box = (message: string) => {
+  const cardOf = (message: string) => {
     let node = screen.getByText(message).parent;
-    while (node && !StyleSheet.flatten(node.props.style)?.padding) node = node.parent;
+    while (node && !StyleSheet.flatten(node.props.style)?.boxShadow) node = node.parent;
     return StyleSheet.flatten(node?.props.style);
   };
 
@@ -335,12 +427,28 @@ describe("Notice", () => {
     expect(screen.getByText("Không tải được dữ liệu.")).toBeOnTheScreen();
   });
 
-  it("has no colored side edge and the 12 radius of a message box (02)", async () => {
-    await render(<Notice tone="warning" message="Không cập nhật được." />);
+  it("draws a v2 paper stripe card with 5dp left edge, soft tint, paper shadow and radius lg (FK-16)", async () => {
+    await render(<Notice tone="warning" title="Tổng thời gian" message="Không cập nhật được." />);
 
-    const style = box("Không cập nhật được.");
-    expect(style).toMatchObject({ backgroundColor: colors.warningSurface, borderRadius: radius.md });
-    expect(style).not.toHaveProperty("borderLeftWidth");
+    const card = cardOf("Không cập nhật được.");
+    expect(card).toMatchObject({
+      backgroundColor: colors.card,
+      borderColor: colors.accentBorder,
+      borderRadius: radius.lg,
+      boxShadow: shadows.paper,
+    });
+    const stripe = StyleSheet.flatten(screen.getByTestId("notice-stripe-warning", { includeHiddenElements: true }).props.style);
+    expect(stripe).toMatchObject({ width: 5, backgroundColor: colors.accent });
+  });
+
+  it("supports warn alias, body prop and compact inline variant", async () => {
+    await render(<Notice tone="warn" variant="inline" body="Đề nghị chưa giữ chỗ trước." />);
+    expect(screen.toJSON()).toMatchObject({ props: { accessibilityRole: "alert", accessibilityLiveRegion: "polite" } });
+    expect(screen.getByText("Đề nghị chưa giữ chỗ trước.")).toBeOnTheScreen();
+    expect(screen.getByTestId("notice-inline-dot", { includeHiddenElements: true })).toBeTruthy();
+
+    await render(<Notice tone="info" variant="inline" body="Bảo mật OP-25." />);
+    expect(screen.getByText("Bảo mật OP-25.")).toBeOnTheScreen();
   });
 
   it("announces errors and warnings as alerts and keeps the action at its own width", async () => {

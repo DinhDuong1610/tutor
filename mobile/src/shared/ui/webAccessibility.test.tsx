@@ -66,7 +66,8 @@ describe("Web DOM accessibility props", () => {
           <BrandMark />
           <Icon name="info" />
           <Icon name="info" label="Thông tin" />
-          <Notice tone="warning" message="Lưu ý" />
+          <Notice tone="warning" title="Lưu ý" message="Nội dung" />
+          <Notice tone="warn" variant="inline" body="Nhắc nhỏ" />
           <StatusLabel label="Sẵn sàng" tone="success" icon="check_circle" />
           <NavigationBar
             tabs={[
@@ -85,6 +86,7 @@ describe("Web DOM accessibility props", () => {
           <Checkbox label="Đồng ý" checked onToggle={() => undefined} error="Thiếu" />
           <LinkButton title="Quên mật khẩu?" onPress={() => undefined} />
           <TextField label="Email" value="" onChangeText={() => undefined} error="Sai" />
+          <TextField label="Mật khẩu" variant="form" value="" onChangeText={() => undefined} secureTextEntry passwordToggle />
           <SegmentTabs tabs={[{ key: "a", label: "A" }]} selectedKey="a" onSelect={() => undefined} />
           <SessionCard
             variant="scheduled"

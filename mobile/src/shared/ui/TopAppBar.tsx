@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Icon } from "./Icon";
-import { colors, minTouchSize, radius, spacing, typography } from "./theme";
+import { colors, fonts, minTouchSize, radius, spacing, typography } from "./theme";
 
 type Props = {
   title: string;
@@ -11,33 +11,55 @@ type Props = {
   subtitle?: string;
   /** Optional status pill or compact action aligned to the right of the header. */
   right?: ReactNode;
+  /** Hero tone uses `brandBar` background when embedded inside a hero banner (PH07). */
+  tone?: "default" | "hero";
+  /** Adds v2 screen padding (`14 16 10`) when used full-bleed outside a padded container. */
+  padded?: boolean;
+  style?: StyleProp<ViewStyle>;
 };
 
 /** The paper tile of the back button (Figma 166:3006); the touch area around it stays 48. */
 const BACK_TILE = 34;
 
 /**
- * The bar at the top of a screen, v2 `SubTopBar` (Figma 166:3004, #278): a back button drawn as a
- * small paper tile, then the screen title. A screen reached by going forward (it has `onBack`) has a
- * `heading` title, as in the v2 frames; a top-level screen keeps the large `title`.
+ * Top bar of a screen, v2 `SubTopBar` (Figma `166:1650`, `166:3004`, FK-16): a 34×34 paper back tile
+ * inside a 48×48 touch target, single-line `appBarTitle` (16.5 ExtraBold) + `meta` subtitle with
+ * `minWidth: 0` so long titles truncate instead of wrapping beside `right`.
  */
-export function TopAppBar({ title, onBack, subtitle, right }: Props) {
+export function TopAppBar({ title, onBack, subtitle, right, tone = "default", padded = false, style }: Props) {
+  const [backFocused, setBackFocused] = useState(false);
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, tone === "hero" && styles.hero, padded && styles.padded, style]}>
       {onBack ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.back}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+          onPress={onBack}
+          onFocus={() => setBackFocused(true)}
+          onBlur={() => setBackFocused(false)}
+          style={styles.back}
+        >
           {({ pressed }) => (
-            <View style={[styles.tile, pressed && styles.tilePressed]}>
-              <Icon name="chevron_left" color={colors.text} size={18} />
+            <View style={[styles.tile, pressed && styles.tilePressed, backFocused && styles.tileFocused]}>
+              <Icon name="chevron_left" color={colors.text} size={16} />
             </View>
           )}
         </Pressable>
       ) : null}
       <View style={styles.heading}>
-        <Text accessibilityRole="header" style={[onBack ? styles.subTitle : styles.title]}>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={onBack ? styles.subTitle : styles.title}
+        >
           {title}
         </Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        {subtitle ? (
+          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.subtitle}>
+            {subtitle}
+          </Text>
+        ) : null}
       </View>
       {right ? <View style={styles.right}>{right}</View> : null}
     </View>
@@ -46,6 +68,8 @@ export function TopAppBar({ title, onBack, subtitle, right }: Props) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  hero: { backgroundColor: colors.brandBar },
+  padded: { paddingTop: 14, paddingHorizontal: spacing.md, paddingBottom: 10 },
   back: {
     minWidth: minTouchSize,
     minHeight: minTouchSize,
@@ -58,15 +82,16 @@ const styles = StyleSheet.create({
     height: BACK_TILE,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.md,
+    borderRadius: radius.field,
     borderWidth: 1,
-    borderColor: colors.divider,
+    borderColor: colors.cardBorder,
     backgroundColor: colors.card,
   },
   tilePressed: { backgroundColor: colors.surface },
-  heading: { flex: 1, flexShrink: 1 },
+  tileFocused: { borderWidth: 2, borderColor: colors.primary },
+  heading: { flex: 1, minWidth: 0, gap: 1 },
   title: { ...typography.title, color: colors.text, flexShrink: 1 },
-  subTitle: { ...typography.heading, color: colors.text, flexShrink: 1 },
-  subtitle: { ...typography.caption, color: colors.textMuted },
-  right: { alignSelf: "flex-start" },
+  subTitle: { ...typography.appBarTitle, color: colors.text, flexShrink: 1 },
+  subtitle: { ...typography.meta, fontFamily: fonts.medium, color: colors.textMuted },
+  right: { flexShrink: 0, alignItems: "flex-end", marginLeft: spacing.xs },
 });
