@@ -326,8 +326,8 @@ function ProgressContent({
 }
 
 const styles = StyleSheet.create({
-  edgeToEdge: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
-  scrollContent: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+  edgeToEdge: { flex: 1 },
+  scrollContent: { gap: spacing.md, paddingBottom: spacing.lg },
   padded: { gap: spacing.md },
   body: { gap: spacing.md },
   periodMeta: { ...typography.caption, color: colors.textMuted },

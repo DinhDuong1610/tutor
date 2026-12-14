@@ -88,7 +88,7 @@ describe("PH03 Nhu cầu của con", () => {
     expect(screen.getByRole("header", { name: "ĐANG HOẠT ĐỘNG" })).toBeOnTheScreen();
     expect(screen.getByText("Nhịp học")).toBeOnTheScreen();
     expect(screen.getByText("Ngân sách")).toBeOnTheScreen();
-    expect(screen.getByText("Mỗi nhu cầu là một lần tìm gia sư. Sửa nhu cầu đã xác nhận sẽ tạo bản nháp mới; lớp đã chốt không đổi.")).toBeOnTheScreen();
+    expect(screen.queryByText("Mỗi nhu cầu là một lần tìm gia sư. Sửa nhu cầu đã xác nhận sẽ tạo bản nháp mới; lớp đã chốt không đổi.")).toBeNull();
     expect(screen.getByText("Đã xác nhận")).toBeOnTheScreen();
     expect(
       await screen.findByText("90 phút, 2 buổi mỗi tuần, tối đa 400.000 ₫ / buổi. Bắt đầu 18/11/2026. Có 1 đề nghị đang chờ."),

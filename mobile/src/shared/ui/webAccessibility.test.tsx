@@ -21,6 +21,7 @@ import { TimeChip } from "./TimeChip";
 import { TopAppBar } from "./TopAppBar";
 import { VerificationLabel } from "./VerificationLabel";
 import { WashiNoteCard } from "./WashiNoteCard";
+import { ProgressRing } from "./ProgressRing";
 
 type MockWebShapeCtor = {
   new (props: Record<string, unknown>): React.Component & { tag: string };
@@ -47,7 +48,10 @@ jest.mock("react-native-svg", () => {
   class Path extends WebShape {
     tag = "path";
   }
-  return { __esModule: true, default: Svg, Svg, Path };
+  class Circle extends WebShape {
+    tag = "circle";
+  }
+  return { __esModule: true, default: Svg, Svg, Path, Circle };
 });
 
 describe("Web DOM accessibility props", () => {
@@ -65,6 +69,7 @@ describe("Web DOM accessibility props", () => {
       html = renderToString(
         <>
           <BrandMark />
+          <ProgressRing size={76} progress={0.5} label="2/4" tone="success" accessibilityLabel="2 trên 4 buổi đã xác nhận" />
           <Icon name="info" />
           <Icon name="info" label="Thông tin" />
           <Notice tone="warning" title="Lưu ý" message="Nội dung" />

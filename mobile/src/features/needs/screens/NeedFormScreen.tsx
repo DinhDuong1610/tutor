@@ -3,7 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { StudentPill } from "@/shared/ui/StudentSwitcher";
+import { Icon } from "@/shared/ui/Icon";
 import { useReplaceStudentCalendar, useStudentCalendar, type CalendarRevision } from "@/features/calendar/api";
 import { WeekAvailability } from "@/features/calendar/components/WeekAvailability";
 import { readWeek, spreadWeek, vietnamDate, type WeekPattern } from "@/features/calendar/weekly";
@@ -67,10 +69,15 @@ export function NewNeedScreen({ onBack, onReview, now = () => new Date() }: Comm
   const students = useStudents();
   const query: QueryState<Child[]> = { ...students, data: students.data?.pages.flatMap((page) => page.items) };
   return (
-    <QueryScreen title={TITLE} header={<StepProgressHeader title={TITLE} stepLabel="Bước 1/2 · Điền thông tin" current={1} total={2} onBack={onBack} />} query={query}>
+    <QueryScreen title={TITLE} header={<StepProgressHeader title={TITLE} stepLabel="Bước 1/2 · Điền thông tin" current={1} total={2} onBack={onBack} right={<SelectedChildPill students={query.data ?? []} />} />} query={query}>
       {(children) => <NewNeed students={children} onReview={onReview} now={now} />}
     </QueryScreen>
   );
+}
+
+function SelectedChildPill({ students }: { students: Child[] }) {
+  const { selected } = useSelectedStudent(students);
+  return selected ? <StudentPill name={selected.displayName} /> : null;
 }
 
 function NewNeed({ students, onReview, now }: { students: Child[]; onReview: (needId: string) => void; now: () => Date }) {
@@ -94,7 +101,7 @@ export function EditNeedScreen({ needId, onBack, onReview, now = () => new Date(
     refetch: () => Promise.all([need.refetch(), students.refetch()]),
   };
   return (
-    <QueryScreen title={TITLE} header={<StepProgressHeader title={TITLE} stepLabel="Bước 1/2 · Điền thông tin" current={1} total={2} onBack={onBack} />} query={query}>
+    <QueryScreen title={TITLE} header={<StepProgressHeader title={TITLE} stepLabel="Bước 1/2 · Điền thông tin" current={1} total={2} onBack={onBack} right={need.data && students.data ? <StudentPill name={students.data.pages.flatMap((page) => page.items).find((student) => student.id === need.data?.data.studentId)?.displayName ?? "Học sinh"} /> : undefined} />} query={query}>
       {(loaded) => (
         <WithCalendar
           // A child past the first page of 50 is not in the list: the need still opens, without the child's name.
@@ -302,10 +309,9 @@ function NeedForm({
         ) : null}
         <SectionHeading number="01" label="MỤC TIÊU HỌC KÈM" right={{kind: "note", text: "Toán 8 · Đại số"}} />
         <PaperCard>
-          <View style={styles.child}>
-            <Text style={styles.label}>Cho con</Text>
-            {child.displayName ? <Text style={styles.childName}>{`${child.displayName}, lớp ${child.grade}`}</Text> : null}
-            <Text style={styles.caption}>Toán 8, đại số, học trực tuyến. Thí điểm hiện chỉ có phạm vi này.</Text>
+          <View style={styles.scope}>
+            <Icon name="info" size={12} color={colors.info} />
+            <Text style={styles.scopeText}>Phạm vi cố định: Toán 8 · Đại số · Trực tuyến</Text>
           </View>
           <FormTextField
             control={form.control}
@@ -314,6 +320,12 @@ function NeedForm({
             hint={`${formatThousands(lengthOf(goal))}/2.000 ký tự, tối thiểu 20.`}
             multiline
           />
+          <View style={styles.suggestions}>
+            {["Hằng đẳng thức", "Phân thức", "Ôn HK1"].map((suggestion) => {
+              const selected = goal.toLocaleLowerCase("vi").includes(suggestion.toLocaleLowerCase("vi"));
+              return <Pressable key={suggestion} accessibilityRole="button" accessibilityLabel={`Thêm mục tiêu ${suggestion}`} accessibilityState={{ disabled: selected }} disabled={selected} hitSlop={8} onPress={() => form.setValue("goal", `${goal}${goal ? "; " : ""}${suggestion}`, { shouldDirty: true, shouldValidate: true })} style={[styles.suggestion, selected && styles.selectedSuggestion]}><Text style={styles.suggestionText}>{`+ ${suggestion}`}</Text></Pressable>;
+            })}
+          </View>
         </PaperCard>
         <SectionHeading number="02" label="THỜI LƯỢNG & NHỊP HỌC" right={{kind: "note", text: "Chu kỳ 28 ngày"}} />
         <PaperCard>
@@ -338,14 +350,16 @@ function NeedForm({
               {fieldState.error ? <Text accessibilityRole="alert" style={styles.caption}>{fieldState.error.message}</Text> : null}
             </>}
           />
-          <FormTextField
+          <View style={styles.startDate}>
+          <Icon name="event" size={16} color={colors.info} />
+          <View style={{ flex: 1 }}><FormTextField
             control={form.control}
             name="cycleStartDate"
             label="Ngày bắt đầu chu kỳ"
             placeholder="dd/mm/yyyy"
             hint={start ? `${weekdayLabel(start)}. ${startDateHint(today)}` : startDateHint(today)}
             keyboardType="numbers-and-punctuation"
-          />
+          /></View></View>
         </PaperCard>
         <SectionHeading number="03" label="NGÂN SÁCH TRẦN / BUỔI" />
         <PaperCard>
@@ -390,7 +404,7 @@ function NeedForm({
         </View>
       </ScrollView>
       <StickyActionBar
-        summary={draftNow?.durationMinutes && draftNow?.frequencyPer7Days && draftNow?.budgetVndSession ? {left: `${draftNow.frequencyPer7Days * 4} buổi · ${draftNow.durationMinutes} phút`, right: `≤ ${formatThousands(draftNow.budgetVndSession * draftNow.frequencyPer7Days * 4)} ₫ / 28 ngày`} : undefined}
+        summary={{left: `${Number(values.frequencyPer7Days || 0) * 4} buổi · ${values.durationMinutes || "…"} phút${values.budgetVndSession ? ` · Trần ${values.budgetVndSession} ₫/buổi` : ""}`, right: draftNow?.budgetVndSession && draftNow?.frequencyPer7Days ? `≤ ${formatThousands(draftNow.budgetVndSession * draftNow.frequencyPer7Days * 4)} ₫ / 28 ngày` : undefined}}
         secondary={{title: "Lưu nháp", busy, disabled: blocked, onPress: () => void submit(false)}}
         primary={{title: "Xem lại nhu cầu ›", disabled: busy || blocked || missingNow === null || missingNow.length > 0 || notEnough !== null, onPress: () => (base && !unsaved ? onReview(base.data.id) : void submit(true))}}
       >
@@ -422,6 +436,13 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // v2 PH04 (Figma 88:205, #278): the fields grouped on paper cards.
   form: { gap: spacing.md, paddingBottom: spacing.lg },
+  scope: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: colors.infoSurface, padding: 8, borderRadius: 7 },
+  scopeText: { ...typography.micro, color: colors.info, flexShrink: 1 },
+  suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  suggestion: { borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.field, borderRadius: 99, paddingVertical: 5, paddingHorizontal: 8 },
+  selectedSuggestion: { backgroundColor: colors.accentSoft, borderColor: colors.primary },
+  suggestionText: { ...typography.micro, color: colors.primary },
+  startDate: { flexDirection: "row", alignItems: "center", gap: 8 },
   child: { gap: spacing.xs },
   section: { gap: spacing.sm },
   label: { ...typography.label, color: colors.text },

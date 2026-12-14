@@ -61,11 +61,8 @@ describe("GS04 Lịch rảnh", () => {
     });
     await renderCalendar();
 
-    expect(
-      await screen.findByText(
-        "Bạn chưa có lịch rảnh. Phụ huynh chỉ thấy bạn khi có lịch rảnh đã xác nhận, đủ cho chu kỳ 28 ngày của họ.",
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Chọn ngày mở lớp" })).toBeTruthy();
+    expect(screen.queryByText("Bạn chưa có lịch rảnh. Phụ huynh chỉ thấy bạn khi có lịch rảnh đã xác nhận, đủ cho chu kỳ 28 ngày của họ.")).toBeNull();
     expect(screen.getAllByRole("checkbox", { name: /chưa chọn$/ })).toHaveLength(7);
     expect(screen.getByRole("button", { name: "Xem lại" })).toBeDisabled();
 
@@ -100,7 +97,7 @@ describe("GS04 Lịch rảnh", () => {
     });
     await renderCalendar();
 
-    expect(await screen.findByText("Lịch rảnh lặp theo tuần, áp dụng cho 8 tuần tới, giờ Việt Nam. Sửa lịch rảnh không hủy buổi đã đặt.")).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Chọn ngày mở lớp" })).toBeTruthy();
     // Nothing to send while the screen shows what is stored.
     expect(screen.queryByRole("button", { name: "Xem lại" })).toBeNull();
 
@@ -123,7 +120,7 @@ describe("GS04 Lịch rảnh", () => {
   it("removing a confirmed slot is a change to review, with no draft chip to count", async () => {
     server = mockApi({ "GET /me/tutor-calendar": () => calendar(3, MONDAY_EVENING) });
     await renderCalendar();
-    await screen.findByText(/Lịch rảnh lặp theo tuần/);
+    await screen.findByRole("header", { name: "Chọn ngày mở lớp" });
 
     await press("Bỏ khung Thứ 2 18:00–21:00");
 
@@ -142,7 +139,7 @@ describe("GS04 Lịch rảnh", () => {
       },
     });
     await renderCalendar();
-    await screen.findByText(/Lịch rảnh lặp theo tuần/);
+    await screen.findByRole("header", { name: "Chọn ngày mở lớp" });
 
     await press("Bỏ khung Thứ 2 18:00–21:00");
     await press("Xem lại");
@@ -155,11 +152,8 @@ describe("GS04 Lịch rảnh", () => {
     expect(put.headers.get("If-Match")).toBe('"3"');
     expect(await put.json()).toEqual({ timezone: "Asia/Ho_Chi_Minh", windows: [] });
     // The screen shows the calendar as the server now holds it: no free time, so parents do not find the tutor.
-    expect(
-      await screen.findByText(
-        "Bạn chưa có lịch rảnh. Phụ huynh chỉ thấy bạn khi có lịch rảnh đã xác nhận, đủ cho chu kỳ 28 ngày của họ.",
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Chọn ngày mở lớp" })).toBeTruthy();
+    expect(screen.queryByText("Bạn chưa có lịch rảnh. Phụ huynh chỉ thấy bạn khi có lịch rảnh đã xác nhận, đủ cho chu kỳ 28 ngày của họ.")).toBeNull();
     expect(screen.queryByText("Đã xác nhận lịch rảnh. Phụ huynh tìm gia sư sẽ thấy các giờ này.")).toBeNull();
     expect(screen.getAllByRole("checkbox", { name: /chưa chọn$/ })).toHaveLength(7);
     expect(screen.getByRole("button", { name: "Xem lại" })).toBeDisabled();
@@ -175,7 +169,7 @@ describe("GS04 Lịch rảnh", () => {
           : calendar(5, (await request.clone().json()).windows),
     });
     await renderCalendar();
-    await screen.findByText(/Lịch rảnh lặp theo tuần/);
+    await screen.findByRole("header", { name: "Chọn ngày mở lớp" });
     await addSlot("Thứ 3", "18:00", "20:00");
     await press("Xem lại");
     version = 4;
@@ -208,7 +202,7 @@ describe("GS04 Lịch rảnh", () => {
       },
     });
     await renderCalendar();
-    await screen.findByText(/Lịch rảnh lặp theo tuần/);
+    await screen.findByRole("header", { name: "Chọn ngày mở lớp" });
     await addSlot("Thứ 3", "18:00", "20:00");
     await press("Xem lại");
     await press("Xác nhận lịch rảnh");
@@ -229,7 +223,7 @@ describe("GS04 Lịch rảnh", () => {
   it("'Sửa tiếp' goes back to the pattern being edited, as the back button does", async () => {
     server = mockApi({ "GET /me/tutor-calendar": () => calendar(3, MONDAY_EVENING) });
     const { onBack } = await renderCalendar();
-    await screen.findByText(/Lịch rảnh lặp theo tuần/);
+    await screen.findByRole("header", { name: "Chọn ngày mở lớp" });
     await addSlot("Thứ 3", "18:00", "20:00");
 
     await press("Xem lại");
@@ -240,8 +234,8 @@ describe("GS04 Lịch rảnh", () => {
     await press("Quay lại");
     expect(screen.getByRole("header", { name: "Lịch rảnh 28 ngày" })).toBeTruthy();
     expect(onBack).not.toHaveBeenCalled();
-    await press("Quay lại");
-    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+    expect(onBack).not.toHaveBeenCalled();
   });
 
   it("AC-UC07-01 warns near 200 windows and blocks the review past them", async () => {
@@ -304,7 +298,7 @@ describe("GS04 Lịch rảnh", () => {
       "PUT /me/tutor-calendar": async (request) => calendar(4, (await request.clone().json()).windows),
     });
     await renderScreen(<TutorCalendarScreen onBack={jest.fn()} now={() => clock} />, { session: fakeSession("TUTOR") });
-    await screen.findByText(/Lịch rảnh lặp theo tuần/);
+    await screen.findByRole("header", { name: "Chọn ngày mở lớp" });
     await addSlot("Thứ 3", "18:00", "20:00");
     await press("Xem lại");
     // 00:30 on 19/11 in Vietnam: the server now refuses anything before that day.

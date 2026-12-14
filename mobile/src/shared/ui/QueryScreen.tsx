@@ -197,8 +197,8 @@ function LoadError({ error, retry }: { error: Error | null; retry: () => void })
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { flex: 1, padding: spacing.md, gap: spacing.md },
+  safe: { flex: 1, minHeight: 0, backgroundColor: colors.background },
+  container: { flex: 1, minHeight: 0, padding: spacing.md, gap: spacing.md },
   unpadded: { padding: 0 },
   scrollContent: { gap: spacing.section, paddingBottom: spacing.lg },
   center: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xl },

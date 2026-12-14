@@ -128,6 +128,21 @@ describe("CL01 Chi tiết lớp", () => {
     expect(screen.getByText("1 buổi chờ xác nhận")).toBeOnTheScreen();
   });
 
+  it("U2c reads feedback from only the latest past session with a published result", async () => {
+    const latest = SESSIONS[SESSIONS.length - 1];
+    const feedback = "Dữ liệu kiểm thử: cần luyện thêm phân thức.";
+    server = parentServer({
+      "GET /classes/{classId}/sessions": () => page(SESSIONS.map((session) => ({ ...session, resultState: "COMPLETED" }))),
+      "GET /sessions/{sessionId}/lesson-log": () => new Response(JSON.stringify({ sessionId: latest.id, status: "PUBLISHED", professionalFeedback: feedback, publishedAt: latest.during.end }), { status: 200, headers: { "Content-Type": "application/json", ETag: '"1"' } }),
+    });
+    await renderParent(new Date("2027-01-01T00:00:00Z"));
+    expect(await screen.findByText(feedback)).toBeOnTheScreen();
+    const reads = server.requests.filter((request) => new URL(request.url).pathname.endsWith("/lesson-log"));
+    expect(reads).toHaveLength(1);
+    expect(new URL(reads[0].url).pathname).toContain(`/sessions/${latest.id}/lesson-log`);
+    expect(server.unexpected).toEqual([]);
+  });
+
   it("shows ENDED state read-only without reschedule or end buttons while keeping goal history and progress", async () => {
     server = parentServer({ "GET /classes/{classId}": () => json(200, { ...CLASS, state: "ENDED" }) });
     const onGoals = jest.fn();
@@ -229,6 +244,7 @@ describe("CL01 Chi tiết lớp", () => {
     await screen.findByText("Không tải được dữ liệu. Kiểm tra kết nối rồi thử lại.", {}, { timeout: 10_000 });
     expect(screen.queryByText(GOAL)).toBeNull();
     await press("Thử lại");
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem thỏa thuận ›" })));
     expect(await screen.findByText(GOAL)).toBeOnTheScreen();
   }, 15_000);
 
@@ -276,11 +292,11 @@ describe("CL01 Chi tiết lớp", () => {
       { session: fakeSession("TUTOR") },
     );
 
-    expect(await screen.findByRole("tab", { name: "Tổng quan lớp" })).toBeSelected();
+    expect(await screen.findByRole("tab", { name: "Tiến độ" })).toBeSelected();
     await press("Xem thỏa thuận ›");
     await press("Tiến trình học ›");
     expect(onProgress).toHaveBeenCalledWith(CLASS_ID);
-    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Học liệu" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Học liệu ›" })));
     expect(onMaterials).toHaveBeenCalledWith(CLASS_ID);
   });
 });

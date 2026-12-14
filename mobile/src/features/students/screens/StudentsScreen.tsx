@@ -27,8 +27,6 @@ type Props = {
   savedId?: string;
 };
 
-const LEAD = "Mỗi thao tác tìm gia sư, lịch và lớp đều gắn với một con. Chỉ bạn quản lý các hồ sơ này.";
-
 export function StudentsScreen({ onBack, onAdd, onEdit, onNeeds, onSecurity, onPrivacy, savedId }: Props) {
   const students = useStudents();
   const queryClient = useQueryClient();
@@ -46,7 +44,6 @@ export function StudentsScreen({ onBack, onAdd, onEdit, onNeeds, onSecurity, onP
         right={loadedItems.length > 0 ? <ParentStudentHeaderChip onManageStudents={() => undefined} onAddStudent={onAdd} /> : undefined}
         action={loadedItems.length > 0 ? <Button size="sm" title="+ Thêm con" onPress={onAdd} /> : undefined}
       />
-      <Button variant="neutral" size="sm" title="Quay lại" onPress={onBack} />
     </View>
   );
 
@@ -61,7 +58,6 @@ export function StudentsScreen({ onBack, onAdd, onEdit, onNeeds, onSecurity, onP
           <>
             {staleNotice}
             {saved ? <Notice tone="success" message={`Đã lưu hồ sơ ${saved.displayName}.`} /> : null}
-            <Text style={styles.lead}>{LEAD}</Text>
           </>
         );
 
@@ -142,7 +138,7 @@ function ChildCard({
 }) {
   const goal = student.shortGoal?.trim() ?? "";
   const selectedCtx = useOptionalSelectedStudent([student]);
-  const initial = student.displayName.trim().charAt(0).toUpperCase() || "H";
+  const initial = student.displayName.replace(/^(\s*\[[^\]]*\])+\s*/, "").trim().charAt(0).toUpperCase() || "H";
 
   return (
     <PaperSheet style={styles.card}>

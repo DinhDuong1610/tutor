@@ -1,3 +1,4 @@
+import { TutorHeaderChip } from "@/features/tutor-profile/components/TutorHeaderChip";
 // GS06 Kho học liệu của lớp (tab Học liệu) (UC10; FR-21, FR-22; INV-47). Thiết kế: docs/design/ui/screens/GS06.md
 import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -67,7 +68,7 @@ export function ClassMaterialsScreen({ classId, onBack, onOverview, onStartUploa
 
   return (
     <QueryScreen title="Học liệu của lớp" onBack={onBack} query={combine([cls, materials], data)} placesStaleNotice padded={false}
-      header={<BrandHeader variant="editorial" title="Học liệu của lớp" titleSize={22} eyebrow="Lớp Toán 8 · đại số"
+      header={<BrandHeader variant="editorial" title="Học liệu của lớp" titleSize={22} eyebrow="Lớp Toán 8 · đại số" right={<TutorHeaderChip />}
         action={data ? <Button singleLine title="Tải tệp" size="sm" disabled={data.cls.state === "ENDED" || countActiveMaterials(data.items) >= MAX_ACTIVE_MATERIALS || picking} busy={picking} onPress={() => void startPick()} /> : undefined} />}>
       {(loaded, staleNotice) => {
         const visible = loaded.items.filter((item) => item.state !== "DELETED");

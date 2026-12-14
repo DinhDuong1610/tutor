@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
     boxShadow: shadows.paper,
   },
   // A closed need is for reference only; the frame sets it on the surface colour.
-  closedCard: { backgroundColor: colors.surface, boxShadow: "none" },
+  closedCard: { backgroundColor: colors.card, boxShadow: "none", borderRadius: radius.sm },
   title: { ...typography.bodyStrong, color: colors.text },
   body: { ...typography.body, color: colors.textMuted },
   // A text button as in the frames; the pressable area stays at least 48 tall (minTouchSize).

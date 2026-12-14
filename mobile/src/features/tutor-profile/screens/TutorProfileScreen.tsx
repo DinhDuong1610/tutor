@@ -1,3 +1,4 @@
+import { TutorHeaderChip } from "@/features/tutor-profile/components/TutorHeaderChip";
 // GS02 Hồ sơ chuyên môn và học phí (UC03, FR-05, FR-06). Thiết kế: docs/design/ui/screens/GS02.md
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRef, useState } from "react";
@@ -49,7 +50,7 @@ export function TutorProfileScreen({ onBack, onNext }: Props) {
   if (query.data !== undefined && editing === null) setEditing(query.data.profile === null);
   return (
     <QueryScreen title={TITLE} onBack={onBack} query={query} padded={false}
-      header={editing ? undefined : <BrandHeader variant="editorial" title="Hồ sơ của bạn" titleSize={23} eyebrow="Gia sư Toán 8" action={<Button singleLine title="Quay lại" variant="neutral" size="sm" onPress={onBack} />} />}>
+      header={editing ? undefined : <BrandHeader variant="editorial" title="Hồ sơ của bạn" titleSize={23} eyebrow="Gia sư Toán 8" right={<TutorHeaderChip />} />}>
       {(loaded) => editing === false && loaded.profile && (loaded.profile.data.status === "APPROVED" || loaded.profile.data.status === "DRAFT") ? <ProfileSummary loaded={loaded} onEdit={() => setEditing(true)} onEvidence={onNext} /> : <View style={styles.editor}><ProfileForm latest={loaded} onReload={query.refetch} onNext={onNext} /></View>}
     </QueryScreen>
   );

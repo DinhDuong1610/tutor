@@ -7,7 +7,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from "react-
 import { WeekAvailability } from "@/features/calendar/components/WeekAvailability";
 import { readWeek, vietnamDate, type WeekPattern } from "@/features/calendar/weekly";
 import { Button } from "@/shared/ui/Button";
-import { LinkButton } from "@/shared/ui/LinkButton";
+import { TutorHeaderChip } from "@/features/tutor-profile/components/TutorHeaderChip";
 import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
@@ -15,7 +15,6 @@ import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
-import { TimeChip } from "@/shared/ui/TimeChip";
 import { colors, spacing, typography } from "@/shared/ui/theme";
 import { useReplaceTutorCalendar, useTutorCalendar, type CalendarRevision } from "../api";
 import { applyRange, draftCount, freeCount, limitNotice, sameWeek, weeklySummary, windowsToSave } from "../plan";
@@ -46,7 +45,7 @@ export function TutorCalendarScreen({ onBack, now = () => new Date() }: Props) {
       title={review ? "Xem lại lịch rảnh" : "Lịch rảnh"}
       onBack={review ? () => setStep("edit") : onBack}
       query={query}
-      header={review ? undefined : <View style={styles.brand}><BrandHeader variant="editorial" title="Lịch rảnh 28 ngày" titleSize={22} eyebrow={`Chu kỳ ${previewRange} (Giờ VN)`} action={<Button singleLine title="Lưu lịch" size="sm" disabled={query.isPending || query.isError} onPress={() => setReviewRequest((value) => value + 1)} />} /></View>}
+      header={review ? undefined : <View style={styles.brand}><BrandHeader variant="editorial" title="Lịch rảnh 28 ngày" titleSize={22} eyebrow={`Chu kỳ ${previewRange} (Giờ VN)`} right={<TutorHeaderChip />} action={<Button singleLine title="Lưu lịch" size="sm" disabled={query.isPending || query.isError} onPress={() => setReviewRequest((value) => value + 1)} />} /></View>}
     >
       {(loaded) => <CalendarEditor latest={loaded} onReload={query.refetch} step={step} onStep={setStep} now={now} reviewRequest={reviewRequest} onBack={onBack} />}
     </QueryScreen>
@@ -183,19 +182,12 @@ function CalendarEditor({
   // No free time stored: the first visit, or a calendar whose free time was all removed. Either way parents do
   // not find the tutor, as the approved empty notice says.
   const noFreeTime = freeCount(stored) === 0;
-  const empty = noFreeTime && !hasChanges;
   return (
     <KeyboardAvoidingView style={styles.fill} behavior="padding">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {staleNotice}
         {save.state === "confirmed" && !hasChanges && !noFreeTime ? (
           <Notice tone="success" message="Đã xác nhận lịch rảnh. Phụ huynh tìm gia sư sẽ thấy các giờ này." />
-        ) : null}
-        {empty ? (
-          <Notice
-            tone="info"
-            message="Bạn chưa có lịch rảnh. Phụ huynh chỉ thấy bạn khi có lịch rảnh đã xác nhận, đủ cho chu kỳ 28 ngày của họ."
-          />
         ) : null}
         {drafts > 0 ? (
           <Notice
@@ -220,8 +212,7 @@ function CalendarEditor({
         </PaperCard>
         <SectionHeader index="02" title="Phân bổ 4 tuần tiếp theo" />
         <PaperCard><View style={styles.weeks}>{[0, 1, 2, 3].map((week) => <View key={week} style={[styles.weekTile, week === 0 && styles.currentWeek]}><Text style={styles.weekTitle}>{`Tuần ${week + 1}`}</Text><Text style={styles.weekCount}>{`${value.reduce((count, day) => count + day.length, 0)} khung`}</Text><Text style={styles.caption}>Theo mẫu tuần</Text></View>)}</View></PaperCard>
-        {empty ? null : <Legend />}
-        <LinkButton title="Quay lại" align="start" onPress={onBack} />
+
       </ScrollView>
       {noFreeTime || hasChanges ? (
         <StickyActionBar>
@@ -240,25 +231,6 @@ function CalendarEditor({
         </StickyActionBar>
       ) : null}
     </KeyboardAvoidingView>
-  );
-}
-
-/** The lead and the chip key of the approved frames; the "đã có buổi" line comes with its chip (#69 Q1). */
-function Legend() {
-  return (
-    <View style={styles.legend}>
-      <Text style={styles.body}>
-        Lịch rảnh lặp theo tuần, áp dụng cho 8 tuần tới, giờ Việt Nam. Sửa lịch rảnh không hủy buổi đã đặt.
-      </Text>
-      <View style={styles.key}>
-        <TimeChip label="18:00–21:00" variant="effective" day="" />
-        <Text style={styles.caption}>Rảnh đang hiệu lực: phụ huynh tìm thấy bạn trong giờ này.</Text>
-      </View>
-      <View style={styles.key}>
-        <TimeChip label="07:00–09:00" variant="draft" day="" />
-        <Text style={styles.caption}>Đang sửa, chưa xác nhận: chưa dùng khi lọc.</Text>
-      </View>
-    </View>
   );
 }
 

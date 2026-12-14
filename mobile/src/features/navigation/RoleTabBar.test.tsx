@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Text, View } from "react-native";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
@@ -6,10 +6,12 @@ import { fakeSession } from "@/shared/test/session";
 import { RoleTabBar } from "./RoleTabBar";
 
 // The badge of the Thông báo tab (#205). The route is PH01's; the router itself is not under test here.
+let mockPathname = "/parent";
+const mockReplace = jest.fn();
 jest.mock("expo-router", () => ({
   ...jest.requireActual("expo-router"),
-  usePathname: () => "/parent",
-  useRouter: () => ({ replace: jest.fn() }),
+  usePathname: () => mockPathname,
+  useRouter: () => ({ replace: mockReplace }),
 }));
 
 const note = (n: number, read: boolean) => ({
@@ -32,7 +34,28 @@ const Home = () => (
 
 describe("RoleTabBar badge", () => {
   let server: ReturnType<typeof mockApi>;
+  beforeEach(() => { mockPathname = "/parent"; mockReplace.mockClear(); });
   afterEach(() => server.restore());
+
+  it("U2c returns to the class list when pressing the active class tab from a detail", async () => {
+    mockPathname = "/parent/classes/class-1/sessions";
+    server = mockApi({ "GET /me/notifications": () => json(200, { items: [], nextCursor: null }) });
+    await renderScreen(<Home />, { session: fakeSession("PARENT") });
+    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Lớp học" })));
+    expect(mockReplace).toHaveBeenCalledWith("/parent/classes");
+  });
+
+  it.each([
+    ["/parent/account/students", "Tài khoản"],
+    ["/parent/classes/class-1", "Lớp học"],
+    ["/parent/classes/class-1/sessions", "Lớp học"],
+  ])("U2c keeps the dock on %s", async (path, selected) => {
+    mockPathname = path;
+    server = mockApi({ "GET /me/notifications": () => json(200, { items: [], nextCursor: null }) });
+    await renderScreen(<Home />, { session: fakeSession("PARENT") });
+    expect(screen.getByRole("tab", { name: selected })).toBeSelected();
+    expect(screen.getAllByRole("tab")).toHaveLength(5);
+  });
 
   it("INV-06 a refresh answering 403 drops the badge loaded before (Codex, #298)", async () => {
     let reads = 0;

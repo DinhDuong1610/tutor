@@ -17,7 +17,7 @@ import { UpcomingSessions } from "@/features/classes/components/UpcomingSessions
 import { HomeNotifications } from "@/features/notifications/components/HomeNotifications";
 import { useReceivedOffers } from "@/features/offers/api";
 import { useTutorHome } from "../api";
-import { AssignedClasses } from "../components/AssignedClasses";
+import { TutorHeaderChip } from "@/features/tutor-profile/components/TutorHeaderChip";
 import { NoTaskCard, OfferTaskCard, TaskCard } from "../components/TaskCard";
 import { deriveTutorHome, hasOpenAvailability, type TaskTarget, type Visibility } from "../derive";
 
@@ -39,7 +39,6 @@ export function TutorHomeScreen({
   onOpen,
   onNotifications,
   onClassSessions,
-  onOpenClass,
   onOpenOffer,
   now = () => new Date(),
 }: Props) {
@@ -57,7 +56,7 @@ export function TutorHomeScreen({
       padded={false}
       header={<BrandHeader variant="editorial" title="Tổng quan giảng dạy" titleSize={23}
         eyebrow={`${new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Ho_Chi_Minh" }).format(now())} · Gia sư Toán 8`}
-        right={<View style={styles.profileChip}><Icon name="person" size={24} /><View><Text style={styles.chipTitle}>Hồ sơ gia sư</Text><Text style={styles.chipMeta}>Gia sư Toán 8</Text></View></View>}
+        right={<TutorHeaderChip />}
         tags={received !== undefined ? [{ label: `${waiting.length} đề nghị chờ`, tone: "accent" }] : undefined} />}
       query={home}
       // The tab bar (#205) replaces the temporary buttons to GS05, COM01 and AUTH06.
@@ -82,7 +81,6 @@ export function TutorHomeScreen({
               { ring: { size: 42, progress: 0, label: classes.isError || !classes.data ? "–" : String(classes.data.items.filter((item) => item.nextSession !== null && item.class.state !== "ENDED").length), tone: "accent", accessibilityLabel: "Số lớp có buổi sắp tới" }, label: "Lịch dạy", value: classes.isError || !classes.data ? "Chưa tải được" : `${classes.data.items.filter((item) => item.nextSession !== null && item.class.state !== "ENDED").length} lớp sắp học`, caption: "Xem lịch dạy", valueTone: "accent" },
             ]} />
             <UpcomingSessions role="TUTOR" query={classes} onSessions={onClassSessions} />
-            <AssignedClasses query={classes} onOpenClass={onOpenClass} />
             {visibilityFirst ? listing : null}
             {tasks.length > 0 ? (
               <View style={styles.section}>

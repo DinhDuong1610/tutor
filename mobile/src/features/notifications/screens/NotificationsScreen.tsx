@@ -23,7 +23,7 @@ import {
   type Notification,
   type NotificationTargetRef,
 } from "../api";
-import { eventTitle, type InboxRole } from "../eventTitle";
+import { eventDescription, eventTitle, type InboxRole } from "../eventTitle";
 
 const EMPTY = "Chưa có thông báo. Phản hồi đề nghị và lớp đã chốt sẽ hiện ở đây.";
 const NO_ACCESS = "Bạn không còn quyền xem nội dung này.";
@@ -443,7 +443,7 @@ function NotificationGroupSheet({
               icon={icon}
               tileTone={tileTone}
               title={title}
-              subtitle={status}
+              subtitle={eventDescription(item.eventType)}
               meta={formatInboxMeta(item.createdAt, now)}
               unread={unread}
               disabled={busy}

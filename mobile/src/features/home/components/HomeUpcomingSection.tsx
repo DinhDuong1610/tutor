@@ -4,13 +4,14 @@ import type { components } from "@tutorbridge/api-client";
 import { useTutorName } from "@/features/classes/api";
 import { upcoming } from "@/features/classes/components/UpcomingSessions";
 import { Button } from "@/shared/ui/Button";
+import { Icon } from "@/shared/ui/Icon";
 import { MiniPaperCal } from "@/shared/ui/MiniPaperCal";
 import { QueryBody, type QueryState } from "@/shared/ui/QueryScreen";
 import { StatusPill } from "@/shared/ui/StatusPill";
 import { TicketCard } from "@/shared/ui/TicketCard";
 import { colors, fonts, minTouchSize, radius, shadows, spacing, typography } from "@/shared/ui/theme";
 import { miniCalParts } from "../format";
-import { AvatarBadge, PaperSheet, SectionHeading } from "./v2Primitives";
+import { AvatarBadge, SectionHeading } from "./v2Primitives";
 
 type ClassListItem = components["schemas"]["ClassListItem"];
 type ClassPage = { items: ClassListItem[] };
@@ -43,11 +44,12 @@ export function HomeUpcomingSection({ childName, query, onSessions }: Props) {
           const items = upcoming(page.items);
           if (items.length === 0) {
             return (
-              <PaperSheet style={styles.emptyCard}>
+              <TicketCard tone="info" stub={<View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}><Icon name="event" color={colors.info} size={24} /><Text style={styles.emptyText}>Chưa có lịch học sắp tới</Text></View>} body={
+              <View style={styles.emptyCard}>
                 <Text style={styles.emptyText}>
                   Chưa có buổi học nào. Lịch sẽ hiện ở đây sau khi gia sư chấp nhận đề nghị và lớp được chốt.
                 </Text>
-              </PaperSheet>
+              </View>} />
             );
           }
           const [nearest, ...others] = items;

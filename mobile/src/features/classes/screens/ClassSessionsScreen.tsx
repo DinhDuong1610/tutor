@@ -5,7 +5,6 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStudents } from "@/features/students/api";
 import { Button } from "@/shared/ui/Button";
-import { LinkButton } from "@/shared/ui/LinkButton";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { ClassHeader } from "../components/ClassHeader";
@@ -94,7 +93,7 @@ function ParentSessions({
       ? { cls: cls.data, sessions: sessions.data, students: students.data.pages.flatMap((page) => page.items) }
       : undefined;
   return (
-    <QueryScreen title="Lịch lớp" onBack={onBack} query={combine([cls, sessions, students], data)} placesStaleNotice header={<ClassHeader illustration="paperClock" onBack={onBack} />}>
+    <QueryScreen title="Lịch lớp" onBack={onBack} query={combine([cls, sessions, students], data)} placesStaleNotice header={<ClassHeader illustration="paperClock" onBack={onBack} studentName={cls.isError ? undefined : cls.data?.studentDisplayName} />}>
       {(loaded, staleNotice) => (
         <Week
           onOverview={onOverview ?? onBack}
@@ -130,7 +129,7 @@ function TutorSessions({
   const sessions = useSessions(classId);
   const data = cls.data && sessions.data ? { cls: cls.data, sessions: sessions.data, students: [] } : undefined;
   return (
-    <QueryScreen title="Lịch lớp" onBack={onBack} query={combine([cls, sessions], data)} placesStaleNotice header={<ClassHeader illustration="paperClock" onBack={onBack} />}>
+    <QueryScreen title="Lịch lớp" onBack={onBack} query={combine([cls, sessions], data)} placesStaleNotice header={<ClassHeader illustration="paperClock" onBack={onBack} studentName={cls.isError ? undefined : cls.data?.studentDisplayName} />}>
       {(loaded, staleNotice) => (
         <Week
           onOverview={onOverview ?? onBack}
@@ -204,14 +203,6 @@ function Week({
         {staleNotice}
         {weeks ? (
           <>
-            <Text style={styles.lead}>
-              {`${classTitle}, ${total} buổi từ ${dayMonth(weeks.firstDay)} đến ${fullDate(weeks.lastDay)}`}
-            </Text>
-            <LinkButton
-              title="Đổi, hủy và học bù ›"
-              align="start"
-              onPress={() => onScheduleChanges?.(loaded.cls.id)}
-            />
             <FolderTabs tabs={[{ key: "schedule", label: "Lịch học", icon: "event" }, { key: "progress", label: "Tiến độ" }]} value="schedule" onChange={(key) => { if (key === "progress") onOverview?.(); }}>
             <WeekBar weeks={weeks} week={week} last={lastWeek(weeks, now)} onChange={setWeek} sessions={weekSessions} value={activeDay} onSelect={setSelectedDay} />
             <SessionList

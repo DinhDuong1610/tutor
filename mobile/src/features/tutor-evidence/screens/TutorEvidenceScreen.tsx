@@ -1,3 +1,4 @@
+import { TutorHeaderChip } from "@/features/tutor-profile/components/TutorHeaderChip";
 // GS03 Minh chứng và kết quả xác minh (UC03, FR-07). Thiết kế: docs/design/ui/screens/GS03.md
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -44,7 +45,7 @@ export function TutorEvidenceScreen({ onBack, ...props }: Props) {
   const query = useTutorProfile();
   return (
     <QueryScreen title={TITLE} onBack={onBack} query={query}
-      header={<BrandHeader variant="editorial" title="Minh chứng & xác minh" titleSize={22} eyebrow="Gia sư Toán 8 · Bảo mật nội bộ" action={<Button singleLine title="Quay lại" variant="neutral" size="sm" onPress={onBack} />} />}>
+      header={<BrandHeader variant="editorial" title="Minh chứng & xác minh" titleSize={22} eyebrow="Gia sư Toán 8 · Bảo mật nội bộ" right={<TutorHeaderChip />} />}>
       {(loaded) => <Evidence data={loaded} onReload={query.refetch} {...props} />}
     </QueryScreen>
   );
@@ -303,10 +304,10 @@ function StatusRow({ label, tone, icon }: typeof NOT_SENT) {
 }
 
 const styles = StyleSheet.create({
-  // Lets the list and the action bar reach the screen edges inside QueryScreen's padding.
-  fill: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
+  // QueryScreen is unpadded here; only the scrolling content owns the 16dp inset.
+  fill: { flex: 1 },
   form: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
-  body: { gap: spacing.md, paddingBottom: spacing.md },
+  body: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   statusRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   // v2 verified pill (Figma 166:3172, #278): icon and words on successSurface (success 5.79:1 on it).
   verified: {

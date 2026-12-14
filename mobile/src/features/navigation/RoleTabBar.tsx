@@ -35,7 +35,10 @@ const TABS: Record<Role, Tab[]> = {
 export function RoleTabBar({ role }: { role: Role }) {
   const pathname = usePathname();
   const tabs = TABS[role];
-  const current = tabs.find((tab) => tab.path === pathname || tab.alsoPaths?.includes(pathname));
+  const current = tabs.find((tab) => tab.path === pathname || tab.alsoPaths?.includes(pathname))
+    ?? (pathname === "/parent/account/students" ? tabs.find((tab) => tab.key === "account") : undefined)
+    ?? (role === "TUTOR" && ["/tutor/profile", "/tutor/evidence"].includes(pathname) ? tabs.find((tab) => tab.key === "account") : undefined)
+    ?? (/^\/(parent|tutor)\/classes\/[^/]+(?:\/sessions|\/materials)?$/.test(pathname) ? tabs.find((tab) => tab.key === "classes") : undefined);
   if (!current) return null;
   return <Bar tabs={tabs} selectedKey={current.key} />;
 }
@@ -45,6 +48,7 @@ const BADGE_ENOUGH = 100;
 
 function Bar({ tabs, selectedKey }: { tabs: Tab[]; selectedKey: string }) {
   const router = useRouter();
+  const pathname = usePathname();
   // "3 thông báo chưa đọc" (05). The contract has no unread count, so the shared inbox is read page after page
   // until 100 unread ones are found, where the badge says "99+", or the inbox ends (Codex review of #298): a
   // page of read ones never hides the rest. While that is not known, or the current read failed (even with older
@@ -62,7 +66,7 @@ function Bar({ tabs, selectedKey }: { tabs: Tab[]; selectedKey: string }) {
       selectedKey={selectedKey}
       onSelect={(key) => {
         const tab = tabs.find((t) => t.key === key);
-        if (tab && key !== selectedKey) router.replace(tab.href);
+        if (tab && (key !== selectedKey || pathname !== tab.path)) router.replace(tab.href);
       }}
     />
   );

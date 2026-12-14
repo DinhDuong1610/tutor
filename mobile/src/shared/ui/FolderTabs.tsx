@@ -121,6 +121,8 @@ const styles = StyleSheet.create({
   },
   label: { fontFamily: fonts.semiBold, lineHeight: 20 },
   sheet: {
+    padding: 16,
+    gap: 12,
     backgroundColor: colors.card,
     borderLeftWidth: 1,
     borderRightWidth: 1,

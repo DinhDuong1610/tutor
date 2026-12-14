@@ -33,7 +33,7 @@ describe("PH02 routes", () => {
     expect(await screen.findByRole("header", { name: "Hồ sơ các con" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/parent/account/students");
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Tổng quan" })));
     expect(await screen.findByRole("header", { name: "Tổng quan học tập" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/parent");
     // The choice lives in the parent area's layout, so PH01 still shows the same child.
@@ -58,7 +58,7 @@ describe("PH02 routes", () => {
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quản lý hồ sơ các con" })));
     await screen.findByText("Không cập nhật được. Đang hiển thị dữ liệu đã tải trước đó.", {}, { timeout: 10_000 });
     clock.mockRestore();
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Tổng quan" })));
     await screen.findByRole("header", { name: "Tổng quan học tập" });
 
     const tree = JSON.stringify(screen.toJSON());
@@ -117,7 +117,7 @@ describe("PH02 routes", () => {
     expect(await screen.findByText("Đã lưu hồ sơ Minh An.")).toBeOnTheScreen();
     expect(screen).toHavePathname("/parent/account/students");
     // The list was loaded again after the save, not patched on the device.
-    expect(server.requests.filter((r) => r.method === "GET")).toHaveLength(2);
+    expect(server.requests.filter((r) => r.method === "GET" && new URL(r.url).pathname.endsWith("/students"))).toHaveLength(2);
     // The form is closed, not left on screen under the list.
     expect(screen.queryByRole("header", { name: "Thêm hồ sơ con" })).toBeNull();
   });

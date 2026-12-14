@@ -115,6 +115,8 @@ describe("PH03 routes", () => {
 
     await press("Xem lớp");
     expect(await screen.findByRole("header", { name: "Lớp học" })).toBeOnTheScreen();
+    await screen.findByRole("button", { name: "Xem thỏa thuận ›" });
+    await press("Xem thỏa thuận ›");
     expect(await screen.findByText("nhân chia đa thức")).toBeOnTheScreen();
     expect(screen).toHavePathname(`/parent/classes/${CLASS}`);
   });
@@ -127,7 +129,7 @@ describe("PH03 routes", () => {
     await press("+ Tạo mới");
 
     expect(await screen.findByRole("header", { name: "Nhập nhu cầu học" })).toBeOnTheScreen();
-    expect(await screen.findByText("Minh An, lớp 8")).toBeOnTheScreen();
+    expect(await screen.findByText("Minh An")).toBeOnTheScreen();
     expect(screen).toHavePathname("/parent/needs/new");
   });
 
