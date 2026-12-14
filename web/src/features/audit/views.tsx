@@ -56,6 +56,9 @@ export async function AuditLogView({ searchParams }: { searchParams: AuditSearch
       },
     }),
   );
+  // Older audit rows can lack these fields. Keep each column only when this page has a value.
+  const showVersion = result.status === "ok" && result.data.items.some((record) => Boolean(record.objectVersion?.trim()));
+  const showReason = result.status === "ok" && result.data.items.some((record) => Boolean(record.reason?.trim()));
 
   return (
     <>
@@ -77,7 +80,7 @@ export async function AuditLogView({ searchParams }: { searchParams: AuditSearch
         )
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="min-w-0 max-w-full overflow-x-auto rounded-lg border" role="region" aria-label="Bảng nhật ký kiểm toán" tabIndex={0}>
             <table className="w-full text-left text-sm">
               <thead className="bg-muted">
                 <tr>
@@ -87,8 +90,8 @@ export async function AuditLogView({ searchParams }: { searchParams: AuditSearch
                     "Thao tác",
                     "Loại đối tượng",
                     "Mã đối tượng",
-                    "Phiên bản",
-                    "Lý do",
+                    ...(showVersion ? ["Phiên bản"] : []),
+                    ...(showReason ? ["Lý do"] : []),
                     "Kết quả",
                     "Mã truy vết",
                   ].map((column) => (
@@ -111,12 +114,12 @@ export async function AuditLogView({ searchParams }: { searchParams: AuditSearch
                           <span>Hệ thống</span>
                         )}
                       </td>
-                      <td className="px-3 py-2 break-words">{eventTypeLabel(record.eventType)}</td>
-                      <td className="px-3 py-2 break-words">{objectTypeLabel(record.objectType)}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{eventTypeLabel(record.eventType)}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{objectTypeLabel(record.objectType)}</td>
                       <td className="px-3 py-2"><CopyReference value={record.objectId} label="mã đối tượng" /></td>
-                      <td className="px-3 py-2 tabular-nums break-words">{record.objectVersion ?? "—"}</td>
-                      <td className="min-w-64 max-w-sm px-3 py-2 break-words whitespace-pre-line">{record.reason ?? "—"}</td>
-                      <td className="px-3 py-2">
+                      {showVersion ? <td className="px-3 py-2 tabular-nums break-words">{record.objectVersion || "—"}</td> : null}
+                      {showReason ? <td className="min-w-64 max-w-sm px-3 py-2 break-words whitespace-pre-line">{record.reason || "—"}</td> : null}
+                      <td className="px-3 py-2 whitespace-nowrap">
                         <StatusLabel label={status.label} tone={status.tone} />
                       </td>
                       <td className="px-3 py-2"><CopyReference value={record.traceId} label="mã truy vết" /></td>

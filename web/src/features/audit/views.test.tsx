@@ -160,6 +160,43 @@ describe("AD10 AuditLogView", () => {
     expect(nextHref).toContain(`objectId=${OBJECT_ID}`);
   });
 
+  it.each([undefined, null, ""])("AD10 hides absent metadata columns (%s) while keeping long labels readable", async (missing) => {
+    stubAuditApi(() => json(200, {
+      items: [{
+        id: RECORD_ID, actorId: null, eventType: "SUPPORT_ORIGINAL_READ",
+        objectType: "SUPPORT_GRANT", objectId: OBJECT_ID,
+        objectVersion: missing, reason: missing, outcome: "READ",
+        traceId: "trace-long-label", createdAt: "2026-12-13T04:15:00Z",
+      }], nextCursor: null,
+    }));
+    render(await AuditLogView({ searchParams: {} }));
+    expect(screen.queryByRole("columnheader", { name: "Phiên bản" })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Lý do" })).toBeNull();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(7);
+    expect(screen.getAllByRole("cell")).toHaveLength(7);
+    expect(screen.getByRole("cell", { name: "Mở xem tài liệu gốc theo quyền tạm" }).className).toContain("whitespace-nowrap");
+    expect(screen.getByRole("cell", { name: "Đã đọc" }).className).toContain("whitespace-nowrap");
+    expect(screen.getByRole("table").parentElement?.className).toContain("overflow-x-auto");
+  });
+
+  it.each([
+    { objectVersion: "4", reason: null, shown: "Phiên bản", hidden: "Lý do", value: "4" },
+    { objectVersion: null, reason: "Đối chiếu vụ việc.", shown: "Lý do", hidden: "Phiên bản", value: "Đối chiếu vụ việc." },
+  ])("AD10 preserves $shown independently when other metadata is absent", async ({ objectVersion, reason, shown, hidden, value }) => {
+    stubAuditApi(() => json(200, {
+      items: [{
+        id: RECORD_ID, actorId: null, eventType: "ACCOUNT_LOCKED", objectType: "ACCOUNT",
+        objectId: OBJECT_ID, objectVersion, reason, outcome: "SUCCEEDED",
+        traceId: "trace-metadata", createdAt: "2026-12-13T04:15:00Z",
+      }], nextCursor: null,
+    }));
+    render(await AuditLogView({ searchParams: {} }));
+    expect(screen.getByRole("columnheader", { name: shown })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: hidden })).toBeNull();
+    expect(screen.getByRole("cell", { name: value })).toBeTruthy();
+    expect(screen.getAllByRole("cell")).toHaveLength(8);
+  });
+
   it("renders empty states, forbidden (403 without AUDIT), 429, 500, and invalid query warnings", async () => {
     stubAuditApi(() => json(200, { items: [], nextCursor: null }));
     const emptyUnfiltered = render(await AuditLogView({ searchParams: {} }));

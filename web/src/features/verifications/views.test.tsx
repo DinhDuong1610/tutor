@@ -240,7 +240,7 @@ describe("AD03 VerificationsPage and AD04 VerificationPage", () => {
 
     assertHeadingOrder(container);
     assertAccessibleControls(container);
-    expect(screen.getByRole("heading", { level: 1, name: "Thẩm định hồ sơ 33333333" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Thẩm định hồ sơ Nguyễn Thị Lan" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Tải về minh chứng 1 (PDF)" }).getAttribute("href")).toBe(
       `/admin/verifications/${VERIFICATION_ID}/evidence/${EVIDENCE_ID}?n=1&type=pdf`,
     );
@@ -255,8 +255,8 @@ describe("AD03 VerificationsPage and AD04 VerificationPage", () => {
             id: VERIFICATION_ID,
             profileVersionId: VERSION_ID,
             profileVersion: 2,
-            tutorDisplayName: "Nguyễn Thị Lan",
-            scope: "Toán 8, đại số",
+            tutorDisplayName: null,
+            scope: "MATH8_ALGEBRA",
             status: "VERIFIED",
             reason: "Đủ minh chứng.",
             submittedAt: "2026-12-13T04:00:00Z",
@@ -281,6 +281,9 @@ describe("AD03 VerificationsPage and AD04 VerificationPage", () => {
     assertHeadingOrder(c2);
     expect(screen.getByText("Hồ sơ này không có minh chứng.")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Kết quả đã ghi" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Thẩm định hồ sơ" })).toBeTruthy();
+    expect(screen.getByText("Đã xác minh, phạm vi Toán 8, đại số.")).toBeTruthy();
+    expect(c2.textContent).not.toContain("MATH8_ALGEBRA");
     cleanup();
 
     // 404 error state

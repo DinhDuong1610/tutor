@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { decideVerification } from "@/features/verifications/actions";
 import { DecisionForm } from "@/features/verifications/decision-form";
-import { mediaOf, shortCode, sizeText, statusOf, subjectName } from "@/features/verifications/status";
+import { mediaOf, sizeText, statusOf, subjectName } from "@/features/verifications/status";
 import { loadWithEtag } from "@/shared/api/result";
 import { adminApi } from "@/shared/api/server";
 import { verifyAdminSession } from "@/shared/session/verify";
@@ -50,11 +50,11 @@ async function Detail({ params }: Pick<PageProps<"/admin/verifications/[verifica
     );
   }
   const { verification: v, profile, evidence } = result.data.data;
-  const code = shortCode(v.profileVersionId);
+  const tutorName = v.tutorDisplayName?.trim();
   const status = statusOf(v);
   const open = v.status === "PENDING" && !v.superseded;
   return (
-    <AdminPage title={`Thẩm định hồ sơ ${code}`}>
+    <AdminPage title={tutorName ? `Thẩm định hồ sơ ${tutorName}` : "Thẩm định hồ sơ"}>
       {back}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="flex flex-col gap-6">
@@ -127,7 +127,7 @@ async function Detail({ params }: Pick<PageProps<"/admin/verifications/[verifica
           ) : v.status !== "PENDING" ? (
             <div className="flex flex-col gap-2 rounded-lg border p-4">
               <h2 className="font-semibold">Kết quả đã ghi</h2>
-              <p>{`${status.label}, phạm vi ${v.scope}.`}</p>
+              <p>{`${status.label}, phạm vi ${subjectName(v.scope)}.`}</p>
               {v.reason ? <p className="break-words whitespace-pre-line text-muted-foreground">{`Lý do: ${v.reason}`}</p> : null}
               {v.decidedAt ? <p className="text-sm text-muted-foreground">{`Ghi lúc ${formatDateTime(v.decidedAt)}`}</p> : null}
             </div>
