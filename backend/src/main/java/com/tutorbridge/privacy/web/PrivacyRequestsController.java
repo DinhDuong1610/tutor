@@ -16,9 +16,21 @@ import org.springframework.web.bind.annotation.*;
 class PrivacyRequestsController {
     private final PrivacyRequestsService requests;
     private final PrivacyHoldsService holds;
+    private final com.tutorbridge.privacy.internal.PrivacyRetryService retries;
     private final com.tutorbridge.privacy.internal.PrivacyCreationService creation;
     PrivacyRequestsController(PrivacyRequestsService requests, PrivacyHoldsService holds,
-            com.tutorbridge.privacy.internal.PrivacyCreationService creation) { this.requests=requests; this.holds=holds; this.creation=creation; }
+            com.tutorbridge.privacy.internal.PrivacyCreationService creation,
+            com.tutorbridge.privacy.internal.PrivacyRetryService retries) {
+        this.requests=requests; this.holds=holds; this.creation=creation; this.retries=retries;
+    }
+    @PostMapping("/api/v1/admin/privacy/{requestId}/retry")
+    ResponseEntity<?> retry(@AuthenticationPrincipal Actor actor, @PathVariable UUID requestId,
+            IdempotencyKey key, WritePrecondition.Expected expected,
+            @RequestBody com.tutorbridge.privacy.internal.PrivacyRetryService.Input input) {
+        var result=retries.retry(actor,requestId,key,expected,input);
+        return ResponseEntity.ok().eTag(Etag.of(result.value().revision()))
+                .header(Receipted.HEADER,result.operationId().toString()).body(result.value());
+    }
     @PostMapping("/api/v1/privacy/requests")
     ResponseEntity<?> create(@AuthenticationPrincipal Actor actor, IdempotencyKey key,
             @RequestBody com.tutorbridge.privacy.internal.PrivacyCreationService.Input input) {
