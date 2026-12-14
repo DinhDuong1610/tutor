@@ -116,6 +116,25 @@ export function caseStatusOf(state: CaseState): { label: string; tone: StatusTon
   }
 }
 
+const CASE_CATEGORY_LABELS: Record<string, string> = {
+  CLASS: "Lớp học",
+  SESSION: "Buổi học",
+  SCHEDULE: "Lịch học",
+  MATERIAL: "Học liệu",
+  CONTENT: "Nội dung",
+  ACCOUNT: "Tài khoản",
+  VERIFICATION: "Xác minh hồ sơ",
+  PRIVACY: "Quyền riêng tư",
+  TECHNICAL: "Kỹ thuật",
+  GENERAL: "Hỗ trợ chung",
+  OTHER: "Khác",
+};
+
+export function caseCategoryLabel(category: string): string {
+  const normalized = category.trim().toUpperCase();
+  return CASE_CATEGORY_LABELS[normalized] ?? category;
+}
+
 export function messageAudienceOf(audience: MessageAudience): { label: string; tone: StatusTone } {
   return audience === "INTERNAL_SUPPORT"
     ? { label: "Ghi chú nội bộ", tone: "warning" }

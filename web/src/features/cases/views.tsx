@@ -28,6 +28,7 @@ import { LookupIdForm } from "./lookup-id-form";
 import {
   CASE_FILTERS,
   CASE_QUEUES,
+  caseCategoryLabel,
   caseDetailHref,
   caseFilterOf,
   caseListHref,
@@ -237,7 +238,7 @@ export async function CasesQueueView({
       {invalidAssigneeParam ? (
         <Notice
           tone="warning"
-          message="Mã người xử lý (assigneeId) trên đường dẫn chưa đúng định dạng UUID."
+          message="Mã người xử lý trên đường dẫn chưa đúng định dạng UUID."
           action={
             <Link
               href={caseListHref({ queue, state: filter })}
@@ -291,7 +292,7 @@ export async function CasesQueueView({
                   return (
                     <tr key={c.id} className="border-t align-top">
                       <td className="px-3 py-2 font-mono">{code}</td>
-                      <td className="px-3 py-2 break-words">{c.category}</td>
+                      <td className="px-3 py-2 break-words">{caseCategoryLabel(c.category)}</td>
                       <td className="px-3 py-2">
                         <StatusLabel label={status.label} tone={status.tone} />
                       </td>

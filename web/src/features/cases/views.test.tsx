@@ -246,6 +246,39 @@ describe("AD06 CasesQueueView", () => {
     render(await CasesQueueView({}));
     expect(screen.getByText("Không tải được dữ liệu. Kiểm tra kết nối rồi tải lại trang.")).toBeTruthy();
   });
+
+  it("translates uppercase category codes and rejects invalid assignee query without raw field names", async () => {
+    stubApi((url) => {
+      if (url.pathname === "/api/v1/admin/support-staff") {
+        return json(200, {
+          items: [{ accountId: STAFF_ID, displayName: "Trần Thị Hỗ Trợ" }],
+          nextCursor: null,
+        });
+      }
+      return json(200, {
+        items: [
+          {
+            id: CASE_ID,
+            reporterId: REPORTER_ID,
+            category: "CLASS",
+            state: "IN_PROGRESS",
+            assigneeId: null,
+            relatedClassId: null,
+            description: "Cần hỗ trợ điều phối lịch lớp.",
+            createdAt: "2026-12-13T04:00:00Z",
+            revision: 1,
+          },
+        ],
+        nextCursor: null,
+      });
+    });
+
+    render(await CasesQueueView({ assigneeIdParam: "invalid-uuid" }));
+    expect(screen.getByText("Mã người xử lý trên đường dẫn chưa đúng định dạng UUID.")).toBeTruthy();
+    expect(screen.queryByText(/\(assigneeId\)/)).toBeNull();
+    expect(screen.getByRole("cell", { name: "Lớp học" })).toBeTruthy();
+    expect(screen.queryByRole("cell", { name: "CLASS" })).toBeNull();
+  });
 });
 
 describe("AD07 CaseDetailView and Grant views", () => {
