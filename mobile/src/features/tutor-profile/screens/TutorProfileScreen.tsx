@@ -7,6 +7,8 @@ import { FormTextField } from "@/shared/form/FormTextField";
 import { lengthOf } from "@/shared/form/length";
 import { useServerErrors } from "@/shared/form/serverErrors";
 import { Button } from "@/shared/ui/Button";
+import { BrandHeader } from "@/shared/ui/BrandHeader";
+import { WashiNoteCard } from "@/shared/ui/WashiNoteCard";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { Icon } from "@/shared/ui/Icon";
 import { Notice } from "@/shared/ui/Notice";
@@ -42,11 +44,29 @@ const FIELDS = ["description", "experienceMonths", "rateVnd60"] as const;
  */
 export function TutorProfileScreen({ onBack, onNext }: Props) {
   const query = useTutorProfile();
+  const [editing, setEditing] = useState(false);
   return (
-    <QueryScreen title={TITLE} onBack={onBack} query={query}>
-      {(loaded) => <ProfileForm latest={loaded} onReload={query.refetch} onNext={onNext} />}
+    <QueryScreen title={TITLE} onBack={onBack} query={query} padded={false}
+      header={editing ? undefined : <BrandHeader variant="editorial" title="Hồ sơ của bạn" titleSize={23} eyebrow="Gia sư Toán 8" action={<Button singleLine title="Quay lại" variant="neutral" size="sm" onPress={onBack} />} />}>
+      {(loaded) => !editing && loaded.profile?.data.status === "APPROVED" ? <ProfileSummary loaded={loaded} onEdit={() => setEditing(true)} onEvidence={onNext} /> : <View style={styles.editor}><ProfileForm latest={loaded} onReload={query.refetch} onNext={onNext} /></View>}
     </QueryScreen>
   );
+}
+
+function ProfileSummary({ loaded, onEdit, onEvidence }: { loaded: TutorProfileData; onEdit: () => void; onEvidence: () => void }) {
+  const profile = loaded.profile!.data;
+  const mode = deriveProfileMode(loaded);
+  const verified = loaded.verification?.state === "VERIFIED";
+  return <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.summary}>
+    {verified ? <View style={styles.verified}><Icon name="verified_fill" color={colors.success} size={18} /><Text style={styles.verifiedText}>Đã xác thực: Toán 8, đại số</Text></View> : null}
+    <View style={styles.summaryHeading}><SectionHeader index="01" title="Học phí & phương pháp" />{mode.kind !== "waiting" ? <Button singleLine title="Sửa ›" size="sm" variant="neutral" onPress={onEdit} /> : null}</View>
+    <PaperCard><View style={styles.summaryStats}><View style={styles.summaryStat}><Text style={styles.caption}>Giá cơ sở / 60 phút</Text><Text style={styles.price}>{`${formatThousands(profile.rateVnd60)} ₫`}</Text></View><View style={styles.summaryStat}><Text style={styles.caption}>Kinh nghiệm (tự khai)</Text><Text style={styles.heading}>{`${profile.experienceMonths} tháng`}</Text></View></View>
+      <WashiNoteCard title="Cách dạy (gia sư tự giới thiệu)" quote={profile.description} />
+    </PaperCard>
+    <SectionHeader index="02" title="Minh chứng chuyên môn" meta="Bảo mật nội bộ" />
+    <PaperCard><Icon name="description_fill" size={24} color={colors.primary} /><Text style={styles.muted}>{verified ? "Minh chứng đã được kiểm duyệt · Không công khai" : "Xem minh chứng và kết quả xác minh"}</Text><Button singleLine title="Xem minh chứng ›" size="sm" variant="neutral" onPress={onEvidence} /></PaperCard>
+    {mode.kind === "waiting" ? <WaitingProfile profile={mode.profile} stillPublic={mode.stillPublic} /> : null}
+  </ScrollView>;
 }
 
 function toFormValues(profile: TutorProfile | null): TutorProfileFormInput {
@@ -167,7 +187,7 @@ function ProfileForm({
           <Notice
             tone="warning"
             message="Dữ liệu đã thay đổi từ lúc bạn mở. Tải lại để xem bản mới; phần bạn đã nhập hợp lệ được giữ lại."
-            action={<Button variant="secondary" title="Tải lại" onPress={() => void reload()} />}
+            action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reload()} />}
           />
         ) : (
           <>
@@ -181,8 +201,8 @@ function ProfileForm({
             )}
           </>
         )}
-        <Button title="Lưu nháp" busy={busy} disabled={blocked} onPress={() => void submit(false)} />
-        <Button variant="secondary" title="Tiếp: tải minh chứng" disabled={busy || blocked} onPress={() => void onPressNext()} />
+        <Button singleLine title="Lưu nháp" busy={busy} disabled={blocked} onPress={() => void submit(false)} />
+        <Button singleLine variant="secondary" title="Tiếp: tải minh chứng" disabled={busy || blocked} onPress={() => void onPressNext()} />
       </StickyActionBar>
     </KeyboardAvoidingView>
   );
@@ -281,6 +301,12 @@ function WaitingProfile({ profile, stillPublic }: { profile: TutorProfile; still
 }
 
 const styles = StyleSheet.create({
+  editor: { flex: 1, padding: spacing.md },
+  summary: { paddingHorizontal: spacing.md, paddingVertical: 10, gap: 12 },
+  summaryHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  summaryStats: { flexDirection: "row", gap: 12 },
+  summaryStat: { flex: 1, gap: 3 },
+  price: { ...typography.appBarTitle, color: colors.primary },
   // Lets the form and the action bar reach the screen edges inside QueryScreen's padding.
   fill: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
   form: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.md },

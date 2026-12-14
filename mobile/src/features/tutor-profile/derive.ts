@@ -1,6 +1,7 @@
 import type { StatusTone } from "@/shared/ui/StatusLabel";
 import type { IconName } from "@/shared/ui/Icon";
 import type { TutorProfile, TutorProfileData } from "./api";
+import { scopeLabel } from "./schemas";
 
 /** `03-thanh-phan.md`, "Hồ sơ gia sư `TutorProfileDraft.status`". */
 export const STATUS_LABELS: Record<TutorProfile["status"], { label: string; tone: StatusTone; icon: IconName }> = {
@@ -70,7 +71,7 @@ export function deriveProfileMode({ profile, verification }: TutorProfileData): 
     etag: profile.etag,
     publicVersion: isPublic ? profile.data : null,
     stillPublicVersion: isPublic ? null : approvedVersion,
-    publicScope: isPublic && own?.state === "VERIFIED" ? own.scope : null,
+    publicScope: isPublic && own?.state === "VERIFIED" ? scopeLabel(own.scope) : null,
     editingPublic: isPublic || approvedVersion !== null,
     // The form is the next draft when the newest version is approved (frame "Đã duyệt, đang sửa").
     label: own?.state === "NEEDS_INFO" ? NEEDS_INFO_LABEL : isPublic ? DRAFT_LABEL : STATUS_LABELS[profile.data.status],
