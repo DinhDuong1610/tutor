@@ -45,6 +45,10 @@ describe("theme tokens", () => {
       ["primary", "background"], ["primary", "surface"], ["primary", "card"], ["primary", "infoSurface"], ["primary", "accentSurface"],
       ["onPrimary", "primary"], ["onPrimary", "primaryPressed"], ["onPrimary", "success"],
       ["info", "infoSurface"], ["success", "successSurface"], ["warning", "warningSurface"], ["danger", "dangerSurface"],
+      // v2 (FK-16) pairs that carry text
+      ["secondaryText", "secondarySurface"], ["successStrong", "successSoft"], ["successStrong", "card"],
+      ["text", "field"], ["textMuted", "field"], ["text", "paperNote"], ["text", "brandBar"], ["textMuted", "brandBar"],
+      ["primary", "accentSoft"], ["info", "infoSoft"], ["text", "warnSoft"], ["onPrimary", "successStrong"],
     ];
     for (const [fg, bg] of text) {
       expect({ fg, bg, ok: contrast(colors[fg as keyof typeof colors], colors[bg as keyof typeof colors]) >= 4.5 }).toEqual({ fg, bg, ok: true });
@@ -55,8 +59,8 @@ describe("theme tokens", () => {
   });
 
   it("uses the approved radius and spacing scale", () => {
-    expect(radius).toEqual({ sm: 8, md: 12, lg: 18, full: 999 });
-    expect(spacing).toEqual({ xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 });
+    expect(radius).toEqual({ xs: 6, sm: 8, field: 11, md: 12, button: 13, lg: 18, card: 20, sheet: 22, dock: 24, hero: 26, full: 999 });
+    expect(spacing).toEqual({ xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48, section: 13 });
   });
 
   it("has a shadow for each effect of the depth table", () => {
@@ -67,7 +71,7 @@ describe("theme tokens", () => {
 
   it("has the sizes and line heights of the type table", () => {
     // | `PC / Display` | `title` | 28 / 36 | 800 | ...
-    const rows = [...doc.matchAll(/^\| `[^`]+`[^|]*\| `(\w+)` \| (\d+) \/ (\d+)[^|]*\| (\d{3}) \|/gm)];
+    const rows = [...doc.matchAll(/^\| `[^`]+`[^|]*\| `(\w+)` \| (\d+(?:\.\d+)?) \/ (\d+(?:\.\d+)?)[^|]*\| (\d{3}) \|/gm)];
     const documented = Object.fromEntries(rows.map(([, name, size, line, weight]) => [name, { size: +size, line: +line, weight }]));
     const weightOf = {
       [fonts.regular]: "400",
@@ -79,7 +83,7 @@ describe("theme tokens", () => {
     const actual = Object.fromEntries(
       Object.entries(typography).map(([name, style]) => [name, { size: style.fontSize, line: style.lineHeight, weight: weightOf[style.fontFamily] }]),
     );
-    expect(Object.keys(documented)).toHaveLength(8);
+    expect(Object.keys(documented)).toHaveLength(22);
     expect(actual).toEqual(documented);
   });
 

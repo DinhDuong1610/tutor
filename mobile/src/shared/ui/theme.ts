@@ -31,12 +31,34 @@ export const colors = {
   successSurface: "#E2F2E6",
   info: "#1D4E89",
   infoSurface: "#ECF3FB",
+  // v2 tokens from docs/design/ui/v2/components.md (FK-16). Text-bearing pairs are checked in theme.test.ts.
+  accentSoft: "#FCECE0",
+  accentBorder: "#F2C6A2",
+  secondaryText: "#214B7A",
+  successStrong: "#2B7A4B",
+  successSoft: "#E8F5EC",
+  successBorder: "#9AD0AC",
+  successAccent: "#3D9A5F",
+  dangerBorder: "#E6B5A8",
+  cardBorder: "#E5D8C5",
+  rule: "#EAE0D2",
+  ruleStrong: "#DFD3C2",
+  field: "#FBF7F0",
+  paperNote: "#FFFBF2",
+  paperNoteBorder: "#E6D9C3",
+  brandBar: "#F3E8D6",
+  warnSoft: "#FFF9F2",
+  infoSoft: "#E3EEF9",
+  infoBorder: "#C4D8EE",
+  /** 3.0:1 on card: only for repeated or large text, never the only carrier of meaning. */
+  textFaint: "#8C95A6",
 } as const;
 
-export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
+/** `section` 13 is the v2 gap between blocks of a screen; odd Figma values (5, 7, 9, 11) are used as is. */
+export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48, section: 13 } as const;
 
 /** `md` buttons and tiles, `lg` paper cards (Figma 13 and 18–20, rounded to the scale). */
-export const radius = { sm: 8, md: 12, lg: 18, full: 999 } as const;
+export const radius = { xs: 6, sm: 8, field: 11, md: 12, button: 13, lg: 18, card: 20, sheet: 22, dock: 24, hero: 26, full: 999 } as const;
 
 /**
  * Paper depth of v2, as React Native `boxShadow` (New Architecture). The hard offset without blur is
@@ -80,6 +102,21 @@ export const typography = {
   /** Small counts and chips, Figma `PC / Micro`. */
   badge: { fontFamily: fonts.semiBold, fontSize: 11, lineHeight: 16 },
   dateNumeral: { fontFamily: fonts.extraBold, fontSize: 20, lineHeight: 26, fontVariant: ["tabular-nums"] },
+  // v2 sizes from docs/design/ui/v2/components.md (FK-16): Figma draws smaller than the v1 scale.
+  screenTitle: { fontFamily: fonts.extraBold, fontSize: 23, lineHeight: 31 },
+  authTitle: { fontFamily: fonts.extraBold, fontSize: 22, lineHeight: 30 },
+  profileName: { fontFamily: fonts.extraBold, fontSize: 20, lineHeight: 27 },
+  appBarTitle: { fontFamily: fonts.extraBold, fontSize: 16.5, lineHeight: 23 },
+  cardTitle: { fontFamily: fonts.extraBold, fontSize: 15, lineHeight: 21 },
+  buttonLg: { fontFamily: fonts.extraBold, fontSize: 13.5, lineHeight: 19 },
+  bodySm: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 19 },
+  rowTitle: { fontFamily: fonts.bold, fontSize: 12.5, lineHeight: 17.5 },
+  field: { fontFamily: fonts.regular, fontSize: 12.5, lineHeight: 17.5 },
+  buttonSm: { fontFamily: fonts.extraBold, fontSize: 11.5, lineHeight: 16 },
+  micro: { fontFamily: fonts.semiBold, fontSize: 11, lineHeight: 15.5 },
+  sectionLabel: { fontFamily: fonts.bold, fontSize: 10.5, lineHeight: 15 },
+  meta: { fontFamily: fonts.regular, fontSize: 10.5, lineHeight: 15 },
+  dockLabel: { fontFamily: fonts.medium, fontSize: 9.5, lineHeight: 13.5 },
 } as const;
 
 /** Android guidance for touch targets. */

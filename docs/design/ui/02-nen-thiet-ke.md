@@ -33,6 +33,25 @@ Nguồn: biến `pc-*` và style `PC / …` của Figma (`87:7`, các frame màn
 | (giữ v1) | `warningSurface` | `#FFF4DB` | |
 | (giữ v1) | `danger` | `#B42318` | Lỗi, mất quyền, thao tác không hoàn tác |
 | (giữ v1) | `dangerSurface` | `#FDECEA` | |
+| (v2, FK-16) | `accentSoft` | `#FCECE0` | Nền tab chọn trên dock, ô icon, badge cam |
+| (v2, FK-16) | `accentBorder` | `#F2C6A2` | Viền thẻ ưu tiên, chip chọn, Notice cảnh báo |
+| (v2, FK-16) | `secondaryText` | `#214B7A` | Chữ trên nền xanh (nút phụ, FAB) |
+| (v2, FK-16) | `successStrong` | `#2B7A4B` | Chữ và nền xanh lá: đã chốt, ngày chọn |
+| (v2, FK-16) | `successSoft` | `#E8F5EC` | Nền xanh lá nhạt |
+| (v2, FK-16) | `successBorder` | `#9AD0AC` | Viền xanh lá |
+| (v2, FK-16) | `successAccent` | `#3D9A5F` | Bước đã xong, gạch ngày chọn; trang trí |
+| (v2, FK-16) | `dangerBorder` | `#E6B5A8` | Viền nút nguy hiểm dạng viền |
+| (v2, FK-16) | `cardBorder` | `#E5D8C5` | Viền thẻ giấy và dock |
+| (v2, FK-16) | `rule` | `#EAE0D2` | Vạch ngăn trong thẻ, viền ô trung tính |
+| (v2, FK-16) | `ruleStrong` | `#DFD3C2` | Vạch của tiêu đề mục |
+| (v2, FK-16) | `field` | `#FBF7F0` | Nền ô nhập, nút trung tính, ô tuần |
+| (v2, FK-16) | `paperNote` | `#FFFBF2` | Thẻ ghi chú giấy |
+| (v2, FK-16) | `paperNoteBorder` | `#E6D9C3` | Viền thẻ ghi chú giấy |
+| (v2, FK-16) | `brandBar` | `#F3E8D6` | Thanh thương hiệu, hero, đầu màn đăng nhập |
+| (v2, FK-16) | `warnSoft` | `#FFF9F2` | Nền Notice cảnh báo |
+| (v2, FK-16) | `infoSoft` | `#E3EEF9` | Nền Notice thông tin |
+| (v2, FK-16) | `infoBorder` | `#C4D8EE` | Viền Notice thông tin |
+| (v2, FK-16) | `textFaint` | `#8C95A6` | Chữ mờ lặp lại (giờ, mốc); 3,0:1, không mang nghĩa một mình |
 
 **Độ tương phản**, đo ngày 30/11/2026 theo công thức WCAG 2.1. Đạt AA nếu chữ ≥ 4,5:1, viền ô nhập và icon mang nghĩa ≥ 3:1.
 
@@ -73,8 +92,22 @@ Be Vietnam Pro, 5 độ đậm: 400, 500, 600, 700, 800 (cùng gói `@expo-googl
 | `PC / Caption` | `caption` | 12 / 17 | 500 | Chú thích, thời điểm |
 | `PC / Micro` | `badge` | 11 / 16 | 600 | Chip đếm, số trong badge; phóng tối đa 1,3 lần (OP-22) |
 | `PC / Numeral` | `dateNumeral` | 20 / 26 | 800 | Chỉ số ngày trên phiếu buổi học |
+| `v2 Screen title` | `screenTitle` | 23 / 31 | 800 | Tiêu đề màn cấp cao |
+| `v2 Auth title` | `authTitle` | 22 / 30 | 800 | Đầu màn đăng nhập, đăng ký |
+| `v2 Profile name` | `profileName` | 20 / 27 | 800 | Tên trên hồ sơ |
+| `v2 App bar` | `appBarTitle` | 16.5 / 23 | 800 | Tiêu đề TopAppBar, StepProgressHeader |
+| `v2 Card title` | `cardTitle` | 15 / 21 | 800 | Tên gia sư, tiêu đề phiếu |
+| `v2 Button` | `buttonLg` | 13.5 / 19 | 800 | Nút chính, thanh hành động |
+| `v2 Body small` | `bodySm` | 13 / 19 | 400 | Thân chữ trong thẻ |
+| `v2 Row title` | `rowTitle` | 12.5 / 17.5 | 700 | Dòng danh sách, thông báo |
+| `v2 Field` | `field` | 12.5 / 17.5 | 400 | Giá trị ô nhập |
+| `v2 Button small` | `buttonSm` | 11.5 / 16 | 800 | Nút nhỏ trong thẻ |
+| `PC / Micro` | `micro` | 11 / 15.5 | 600 | Chip con, eyebrow, StatusPill |
+| `v2 Section label` | `sectionLabel` | 10.5 / 15 | 700 | Tiêu đề mục chữ HOA |
+| `v2 Meta` | `meta` | 10.5 / 15 | 400 | Dòng phụ trong thẻ |
+| `v2 Dock label` | `dockLabel` | 9.5 / 13.5 | 500 | Nhãn dock (chọn: 700 qua `fonts.bold`) |
 
-Figma ghi Heading 18/25, Label 13/18, Micro 11/15; mobile cao hơn 1 điểm để giữ quy tắc dòng ≥ 1,4 lần cỡ chữ. Ngoại lệ còn lại: `title` 28/36 (1,29) như Figma, vì tiêu đề một dòng có khoảng trống trên dưới; `dateNumeral` chỉ chứa số.
+Figma ghi Heading 18/25, Label 13/18, Micro 11/15; mobile cao hơn 1 điểm để giữ quy tắc dòng ≥ 1,4 lần cỡ chữ. Bảng v2 (FK-16) lấy đúng cỡ Figma nên `screenTitle`, `authTitle`, `profileName` dưới 1,4 lần như `title`; chữ nhỏ hơn 12 chỉ dùng cho nhãn ngắn. Ngoại lệ còn lại: `title` 28/36 (1,29) như Figma, vì tiêu đề một dòng có khoảng trống trên dưới; `dateNumeral` chỉ chứa số.
 
 ### Bo góc
 | Mobile `radius.` | Giá trị | Dùng cho |
@@ -83,6 +116,13 @@ Figma ghi Heading 18/25, Label 13/18, Micro 11/15; mobile cao hơn 1 điểm đ�
 | `md` | 12 | Nút (Figma 13), ô tuần, khối ngày |
 | `lg` | 18 | Thẻ giấy, phiếu buổi học (Figma 18–20), dock |
 | `full` | 999 | Nhãn dạng viên thuốc, dấu buổi |
+| `xs` | 6 | Huy hiệu, tag nhỏ (v2) |
+| `field` | 11 | Ô nhập (v2) |
+| `button` | 13 | Nút (v2) |
+| `card` | 20 | Thẻ giấy lớn (v2) |
+| `sheet` | 22 | Sheet (v2) |
+| `dock` | 24 | Dock nổi (v2) |
+| `hero` | 26 | Khối hero, header minh họa (v2) |
 
 ### Độ nổi
 v2 dùng đổ bóng giấy, thay quy tắc "không bóng" của v1 cho mobile. Mobile `shadows.` là chuỗi `boxShadow` của React Native (New Architecture).
