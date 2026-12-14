@@ -1,4 +1,4 @@
-import { commonScheduleText, detailScheduleText, shownReasons, verifiedLabels, verifiedText } from "./text";
+import { commonScheduleText, detailScheduleText, sessionTime, shownReasons, verifiedLabels, verifiedText } from "./text";
 
 /** A session on a Vietnam day and time, as the server sends it in UTC. */
 const at = (day: string, from: string, to: string) => ({
@@ -7,6 +7,11 @@ const at = (day: string, from: string, to: string) => ({
 });
 
 describe("PH06 card text", () => {
+  it("U2e renders the API instants in Vietnam time without substituting seed hours", () => {
+    expect(sessionTime({ start: "2026-12-15T11:00:00Z", end: "2026-12-15T12:30:00Z" })).toBe("18:00–19:30");
+    expect(sessionTime({ start: "2026-12-15T18:00:00+07:00", end: "2026-12-15T19:30:00+07:00" })).toBe("18:00–19:30");
+    expect(sessionTime({ start: "2026-12-15T17:00:00Z", end: "2026-12-15T18:30:00Z" })).toBe("00:00–01:30");
+  });
   it("groups the common sessions by time, Monday first, as the approved frame writes them", () => {
     // Thứ 2 30/11 and Thứ 4 02/12/2026, twice a week for four weeks.
     const weeks = [0, 7, 14, 21].flatMap((offset) => {

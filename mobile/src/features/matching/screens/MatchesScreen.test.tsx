@@ -111,7 +111,7 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     expect(await screen.findByText("Gia sư thử nghiệm")).toBeOnTheScreen();
     expect(runs(server)).toHaveLength(1);
     expect(screen.queryByText(`Tìm gia sư cho nhu cầu "${GOAL}"`)).toBeNull();
-    expect(screen.getByText("Học phí khớp: 375.000 ₫ – 375.000 ₫ / buổi · Đều ≤ 400.000 ₫")).toBeOnTheScreen();
+    expect(screen.getByText("Học phí khớp: 375.000 ₫ – 375.000 ₫ / buổi · Đều ≤ 400.000 ₫\nDanh sách lọc không dùng AI · Chưa giữ chỗ")).toBeOnTheScreen();
     expect(screen.getByText("Khớp đủ 8 buổi")).toBeOnTheScreen();
     expect(screen.getByLabelText("Thứ 2, đã chọn")).toBeOnTheScreen();
     expect(screen.getByLabelText("Thứ 4, đã chọn")).toBeOnTheScreen();
@@ -158,7 +158,7 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     expect(post.headers.get("Idempotency-Key")).toBeTruthy();
     expect(await post.json()).toEqual({ mode: "B", needVersionId: VERSION, fallbackExplicitlyChosen: true });
 
-    expect(await screen.findByText("Danh sách lọc không dùng AI · Chưa giữ chỗ")).toBeTruthy();
+    expect(await screen.findByText("Học phí khớp: 375.000 ₫ – 375.000 ₫ / buổi · Đều ≤ 400.000 ₫\nDanh sách lọc không dùng AI · Chưa giữ chỗ")).toBeTruthy();
     expect(screen.getByText("Nguyễn Thị Lan")).toBeTruthy();
     expect(screen.getByText("Trần Văn Minh")).toBeTruthy();
     await press("Lý do phù hợp Nguyễn Thị Lan");

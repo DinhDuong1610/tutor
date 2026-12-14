@@ -42,19 +42,19 @@ export function WeekAvailability({ value, onChange, saved, compact = false }: Pr
       {groups.map((days, index) => {
         const day = days[0];
         const name = days.map((index) => DAY_NAMES[index]).join(", ");
-        return <View key={name} style={[styles.day, (compact || index > 0) && styles.divided]}>
+        return <View key={name} style={[styles.day, compact && styles.compactDay, (compact || index > 0) && styles.divided]}>
           <View style={styles.dayHeader}>
-            <Text accessibilityRole="header" style={styles.dayName}>
+            <Text accessibilityRole="header" style={[styles.dayName, compact && styles.compactDayName]}>
               {name}
             </Text>
-            <Pressable
+            {!compact ? <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Thêm giờ, ${name}`}
               onPress={() => setAdding(day)}
               style={styles.addLink}
             >
               <Text style={styles.addText}>Thêm giờ</Text>
-            </Pressable>
+            </Pressable> : null}
           </View>
           {value[day].length === 0 ? (
             <Text style={styles.none}>Không rảnh</Text>
@@ -151,6 +151,8 @@ function AddSlotSheet({ day, onClose, onAdd }: SheetProps) {
 
 const styles = StyleSheet.create({
   dayChips: { paddingTop: spacing.sm, paddingBottom: spacing.md },
+  compactDay: { paddingVertical: spacing.sm },
+  compactDayName: { ...typography.caption },
   day: { gap: spacing.sm, paddingVertical: spacing.md },
   divided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
   dayHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },

@@ -227,11 +227,12 @@ export function AvatarBadge({
   size?: number;
   tone?: "accent" | "info" | "success" | "neutral";
 }) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const displayName = name.replace(/^(?:\s*\[[^\]]*\])+\s*/, "").trim();
+  const parts = displayName.split(/\s+/).filter(Boolean);
   const initials =
     parts.length >= 2
       ? `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase()
-      : name.trim().slice(0, 2).toUpperCase() || "TB";
+      : displayName.slice(0, 2).toUpperCase() || "TB";
   const palette =
     tone === "info"
       ? [colors.infoSurface, colors.secondaryText]

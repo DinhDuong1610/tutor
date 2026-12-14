@@ -37,7 +37,7 @@ export function RoleTabBar({ role }: { role: Role }) {
   const tabs = TABS[role];
   const current = tabs.find((tab) => tab.path === pathname || tab.alsoPaths?.includes(pathname))
     ?? (pathname === "/parent/account/students" ? tabs.find((tab) => tab.key === "account") : undefined)
-    ?? (/^\/parent\/needs\/[^/]+\/matches$/.test(pathname) ? tabs.find((tab) => tab.key === "search") : undefined)
+    ?? (/^\/parent\/needs\/[^/]+\/(matches|offers)$/.test(pathname) ? tabs.find((tab) => tab.key === "search") : undefined)
     ?? (role === "TUTOR" && ["/tutor/profile", "/tutor/evidence"].includes(pathname) ? tabs.find((tab) => tab.key === "account") : undefined)
     ?? (/^\/(parent|tutor)\/classes\/[^/]+(?:\/sessions|\/materials)?$/.test(pathname) ? tabs.find((tab) => tab.key === "classes") : undefined);
   if (!current) return null;

@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   spec: { flex: 1, alignItems: "center", gap: 3, paddingHorizontal: spacing.xs, borderRightWidth: 1, borderRightColor: colors.rule },
   specValue: { ...typography.buttonSm, color: colors.primary, textAlign: "center" },
   fill: { flex: 1, minHeight: 0 },
-  content: { gap: spacing.lg, paddingVertical: spacing.md },
+  content: { gap: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl * 4 },
   caption: { ...typography.caption, color: colors.textMuted },
   ticket: { gap: spacing.sm, padding: spacing.md, ...paperCardStyle },
   strong: { ...typography.bodyStrong, color: colors.text },

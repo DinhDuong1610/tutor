@@ -70,6 +70,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     expect(screen.queryByText("Kiểm tra lại trước khi tìm gia sư. Đây là bản đang lưu trên hệ thống.")).toBeNull();
     expect(screen.getByText("Tổng tối đa chu kỳ 8 buổi")).toBeOnTheScreen();
     expect(screen.getByText("≤ 3.200.000 ₫")).toBeOnTheScreen();
+    expect(screen.getAllByText("Minh An")).toHaveLength(2);
     expect(screen.getByRole("header", { name: "Xem lại nhu cầu" })).toBeTruthy();
     for (const text of [
       "Lớp 8",
