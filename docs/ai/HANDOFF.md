@@ -151,3 +151,9 @@ Phiên desktop dừng vì Đính đổi tài khoản. Tiếp tục bằng CLI: `
 - Không chạy cùng lúc gate backend với hai agent.
 
 **Chờ Đính:** xóa hồ sơ con (scope STUDENT), nhà cung cấp AI, quyền push, gộp nhánh PM.
+
+## S0 (CLI), 14/12/2026: tiếp tục sau tạm dừng
+- U2b đã gộp `dev` (`f6145b9`). S0 sửa gate trong `059b6c0`: `FolderTabs` thêm minHeight 48; 4 test điều hướng đổi sang tiêu đề v2 ("Tổng quan giảng dạy", "Lớp học"); tab "Lớp học" gia sư trỏ `/tutor/classes`, vẫn chọn khi ở GS04 `/tutor/calendar`; ca CL02 đếm tiêu đề lớp theo số tăng thêm khi mở sheet. Mobile: lint, typecheck OK, Jest 935/935.
+- Route tiến độ gia sư `tutor/classes/[classId]/progress.tsx` đã có sẵn, không cần quyết thêm.
+- U2a: nhánh S6 đã gộp `dev`; Codex (không phải Gemini) đang làm tiếp từ 7 file PH02 dở, brief ở `docs/ai/streams/S6.md` mục "Tiếp U2a".
+- Chạy tuần tự để đỡ RAM: sau U2a mới giao lại S2-3, rồi gate đầy đủ, rồi U3.

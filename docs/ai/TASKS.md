@@ -15,7 +15,7 @@ Cập nhật 13/12/2026: **tạm dừng chờ hồi token** (Đính). Không lư
 | S3 | Codex | B | S3-1, S3-2, AccountClasses, ClassGoals.effective | Rảnh |
 | S4 | Codex | A | S4-1..S4-4 (tiến trình, chỉ số AUDIT), seed, smoke | Rảnh |
 | S5 | Codex | B | S5-1..S5-6 (hỗ trợ, hold FK-15, retry, audit) | Chờ Đính về scope STUDENT |
-| S6 | Gemini | S6a/S6b | U1a gộp; U2a: PH01+COM01 commit, PH02 dở (7 file chưa commit) | Tiếp U2a |
+| S6 | Codex (thay Gemini) | S6a/S6b | U1a, U2b gộp `dev` (935/935); U2a: PH01+COM01 commit, đang làm PH02 trở đi | Chờ U2a xong rồi gộp |
 | S7 | Gemini | 2 | Web admin R0, nút giải phóng hold | Nghiệm thu AD02–AD10 trên :3001 sau U2 |
 
 ## Việc của S0 khi làm tiếp
