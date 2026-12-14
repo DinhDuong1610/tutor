@@ -187,6 +187,30 @@ describe("PrivacyRetryForm (AD09 retryPrivacyStores)", () => {
     expect(action.mock.calls[1][1]).toBe(action.mock.calls[0][1]);
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   });
+
+  it("shows Vietnamese business guidance and reload button when retry returns 409 state conflict", async () => {
+    const action = vi.fn<RetryAction>().mockResolvedValueOnce({
+      state: "failed",
+      title: "Conflict",
+      fields: {},
+      kind: "conflict",
+      code: "PRIVACY_RETRY_STATE_CONFLICT",
+    });
+
+    render(<PrivacyRetryForm requestId={REQUEST_ID} etag='"4"' action={action} />);
+
+    fireEvent.change(screen.getByLabelText("Lý do thử lại kho lỗi"), {
+      target: { value: "Thử lại sau bảo trì." },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Thử lại các kho đang lỗi" }));
+
+    expect(
+      await screen.findByText(/Trạng thái xử lý các kho dữ liệu đã thay đổi từ lúc bạn mở\. Tải lại để xem trạng thái mới nhất\./),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tải lại" })).toBeTruthy();
+    expect((screen.getByLabelText("Lý do thử lại kho lỗi") as HTMLTextAreaElement).value).toBe("Thử lại sau bảo trì.");
+    expect(screen.queryByText(/\(FAILED\)/)).toBeNull();
+  });
 });
 
 describe("PrivacyReleaseHoldForm (AD09 releaseMinimalPrivacyHold, FK-15)", () => {
