@@ -198,7 +198,7 @@ export function PlanningContextScreen({
               <Notice
                 tone="danger"
                 message="Không tìm thấy buổi học này trong lớp."
-                action={<Button variant="secondary" title="Quay lại" onPress={onBack} />}
+                action={<Button singleLine variant="secondary" title="Quay lại" onPress={onBack} />}
               />
             </View>
           );
@@ -518,7 +518,7 @@ function PlanningContextBody({
                   <Text style={styles.rowSub}>
                     {`Bản ${draft.version} · ${ORIGIN_LABELS[draft.origin]} · ${draft.activities.length} hoạt động`}
                   </Text>
-                  <Button
+                  <Button singleLine
                     variant="secondary"
                     title={draft.state === "DRAFT" ? "Tiếp tục sửa nháp ›" : "Mở xem lại ›"}
                     onPress={() => onOpenDraft(draft.id)}
@@ -540,7 +540,7 @@ function PlanningContextBody({
                 <Text style={styles.bodyText}>
                   {`Hệ thống đang tạo bản nháp (hạn xử lý lúc ${formatTime(activeJob.deadlineAt)}). Trong lúc chờ bạn không cần thao tác lại.`}
                 </Text>
-                <Button
+                <Button singleLine
                   variant="secondary"
                   title="Hủy yêu cầu AI"
                   busy={cancelAiJob.state === "sending"}
@@ -555,7 +555,7 @@ function PlanningContextBody({
                 ) : null}
               </>
             ) : activeJob.state === "COMPLETED" && activeJob.resultPlanVersionId ? (
-              <Button
+              <Button singleLine
                 title="Mở bản nháp từ AI ›"
                 onPress={() => onOpenDraft(activeJob.resultPlanVersionId!)}
               />
@@ -722,22 +722,24 @@ function PlanningContextBody({
         <StickyActionBar>
           <View style={styles.footerRow}>
             <View style={styles.manualWrap}>
-              <Button
+              <Button singleLine
                 variant="secondary"
-                title="Tôi tự soạn thủ công ›"
+                title="Soạn thủ công ›"
+                size="sm"
                 busy={busy && actionMode === "manual"}
                 disabled={blocked}
                 onPress={startManualDraft}
               />
             </View>
-            <View style={styles.aiWrap}>
-              <Button
+            {aiAvailability.enabled ? <View style={styles.aiWrap}>
+              <Button singleLine
                 title="Tạo nháp bằng AI ›"
+                size="sm"
                 busy={busy && actionMode === "ai"}
                 disabled={blocked || !aiQuotaAvailable || hasPendingJob || missingAiGrant}
                 onPress={startAiDraft}
               />
-            </View>
+            </View> : null}
           </View>
         </StickyActionBar>
       ) : null}
@@ -807,7 +809,7 @@ function SessionPickerSheet({
               );
             })}
           </ScrollView>
-          <Button variant="secondary" title="Đóng" onPress={onClose} />
+          <Button singleLine variant="secondary" title="Đóng" onPress={onClose} />
         </View>
       </View>
     </Modal>
@@ -816,26 +818,26 @@ function SessionPickerSheet({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
-  padded: { gap: spacing.md },
-  scrollContent: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+  padded: { gap: spacing.section },
+  scrollContent: { gap: spacing.section, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   card: { gap: spacing.sm },
-  mutedCard: { gap: spacing.xs, backgroundColor: colors.surface, boxShadow: "none" },
-  sectionTitle: { ...typography.bodyStrong, color: colors.text, flexShrink: 1 },
+  mutedCard: { gap: spacing.xs, backgroundColor: colors.paperNote, boxShadow: "none" },
+  sectionTitle: { ...typography.rowTitle, color: colors.text, flexShrink: 1 },
   rowBlock: { gap: spacing.xs },
   dividerTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: spacing.sm },
   rowHeader: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
-  rowTitle: { ...typography.bodyStrong, color: colors.text, flexShrink: 1 },
-  rowSub: { ...typography.caption, color: colors.textMuted },
-  bodyText: { ...typography.body, color: colors.text },
-  bodyStrong: { ...typography.bodyStrong, color: colors.text },
+  rowTitle: { ...typography.rowTitle, color: colors.text, flexShrink: 1 },
+  rowSub: { ...typography.meta, color: colors.textMuted },
+  bodyText: { ...typography.bodySm, color: colors.text },
+  bodyStrong: { ...typography.rowTitle, color: colors.text },
   sourceWrap: { gap: spacing.xs },
-  footerRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  manualWrap: { flexGrow: 1, flexBasis: 148 },
-  aiWrap: { flexGrow: 1, flexBasis: 148 },
+  footerRow: { flexDirection: "row", gap: spacing.sm },
+  manualWrap: { flex: 1 },
+  aiWrap: { flex: 1 },
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: `${colors.text}66` },
   modalFill: { flex: 1 },
   sheet: {
-    gap: spacing.md,
+    gap: spacing.section,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     maxHeight: "75%",

@@ -13,7 +13,8 @@ import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { LinkButton } from "@/shared/ui/LinkButton";
 import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
-import { QueryScreen } from "@/shared/ui/QueryScreen";
+import { isLostAccess } from "@/shared/ui/QueryScreen";
+import { PlanningQueryScreen as QueryScreen } from "../components/PlanningQueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
@@ -63,7 +64,7 @@ export function DraftEditorScreen({
   onReview,
 }: Props) {
   const draftQuery = usePlanDraft(planVersionId);
-  const draft = draftQuery.data?.data;
+  const draft = isLostAccess(draftQuery.error) ? undefined : draftQuery.data?.data;
   const clsQuery = usePlanningClass(draft?.classId);
 
   const savePlan = useSavePlanDraft(
@@ -82,7 +83,7 @@ export function DraftEditorScreen({
 
   return (
     <QueryScreen
-      title="Chỉnh sửa giáo án"
+      title={draft?.title ?? "Biên tập bản soạn"}
       subtitle={draft ? `Bản ${draft.version} · ${ORIGIN_LABELS[draft.origin]}` : undefined}
       headerRight={badge ? <StatusLabel {...badge} /> : undefined}
       onBack={onBack}
@@ -294,12 +295,13 @@ function DraftEditorBody({
         </PaperCard>
 
         <SectionHeader
-          title="Các hoạt động học"
-          meta={`${draft.activities.length} hoạt động · ${totalMinutes} phút`}
+          title="Hoạt động theo phút"
+          meta={`${totalMinutes}/${targetMinutes} phút`}
         />
-        <View style={styles.list}>
+        {draft.activities.length === 0 ? <Notice tone="info" message="Chưa có hoạt động. Thêm hoạt động để hoàn thiện bản soạn." /> : null}
+        <PaperCard style={styles.activityList}>
           {draft.activities.map((activity) => (
-            <PaperCard key={String(activity.ordinal)} style={styles.card}>
+            <View key={String(activity.ordinal)} style={styles.activityRow}>
               <View style={styles.rowHeader}>
                 <Text style={styles.rowTitle}>
                   {`Hoạt động ${activity.ordinal} · ${ACTIVITY_KIND_LABELS[activity.kind]}`}
@@ -314,11 +316,11 @@ function DraftEditorBody({
                   onPress={() => onEditActivity(activity.ordinal)}
                 />
               ) : null}
-            </PaperCard>
+            </View>
           ))}
-        </View>
+        </PaperCard>
         {!classEnded ? (
-          <Button
+          <Button singleLine
             variant="secondary"
             title="+ Thêm hoạt động"
             disabled={blocked || !canAddMoreActivities}
@@ -378,7 +380,7 @@ function DraftEditorBody({
                     onPress={() => onOpenCitation(citation.segmentId)}
                   />
                   {!classEnded ? (
-                    <Button
+                    <Button singleLine
                       variant="secondary"
                       title={`Bỏ nguồn ${index + 1}`}
                       disabled={blocked}
@@ -403,7 +405,7 @@ function DraftEditorBody({
             tone="warning"
             title="Giáo án vừa thay đổi"
             message={STALE_MESSAGE}
-            action={<Button variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
+            action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
           />
         ) : unusableSource ? (
           <Notice
@@ -428,7 +430,7 @@ function DraftEditorBody({
         <StickyActionBar>
           <View style={styles.footerRow}>
             <View style={styles.saveWrap}>
-              <Button
+              <Button singleLine
                 variant="secondary"
                 title="Lưu nháp"
                 busy={busy}
@@ -437,8 +439,9 @@ function DraftEditorBody({
               />
             </View>
             <View style={styles.reviewWrap}>
-              <Button
+              <Button singleLine
                 title="Xem lại để duyệt ›"
+                size="sm"
                 disabled={blocked}
                 onPress={() => void handleOpenReview()}
               />
@@ -452,16 +455,18 @@ function DraftEditorBody({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
-  scrollContent: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+  scrollContent: { gap: spacing.section, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   card: { gap: spacing.sm },
   mutedCard: { gap: spacing.xs, backgroundColor: colors.surface, boxShadow: "none" },
   list: { gap: spacing.sm },
+  activityList: { paddingVertical: 4, gap: 0 },
+  activityRow: { paddingVertical: 11, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.rule },
   rowHeader: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
-  rowTitle: { ...typography.bodyStrong, color: colors.text, flexShrink: 1 },
-  rowSub: { ...typography.caption, color: colors.textMuted },
+  rowTitle: { ...typography.rowTitle, color: colors.text, flexShrink: 1 },
+  rowSub: { ...typography.meta, color: colors.textMuted },
   subLabel: { ...typography.label, color: colors.textMuted },
   minutesPill: { ...typography.badge, color: colors.info },
-  bodyText: { ...typography.body, color: colors.text },
+  bodyText: { ...typography.bodySm, color: colors.text },
   noteSection: { gap: spacing.xs },
   dividerTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: spacing.sm },
   citationActions: { gap: spacing.xs },

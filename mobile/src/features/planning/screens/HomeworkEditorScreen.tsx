@@ -167,7 +167,7 @@ function HomeworkEditorBody({
             tone="warning"
             title="Giáo án vừa thay đổi"
             message={STALE_MESSAGE}
-            action={<Button variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
+            action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
           />
         ) : (
           <>
@@ -183,7 +183,7 @@ function HomeworkEditorBody({
 
       <StickyActionBar>
         <View style={styles.saveWrap}>
-          <Button
+          <Button singleLine
             title="Lưu bài tập & đáp án"
             busy={busy}
             disabled={blocked}

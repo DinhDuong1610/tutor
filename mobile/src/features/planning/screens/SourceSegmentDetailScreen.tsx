@@ -48,7 +48,7 @@ export function SourceSegmentDetailScreen({ planVersionId, segmentId, onBack }: 
                 tone="warning"
                 title="Không còn đọc được đoạn nguồn"
                 message="Học liệu chứa đoạn nguồn này đã bị thu hồi hoặc không còn quyền truy cập. Quay lại bài soạn để bỏ nguồn nếu cần."
-                action={<Button variant="secondary" title="Quay lại bài soạn" onPress={onBack} />}
+                action={<Button singleLine variant="secondary" title="Quay lại bài soạn" onPress={onBack} />}
               />
               {citation ? (
                 <PaperCard style={styles.card}>
@@ -95,7 +95,7 @@ export function SourceSegmentDetailScreen({ planVersionId, segmentId, onBack }: 
                 </PaperCard>
               </>
             ) : null}
-            <Button variant="secondary" title="Quay lại bài soạn" onPress={onBack} />
+            <Button singleLine variant="secondary" title="Quay lại bài soạn" onPress={onBack} />
           </ScrollView>
         );
       }}
