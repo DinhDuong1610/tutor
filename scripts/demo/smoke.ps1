@@ -292,7 +292,7 @@ try {
         Require-State case; Require-State source
         $c = Invoke-Api QT-HT GET "/support/cases/$($state.case)"
         $until = [DateTimeOffset]::UtcNow.AddHours(1).ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
-        $r = Invoke-Api QT-HT POST "/admin/cases/$($state.case)/grant-requests" @{materialVersionId=$state.source;purpose="$tag temporary inspection";requestedUntil=$until;capability='VIEW_ORIGINAL'} @{'If-Match'=$c.ETag} @(201)
+        $r = Invoke-Api QT-HT POST "/admin/cases/$($state.case)/grant-requests" @{materialVersionId=(Get-SeedId 'L1-material-gs1-pdf:2');purpose="$tag temporary inspection";requestedUntil=$until;capability='VIEW_ORIGINAL'} @{'If-Match'=$c.ETag} @(201)
         $g = Invoke-Api GS-1 POST "/support/grant-requests/$($r.Data.id)/approve" @{expiresAt=$until;capability='VIEW_ORIGINAL'} @{'If-Match'=$r.ETag} @(200,201)
         try { $null = Invoke-Api QT-HT GET "/support/grants/$($g.Data.id)/original" }
         finally { $null = Invoke-Api GS-1 DELETE "/support/grants/$($g.Data.id)" @{reason="$tag revoke"} @{'If-Match'=$g.ETag} }
