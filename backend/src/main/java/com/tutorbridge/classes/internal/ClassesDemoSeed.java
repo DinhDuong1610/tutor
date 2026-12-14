@@ -28,9 +28,10 @@ public class ClassesDemoSeed implements LocalSeed {
             String kind=key.startsWith("GS") ? "TUTOR" : "STUDENT";
             int created=jdbc.sql("insert into calendars(id,owner_kind,owner_id,version,effective) values (?,?,?,1,true) on conflict do nothing")
                     .params(id(key+"-calendar"),kind,id(key)).update();
-            if (key.equals("GS-1")) {
+            if (kind.equals("TUTOR")) {
                 if (created>0) {
-                    // Finite daily evening slots form a weekly pattern, including the demo's weekend sessions.
+                    // Finite daily evening slots (18:00-21:00 Vietnam) for every demo tutor, so matching never
+                    // proposes night-time sessions; includes the demo's weekend sessions.
                     for (int day=-28;day<56;day++) {
                         OffsetDateTime start=evening(now).plusDays(day);
                         jdbc.sql("insert into availability_windows(id,calendar_id,during,kind) values (?,?,tstzrange(?,?,'[)'),'AVAILABLE')")
