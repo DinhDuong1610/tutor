@@ -138,7 +138,10 @@ describe("AD10 AuditLogView", () => {
     expect(auditUrl.searchParams.get("limit")).toBe("50");
 
     expect(screen.getByText("11:15 13/12/2026")).toBeTruthy();
-    expect(screen.getByText(ADMIN_ID)).toBeTruthy();
+    expect(screen.getByTitle(ADMIN_ID).textContent).toBe("11111111…");
+    expect(screen.getByRole("button", { name: `Sao chép người thực hiện ${ADMIN_ID}` })).toBeTruthy();
+    expect(screen.getAllByTitle(OBJECT_ID)).toHaveLength(2);
+    expect(screen.getByRole("columnheader", { name: "Lý do" }).className).toContain("min-w-64");
     expect(screen.getByText("Hệ thống")).toBeTruthy();
     expect(screen.getByRole("cell", { name: "Khóa tài khoản" })).toBeTruthy();
     expect(screen.getByRole("cell", { name: "Tài khoản" })).toBeTruthy();
@@ -149,7 +152,8 @@ describe("AD10 AuditLogView", () => {
     expect(screen.getByText("3")).toBeTruthy();
     expect(screen.getByText("Thành công")).toBeTruthy();
     expect(screen.getByText("Bị từ chối")).toBeTruthy();
-    expect(screen.getByText("trace-abcdef-9876543210")).toBeTruthy();
+    expect(screen.getByTitle("trace-abcdef-9876543210").textContent).toBe("trace-ab…");
+    expect(screen.getByRole("button", { name: "Sao chép mã truy vết trace-abcdef-9876543210" })).toBeTruthy();
     expect(screen.getByText("Đang hiện 2 bản ghi.")).toBeTruthy();
     const nextHref = screen.getByRole("link", { name: "Xem thêm" }).getAttribute("href");
     expect(nextHref).toContain("cursor=audit-cur-2");

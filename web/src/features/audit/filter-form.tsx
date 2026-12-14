@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { vietnamDatetimeLocalToIso } from "@/shared/lib/admin";
 import { Button } from "@/shared/ui/button";
 import { FormField } from "@/shared/ui/form-field";
+import { SelectField } from "@/shared/ui/select-field";
 import { auditFilterSchema, type AuditFilterFormValues } from "./schemas";
 import {
   AUDIT_EVENT_OPTIONS,
@@ -56,7 +57,7 @@ export function AuditFilterForm({ filters }: { filters: AuditFilterQuery }) {
       })}
       className="flex flex-col gap-4 rounded-lg border bg-background p-4"
     >
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <FormField
           id="audit-objectId"
           label="Mã đối tượng"
@@ -73,22 +74,30 @@ export function AuditFilterForm({ filters }: { filters: AuditFilterQuery }) {
           error={form.formState.errors.actorId?.message}
           {...form.register("actorId")}
         />
-        <FormField
+        <SelectField
           id="audit-eventType"
           label="Loại thao tác"
-          hint="Tối đa 100 ký tự."
-          list="audit-event-options"
           error={form.formState.errors.eventType?.message}
           {...form.register("eventType")}
-        />
-        <FormField
+        >
+          <option value="">Tất cả thao tác</option>
+          {filters.eventType && !AUDIT_EVENT_OPTIONS.some((item) => item.value === filters.eventType) ? (
+            <option value={filters.eventType}>Thao tác khác theo liên kết</option>
+          ) : null}
+          {AUDIT_EVENT_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+        </SelectField>
+        <SelectField
           id="audit-objectType"
           label="Loại đối tượng"
-          hint="Tối đa 100 ký tự."
-          list="audit-object-options"
           error={form.formState.errors.objectType?.message}
           {...form.register("objectType")}
-        />
+        >
+          <option value="">Tất cả đối tượng</option>
+          {filters.objectType && !AUDIT_OBJECT_OPTIONS.some((item) => item.value === filters.objectType) ? (
+            <option value={filters.objectType}>Đối tượng khác theo liên kết</option>
+          ) : null}
+          {AUDIT_OBJECT_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+        </SelectField>
         <FormField
           id="audit-traceId"
           label="Mã truy vết"
@@ -111,20 +120,6 @@ export function AuditFilterForm({ filters }: { filters: AuditFilterQuery }) {
           {...form.register("toLocal")}
         />
       </div>
-      <datalist id="audit-event-options">
-        {AUDIT_EVENT_OPTIONS.map((item) => (
-          <option key={item.value} value={item.value}>
-            {item.label}
-          </option>
-        ))}
-      </datalist>
-      <datalist id="audit-object-options">
-        {AUDIT_OBJECT_OPTIONS.map((item) => (
-          <option key={item.value} value={item.value}>
-            {item.label}
-          </option>
-        ))}
-      </datalist>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit">Lọc nhật ký</Button>
         {active ? (

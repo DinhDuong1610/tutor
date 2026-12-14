@@ -46,7 +46,7 @@ export function AccountLookupForm({
         id={id}
         label="Mã tài khoản (UUID)"
         hint={hint}
-        placeholder="00000000-0000-0000-0000-000000000000"
+        placeholder="Nhập mã tài khoản cần tra cứu"
         error={form.formState.errors.accountId?.message}
         {...form.register("accountId")}
       />

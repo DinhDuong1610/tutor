@@ -132,7 +132,7 @@ describe("AD03 VerificationsPage and AD04 VerificationPage", () => {
             profileVersionId: VERSION_ID,
             profileVersion: 1,
             tutorDisplayName: "Nguyễn Thị Lan",
-            scope: "Toán 8, đại số",
+            scope: "MATH8_ALGEBRA",
             status: "PENDING",
             reason: null,
             submittedAt: "2026-12-13T04:00:00Z",
@@ -161,6 +161,10 @@ describe("AD03 VerificationsPage and AD04 VerificationPage", () => {
 
     assertHeadingOrder(container);
     assertAccessibleControls(container);
+    expect(screen.getAllByText("Toán 8, đại số").length).toBe(2);
+    expect(screen.queryByText("MATH8_ALGEBRA")).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Mã phiên bản hồ sơ" })).toBeNull();
+    expect(screen.queryByText("33333333")).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Xác minh gia sư" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Mở hồ sơ 33333333" }).getAttribute("href")).toBe(
       `/admin/verifications/${VERIFICATION_ID}`,

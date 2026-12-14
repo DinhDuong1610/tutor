@@ -7,6 +7,7 @@ import { EmptyState, StateMessage } from "@/shared/ui/admin-page";
 import { Notice } from "@/shared/ui/notice";
 import { StatusLabel } from "@/shared/ui/status-label";
 import { AuditFilterForm } from "./filter-form";
+import { CopyReference } from "./copy-reference";
 import {
   auditHref,
   eventTypeLabel,
@@ -91,7 +92,7 @@ export async function AuditLogView({ searchParams }: { searchParams: AuditSearch
                     "Kết quả",
                     "Mã truy vết",
                   ].map((column) => (
-                    <th key={column} scope="col" className="px-3 py-2 font-semibold">
+                    <th key={column} scope="col" className={`px-3 py-2 font-semibold whitespace-nowrap ${column === "Lý do" ? "min-w-64" : ""}`}>
                       {column}
                     </th>
                   ))}
@@ -105,20 +106,20 @@ export async function AuditLogView({ searchParams }: { searchParams: AuditSearch
                       <td className="px-3 py-2 whitespace-nowrap tabular-nums">{formatDateTime(record.createdAt)}</td>
                       <td className="px-3 py-2">
                         {record.actorId ? (
-                          <span className="font-mono break-all">{record.actorId}</span>
+                          <CopyReference value={record.actorId} label="người thực hiện" />
                         ) : (
                           <span>Hệ thống</span>
                         )}
                       </td>
                       <td className="px-3 py-2 break-words">{eventTypeLabel(record.eventType)}</td>
                       <td className="px-3 py-2 break-words">{objectTypeLabel(record.objectType)}</td>
-                      <td className="px-3 py-2 font-mono break-all">{record.objectId}</td>
+                      <td className="px-3 py-2"><CopyReference value={record.objectId} label="mã đối tượng" /></td>
                       <td className="px-3 py-2 tabular-nums break-words">{record.objectVersion ?? "—"}</td>
-                      <td className="max-w-sm px-3 py-2 break-words whitespace-pre-line">{record.reason ?? "—"}</td>
+                      <td className="min-w-64 max-w-sm px-3 py-2 break-words whitespace-pre-line">{record.reason ?? "—"}</td>
                       <td className="px-3 py-2">
                         <StatusLabel label={status.label} tone={status.tone} />
                       </td>
-                      <td className="px-3 py-2 font-mono break-all">{record.traceId}</td>
+                      <td className="px-3 py-2"><CopyReference value={record.traceId} label="mã truy vết" /></td>
                     </tr>
                   );
                 })}

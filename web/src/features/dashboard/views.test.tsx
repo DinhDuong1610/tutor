@@ -80,7 +80,7 @@ describe("AD02 EvaluationOverviewView", () => {
       json(200, {
         from: "2026-12-01T00:00:00Z",
         to: "2026-12-13T10:00:00Z",
-        definitionVersion: "eval-def-v1",
+        definitionVersion: "matching-seven-day-retention-v2",
         metric: "MATCH_FUNNEL",
         asOf: "2026-12-13T10:05:00Z",
         steps: [
@@ -116,7 +116,8 @@ describe("AD02 EvaluationOverviewView", () => {
     expect(url.searchParams.get("to")).toBe("2026-12-13T10:00:00.000Z");
 
     expect(screen.getByText("Dữ liệu đầy đủ")).toBeTruthy();
-    expect(screen.getByText("eval-def-v1")).toBeTruthy();
+    expect(screen.getByText("Ghép lớp trong 7 ngày và duy trì lớp – phiên bản 2")).toBeTruthy();
+    expect(screen.queryByText("matching-seven-day-retention-v2")).toBeNull();
     expect(screen.getByText("17:05 13/12/2026")).toBeTruthy();
     expect(screen.getByText("30%")).toBeTruthy();
     expect(screen.getByText("Tử số / mẫu số: 12 / 40")).toBeTruthy();

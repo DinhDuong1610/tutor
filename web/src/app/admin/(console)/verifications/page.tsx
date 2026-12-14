@@ -2,7 +2,7 @@
 import { formatDateTime } from "@tutorbridge/shared";
 import Link from "next/link";
 import { Suspense } from "react";
-import { FILTERS, filterOf, shortCode, statusOf, type StatusFilter } from "@/features/verifications/status";
+import { FILTERS, filterOf, shortCode, statusOf, subjectName, type StatusFilter } from "@/features/verifications/status";
 import { load } from "@/shared/api/result";
 import { adminApi } from "@/shared/api/server";
 import { verifyAdminSession } from "@/shared/session/verify";
@@ -61,7 +61,7 @@ async function Queue({ searchParams }: Pick<PageProps<"/admin/verifications">, "
             <table className="w-full text-left text-sm">
               <thead className="bg-muted">
                 <tr>
-                  {["Mã phiên bản hồ sơ", "Gia sư", "Ngày gửi", "Phạm vi xin xác minh", "Trạng thái", "Lần sửa", "Người xử lý", "Mở"].map(
+                  {["Gia sư", "Ngày gửi", "Phạm vi xin xác minh", "Trạng thái", "Lần sửa", "Người xử lý", "Mở"].map(
                     (column) => (
                       <th key={column} scope="col" className="px-3 py-2 font-semibold">
                         {column}
@@ -76,10 +76,9 @@ async function Queue({ searchParams }: Pick<PageProps<"/admin/verifications">, "
                   const code = shortCode(v.profileVersionId);
                   return (
                     <tr key={v.id} className="border-t align-top">
-                      <td className="px-3 py-2 font-mono">{code}</td>
                       <td className="px-3 py-2 break-words">{v.tutorDisplayName ?? "Chưa có tên"}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{formatDateTime(v.submittedAt)}</td>
-                      <td className="px-3 py-2 break-words">{v.scope}</td>
+                      <td className="px-3 py-2 break-words">{subjectName(v.scope)}</td>
                       <td className="px-3 py-2">
                         <StatusLabel label={status.label} tone={status.tone} />
                       </td>

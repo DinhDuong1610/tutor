@@ -123,7 +123,7 @@ export function AccountRestrictionForm({
             ? "Bắt buộc với nhân sự hỗ trợ: nhập UUID vụ việc mở liên quan tới tài khoản này."
             : "Tùy chọn với nhân sự điều phối hỗ trợ (giữ trống nếu xử lý trực tiếp hoặc nhập UUID vụ việc)."
         }
-        placeholder="00000000-0000-0000-0000-000000000000"
+        placeholder="Nhập mã vụ việc liên quan"
         error={form.formState.errors.caseId?.message}
         {...form.register("caseId")}
       />

@@ -18,6 +18,18 @@ afterEach(() => {
 });
 
 describe("AuditFilterForm (AD10)", () => {
+  it("AD10 preserves filters from links, including unknown types, until explicitly cleared", async () => {
+    render(<AuditFilterForm filters={{ eventType: "FUTURE_EVENT", objectType: "FUTURE_OBJECT" }} />);
+    expect((screen.getByRole("combobox", { name: "Loại thao tác" }) as HTMLSelectElement).value).toBe("FUTURE_EVENT");
+    expect((screen.getByRole("combobox", { name: "Loại đối tượng" }) as HTMLSelectElement).value).toBe("FUTURE_OBJECT");
+    await userEvent.click(screen.getByRole("button", { name: "Lọc nhật ký" }));
+    expect(push).toHaveBeenLastCalledWith("/admin/audit?objectType=FUTURE_OBJECT&eventType=FUTURE_EVENT");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Loại thao tác" }), "");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Loại đối tượng" }), "");
+    await userEvent.click(screen.getByRole("button", { name: "Lọc nhật ký" }));
+    expect(push).toHaveBeenLastCalledWith("/admin/audit");
+  });
+
   it("validates UUIDs and date range before navigating", async () => {
     render(<AuditFilterForm filters={{}} />);
 
@@ -39,8 +51,10 @@ describe("AuditFilterForm (AD10)", () => {
     expect(screen.getByRole("link", { name: "Xóa bộ lọc" }).getAttribute("href")).toBe("/admin/audit");
 
     await userEvent.type(screen.getByLabelText("Người thực hiện"), ACTOR_ID);
-    await userEvent.type(screen.getByLabelText("Loại thao tác"), "ACCOUNT_LOCKED");
-    await userEvent.type(screen.getByLabelText("Loại đối tượng"), "ACCOUNT");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Loại thao tác" }), "ACCOUNT_LOCKED");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Loại đối tượng" }), "ACCOUNT");
+    expect(screen.getByRole("option", { name: "Khóa tài khoản" }).getAttribute("value")).toBe("ACCOUNT_LOCKED");
+    expect(screen.getByRole("option", { name: "Tài khoản" }).getAttribute("value")).toBe("ACCOUNT");
     await userEvent.type(screen.getByLabelText("Mã truy vết"), "trace-abc");
     fireEvent.change(screen.getByLabelText("Từ thời điểm (giờ Việt Nam)"), { target: { value: "2026-12-13T07:00" } });
     fireEvent.change(screen.getByLabelText("Đến thời điểm (giờ Việt Nam)"), { target: { value: "2026-12-13T15:00" } });

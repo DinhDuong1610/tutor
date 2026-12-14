@@ -10,6 +10,7 @@ import { StatusLabel } from "@/shared/ui/status-label";
 import { EvaluationFilterForm } from "./filter-form";
 import {
   completenessStatusOf,
+  definitionVersionLabel,
   EVALUATION_METRICS,
   evaluationHref,
   formatRatioDisplay,
@@ -133,7 +134,7 @@ export async function EvaluationOverviewView({ searchParams }: { searchParams: E
           <dt className="text-muted-foreground">Chế độ phễu</dt>
           <dd>{funnelModeLabelOf(metrics.funnelMode)}</dd>
           <dt className="text-muted-foreground">Phiên bản định nghĩa</dt>
-          <dd className="font-mono break-all">{metrics.definitionVersion}</dd>
+          <dd>{definitionVersionLabel(metrics.definitionVersion)}</dd>
         </dl>
       </section>
 
