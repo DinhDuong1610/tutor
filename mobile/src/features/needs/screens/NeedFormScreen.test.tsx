@@ -99,7 +99,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
 
     expect(await screen.findByText("Minh An, lớp 8")).toBeTruthy();
     expect(screen.getByText("Toán 8, đại số, học trực tuyến. Thí điểm hiện chỉ có phạm vi này.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Xem lại" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xem lại nhu cầu ›" })).toBeDisabled();
     expect(screen.getByLabelText("Ngân sách tối đa cho một buổi (VND)")).toBeTruthy();
 
     await type("Mục tiêu học kèm", GOAL);
@@ -120,7 +120,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
         "Đã lưu nháp. Cần thêm: ngân sách, số buổi mỗi tuần, ngày bắt đầu, giờ rảnh của con. Chưa thể tìm gia sư từ bản nháp.",
       ),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Xem lại" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xem lại nhu cầu ›" })).toBeDisabled();
 
     await type("Ngân sách tối đa cho một buổi 90 phút (VND)", "400.000");
     await press("Lưu nháp");
@@ -165,7 +165,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     expect(screen.getByText("Giờ Việt Nam. Chỉ gợi ý gia sư rảnh trùng giờ này cho đủ cả chu kỳ.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Bỏ khung Thứ 2 18:00–21:00" })).toBeTruthy();
 
-    await press("Xem lại");
+    await press("Xem lại nhu cầu ›");
 
     expect(onReview).toHaveBeenCalledWith(NEED_ID);
     expect(writes(server)).toHaveLength(0);
@@ -182,7 +182,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     await screen.findByDisplayValue(GOAL);
 
     await choose("1 buổi");
-    await press("Xem lại");
+    await press("Xem lại nhu cầu ›");
 
     const [patch] = writes(server);
     expect(patch.headers.get("If-Match")).toBe('"2"');
@@ -235,7 +235,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     await screen.findByDisplayValue(GOAL);
     await addSlot("Thứ 4", "18:00", "20:00");
 
-    await press("Xem lại");
+    await press("Xem lại nhu cầu ›");
 
     expect(await screen.findByText("Đã lưu nhu cầu, chưa lưu giờ rảnh của con.")).toBeTruthy();
     expect(onReview).not.toHaveBeenCalled();
@@ -262,7 +262,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     await choose("3 buổi");
 
     expect(screen.getByText("Giờ rảnh chưa đủ cho 3 buổi 90 phút mỗi tuần. Thêm giờ rảnh hoặc giảm số buổi.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Xem lại" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xem lại nhu cầu ›" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Lưu nháp" })).toBeEnabled();
   });
 
@@ -298,7 +298,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     await screen.findByDisplayValue(GOAL);
     expect(screen.getByRole("button", { name: "Bỏ khung Thứ 2 18:00–21:00" })).toBeTruthy();
 
-    await press("Xem lại");
+    await press("Xem lại nhu cầu ›");
 
     const [put, ...others] = writes(server);
     expect(others).toHaveLength(0);
@@ -324,7 +324,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     await screen.findByDisplayValue(GOAL);
 
     expect(screen.queryByText(/Giờ rảnh chưa đủ/)).toBeNull();
-    await press("Xem lại");
+    await press("Xem lại nhu cầu ›");
 
     expect(writes(server)).toHaveLength(0);
     expect(onReview).toHaveBeenCalledWith(NEED_ID);

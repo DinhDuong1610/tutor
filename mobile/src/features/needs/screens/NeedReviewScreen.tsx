@@ -9,7 +9,8 @@ import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { ConfirmSheet } from "@/shared/ui/ConfirmSheet";
 import { CycleStrip } from "@/shared/ui/CycleStrip";
 import { Notice } from "@/shared/ui/Notice";
-import { PaperCard } from "@/shared/ui/PaperCard";
+import { StepProgressHeader } from "@/shared/ui/StepProgressHeader";
+import { TicketCard } from "@/shared/ui/TicketCard";
 import { QueryBody, QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, spacing, typography } from "@/shared/ui/theme";
@@ -47,7 +48,7 @@ export function NeedReviewScreen({ needId, onBack, onEdit, onFindTutors, now = (
   };
   const confirmed = need.data?.data.status === "CONFIRMED";
   return (
-    <QueryScreen title={confirmed ? "Nhu cầu đã xác nhận" : "Xem lại nhu cầu"} onBack={onBack} query={query}>
+    <QueryScreen title={confirmed ? "Nhu cầu đã xác nhận" : "Xem lại nhu cầu"} header={<StepProgressHeader title={confirmed ? "Nhu cầu đã xác nhận" : "Xem lại nhu cầu"} stepLabel="Bước 2/2 · Kiểm tra & xác nhận" current={2} total={2} onBack={onBack} />} query={query}>
       {(loaded) => (
         <Review
           revision={loaded.need}
@@ -129,7 +130,7 @@ function Review({
               ) : null}
               <Text style={styles.body}>Kiểm tra lại trước khi tìm gia sư. Đây là bản đang lưu trên hệ thống.</Text>
               {/* v2 ConfirmationTicket (Figma 151:1099, #278): the saved version on one paper card. */}
-              <PaperCard style={styles.ticket}>
+              <TicketCard tone="info" stub={<>
                 <Row label="Cho con" value={child ? `${child.displayName}, lớp ${child.grade}` : ""} />
                 <Row label="Phạm vi" value="Toán 8, đại số, học trực tuyến" />
                 <Row label="Mục tiêu" value={draft.goal ?? ""} />
@@ -137,31 +138,20 @@ function Review({
                 {draft.budgetVndSession && draft.durationMinutes ? <Row label="Ngân sách tối đa" value={budgetText(draft)} /> : null}
                 <Row label="Giờ con rảnh" value={weekText(week.available)} />
                 <Row label="Giờ ưu tiên" value={weekText(week.preferred)} last />
-              </PaperCard>
-              {draft.frequencyPer7Days && draft.cycleStartDate ? (
+              </>} body={draft.frequencyPer7Days && draft.cycleStartDate ? (
                 <CycleStrip
                   heading={cycleText({ frequencyPer7Days: draft.frequencyPer7Days, cycleStartDate: draft.cycleStartDate })}
                   perWeek={draft.frequencyPer7Days}
                   caption="Vòng nét đứt: số buổi cần mỗi tuần. Giờ cụ thể có khi gửi đề nghị cho gia sư."
                 />
-              ) : null}
+              ) : <Text style={styles.body}>Chưa đủ dữ liệu chu kỳ.</Text>} />
             </ScrollView>
             {need.status === "CLOSED" ? null : (
-              <StickyActionBar>
+              <StickyActionBar
+                primary={need.status === "CONFIRMED" ? {title: "Tìm gia sư", onPress: () => onFindTutors(need.id)} : {title: "Xác nhận nhu cầu", busy, disabled: !complete || stale || confirm.state === "unknown", onPress: () => setAsking({needId: need.id, etag: revision.etag})}}
+                secondary={need.status === "DRAFT" ? {title: "Sửa", disabled: busy, onPress: () => onEdit(need.id)} : undefined}
+              >
                 {stale || confirm.state === "confirmed" ? null : <CommandStatus command={confirm} confirmedMessage="" />}
-                {need.status === "CONFIRMED" ? (
-                  <Button title="Tìm gia sư" onPress={() => onFindTutors(need.id)} />
-                ) : (
-                  <>
-                    <Button
-                      title="Xác nhận nhu cầu"
-                      busy={busy}
-                      disabled={!complete || stale || confirm.state === "unknown"}
-                      onPress={() => setAsking({ needId: need.id, etag: revision.etag })}
-                    />
-                    <Button variant="secondary" title="Sửa" disabled={busy} onPress={() => onEdit(need.id)} />
-                  </>
-                )}
               </StickyActionBar>
             )}
             <ConfirmSheet

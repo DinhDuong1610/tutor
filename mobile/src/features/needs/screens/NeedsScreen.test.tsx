@@ -84,7 +84,10 @@ describe("PH03 Nhu cầu của con", () => {
     await renderNeeds();
 
     expect(await screen.findByText("Toán 8: hằng đẳng thức và phân thức")).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "Tìm gia sư" })).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Nhu cầu học tập" })).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "ĐANG HOẠT ĐỘNG" })).toBeOnTheScreen();
+    expect(screen.getByText("Nhịp học")).toBeOnTheScreen();
+    expect(screen.getByText("Ngân sách")).toBeOnTheScreen();
     expect(screen.getByText("Mỗi nhu cầu là một lần tìm gia sư. Sửa nhu cầu đã xác nhận sẽ tạo bản nháp mới; lớp đã chốt không đổi.")).toBeOnTheScreen();
     expect(screen.getByText("Đã xác nhận")).toBeOnTheScreen();
     expect(
@@ -93,7 +96,7 @@ describe("PH03 Nhu cầu của con", () => {
     expect(screen.getByRole("button", { name: "Tìm gia sư" })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Xem đề nghị" })).toBeOnTheScreen();
     // The child already has an open need (#16 Q4), so no new one can be created.
-    expect(screen.queryByRole("button", { name: "Tạo nhu cầu mới" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Tạo mới" })).toBeNull();
 
     const needs = server.requests.find((r) => r.url.includes("/needs"));
     const url = new URL(needs!.url);
@@ -172,7 +175,7 @@ describe("PH03 Nhu cầu của con", () => {
     const { onCreate } = await renderNeeds();
     await screen.findByText("Toán 8: nhân chia đa thức");
 
-    await press("Tạo nhu cầu mới");
+    await press("+ Tạo mới");
 
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
@@ -186,7 +189,7 @@ describe("PH03 Nhu cầu của con", () => {
     const { onCreate } = await renderNeeds();
 
     expect(await screen.findByText("Bảo Ngọc chưa có nhu cầu học kèm. Tạo nhu cầu để bắt đầu tìm gia sư.")).toBeOnTheScreen();
-    await press("Tạo nhu cầu học kèm");
+    await press("+ Tạo mới");
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
 

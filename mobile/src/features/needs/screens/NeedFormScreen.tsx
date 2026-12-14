@@ -18,6 +18,8 @@ import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
+import { SectionHeading } from "@/features/home/components/v2Primitives";
+import { StepProgressHeader } from "@/shared/ui/StepProgressHeader";
 import { QueryBody, QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, spacing, typography } from "@/shared/ui/theme";
@@ -38,7 +40,7 @@ import {
 import { FREE_TIME, hasFreeTime, sameWeek, shortfall } from "../freeTime";
 import { missingFields } from "../summary";
 
-const TITLE = "Nhu cầu học kèm";
+const TITLE = "Nhập nhu cầu học";
 const FIELDS = ["goal", "durationMinutes", "frequencyPer7Days", "budgetVndSession", "cycleStartDate"] as const;
 const STALE = "Dữ liệu đã thay đổi từ lúc bạn mở. Tải lại để xem bản mới; phần bạn đã nhập hợp lệ được giữ lại.";
 
@@ -64,7 +66,7 @@ export function NewNeedScreen({ onBack, onReview, now = () => new Date() }: Comm
   const students = useStudents();
   const query: QueryState<Child[]> = { ...students, data: students.data?.pages.flatMap((page) => page.items) };
   return (
-    <QueryScreen title={TITLE} onBack={onBack} query={query}>
+    <QueryScreen title={TITLE} header={<StepProgressHeader title={TITLE} stepLabel="Bước 1/2 · Điền thông tin" current={1} total={2} onBack={onBack} />} query={query}>
       {(children) => <NewNeed students={children} onReview={onReview} now={now} />}
     </QueryScreen>
   );
@@ -91,7 +93,7 @@ export function EditNeedScreen({ needId, onBack, onReview, now = () => new Date(
     refetch: () => Promise.all([need.refetch(), students.refetch()]),
   };
   return (
-    <QueryScreen title={TITLE} onBack={onBack} query={query}>
+    <QueryScreen title={TITLE} header={<StepProgressHeader title={TITLE} stepLabel="Bước 1/2 · Điền thông tin" current={1} total={2} onBack={onBack} />} query={query}>
       {(loaded) => (
         <WithCalendar
           // A child past the first page of 50 is not in the list: the need still opens, without the child's name.
@@ -297,6 +299,7 @@ function NeedForm({
         {save.state === "confirmed" && !unsaved && !calendarFailed && missingSaved.length === 0 ? (
           <Notice tone="success" message="Đã lưu nháp." />
         ) : null}
+        <SectionHeading number="01" label="MỤC TIÊU HỌC KÈM" right={{kind: "note", text: "Toán 8 · Đại số"}} />
         <PaperCard>
           <View style={styles.child}>
             <Text style={styles.label}>Cho con</Text>
@@ -311,6 +314,7 @@ function NeedForm({
             multiline
           />
         </PaperCard>
+        <SectionHeading number="02" label="THỜI LƯỢNG & NHỊP HỌC" right={{kind: "note", text: "Chu kỳ 28 ngày"}} />
         <PaperCard>
           <ChoiceGroup
             control={form.control}
@@ -326,6 +330,7 @@ function NeedForm({
             options={FREQUENCIES.map((value) => ({ value, label: `${value} buổi` }))}
           />
         </PaperCard>
+        <SectionHeading number="03" label="NGÂN SÁCH TRẦN / BUỔI" />
         <PaperCard>
           <FormTextField
             control={form.control}
@@ -348,7 +353,7 @@ function NeedForm({
             keyboardType="numbers-and-punctuation"
           />
         </PaperCard>
-        <SectionHeader title="Giờ con rảnh mỗi tuần" />
+        <SectionHeading number="04" label="GIỜ CON RẢNH (GIỜ VN)" />
         <PaperCard>
           <Text style={styles.caption}>Giờ Việt Nam. Chỉ gợi ý gia sư rảnh trùng giờ này cho đủ cả chu kỳ.</Text>
           {stored.irregular ? (
@@ -365,7 +370,11 @@ function NeedForm({
           <Text style={styles.caption}>Gia sư rảnh vào giờ ưu tiên được xếp trước. Không chọn cũng được.</Text>
         </View>
       </ScrollView>
-      <StickyActionBar>
+      <StickyActionBar
+        summary={draftNow?.durationMinutes && draftNow?.frequencyPer7Days && draftNow?.budgetVndSession ? {left: `${draftNow.frequencyPer7Days * 4} buổi · ${draftNow.durationMinutes} phút`, right: `≤ ${formatThousands(draftNow.budgetVndSession * draftNow.frequencyPer7Days * 4)} ₫ / 28 ngày`} : undefined}
+        secondary={{title: "Lưu nháp", busy, disabled: blocked, onPress: () => void submit(false)}}
+        primary={{title: "Xem lại nhu cầu ›", disabled: busy || blocked || missingNow === null || missingNow.length > 0 || notEnough !== null, onPress: () => (base && !unsaved ? onReview(base.data.id) : void submit(true))}}
+      >
         {stale || calendarStale ? null : (
           <>
             {otherErrors.map((message) => (
@@ -385,12 +394,6 @@ function NeedForm({
             )}
           </>
         )}
-        <Button
-          title="Xem lại"
-          disabled={busy || blocked || missingNow === null || missingNow.length > 0 || notEnough !== null}
-          onPress={() => (base && !unsaved ? onReview(base.data.id) : void submit(true))}
-        />
-        <Button variant="secondary" title="Lưu nháp" busy={busy} disabled={blocked} onPress={() => void submit(false)} />
       </StickyActionBar>
     </KeyboardAvoidingView>
   );
