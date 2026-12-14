@@ -15,26 +15,34 @@ const TOC_ITEMS = [
   { href: "#ho-tro", label: "Hỗ trợ và liên hệ" },
 ] as const;
 
+// BR08 (docs/baseline/02-quy-tac-nghiep-vu.md) and FK-15. These are internal baseline periods, to be reviewed before a real pilot.
 const RETENTION_ROWS = [
   {
-    category: "Tài khoản và hồ sơ lớp học",
-    purpose: "Kết nối phụ huynh với gia sư đã xác minh, quản lý lịch học và tiến độ lớp.",
-    duration: "Trong thời gian tài khoản còn hoạt động hoặc cho tới khi hoàn tất yêu cầu xóa dữ liệu.",
+    category: "Nháp không hoạt động",
+    purpose: "Nháp nhu cầu, hồ sơ hoặc kế hoạch chưa gửi.",
+    duration: "Sau 30 ngày không hoạt động được nhắc trước, và xóa sau 7 ngày nữa nếu không giữ lại.",
   },
   {
-    category: "Hồ sơ xác minh và học liệu",
-    purpose: "Thẩm định năng lực gia sư và phục vụ giảng dạy trong từng lớp được gán.",
-    duration: "Theo thời gian hoạt động của hồ sơ/lớp học; học liệu riêng không công khai ra web công khai.",
+    category: "Dữ liệu lớp, tệp và nội dung đã công bố",
+    purpose: "Quản lý lịch học, tiến độ và học liệu của từng lớp được gán.",
+    duration:
+      "Khi lớp kết thúc, quyền đọc nội dung đã công bố giữ tối đa 90 ngày; dữ liệu được xóa hoặc ẩn danh sau 90 ngày từ khi kết thúc. Tài liệu gốc chỉ còn chủ sở hữu hoặc người được cấp quyền riêng.",
   },
   {
-    category: "Nhật ký kiểm toán và ngoại lệ giữ tối thiểu",
-    purpose: "Bảo vệ an toàn hệ thống, giải quyết khiếu nại hoặc nghĩa vụ pháp lý cần rà soát.",
-    duration: "Giữ theo chu kỳ rà soát tối đa 30 ngày mỗi lần đặt lệnh giữ tối thiểu, sau đó giải phóng khi hết căn cứ.",
+    category: "Nhật ký kiểm toán",
+    purpose: "Bảo vệ an toàn hệ thống và giải quyết khiếu nại.",
+    duration: "Tối thiểu 180 ngày, không chứa học liệu nguyên văn.",
   },
   {
-    category: "Bản sao lưu hệ thống",
-    purpose: "Phục hồi thảm họa kỹ thuật của hạ tầng dữ liệu.",
-    duration: "Quay vòng theo chu kỳ ngắn hạn; nếu khôi phục từ bản sao lưu phải áp lại nhật ký xóa trước khi mở dịch vụ.",
+    category: "Ngoại lệ giữ tối thiểu khi xóa",
+    purpose: "Giữ phần dữ liệu tối thiểu còn căn cứ (ví dụ vụ việc đang xử lý) khi có yêu cầu xóa.",
+    duration:
+      "Mỗi lần giữ có ngày rà lại. Quá ngày rà lại thì không tự xóa: phần giữ vẫn còn cho tới khi người phụ trách quyền riêng tư giải phóng hoặc giữ tiếp có lý do.",
+  },
+  {
+    category: "Bản sao lưu mã hóa",
+    purpose: "Phục hồi sự cố hạ tầng, không dùng làm kho truy cập thông thường.",
+    duration: "7 ngày; nếu khôi phục từ bản sao lưu phải áp lại nhật ký xóa trước khi mở dịch vụ.",
   },
 ] as const;
 
