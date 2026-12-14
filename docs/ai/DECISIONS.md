@@ -19,6 +19,7 @@
 | FK-10 | Remote: `origin` = `DinhDuong1610/tutor`; `upstream` = repo nhóm cũ, đã chặn push. | Đính | 12/12/2026 |
 | FK-11 | Gộp vào nền: #357 (vòng claim của worker, còn 1 ý rà phải sửa), TB-352 (hợp đồng đánh dấu đoạn nguồn, V24), #359 (cảnh báo trang PDF ít chữ), #360 (tài liệu). | Đính | 12/12/2026 |
 | FK-15 | UC16 giữ tối thiểu: hết `reviewAt` mà chưa gia hạn thì **không tự xóa**, chờ người duyệt. Hold giữ nguyên tới khi PRIVACY được giao giải phóng (`releaseMinimalPrivacyHold`, thao tác mới trong hợp đồng) hoặc giữ tiếp bằng hold mới; quá hạn thì nhắc lại hằng ngày và hiện cảnh báo quá hạn trên màn quản trị. Bỏ cờ `tutorbridge.privacy.hold-lapse-purge` và đường tự xóa sau hạn. | Đính | 14/12/2026 |
+| FK-16 | Giao diện mobile dựng lại theo frame v2 trên trang Figma `87:2` (bố cục, component, cỡ chữ, khoảng cách, câu chữ, trạng thái), theo báo cáo `docs/ai/acceptance/report-2026-12-14-ui.md`. Màn chỉ tính đạt khi PM chấm mọi tiêu chí ≥4/5 trên ảnh đặt cạnh Figma. Màu nút chính `#B04D0A` và font Be Vietnam Pro giữ theo #278/ADR-0009 (AA) cho tới khi Đính nói khác. | Đính | 14/12/2026 |
 
 ## Manager chọn (Đính xem lại sau)
 Ghi mỗi quyết định một dòng: ngày, luồng, nội dung, căn cứ tài liệu.
