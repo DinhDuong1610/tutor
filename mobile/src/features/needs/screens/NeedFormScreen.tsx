@@ -286,12 +286,13 @@ function NeedForm({
   };
 
   const goal = (values.goal ?? "").trim();
+  const [footerHeight, setFooterHeight] = useState(0);
   const start = parsed.success ? parsed.data.cycleStartDate : undefined;
   const calendarFailed = saveCalendar.state === "failed" || saveCalendar.state === "unknown";
 
   return (
     <KeyboardAvoidingView style={styles.fill} behavior="padding">
-      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+      <ScrollView testID="need-form-scroll" style={{ flex: 1, minHeight: 0 }} contentContainerStyle={[styles.form, { paddingBottom: footerHeight + spacing.lg }]} keyboardShouldPersistTaps="handled">
         {stale ? (
           <Notice tone="warning" message={STALE} action={<Button variant="secondary" title="Tải lại" onPress={() => void reload()} />} />
         ) : null}
@@ -403,6 +404,8 @@ function NeedForm({
         </View>
       </ScrollView>
       <StickyActionBar
+        flat
+        onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
         summary={{left: `${Number(values.frequencyPer7Days || 0) * 4} buổi · ${values.durationMinutes || "Chưa chọn"} phút · Trần ${values.budgetVndSession ? `${values.budgetVndSession} ₫/buổi` : "chưa nhập"}`, right: draftNow?.budgetVndSession && draftNow?.frequencyPer7Days ? `≤ ${formatThousands(draftNow.budgetVndSession * draftNow.frequencyPer7Days * 4)} ₫ / 28 ngày` : undefined}}
         secondary={{title: "Lưu nháp", busy, disabled: blocked, onPress: () => void submit(false)}}
         primary={{title: "Xem lại nhu cầu ›", disabled: busy || blocked || missingNow === null || missingNow.length > 0 || notEnough !== null, onPress: () => (base && !unsaved ? onReview(base.data.id) : void submit(true))}}

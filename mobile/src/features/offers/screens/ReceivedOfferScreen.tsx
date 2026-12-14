@@ -85,6 +85,7 @@ function Detail({
   const reject = useRejectOffer();
   const [sheet, setSheet] = useState<"accept" | "reject" | null>(null);
   const [reason, setReason] = useState<RejectReason | null>(null);
+  const [footerHeight, setFooterHeight] = useState(0);
 
   // The command whose outcome is on screen: only one can run, the other's buttons wait.
   const active = reject.state !== "idle" ? reject : accept;
@@ -162,7 +163,7 @@ function Detail({
 
   return (
     <View style={styles.fill}>
-      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.content}>
+      <ScrollView testID="received-offer-scroll" style={{ flex: 1, minHeight: 0 }} contentContainerStyle={[styles.content, { paddingBottom: footerHeight + spacing.lg }]}>
         <Outcome offer={offer} accepted={accepted !== undefined} rejected={reject.state === "confirmed"} conflict={conflict} count={count} />
         {ended && active.error ? <Notice tone="danger" message={active.error.problem.title} /> : null}
         <Text style={styles.caption}>{`Phụ huynh gửi lúc ${formatDateTime(offer.sentAt)}`}</Text>
@@ -223,7 +224,7 @@ function Detail({
           </>
         ) : null}
       </ScrollView>
-      <StickyActionBar>{bar}</StickyActionBar>
+      <StickyActionBar onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>{bar}</StickyActionBar>
       <ConfirmSheet
         visible={sheet === "accept"}
         title="Chấp nhận đề nghị này?"

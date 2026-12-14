@@ -26,7 +26,7 @@ import { TimeChip } from "./TimeChip";
 import { TopAppBar } from "./TopAppBar";
 import { VerificationLabel } from "./VerificationLabel";
 import { WashiNoteCard } from "./WashiNoteCard";
-import { colors, fonts, radius, shadows, typography } from "./theme";
+import { colors, fonts, radius, shadows, spacing, typography } from "./theme";
 
 it("U2e places the date icon inside the input while preserving its label and editable value", async () => {
   const change = jest.fn();
@@ -454,6 +454,15 @@ describe("TopAppBar", () => {
 });
 
 describe("StickyActionBar", () => {
+  it("U2f supports a flat full-width PH04 footer and reports its measured height", async () => {
+    const onLayout = jest.fn();
+    await render(wrap(<StickyActionBar flat onLayout={onLayout}><Text>Thanh PH04</Text></StickyActionBar>));
+    let bar = screen.getByText("Thanh PH04").parent;
+    while (bar && !StyleSheet.flatten(bar.props.style)?.borderTopWidth) bar = bar.parent;
+    expect(bar).toHaveStyle({ marginHorizontal: -spacing.md, borderTopLeftRadius: 0, borderTopRightRadius: 0, flexShrink: 0, boxShadow: "none" });
+    await fireEvent(bar!, "layout", { nativeEvent: { layout: { height: 140 } } });
+    expect(onLayout).toHaveBeenCalledWith({ nativeEvent: { layout: { height: 140 } } });
+  });
   it("shows its actions", async () => {
     const onPress = jest.fn();
     await render(wrap(<StickyActionBar><Button title="Lưu hồ sơ" onPress={onPress} /></StickyActionBar>));

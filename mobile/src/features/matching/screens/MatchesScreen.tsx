@@ -18,6 +18,7 @@ import { colors, minTouchSize, spacing, typography } from "@/shared/ui/theme";
 import { useCreateMatchingRun, type Candidate } from "../api";
 import { ChildOfNeed } from "../components/ChildOfNeed";
 import { commonScheduleText, sessionDate, sessionTime, shownReasons, verifiedText } from "../text";
+import { TimeSlotChip } from "@/shared/ui/TimeSlotChip";
 
 type Child = { id: string; displayName: string; grade: number };
 type Props = {
@@ -289,7 +290,8 @@ function TutorCard({
         <View style={styles.methodHeader}><Text style={styles.match}>Phương pháp dạy</Text><Pressable style={styles.reasonToggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Lý do phù hợp ${tutor.displayName}`} accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)}><Text style={styles.match}>Lý do khớp ›</Text></Pressable></View>
         <Text style={styles.cardBody}>{tutor.description || "Gia sư chưa giới thiệu phương pháp dạy."}</Text>
       </PaperSheet>
-      <View style={styles.scheduleRow}><View style={{ gap: spacing.xs }}>{[...new Set(candidate.commonSchedule.map(sessionTime))].map((time) => <Text key={time} style={styles.match} numberOfLines={1}>{time}</Text>)}<Text style={styles.match}>{`Khớp đủ ${candidate.commonSchedule.length} buổi`}</Text></View>
+      <View style={styles.scheduleRow}>
+        <View style={styles.timeChips}>{[...new Set(candidate.commonSchedule.map(sessionTime))].map((time) => <TimeSlotChip key={time} variant="tag" label={time} />)}<Text style={styles.match}>{`Khớp đủ ${candidate.commonSchedule.length} buổi`}</Text></View>
         <DayChipRow size="xs" readOnlyTone="muted" days={(["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const).map((key) => ({ key, state: candidate.commonSchedule.some((window) => sessionDate(window.start).weekday === key) ? "selected" : "idle" }))} />
       </View>
       {expanded ? <View style={styles.reasons}>
@@ -344,6 +346,7 @@ const styles = StyleSheet.create({
   reasonToggle: { minHeight: 24, justifyContent: "center" },
   footer: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   scheduleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
+  timeChips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
   body: { ...typography.body, color: colors.text },
   bodyMuted: { ...typography.body, color: colors.textMuted },
   caption: { ...typography.caption, color: colors.textMuted },

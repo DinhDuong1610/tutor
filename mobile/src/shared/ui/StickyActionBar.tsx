@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, type ViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, type ButtonProps } from "./Button";
 import { colors, fonts, radius, shadows, spacing } from "./theme";
@@ -19,6 +19,9 @@ export type StickyPrice = {
 export type StickyBarButton = Omit<ButtonProps, "size" | "fullWidth" | "singleLine">;
 
 type Props = {
+  /** Flat, edge-to-edge footer for the PH04 form inside a padded frame. */
+  flat?: boolean;
+  onLayout?: ViewProps["onLayout"];
   children?: ReactNode;
   /** Optional summary line above the buttons (PH04, PH05, PH08). */
   summary?: StickySummary;
@@ -36,10 +39,10 @@ type Props = {
  * optional summary/price row, and a single horizontal row where `secondary` hugs its label and
  * `primary` fills `flex: 1`. Legacy `children` remain supported for existing screens.
  */
-export function StickyActionBar({ children, summary, price, secondary, primary }: Props) {
+export function StickyActionBar({ children, summary, price, secondary, primary, flat, onLayout }: Props) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+    <View onLayout={onLayout} style={[styles.bar, flat && styles.flat, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
       {children}
       {summary ? (
         <View style={styles.summaryRow}>
@@ -87,6 +90,7 @@ export function StickyActionBar({ children, summary, price, secondary, primary }
 
 const styles = StyleSheet.create({
   bar: {
+    flexShrink: 0,
     gap: 9,
     paddingTop: 11,
     paddingHorizontal: spacing.md,
@@ -96,6 +100,12 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.sheet,
     backgroundColor: colors.card,
     boxShadow: shadows.sticky,
+  },
+  flat: {
+    marginHorizontal: -spacing.md,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    boxShadow: "none",
   },
   summaryRow: {
     flexDirection: "row",

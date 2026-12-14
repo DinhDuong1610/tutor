@@ -180,7 +180,7 @@ function Detail({
   const [agreementOpen, setAgreementOpen] = useState(false);
   return (
     <View style={styles.edgeToEdge}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.content}>
         {switcher}
         <View style={styles.padded}>
           {tabs}
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   progressCopy: { flex: 1, gap: 6 },
   confirmed: { ...typography.bodyStrong, color: colors.success },
   // Undoes QueryScreen's padding so the switcher bar and the action bar span the screen, as on CL02.
-  edgeToEdge: { flex: 1, marginHorizontal: -spacing.md },
+  edgeToEdge: { flex: 1, minHeight: 0, marginHorizontal: -spacing.md },
   content: { gap: spacing.md, paddingBottom: spacing.xl * 4 },
   padded: { paddingHorizontal: spacing.md, gap: spacing.lg },
   people: { gap: spacing.sm },

@@ -101,6 +101,24 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
+  it("U2f shows each distinct proposed time as a chip without inventing a continuous availability window", async () => {
+    const result = candidate(1, "Gia sư thử nghiệm", REASONS);
+    result.commonSchedule = result.commonSchedule.map((window, index) => index === 1 ? { start: "2026-12-02T12:30:00Z", end: "2026-12-02T14:00:00Z" } : window);
+    server = mockApi({
+      "GET /needs/{needId}": () => withEtag(need()),
+      "GET /students": students,
+      "POST /needs/{needId}/matching-runs": () => json(202, run([result])),
+    });
+    await renderMatches(() => NOW, true);
+    await screen.findByText("Gia sư thử nghiệm");
+    for (const time of ["18:00–19:30", "19:30–21:00"]) {
+      expect(screen.getByText(time).parent?.props.accessibilityLabel).toBe(time);
+      expect(screen.getByText(time).props.numberOfLines).toBe(1);
+    }
+    expect(screen.queryByText("18:00–21:00")).toBeNull();
+    expect(screen.getByText("Khớp đủ 8 buổi")).toBeOnTheScreen();
+  });
+
   it("U2d opens results directly after the parent chose search, with one B request and real prices and days", async () => {
     server = mockApi({
       "GET /needs/{needId}": () => withEtag(need()),
