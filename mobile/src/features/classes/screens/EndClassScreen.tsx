@@ -145,7 +145,7 @@ function EndClassBody({
           </View>
         </ScrollView>
         <StickyActionBar>
-          <Button title="Quay lại chi tiết lớp" onPress={onDone} />
+          <Button singleLine title="Quay lại chi tiết lớp" onPress={onDone} />
         </StickyActionBar>
       </View>
     );
@@ -207,7 +207,7 @@ function EndClassBody({
             <Notice
               tone="warning"
               message={STALE_MESSAGE}
-              action={<Button variant="secondary" title="Tải lại" onPress={() => void reload()} />}
+              action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reload()} />}
             />
           ) : (
             <>
@@ -217,7 +217,7 @@ function EndClassBody({
               <CommandStatus command={endCommand} confirmedMessage="Đã kết thúc lớp học." />
             </>
           )}
-          <Button
+          <Button singleLine
             title="Kết thúc lớp"
             busy={busy && confirmReason === null}
             disabled={blocked}

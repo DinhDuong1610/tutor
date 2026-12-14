@@ -4,6 +4,7 @@ import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
+import { colors } from "@/shared/ui/theme";
 import type { Session } from "../weeks";
 import { ClassSessionsScreen } from "./ClassSessionsScreen";
 
@@ -59,6 +60,7 @@ describe("CL02 Lịch lớp", () => {
   async function renderParent(now = BEFORE_START) {
     const handlers = {
       onBack: jest.fn(),
+      onOverview: jest.fn(),
       onScheduleChanges: jest.fn(),
       onSessionChange: jest.fn(),
       onOtherChild: jest.fn(),
@@ -73,17 +75,29 @@ describe("CL02 Lịch lớp", () => {
     return handlers;
   }
 
+  it("FK-16 selects a paper calendar day and opens the progress folder of the same class", async () => {
+    server = parentServer();
+    const { onOverview } = await renderParent();
+    const day = await screen.findByRole("button", { name: "T2, ngày 23, có buổi học" });
+    await act(async () => fireEvent.press(day));
+    expect(screen.getByRole("button", { name: "T2, ngày 23, có buổi học" }).props.accessibilityState.selected).toBe(true);
+    expect(screen.getByRole("button", { name: /Buổi 2 trên 8\. 90 phút/ })).toHaveStyle({ backgroundColor: colors.infoSurface });
+    expect(screen.getByRole("button", { name: /Buổi 1 trên 8\. 90 phút/ })).toHaveStyle({ backgroundColor: colors.card });
+    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Tiến độ" })));
+    expect(onOverview).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the class's child, the class line and week 1 with its sessions in Vietnam time", async () => {
     server = parentServer();
     const { onScheduleChanges } = await renderParent();
 
     expect(await screen.findByText("Toán 8 với Nguyễn Thị Lan, 8 buổi từ 18/11 đến 14/12/2026")).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "Lịch lớp" })).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "Tuần 1: 18/11 – 24/11/2026" })).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Lớp học" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /Đổi con/ })).toBeNull();
+    expect(screen.getByText("Tuần 1: 18/11 – 24/11/2026")).toBeOnTheScreen();
     expect(screen.getAllByText("18:00–19:30")).toHaveLength(2);
-    expect(screen.getByText("Buổi 1 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan")).toBeOnTheScreen();
-    expect(screen.getByText("Buổi 2 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: new RegExp("Buổi 1 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan") })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: new RegExp("Buổi 2 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan") })).toBeOnTheScreen();
     expect(screen.getAllByText("Đã chốt")).toHaveLength(2);
 
     await press("Đổi, hủy và học bù ›");
@@ -99,16 +113,16 @@ describe("CL02 Lịch lớp", () => {
     // Fri 27/11: week 2 holds Wed 25/11 (over) and Mon 30/11 (ahead).
     await renderParent(new Date("2026-11-27T03:00:00Z"));
 
-    expect(await screen.findByRole("header", { name: "Tuần 2: 25/11 – 01/12/2026" })).toBeOnTheScreen();
+    expect(await screen.findByText("Tuần 2: 25/11 – 01/12/2026")).toBeOnTheScreen();
     expect(screen.getByText("Đã qua")).toBeOnTheScreen();
     expect(screen.getByText("Đã chốt")).toBeOnTheScreen();
 
     await press("Tuần trước");
-    expect(screen.getByRole("header", { name: "Tuần 1: 18/11 – 24/11/2026" })).toBeOnTheScreen();
+    expect(screen.getByText("Tuần 1: 18/11 – 24/11/2026")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Tuần trước" })).toBeDisabled();
 
     for (let i = 0; i < 3; i += 1) await press("Tuần sau");
-    expect(screen.getByRole("header", { name: "Tuần 4: 09/12 – 15/12/2026" })).toBeOnTheScreen();
+    expect(screen.getByText("Tuần 4: 09/12 – 15/12/2026")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Tuần sau" })).toBeDisabled();
   });
 
@@ -116,7 +130,7 @@ describe("CL02 Lịch lớp", () => {
     server = parentServer();
     await renderParent(new Date("2026-12-17T03:00:00Z"));
 
-    expect(await screen.findByRole("header", { name: "Tuần 16/12 – 22/12/2026" })).toBeOnTheScreen();
+    expect(await screen.findByText("Tuần 16/12 – 22/12/2026")).toBeOnTheScreen();
     expect(screen.getByText("Không có buổi nào trong tuần này.")).toBeOnTheScreen();
     assertMobileA11y();
   });
@@ -139,7 +153,7 @@ describe("CL02 Lịch lớp", () => {
     ];
     server = parentServer(sessions);
     const { onSessionChange } = await renderParent();
-    await screen.findByText("Buổi 1 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan");
+    await screen.findByRole("button", { name: new RegExp("Buổi 1 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan") });
 
     await press(/Buổi 1 trên 8\. 90 phút/);
 
@@ -151,7 +165,7 @@ describe("CL02 Lịch lớp", () => {
     expect(screen.getByText("Toán 8 với Nguyễn Thị Lan")).toBeOnTheScreen();
     // Once on the switcher bar, once as the sheet's "Cho con".
     expect(screen.getByText("Cho con")).toBeOnTheScreen();
-    expect(screen.getAllByText("Minh An, lớp 8")).toHaveLength(2);
+    expect(screen.getByText("Minh An, lớp 8")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Nhật ký chuyên môn" })).toBeNull();
 
     await press("Đổi lịch hoặc hủy buổi");
@@ -188,32 +202,29 @@ describe("CL02 Lịch lớp", () => {
       { session: fakeSession("TUTOR") },
     );
 
-    await screen.findByText(/Buổi 3 trên 8\. 90 phút/);
+    await screen.findByRole("button", { name: /Buổi 3 trên 8\. 90 phút/ });
     await press(/Buổi 3 trên 8\. 90 phút/);
     await press("Nhật ký chuyên môn");
     expect(onSessionLog).toHaveBeenCalledWith(SESSIONS[2].id);
   });
 
-  it("leaves the class when the parent chooses another child (#73 Q3)", async () => {
+  it("FK-16 keeps the class context fixed without a student selector", async () => {
     server = parentServer();
     const { onOtherChild } = await renderParent();
     await screen.findByText("Toán 8 với Nguyễn Thị Lan, 8 buổi từ 18/11 đến 14/12/2026");
 
-    await press("Đổi con. Đang xem Minh An, lớp 8");
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
-
-    expect(onOtherChild).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /Đổi con/ })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /Bảo Ngọc/ })).toBeNull();
+    expect(onOtherChild).not.toHaveBeenCalled();
   });
 
-  it("'Quản lý hồ sơ các con' opens PH02 and does not leave as choosing another child does (Đính, #260 review)", async () => {
+  it("FK-16 does not navigate to student management from the class calendar", async () => {
     server = parentServer();
     const { onOtherChild, onManageStudents, onBack } = await renderParent();
     await screen.findByText("Toán 8 với Nguyễn Thị Lan, 8 buổi từ 18/11 đến 14/12/2026");
 
-    await press("Đổi con. Đang xem Minh An, lớp 8");
-    await press("Quản lý hồ sơ các con");
-
-    expect(onManageStudents).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Quản lý hồ sơ các con" })).toBeNull();
+    expect(onManageStudents).not.toHaveBeenCalled();
     expect(onOtherChild).not.toHaveBeenCalled();
     expect(onBack).not.toHaveBeenCalled();
   });
@@ -257,7 +268,7 @@ describe("CL02 Lịch lớp", () => {
 
     await screen.findByText("Không tải được dữ liệu. Kiểm tra kết nối rồi thử lại.", {}, { timeout: 10_000 });
     await press("Thử lại");
-    expect(await screen.findByRole("header", { name: "Tuần 1: 18/11 – 24/11/2026" })).toBeOnTheScreen();
+    expect(await screen.findByText("Tuần 1: 18/11 – 24/11/2026")).toBeOnTheScreen();
   }, 15_000);
 
   it("reads every page of sessions with the cursor", async () => {
@@ -284,7 +295,7 @@ describe("CL02 Lịch lớp", () => {
     });
 
     expect(await screen.findByText("Lớp Toán 8 đại số, 8 buổi từ 18/11 đến 14/12/2026")).toBeOnTheScreen();
-    expect(screen.getByText("Buổi 1 trên 8. 90 phút, lớp Toán 8 đại số")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: new RegExp("Buổi 1 trên 8. 90 phút, lớp Toán 8 đại số") })).toBeOnTheScreen();
     expect(screen.queryByText(/Đổi con/)).toBeNull();
     expect(screen.queryByText(/Minh An/)).toBeNull();
     // Only the class reads: no listStudents, no getTutorPublic.
@@ -311,7 +322,7 @@ describe("CL02 Lịch lớp", () => {
       { session: fakeSession("PARENT") },
     );
 
-    await screen.findByText(/Buổi 3 trên 8\. 90 phút/);
+    await screen.findByRole("button", { name: /Buổi 3 trên 8\. 90 phút/ });
     await press(/Buổi 3 trên 8\. 90 phút/);
     await press("Xác nhận tham gia buổi");
     expect(onConfirmAttendance).toHaveBeenCalledWith(SESSIONS[2].id);
@@ -333,7 +344,7 @@ describe("CL02 Lịch lớp", () => {
       { session: fakeSession("TUTOR") },
     );
 
-    await screen.findByText(/Buổi 1 trên 8\. 90 phút/);
+    await screen.findByRole("button", { name: /Buổi 1 trên 8\. 90 phút/ });
     await press(/Buổi 1 trên 8\. 90 phút/);
     await press("Soạn bài cho buổi");
     expect(onPreparePlan).toHaveBeenCalledWith(SESSIONS[0].id);
@@ -355,7 +366,7 @@ describe("CL02 Lịch lớp", () => {
       { session: fakeSession("PARENT") },
     );
 
-    await screen.findByText(/Buổi 1 trên 2\. 90 phút/);
+    await screen.findByRole("button", { name: /Buổi 1 trên 2\. 90 phút/ });
     await press(/Buổi 1 trên 2\. 90 phút/);
     await press("Bài soạn buổi học");
     expect(onViewLesson).toHaveBeenCalledWith(SESSIONS[0].id);
@@ -380,7 +391,7 @@ describe("CL02 Lịch lớp", () => {
       { session: fakeSession("TUTOR") },
     );
 
-    await screen.findByText(/Buổi 1 trên 1\. 90 phút/);
+    await screen.findByRole("button", { name: /Buổi 1 trên 1\. 90 phút/ });
     await press(/Buổi 1 trên 1\. 90 phút/);
     await press("Bài soạn buổi học");
     expect(onViewLesson).toHaveBeenCalledWith(SESSIONS[0].id);

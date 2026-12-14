@@ -8,6 +8,7 @@ export default function TutorClassSessionsRoute() {
   return (
     <ClassSessionsScreen
       classId={classId}
+      onOverview={() => router.replace({ pathname: "/tutor/classes/[classId]", params: { classId } })}
       role="TUTOR"
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/tutor"))}
       onScheduleChanges={(id) =>

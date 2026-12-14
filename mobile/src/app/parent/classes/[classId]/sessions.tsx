@@ -14,6 +14,7 @@ export default function ParentClassSessionsRoute() {
   return (
     <ClassSessionsScreen
       classId={classId}
+      onOverview={() => router.replace({ pathname: "/parent/classes/[classId]", params: { classId } })}
       role="PARENT"
       onBack={leave}
       onScheduleChanges={(id) =>
