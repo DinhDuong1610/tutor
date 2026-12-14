@@ -4,7 +4,7 @@ import { formatDate, formatDateTime, formatTime } from "@tutorbridge/shared";
 import { useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { combine, useClass, useSessions, useTutorName } from "@/features/classes/api";
-import { ClassChild } from "@/features/classes/components/ClassChild";
+import { StudentPill } from "@/shared/ui/StudentSwitcher";
 import type { Class } from "@/features/classes/labels";
 import { dateBlock, sessionLook, vietnamDay, type Session } from "@/features/classes/weeks";
 import { useStudents } from "@/features/students/api";
@@ -51,8 +51,6 @@ function ParentProgress({
   classId,
   onBack,
   onOpenSession,
-  onOtherChild,
-  onManageStudents,
   now = () => new Date(),
 }: Props) {
   const clsQuery = useClass(classId);
@@ -89,12 +87,7 @@ function ParentProgress({
             staleNotice={staleNotice}
             switcher={
               child ? (
-                <ClassChild
-                  students={loaded.students}
-                  childId={child.id}
-                  onOtherChild={onOtherChild}
-                  onManageStudents={onManageStudents}
-                />
+                <View style={styles.padded}><StudentPill name={child.displayName} grade={child.grade} /></View>
               ) : null
             }
             onRefreshBase={() => {
@@ -183,6 +176,7 @@ function ProgressContent({
 
   return (
     <ScrollView
+      testID="progress-scroll"
       style={styles.edgeToEdge}
       contentContainerStyle={styles.scrollContent}
       refreshControl={
@@ -291,7 +285,7 @@ function ProgressContent({
                       if (!session) {
                         return (
                           <PaperCard key={sessionId} style={styles.card}>
-                            <Text style={styles.countLabel}>{`Buổi #${sessionId.slice(0, 8)}`}</Text>
+                            <Text style={styles.countLabel}>Buổi học chưa tải thông tin</Text>
                             <LinkButton
                               title="Mở chi tiết ›"
                               align="start"
@@ -333,8 +327,8 @@ function ProgressContent({
 
 const styles = StyleSheet.create({
   edgeToEdge: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
-  scrollContent: { gap: spacing.md, paddingBottom: spacing.lg },
-  padded: { paddingHorizontal: spacing.md, gap: spacing.md },
+  scrollContent: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+  padded: { gap: spacing.md },
   body: { gap: spacing.md },
   periodMeta: { ...typography.caption, color: colors.textMuted },
   countsCard: { gap: spacing.sm },

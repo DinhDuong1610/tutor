@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 import { PixelRatio } from "react-native";
 import type { Session } from "@/features/classes/weeks";
 import { SelectedStudentProvider } from "@/features/students/selection";
@@ -187,6 +187,8 @@ describe("PH10 ProgressScreen (PARENT)", () => {
       await screen.findByText("Dữ kiện xác nhận; không suy ra học lực hoặc mức tiến bộ."),
     ).toBeOnTheScreen();
 
+    // Every PH10 body block keeps the 16dp horizontal screen gutter.
+    expect(screen.getByTestId("progress-scroll").props.contentContainerStyle).toEqual(expect.objectContaining({ paddingHorizontal: 16 }));
     // UnifiedMetricStrip ratio & upcoming sessions
     expect(screen.getByText("50%")).toBeOnTheScreen();
     expect(screen.getByText("4/8 buổi đã đến hạn")).toBeOnTheScreen();
@@ -228,10 +230,9 @@ describe("PH10 ProgressScreen (PARENT)", () => {
     expect(progressQueries[0]).toContain("from=2026-10-21T17%3A00%3A00Z");
     expect(progressQueries[1]).toContain("from=2026-11-11T17%3A00%3A00Z");
 
-    // Child switcher triggers onOtherChild (AC-UC02-01)
-    await fireEvent.press(screen.getByRole("button", { name: /^Đổi con/ }));
-    await fireEvent.press(screen.getByRole("radio", { name: /Bảo Ngọc/ }));
-    await waitFor(() => expect(onOtherChild).toHaveBeenCalledTimes(1));
+    // A class-scoped screen keeps its child fixed (U2a, AC-UC02-01).
+    expect(screen.queryByRole("button", { name: /^Đổi con/ })).toBeNull();
+    expect(onOtherChild).not.toHaveBeenCalled();
   });
 
   it("shows 'Không áp dụng' without '0%' when N = 0 (INV-70) and renders NO_DATA notice", async () => {
@@ -376,7 +377,7 @@ describe("PH10 ProgressScreen (PARENT)", () => {
         { session: fakeSession("PARENT") },
       );
 
-      expect(await screen.findByText(`Buổi #${S2_ID.slice(0, 8)}`)).toBeOnTheScreen();
+      expect(await screen.findByText("Buổi học chưa tải thông tin")).toBeOnTheScreen();
       assertMobileA11y();
 
       await fireEvent.press(screen.getByRole("button", { name: "Mở chi tiết ›" }));
