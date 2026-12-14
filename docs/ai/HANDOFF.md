@@ -184,3 +184,4 @@ Phiên desktop dừng vì Đính đổi tài khoản. Tiếp tục bằng CLI: `
 - Quy trình vòng nghiệm thu: `down.ps1 -Wipe`, up (env + `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC`), seed, chụp `shots.mjs`, rồi smoke. Ghi output ra file để Gradle daemon không giữ pipe.
 - Đang chạy: Codex U2g (đánh bóng chung, không chặn nghiệm thu).
 - Còn: web admin AD02–AD10 chụp và chấm trên `:3001` (S7); ảnh PH04 cuộn xuống mục 03–04; câu hỏi chờ Đính (scope STUDENT, nhà cung cấp AI, push, gộp nhánh PM).
+- U2g gộp `dev` (mobile 1004/1004). S0 sửa test CL02 U2f đọc tên gia sư trước khi hồ sơ tải xong (`findByText`). `TutorHomeScreen.test.tsx` từng hỏng 2 lần trong full run nhưng chạy riêng luôn đạt; chưa bắt được thông báo lỗi, theo dõi tiếp (log `tutor-runs/jest-*.log`).
