@@ -14,7 +14,6 @@ import {
   PRIVACY_STATE_LABELS,
   PRIVACY_STORE_LABELS,
   PRIVACY_STORE_STATE_LABELS,
-  shortPrivacyId,
   type PrivacyHold,
   type PrivacyRequest,
   type PrivacyStoreProgress,
@@ -31,7 +30,7 @@ export function PrivacyRequestDetailScreen({ requestId, onBack }: Props) {
 
   return (
     <QueryScreen
-      title={`Yêu cầu xóa #${shortPrivacyId(requestId)}`}
+      title="Theo dõi yêu cầu xóa"
       headerRight={badge ? <StatusLabel {...badge} /> : undefined}
       onBack={onBack}
       query={query}
@@ -44,9 +43,7 @@ export function PrivacyRequestDetailScreen({ requestId, onBack }: Props) {
 
           <SectionHeader title="Thông tin yêu cầu" />
           <PaperCard style={styles.card}>
-            <Field label="Mã theo dõi" value={req.id} />
             <Field label="Phạm vi" value={PRIVACY_SCOPE_LABELS[req.scope]} />
-            <Field label="Mã đối tượng" value={req.subjectId} />
             <Field label="Gửi yêu cầu lúc" value={formatDateTime(req.requestedAt)} />
             <Field label="Chặn quyền lúc" value={formatDateTime(req.blockedAt)} />
             <Field label="Hạn kho hoạt động" value={formatDateTime(req.activeDueAt)} />
@@ -85,7 +82,6 @@ export function PrivacyRequestDetailScreen({ requestId, onBack }: Props) {
 }
 
 function RequestStatusNotice({ request }: { request: PrivacyRequest }) {
-  const shortId = shortPrivacyId(request.id);
   const hasFailedStore = request.stores.some((s) => s.state === "FAILED");
   const hasHeldStore = request.holds.length > 0 || request.stores.some((s) => s.state === "HELD_MINIMAL");
 
@@ -94,7 +90,7 @@ function RequestStatusNotice({ request }: { request: PrivacyRequest }) {
       {request.state === "BLOCKED_PENDING_PURGE" || request.state === "PURGING" ? (
         <Notice
           tone="info"
-          message={`Đã chặn quyền truy cập và ghi nhận yêu cầu #${shortId}. Hệ thống đang xóa dữ liệu trên các kho hoạt động (hạn dự kiến ${formatDateTime(request.activeDueAt)}).`}
+          message={`Đã chặn quyền truy cập và ghi nhận yêu cầu. Hệ thống đang xóa dữ liệu trên các kho hoạt động (hạn dự kiến ${formatDateTime(request.activeDueAt)}).`}
         />
       ) : null}
       {request.state === "PARTIAL_FAILURE" || hasFailedStore ? (

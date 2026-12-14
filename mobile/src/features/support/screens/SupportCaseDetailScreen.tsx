@@ -28,7 +28,7 @@ import {
 import {
   CASE_STATE_LABELS,
   GRANT_REQUEST_STATE_LABELS,
-  shortSupportId,
+  supportCategoryLabel,
   type SupportCase,
   type SupportGrantRequestView,
   type SupportMessage,
@@ -65,7 +65,7 @@ export function SupportCaseDetailScreen({ caseId, onBack, onOpenGrantRequest }: 
 
   return (
     <QueryScreen
-      title={`Vụ việc #${shortSupportId(caseId)}`}
+      title="Theo dõi hỗ trợ"
       headerRight={badge ? <StatusLabel {...badge} /> : undefined}
       onBack={onBack}
       query={combine([caseQuery, messagesQuery], combinedData)}
@@ -165,12 +165,11 @@ function CaseDetailBody({
         {staleNotice}
 
         <PaperCard style={styles.card}>
-          <Field label="Mã đầy đủ" value={supportCase.id} />
-          <Field label="Phân loại" value={supportCase.category} />
+          <Field label="Phân loại" value={supportCategoryLabel(supportCase.category)} />
           <Field label="Tạo lúc" value={formatDateTime(supportCase.createdAt)} />
           <Field label="Cập nhật gần nhất" value={formatDateTime(supportCase.updatedAt)} />
           {supportCase.relatedClassId ? (
-            <Field label="Lớp liên quan" value={`#${shortSupportId(supportCase.relatedClassId)}`} />
+            <Field label="Lớp liên quan" value="Vụ việc gắn với một lớp học của bạn" />
           ) : null}
           <Field label="Mô tả chi tiết" value={supportCase.description} />
         </PaperCard>
@@ -199,7 +198,7 @@ function CaseDetailBody({
                 return (
                   <PaperCard key={view.request.id} style={styles.card}>
                     <View style={styles.topRow}>
-                      <Text style={styles.code}>{`Yêu cầu #${shortSupportId(view.request.id)}`}</Text>
+                      <Text style={styles.code}>Yêu cầu quyền tạm</Text>
                       <StatusLabel {...stateLabel} />
                     </View>
                     <Text style={styles.bodyText}>{view.request.purpose}</Text>

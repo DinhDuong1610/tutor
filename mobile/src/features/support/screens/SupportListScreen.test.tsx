@@ -108,9 +108,11 @@ describe("SupportListScreen (COM02)", () => {
     // Filter to "Đang mở" (NEW + IN_PROGRESS + WAITING_INFO)
     await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Đang mở" })));
     expect(screen.getByText("Mới")).toBeOnTheScreen();
+    expect(screen.queryByText(CASE_1.id)).toBeNull();
+    expect(screen.queryByText(`Mã #${CASE_1.id.slice(0, 8)}`)).toBeNull();
     expect(screen.queryByText("Đã đóng")).toBeNull();
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: /Mã 11111111/ })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: /^Học liệu sai nội dung, Mới,/ })));
     expect(onOpenCase).toHaveBeenCalledWith(CASE_1.id);
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Tạo yêu cầu hỗ trợ ›" })));
@@ -188,10 +190,10 @@ describe("SupportListScreen (COM02)", () => {
     ).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem yêu cầu ›" })));
-    expect(await screen.findByText("Chỉ xem bản gốc (VIEW_ORIGINAL)")).toBeOnTheScreen();
+    expect(await screen.findByText("Chỉ xem bản gốc")).toBeOnTheScreen();
     expect(screen.getByText(GRANT_REQUEST_VIEW.request.purpose)).toBeOnTheScreen();
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: /Yêu cầu quyền tạm #99999999/ })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: /Yêu cầu quyền tạm,/ })));
     expect(onOpenGrantRequest).toHaveBeenCalledWith(GRANT_REQUEST_VIEW.request.id);
     expect(server.unexpected).toEqual([]);
   });

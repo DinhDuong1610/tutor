@@ -19,7 +19,7 @@ import {
   CASE_STATE_LABELS,
   GRANT_REQUEST_STATE_LABELS,
   matchesCaseFilter,
-  shortSupportId,
+  supportCategoryLabel,
   SUPPORT_SECTION_TABS,
   type CaseFilterTab,
   type SupportCase,
@@ -206,28 +206,26 @@ export function SupportListScreen({
 
 function SupportCaseCard({ item, onPress }: { item: SupportCase; onPress: () => void }) {
   const stateLabel = CASE_STATE_LABELS[item.state];
-  const shortId = shortSupportId(item.id);
   const createdText = formatDateTime(item.createdAt);
   const updatedDiffers = item.updatedAt !== item.createdAt;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Mã ${shortId}, ${item.category}, ${stateLabel.label}, Tạo lúc ${createdText}`}
+      accessibilityLabel={`${supportCategoryLabel(item.category)}, ${stateLabel.label}, Tạo lúc ${createdText}`}
       onPress={onPress}
       style={({ pressed }) => [paperCardStyle, styles.card, pressed && styles.pressed]}
     >
       <View style={styles.cardHeader}>
-        <Text style={styles.code}>{`Mã #${shortId}`}</Text>
         <StatusLabel {...stateLabel} />
       </View>
-      <Text style={styles.category}>{item.category}</Text>
+      <Text style={styles.category}>{supportCategoryLabel(item.category)}</Text>
       <Text style={styles.meta}>
         {updatedDiffers
           ? `Tạo lúc ${createdText} · Cập nhật ${formatDateTime(item.updatedAt)}`
           : `Tạo lúc ${createdText}`}
       </Text>
       {item.relatedClassId ? (
-        <Text style={styles.meta}>{`Lớp liên quan #${shortSupportId(item.relatedClassId)}`}</Text>
+        <Text style={styles.meta}>Có lớp học liên quan</Text>
       ) : null}
       <Text numberOfLines={3} style={styles.description}>
         {item.description}
@@ -247,22 +245,21 @@ function SupportCaseCard({ item, onPress }: { item: SupportCase; onPress: () => 
 function GrantRequestCard({ view, onPress }: { view: SupportGrantRequestView; onPress: () => void }) {
   const { request } = view;
   const stateLabel = GRANT_REQUEST_STATE_LABELS[request.state];
-  const shortId = shortSupportId(request.id);
   const untilText = formatDateTime(request.requestedUntil);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Yêu cầu quyền tạm #${shortId}, ${stateLabel.label}, hạn đề nghị ${untilText}`}
+      accessibilityLabel={`Yêu cầu quyền tạm, ${stateLabel.label}, hạn đề nghị ${untilText}`}
       onPress={onPress}
       style={({ pressed }) => [paperCardStyle, styles.card, pressed && styles.pressed]}
     >
       <View style={styles.cardHeader}>
-        <Text style={styles.code}>{`Yêu cầu #${shortId}`}</Text>
+        <Text style={styles.code}>Yêu cầu quyền tạm</Text>
         <StatusLabel {...stateLabel} />
       </View>
-      <Text style={styles.category}>Chỉ xem bản gốc (VIEW_ORIGINAL)</Text>
+      <Text style={styles.category}>Chỉ xem bản gốc</Text>
       <Text style={styles.meta}>
-        {`Học liệu #${shortSupportId(request.materialVersionId)} · Vụ việc #${shortSupportId(request.caseId)}`}
+        Học liệu của vụ việc hỗ trợ
       </Text>
       <Text style={styles.meta}>{`Hạn đề nghị: ${untilText}`}</Text>
       <Text numberOfLines={3} style={styles.description}>

@@ -21,7 +21,7 @@ import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { TopAppBar } from "@/shared/ui/TopAppBar";
 import { colors, minTouchSize, radius, spacing, typography } from "@/shared/ui/theme";
 import { useCreateSupportCase } from "../api";
-import { CASE_CATEGORY_OPTIONS, shortSupportId } from "../labels";
+import { CASE_CATEGORY_OPTIONS } from "../labels";
 import {
   CATEGORY_MAX,
   createSupportCaseSchema,
@@ -182,8 +182,8 @@ export function CreateSupportCaseScreen({
                 const stateLabel = CLASS_LABELS[cls.state].label;
                 const title =
                   role === "PARENT"
-                    ? `Lớp Toán 8 · ${cls.studentDisplayName} (${stateLabel}) · #${shortSupportId(cls.id)}`
-                    : `Lớp Toán 8 · Học sinh ${cls.studentDisplayName} (${stateLabel}) · #${shortSupportId(cls.id)}`;
+                    ? `Lớp Toán 8 · ${cls.studentDisplayName} (${stateLabel})`
+                    : `Lớp Toán 8 · Học sinh ${cls.studentDisplayName} (${stateLabel})`;
                 return (
                   <ClassOptionRow
                     key={cls.id}
@@ -218,7 +218,7 @@ export function CreateSupportCaseScreen({
             command={createCase}
             confirmedMessage={
               createdCase
-                ? `Đã tạo vụ việc #${shortSupportId(createdCase.id)}.`
+                ? "Đã tạo vụ việc hỗ trợ."
                 : "Đã gửi yêu cầu hỗ trợ."
             }
           />

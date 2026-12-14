@@ -395,7 +395,7 @@ describe("COM03 SupportGrantRequestScreen (D09 temporary access 24h & revoke)", 
     );
 
     expect(await screen.findByText("Đề cương Toán 8 Chương 1")).toBeOnTheScreen();
-    expect(screen.getByText("VIEW_ORIGINAL (chỉ xem tại chỗ bản gốc)")).toBeOnTheScreen();
+    expect(screen.getByText("Chỉ xem tại chỗ bản gốc")).toBeOnTheScreen();
 
     // Select +4 hours duration
     await fireEvent.press(screen.getByRole("radio", { name: "+4 giờ" }));
