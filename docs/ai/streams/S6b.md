@@ -6,6 +6,17 @@ Thứ tự (sau khi cắt P1, PLAN-R0 10.6): S6-prep chỉ `Checkbox`, `SegmentT
 
 ## Trạng thái
 
+### U1b — 14/12/2026 (đã xong code và test, chờ tích hợp)
+- Nhóm lịch/ngân sách: `DayChipRow`, `TimeSlotChip`, `Stepper`, `BudgetSlider`, `WeekStrip` cùng test riêng. Commit `f35fbcb`.
+- Đã chạy `npm test --workspace @tutorbridge/mobile -- --runInBand --testPathPatterns='(DayChipRow|TimeSlotChip|Stepper|BudgetSlider|WeekStrip).test'`: **5 suite, 9 test đạt**. Test dùng API async của Testing Library v14; các lần chạy đầu lỗi do thiếu await đã sửa.
+- Nhóm thẻ/chỉ số: `ProgressRing`, `BentoStat`, `TicketCard`, `MiniPaperCal`, `StatusPill`, `SpecRow`, `DashedAddCard`, `IconTileRow`, `MaterialRow`, mỗi component có test riêng. Commit `97be378`.
+- Kiểm tra trung gian: `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2 --testPathPatterns='src/shared/ui/.*.test.tsx'`: **20 suite, 115 test đạt** (gồm test UI có sẵn, trước khi thêm 3 test cỡ tiêu đề BrandHeader).
+- Nhóm header/tab: `BrandHeader`, `StepProgressHeader`, `FolderTabs`, `IllustratedHeader` + test riêng, commit `2909873`. `BrandHeader.right` là slot; SVG dùng `svgAccessibilityProps`; minh họa giữ path Figma, map sắc độ trang trí về token hiện có. `StepProgressHeader` dùng `TopAppBar` và chừa lề ngang riêng cho thanh bước, cần ghép bản TopAppBar U1a để có padding/typography v2.
+- Rà cuối (`9c1e34e`): định dạng 36 file mới; chỉnh vùng chạm của slider/chip/thẻ thêm; slider dùng responder trực tiếp và phím Home/End/mũi tên trên web, thêm test kéo/chạm; BrandHeader có đúng cỡ chữ thương hiệu auth và `titleSize` 22/23/24 cho frame editorial. Test ring đối chiếu cả cung đầy/nửa/rỗng với cách react-native-svg chuẩn hóa props native.
+- Gate cuối: `npm run lint --workspace @tutorbridge/mobile` **đạt, không lỗi/cảnh báo**; `npm run typecheck --workspace @tutorbridge/mobile` **đạt**; `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2`: **110/110 suite, 912/912 test đạt** (178,34 giây). Chạy riêng `npm test --workspace @tutorbridge/mobile -- --runInBand --testPathPatterns='BrandHeader.test'`: **1 suite, 6 test đạt** sau sửa cuối.
+- Kết quả: **18 component + 18 file test riêng (57 test mới)**. Chỉ thêm file UI mới và cập nhật file luồng này; không sửa file thuộc U1a, không thêm dependency, không push. Không sửa HANDOFF/TASKS chung theo giới hạn giao việc.
+- Còn lại cho S0/PM: ghép U1a (đặc biệt TopAppBar), chốt sắc độ minh họa ở câu hỏi bên dưới, nghiệm thu ảnh khi gắn vào màn U2. Chưa chạy trực tiếp trên Android/chưa chấm FK-16 bằng ảnh; không kết luận đã đạt nghiệm thu hình ảnh.
+
 Đã hoàn thành toàn bộ phạm vi R0-A của luồng **S6b** trên nhánh `feature/S6b-mobile-b` (không chạm file thuộc S6a, `shared/**`, `contracts/**`, `packages/api-client`, và đã cắt sạch P1 theo `PLAN-R0` mục 10.6):
 
 - **S6-prep (`Checkbox`, `SegmentTabs`)**: Dùng trực tiếp `Checkbox.tsx` và `SegmentTabs.tsx` đã có sẵn từ S6a trong `mobile/src/shared/ui/` (không chỉnh sửa `shared/ui/`).
@@ -26,6 +37,8 @@ Kiểm tra gần nhất sau commit code cuối (`e6f48f7`):
 - `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2`: **89/89** test suites passed, **804/804** tests passed (trong đó 5 suite mới của S6b gồm `SupportListScreen.test.tsx` 7 test, `SupportCaseScreen.test.tsx` 6 test, `PrivacyScreen.test.tsx` 5 test, `ProgressScreen.test.tsx` 5 test, `support/navigation.test.tsx` 15 test). *(Ghi chú: lần chạy `npm test` mặc định không giới hạn worker trước đó đạt 82/89 suite, 7 suite bị timeout `5000ms`/`1000ms` do nghẽn CPU song song trên Windows — trong đó `SupportCaseScreen.test.tsx:229` đã được sửa race reload ở `e6f48f7`, và khi giới hạn `--maxWorkers=2` toàn bộ 89/89 suite pass).*
 
 ## Câu hỏi cho Manager
+
+- **U1b — sắc độ minh họa:** SVG PaperClock/MathStack có các màu riêng chưa có token (ví dụ `#7CA854`, `#92BC68`, `#86B1D6`). Bản hiện tại giữ nguyên path và ánh xạ sang token trang trí hiện có, không chèn màu thô vào code. S0 xác nhận palette này hoặc thêm token minh họa vào `theme.ts` ở U1a để S6b cập nhật màu chính xác. Không chặn test/hành vi; cần chốt trước nghiệm thu hình ảnh FK-16.
 
 1. **Route PH10 phía gia sư (`mobile/src/app/tutor/classes/[classId]/progress.tsx`)**: Theo `PLAN-R0` mục 4, nhánh `tutor/**` ngoài `tutor/support/**` và `tutor/privacy/**` thuộc S6a nên S6b chưa tạo file này mà đã cài sẵn nhánh `role="TUTOR"` trong `ProgressScreen`. S6a sẽ tự tạo route gia sư khi nối CL01 hay Manager muốn S6b tạo thêm trong một commit nối tiếp?
 2. **`ProgressMetricCard` (`UnifiedMetricStrip`)**: Hiện đặt tại `mobile/src/features/progress/components/ProgressMetricCard.tsx`. Khi hợp nhất, có muốn promote thành component dùng chung trong `mobile/src/shared/ui/` không?
