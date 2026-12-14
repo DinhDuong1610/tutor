@@ -2,6 +2,8 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
+import { StyleSheet } from "react-native";
+import { spacing } from "@/shared/ui/theme";
 import type { Offer } from "../api";
 import { ReceivedOfferScreen } from "./ReceivedOfferScreen";
 import { ReceivedOffersScreen } from "./ReceivedOffersScreen";
@@ -141,6 +143,20 @@ describe("GS05 Danh sách đề nghị", () => {
 describe("GS05 Chi tiết đề nghị", () => {
   let api: ReturnType<typeof mockApi>;
   afterEach(() => api.restore());
+
+  it("U2f keeps the final notice reachable as the action footer grows", async () => {
+    const pending = offer();
+    api = mockApi({ "GET /offers/{offerId}": () => withEtag(pending, 1) });
+    await renderDetail(pending.id);
+    await screen.findByText("Đang chờ bạn trả lời");
+    let footer = screen.getByRole("button", { name: "Chấp nhận và chốt lớp" }).parent;
+    while (footer && !StyleSheet.flatten(footer.props.style)?.borderTopWidth) footer = footer.parent;
+    for (const height of [130, 230]) {
+      await act(async () => fireEvent(footer!, "layout", { nativeEvent: { layout: { height } } }));
+      expect(screen.getByTestId("received-offer-scroll").props.contentContainerStyle).toEqual(expect.arrayContaining([expect.objectContaining({ paddingBottom: height + spacing.lg })]));
+    }
+    expect(api.requests.some((request) => request.method === "POST")).toBe(false);
+  });
 
   it("shows the waiting offer as sent, and accepts it unchanged against its ETag after asking", async () => {
     const pending = offer();

@@ -142,9 +142,10 @@ function Review({
               ) : null}
               {/* v2 ConfirmationTicket (Figma 151:1099, #278): the saved version on one paper card. */}
               <TicketCard tone="info" stub={<>
-                <View style={styles.chips}><StatusLabel label="Bản đang lưu" tone="success" icon="check_circle" />
-                {need.status === "CONFIRMED" ? <StatusLabel label="Đã xác nhận" tone="success" icon="check_circle" /> : null}</View>
-                {child ? <View style={styles.chips}><StudentPill name={child.displayName} /><Text style={styles.grade}>{`Lớp ${child.grade}`}</Text></View> : null}
+                <View style={styles.chips}>
+                  <StatusLabel label={`${need.status === "CONFIRMED" ? "Đã xác nhận" : "Bản đang lưu"}${child ? ` · ${child.displayName}` : ""}`} tone="success" icon="check_circle" />
+                  {child ? <Text style={styles.grade}>{`Lớp ${child.grade}`}</Text> : null}
+                </View>
                 <Text accessibilityRole="header" style={styles.ticketTitle}>Toán 8, đại số, học trực tuyến</Text>
                 <View style={styles.goal}><Row label="Mục tiêu" value={draft.goal ?? ""} last /></View>
                 <View style={styles.specs}>
@@ -163,7 +164,7 @@ function Review({
                   caption="Vòng nét đứt: số buổi cần mỗi tuần. Giờ cụ thể có khi gửi đề nghị cho gia sư."
                 /></>
               ) : <Text style={styles.body}>Chưa đủ dữ liệu chu kỳ.</Text>} />
-              <View style={styles.chips}><Icon name="verified_fill" size={14} color={colors.successStrong} /><Text style={styles.label}>Chưa phát sinh chi phí</Text></View>
+              <View style={styles.trust}><Icon name="verified_fill" size={14} color={colors.successStrong} /><Text style={[styles.label, { flex: 1 }]}>Chưa phát sinh chi phí · Chỉ chốt lớp khi hai bên đồng ý.</Text></View>
             </ScrollView>
             {need.status === "CLOSED" ? null : (
               <StickyActionBar
@@ -200,6 +201,7 @@ function Row({ label, value, last = false }: { label: string; value: string; las
 }
 
 const styles = StyleSheet.create({
+  trust: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   grade: { ...typography.label, color: colors.textMuted, backgroundColor: colors.field, borderRadius: 7, padding: spacing.xs },
   timeChip: { ...typography.caption, color: colors.successStrong, backgroundColor: colors.successSoft, borderRadius: 7, padding: spacing.sm },

@@ -66,11 +66,12 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     });
     await renderReview();
 
-    expect(await screen.findByText("Bản đang lưu")).toBeTruthy();
+    expect(await screen.findByText("Bản đang lưu · Minh An")).toBeTruthy();
+    expect(screen.queryByText(/Đã xác nhận ·/)).toBeNull();
     expect(screen.queryByText("Kiểm tra lại trước khi tìm gia sư. Đây là bản đang lưu trên hệ thống.")).toBeNull();
     expect(screen.getByText("Tổng tối đa chu kỳ 8 buổi")).toBeOnTheScreen();
     expect(screen.getByText("≤ 3.200.000 ₫")).toBeOnTheScreen();
-    expect(screen.getAllByText("Minh An")).toHaveLength(2);
+    expect(screen.getByText("Minh An")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Xem lại nhu cầu" })).toBeTruthy();
     for (const text of [
       "Lớp 8",
@@ -125,7 +126,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     expect(await post.json()).toEqual({ confirmed: true });
     expect(await screen.findByText("Đã xác nhận nhu cầu. Bạn có thể tìm gia sư từ bản này.")).toBeTruthy();
     expect(screen.getByRole("header", { name: "Xem lại nhu cầu" })).toBeTruthy();
-    expect(screen.getByText("Đã xác nhận")).toBeOnTheScreen();
+    expect(screen.getByText("Đã xác nhận · Minh An")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Sửa lại" })).toBeEnabled();
 
     await press("Xác nhận & Tìm gia sư");

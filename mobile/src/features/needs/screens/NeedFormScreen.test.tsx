@@ -4,6 +4,8 @@ import { SelectedStudentProvider } from "@/features/students/selection";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
+import { StyleSheet } from "react-native";
+import { spacing } from "@/shared/ui/theme";
 import type { Need } from "../api";
 import { EditNeedScreen, NewNeedScreen } from "./NeedFormScreen";
 
@@ -88,6 +90,19 @@ async function renderEdit() {
 describe("PH04 Nhập nhu cầu học kèm", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
+
+  it("U2f reserves scroll space when the PH04 footer grows with errors or larger text", async () => {
+    server = mockApi({ "GET /students": students, "GET /students/{studentId}/calendar": noCalendar });
+    await renderNew();
+    await screen.findByText("Phạm vi cố định: Toán 8 · Đại số · Trực tuyến");
+    let footer = screen.getByText("8 buổi · 90 phút · Trần chưa nhập").parent;
+    while (footer && !StyleSheet.flatten(footer.props.style)?.borderTopWidth) footer = footer.parent;
+    for (const height of [140, 240]) {
+      await act(async () => fireEvent(footer!, "layout", { nativeEvent: { layout: { height } } }));
+      expect(screen.getByTestId("need-form-scroll").props.contentContainerStyle).toEqual(expect.arrayContaining([expect.objectContaining({ paddingBottom: height + spacing.lg })]));
+    }
+    expect(writes(server)).toHaveLength(0);
+  });
 
   it("U2c appends goal suggestions without writing and displays the selected weekly count", async () => {
     server = mockApi({ "GET /students": students, "GET /students/{studentId}/calendar": noCalendar });

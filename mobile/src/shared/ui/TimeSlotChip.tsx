@@ -19,6 +19,7 @@ export function TimeSlotChip({
   const [focused, setFocused] = useState(false);
   const content = (
     <Text
+      numberOfLines={1}
       style={[
         styles.label,
         {
