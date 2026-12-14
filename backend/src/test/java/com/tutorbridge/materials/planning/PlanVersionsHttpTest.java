@@ -295,6 +295,49 @@ class PlanVersionsHttpTest extends HttpTest {
         jdbc.sql("update materials set owner_id=? where id=(select material_id from material_versions where id=?)")
                 .params(tutor.accountId(),source).update();
     }
+    @Test void INV_42_43_45_owner_drafts_with_old_epoch_are_hidden_after_temporary_download_grant_revocation() throws Exception {
+        tutorOwnedSource();
+        // Reproduce demo smoke: temporary DOWNLOAD_ORIGINAL grant, plans, then revoke that grant.
+        var granted=mvc.perform(post("/api/v1/material-versions/"+source+"/grants").with(sessions().as(tutor))
+                .header("If-Match","\"1\"").header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json")
+                .content("{\"audience\":\"CLASS_MEMBERS\",\"capability\":\"DOWNLOAD_ORIGINAL\",\"basis\":\"Synthetic smoke grant\"}"))
+                .andExpect(Contract.matches()).andExpect(status().isCreated());
+        UUID grant=id(granted);
+        UUID draft=id(create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isCreated()));
+        UUID approved=id(create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isCreated()));
+        approve(approved,1,UUID.randomUUID().toString(),review()).andExpect(status().isOk());
+        // Manual plans remain readable without USE_AI before the epoch changes.
+        for(UUID plan:List.of(draft,approved)) read(tutor,plan).andExpect(status().isOk());
+        mvc.perform(delete("/api/v1/material-versions/"+source+"/grants/"+grant).with(sessions().as(tutor))
+                .header("If-Match","\"2\"").header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json")
+                .content("{\"reason\":\"Synthetic smoke cleanup\"}"))
+                .andExpect(Contract.matches()).andExpect(status().isOk());
+        for(UUID plan:List.of(draft,approved)) read(tutor,plan).andExpect(status().isConflict())
+                .andExpect(header().string("Cache-Control","private, no-store"))
+                .andExpect(jsonPath("$.code").value("SOURCE_REVOKED"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Synthetic lesson"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Synthetic algebra evidence"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Private synthetic answer"))))
+                .andExpect(jsonPath("$.activities").doesNotExist())
+                .andExpect(jsonPath("$.citations").doesNotExist()).andExpect(jsonPath("$.privateDraftAnswer").doesNotExist());
+        assertThat(jdbc.sql("select access_epoch from material_versions where id=?").param(source).query(Long.class).single()).isEqualTo(3);
+        assertThat(jdbc.sql("select state from material_versions where id=?").param(source).query(String.class).single()).isEqualTo("READY");
+        assertThat(jdbc.sql("select reason_code from revocation_ledger where material_version_id=? and new_epoch=3").param(source).query(String.class).single()).isEqualTo("GRANT_REVOKED");
+        assertThat(jdbc.sql("select source_affected from plan_versions where id=?").param(draft).query(Boolean.class).single()).isTrue();
+        assertThat(jdbc.sql("select source_affected from plan_versions where id=?").param(approved).query(Boolean.class).single()).isFalse();
+        assertThat(jdbc.sql("select count(*) from plan_dependencies where plan_version_id in (?,?) and source_epoch=2")
+                .params(draft,approved).query(Integer.class).single()).isEqualTo(2);
+        // A fresh manual version uses the current epoch; old approved content stays immutable.
+        UUID fresh=id(create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isCreated()));
+        read(tutor,fresh).andExpect(status().isOk()).andExpect(jsonPath("$.citations[0].materialTitle").value("Synthetic source"));
+        assertThat(jdbc.sql("select revision from plan_versions where id=?").param(approved).query(Long.class).single()).isEqualTo(2);
+        // Any grant change also increments access_epoch conservatively (grantMaterial contract).
+        mvc.perform(post("/api/v1/material-versions/"+source+"/grants").with(sessions().as(tutor))
+                .header("If-Match","\"3\"").header("Idempotency-Key",UUID.randomUUID().toString()).contentType("application/json")
+                .content("{\"audience\":\"CLASS_MEMBERS\",\"capability\":\"READ_DERIVATIVE\",\"basis\":\"Synthetic grant change\"}"))
+                .andExpect(Contract.matches()).andExpect(status().isCreated());
+        read(tutor,fresh).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SOURCE_REVOKED"));
+    }
     @Test void INV_43_TX09_real_revoke_after_publication_preserves_approved_content_and_blocks_all_projections() throws Exception {
         tutorOwnedSource();
         UUID published=id(create(tutor,UUID.randomUUID().toString(),body(true)).andExpect(status().isCreated()));
