@@ -1,5 +1,7 @@
 import type { components } from "@tutorbridge/api-client";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { MiniPaperCal } from "@/shared/ui/MiniPaperCal";
+import { StatusPill } from "@/shared/ui/StatusPill";
 import { LinkButton } from "@/shared/ui/LinkButton";
 import { QueryBody, type QueryState } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
@@ -39,7 +41,7 @@ export function UpcomingSessions(props: Props) {
   const parent = props.role === "PARENT";
   return (
     <View style={styles.section}>
-      <SectionHeader title="Buổi sắp tới" />
+      <SectionHeader title={parent ? "Buổi sắp tới" : "Buổi dạy sắp tới"} meta={parent ? undefined : "Ẩn tên HS (OP-25)"} />
       <QueryBody query={query}>
         {(page) => {
           const rows = upcoming(page.items);
@@ -53,12 +55,12 @@ export function UpcomingSessions(props: Props) {
             );
           }
           return (
-            <View style={styles.list}>
+            <View style={parent ? styles.list : styles.teachSheet}>
               {rows.map((row) =>
                 parent ? (
                   <ParentRow key={row.class.id} row={row} childName={props.childName} onPress={() => onSessions(row.class.id)} />
                 ) : (
-                  <Row key={row.class.id} row={row} detail={`${row.class.durationMinutes} phút, lớp Toán 8 đại số`} onPress={() => onSessions(row.class.id)} />
+                  <TutorRow key={row.class.id} row={row} onPress={() => onSessions(row.class.id)} />
                 ),
               )}
               <LinkButton
@@ -72,6 +74,17 @@ export function UpcomingSessions(props: Props) {
       </QueryBody>
     </View>
   );
+}
+
+function TutorRow({ row, onPress }: { row: Upcoming; onPress: () => void }) {
+  const { start, end } = row.nextSession.during;
+  const date = dateBlock(vietnamDay(start));
+  const time = `${formatTime(start)}–${formatTime(end)}`;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${date.weekday} ${date.day} ${date.month}, ${time}. ${row.class.durationMinutes} phút, lớp Toán 8 đại số. Đã chốt`} onPress={onPress} style={styles.teachRow}>
+    <MiniPaperCal size="sm" weekday={date.weekday} day={date.day} />
+    <View style={styles.teachCopy}><Text style={styles.time}>{time}</Text><Text style={styles.meta}>{`Buổi ${row.nextSession.ordinal} · Toán 8 đại số (trực tuyến)`}</Text></View>
+    <StatusPill label="Đã chốt" variant="soft" />
+  </Pressable>;
 }
 
 /** Figma 18:471 "90 phút, Minh An học với Nguyễn Thị Lan"; without the tutor's name "với …" is left out, as on CL01. */
@@ -95,6 +108,11 @@ function Row({ row, detail, onPress }: { row: Upcoming; detail: string; onPress:
 }
 
 const styles = StyleSheet.create({
+  teachSheet: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 18, paddingHorizontal: 13, paddingVertical: 4 },
+  teachRow: { flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.rule },
+  teachCopy: { flex: 1, gap: 3 },
+  time: { ...typography.rowTitle, color: colors.text },
+  meta: { ...typography.meta, color: colors.textMuted },
   section: { gap: spacing.sm },
   list: { gap: spacing.sm },
   muted: { ...typography.body, color: colors.textMuted },

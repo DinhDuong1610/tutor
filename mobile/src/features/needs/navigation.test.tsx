@@ -114,7 +114,7 @@ describe("PH03 routes", () => {
     await screen.findByText("Toán 8: nhân chia đa thức");
 
     await press("Xem lớp");
-    expect(await screen.findByRole("header", { name: "Chi tiết lớp" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Lớp học" })).toBeOnTheScreen();
     expect(await screen.findByText("nhân chia đa thức")).toBeOnTheScreen();
     expect(screen).toHavePathname(`/parent/classes/${CLASS}`);
   });

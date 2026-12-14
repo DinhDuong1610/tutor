@@ -6,7 +6,6 @@ import { spacing } from "@/shared/ui/theme";
 import { combine, useClass, useClassRevision, useSessions, useTutorName } from "../api";
 import type { Class } from "../labels";
 import type { Session } from "../weeks";
-import { ClassChild } from "./ClassChild";
 
 export type ClassScopeLoaded = {
   cls: Class;
@@ -77,14 +76,7 @@ function ParentScope({
     <QueryScreen title={title} onBack={onBack} query={combine([clsQuery, sessions, students], combinedData)} placesStaleNotice>
       {(loaded, staleNotice) => {
         const child = loaded.students.find((s) => s.id === loaded.cls.studentId);
-        const switcher = child ? (
-          <ClassChild
-            students={loaded.students}
-            childId={child.id}
-            onOtherChild={onOtherChild}
-            onManageStudents={onManageStudents}
-          />
-        ) : null;
+        const switcher = null;
         const body = children({
           cls: loaded.cls,
           classEtag: loaded.classEtag,

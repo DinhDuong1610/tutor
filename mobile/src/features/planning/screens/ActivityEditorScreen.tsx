@@ -69,7 +69,7 @@ export function ActivityEditorScreen({ planVersionId, ordinal, onBack, onSaved, 
               <Notice
                 tone="danger"
                 message="Không tìm thấy hoạt động này trong bản nháp."
-                action={<Button variant="secondary" title="Quay lại" onPress={onBack} />}
+                action={<Button singleLine variant="secondary" title="Quay lại" onPress={onBack} />}
               />
             </View>
           );
@@ -311,7 +311,7 @@ function ActivityEditorBody({
                       onPress={() => onOpenCitation(citation.segmentId)}
                     />
                   ) : null}
-                  <Button
+                  <Button singleLine
                     variant="secondary"
                     title={`Bỏ trích dẫn ${citation.locator}`}
                     disabled={blocked}
@@ -322,7 +322,7 @@ function ActivityEditorBody({
             ))}
           </View>
         )}
-        <Button
+        <Button singleLine
           variant="secondary"
           title="Gắn đoạn nguồn từ học liệu ›"
           disabled={blocked || atCitationLimit}
@@ -338,7 +338,7 @@ function ActivityEditorBody({
             tone="warning"
             title="Giáo án vừa thay đổi"
             message={STALE_MESSAGE}
-            action={<Button variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
+            action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
           />
         ) : unusableSource ? (
           <Notice
@@ -362,7 +362,7 @@ function ActivityEditorBody({
         <View style={styles.footerRow}>
           {canDelete ? (
             <View style={styles.deleteWrap}>
-              <Button
+              <Button singleLine
                 variant="secondary"
                 title="Xóa hoạt động"
                 disabled={blocked}
@@ -371,7 +371,7 @@ function ActivityEditorBody({
             </View>
           ) : null}
           <View style={styles.saveWrap}>
-            <Button
+            <Button singleLine
               title={existing ? "Lưu hoạt động" : "Thêm hoạt động"}
               busy={busy && !confirmDelete}
               disabled={blocked}
@@ -397,7 +397,7 @@ function ActivityEditorBody({
           <Notice
             tone="warning"
             message={STALE_MESSAGE}
-            action={<Button variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
+            action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
           />
         ) : savePlan.state !== "confirmed" ? (
           <CommandStatus command={{ ...savePlan, retry: retrySave }} confirmedMessage="" />
@@ -525,7 +525,7 @@ function SourcePickerModalBody({
           </QueryBody>
         )}
 
-        <Button variant="secondary" title="Đóng" onPress={onClose} />
+        <Button singleLine variant="secondary" title="Đóng" onPress={onClose} />
       </View>
     </View>
   );

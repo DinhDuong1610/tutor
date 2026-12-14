@@ -32,6 +32,14 @@ function contrast(a: string, b: string): number {
 }
 
 describe("theme tokens", () => {
+  it("keeps the Figma illustration palette separate from semantic colors (FK-16)", () => {
+    expect(colors.illusLeaf).toBe("#7CA854");
+    expect(colors.illusLeafLight).toBe("#92BC68");
+    expect(colors.illusBookBlue).toBe("#86B1D6");
+    expect(colors.illusClock).toBe("#EA812C");
+    expect(colors.illusInk).toBe("#4B80B3");
+    expect(colors.primary).toBe("#B04D0A");
+  });
   it("has exactly the colors of the design table", () => {
     const documented = documentedColors();
     expect(Object.keys(documented).length).toBeGreaterThan(10);

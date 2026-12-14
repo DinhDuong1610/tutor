@@ -46,7 +46,7 @@ function Classes({ items, staleNotice, onAddStudent, onManageStudents, onOpenCla
       <ScrollView contentContainerStyle={styles.content}>
         {staleNotice}
         <Notice tone="info" message="Tạo hồ sơ cho con trước. Mọi việc tìm gia sư, lịch và lớp đều gắn với một con." />
-        <Button title="Thêm hồ sơ con" onPress={onAddStudent} />
+        <Button singleLine title="Thêm hồ sơ con" onPress={onAddStudent} />
       </ScrollView>
     );
   }

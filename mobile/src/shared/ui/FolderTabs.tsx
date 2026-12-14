@@ -110,6 +110,7 @@ const styles = StyleSheet.create({
   tablist: { flexDirection: "row", height: 48 },
   tab: {
     flex: 1,
+    minHeight: 48,
     flexDirection: "row",
     gap: 6,
     alignItems: "center",

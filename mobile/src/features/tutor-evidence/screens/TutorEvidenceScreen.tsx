@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button } from "@/shared/ui/Button";
+import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { ConfirmSheet } from "@/shared/ui/ConfirmSheet";
 import { FileRow, type FileState } from "@/shared/ui/FileRow";
@@ -42,7 +43,8 @@ type Row = { key: number; name: string; detail: string; state: FileState; id?: s
 export function TutorEvidenceScreen({ onBack, ...props }: Props) {
   const query = useTutorProfile();
   return (
-    <QueryScreen title={TITLE} onBack={onBack} query={query}>
+    <QueryScreen title={TITLE} onBack={onBack} query={query}
+      header={<BrandHeader variant="editorial" title="Minh chứng & xác minh" titleSize={22} eyebrow="Gia sư Toán 8 · Bảo mật nội bộ" action={<Button singleLine title="Quay lại" variant="neutral" size="sm" onPress={onBack} />} />}>
       {(loaded) => <Evidence data={loaded} onReload={query.refetch} {...props} />}
     </QueryScreen>
   );
@@ -162,7 +164,7 @@ function Evidence({
     return (
       <View style={styles.body}>
         <Notice tone="info" message="Lưu hồ sơ chuyên môn trước, rồi tải minh chứng." />
-        <Button variant="secondary" title="Mở hồ sơ chuyên môn" onPress={onEditProfile} />
+        <Button singleLine variant="secondary" title="Mở hồ sơ chuyên môn" onPress={onEditProfile} />
       </View>
     );
   }
@@ -186,6 +188,8 @@ function Evidence({
   if (mode.kind === "verified") {
     return (
       <ScrollView contentContainerStyle={styles.body}>
+        <SectionHeader index="02" title="Minh chứng chuyên môn" meta="Bảo mật nội bộ" />
+        <PaperCard><View style={styles.verified}><Icon name="description_fill" color={colors.primary} size={24} /><Text style={styles.verifiedText}>Minh chứng đã kiểm duyệt · Không công khai</Text></View><Text style={styles.muted}>Thông tin tệp gốc không được trả lại trong hồ sơ. Không công khai minh chứng cho phụ huynh.</Text><Button singleLine title="Nộp phiên bản minh chứng mới" variant="neutral" size="sm" onPress={onEditProfile} /></PaperCard>
         <StatusRow {...APPROVED} />
         {mode.scope ? (
           <View style={styles.verified}>
@@ -212,7 +216,7 @@ function Evidence({
             : "Hồ sơ chưa được xác minh nên chưa xuất hiện khi phụ huynh tìm gia sư."}
         </Text>
         {mode.reason ? <Text style={styles.text}>{`Lý do: ${mode.reason}`}</Text> : null}
-        <Button variant="secondary" title="Sửa hồ sơ và gửi lại" onPress={onEditProfile} />
+        <Button singleLine variant="secondary" title="Sửa hồ sơ và gửi lại" onPress={onEditProfile} />
       </ScrollView>
     );
   }
@@ -234,7 +238,7 @@ function Evidence({
         ) : null}
         <EvidenceHeading />
         {fileList ?? <Notice tone="info" message="Chưa có tệp nào. Tải ít nhất 1 tệp để gửi hồ sơ đi xác minh." />}
-        <Button
+        <Button singleLine
           variant="secondary"
           title={rows.length === 0 ? "Tải minh chứng" : "Tải thêm minh chứng"}
           disabled={full || busy}
@@ -252,9 +256,9 @@ function Evidence({
       </ScrollView>
       <StickyActionBar>
         {stale ? (
-          <Notice tone="warning" message={STALE} action={<Button variant="secondary" title="Tải lại" onPress={() => void reload()} />} />
+          <Notice tone="warning" message={STALE} action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reload()} />} />
         ) : null}
-        <Button title={submitTitle} disabled={ready.length === 0 || blocked} busy={busy && !asking} onPress={() => setAsking(true)} />
+        <Button singleLine title={submitTitle} disabled={ready.length === 0 || blocked} busy={busy && !asking} onPress={() => setAsking(true)} />
       </StickyActionBar>
       <ConfirmSheet
         visible={asking}

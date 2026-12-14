@@ -476,7 +476,7 @@ describe("GS03 Minh chứng và kết quả xác minh", () => {
     server = mockApi({
       "GET /me/tutor-profile": () => withEtag({ ...DRAFT, status: "APPROVED" }),
       "GET /me/tutor-profile/verification": () =>
-        json(200, verification({ state: "VERIFIED", decidedAt: "2026-11-20T08:00:00Z", approvedVersion: 1 })),
+        json(200, verification({ state: "VERIFIED", scope: "MATH8_ALGEBRA", decidedAt: "2026-11-20T08:00:00Z", approvedVersion: 1 })),
     });
     await renderEvidence();
 

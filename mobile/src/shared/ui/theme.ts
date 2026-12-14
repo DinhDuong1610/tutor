@@ -52,6 +52,26 @@ export const colors = {
   infoBorder: "#C4D8EE",
   /** 3.0:1 on card: only for repeated or large text, never the only carrier of meaning. */
   textFaint: "#8C95A6",
+  // Decorative SVG only: exact Figma shades, never semantic text or controls.
+  illusBlueBase: "#BFD5E8",
+  illusBlueEdge: "#9BB8D2",
+  illusLeaf: "#7CA854",
+  illusLeafLight: "#92BC68",
+  illusClockEdge: "#C45C14",
+  illusClock: "#EA812C",
+  illusClockLight: "#F5A158",
+  illusClockFace: "#FBF5EB",
+  illusClockRule: "#E7D8C4",
+  illusTick: "#536885",
+  illusHand: "#2D4C73",
+  illusInk: "#4B80B3",
+  illusShadow: "#DFD2C0",
+  illusBookBlue: "#86B1D6",
+  illusBookOrange: "#E87D29",
+  illusPage: "#FCF6EC",
+  illusPageEdge: "#E5D7C5",
+  illusRuleBlue: "#7FAAD0",
+  illusRuleLight: "#A7C4DE",
 } as const;
 
 /** `section` 13 is the v2 gap between blocks of a screen; odd Figma values (5, 7, 9, 11) are used as is. */

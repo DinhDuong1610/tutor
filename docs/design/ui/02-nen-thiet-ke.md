@@ -52,6 +52,25 @@ Nguồn: biến `pc-*` và style `PC / …` của Figma (`87:7`, các frame màn
 | (v2, FK-16) | `infoSoft` | `#E3EEF9` | Nền Notice thông tin |
 | (v2, FK-16) | `infoBorder` | `#C4D8EE` | Viền Notice thông tin |
 | (v2, FK-16) | `textFaint` | `#8C95A6` | Chữ mờ lặp lại (giờ, mốc); 3,0:1, không mang nghĩa một mình |
+| (SVG, FK-16) | `illusBlueBase` | `#BFD5E8` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusBlueEdge` | `#9BB8D2` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusLeaf` | `#7CA854` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusLeafLight` | `#92BC68` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusClockEdge` | `#C45C14` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusClock` | `#EA812C` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusClockLight` | `#F5A158` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusClockFace` | `#FBF5EB` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusClockRule` | `#E7D8C4` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusTick` | `#536885` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusHand` | `#2D4C73` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusInk` | `#4B80B3` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusShadow` | `#DFD2C0` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusBookBlue` | `#86B1D6` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusBookOrange` | `#E87D29` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusPage` | `#FCF6EC` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusPageEdge` | `#E5D7C5` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusRuleBlue` | `#7FAAD0` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
+| (SVG, FK-16) | `illusRuleLight` | `#A7C4DE` | Chỉ trang trí minh họa; không mang chữ hay nghĩa |
 
 **Độ tương phản**, đo ngày 30/11/2026 theo công thức WCAG 2.1. Đạt AA nếu chữ ≥ 4,5:1, viền ô nhập và icon mang nghĩa ≥ 3:1.
 

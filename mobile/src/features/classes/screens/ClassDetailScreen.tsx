@@ -2,9 +2,13 @@
 // Thiết kế: docs/design/ui/screens/CL01.md
 import type { components } from "@tutorbridge/api-client";
 import { formatVnd } from "@tutorbridge/shared";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStudents } from "@/features/students/api";
+import { ClassHeader } from "../components/ClassHeader";
+import { FolderTabs } from "@/shared/ui/FolderTabs";
+import { ProgressRing } from "@/shared/ui/ProgressRing";
+import { WashiNoteCard } from "@/shared/ui/WashiNoteCard";
 import { Button } from "@/shared/ui/Button";
 import { CycleStrip } from "@/shared/ui/CycleStrip";
 import { LinkButton } from "@/shared/ui/LinkButton";
@@ -17,7 +21,6 @@ import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, spacing, typography } from "@/shared/ui/theme";
 import { combine, useClass, useSessions, useTutorName } from "../api";
-import { ClassChild } from "../components/ClassChild";
 import { cycleHeading, cycleMarks, nextSession, sessionWhen } from "../cycle";
 import { CLASS_LABELS as LABELS } from "../labels";
 import type { Session } from "../weeks";
@@ -74,7 +77,7 @@ function ParentDetail({
   const all = students.data?.pages.flatMap((page) => page.items);
   const data = cls.data && sessions.data && all ? { cls: cls.data, sessions: sessions.data, students: all } : undefined;
   return (
-    <QueryScreen title="Chi tiết lớp" onBack={onBack} query={combine([cls, sessions, students], data)} placesStaleNotice>
+    <QueryScreen title="Chi tiết lớp" onBack={onBack} query={combine([cls, sessions, students], data)} placesStaleNotice header={<ClassHeader illustration="mathStack" onBack={onBack} />}>
       {(loaded, staleNotice) => {
         const child = loaded.students.find((student) => student.id === loaded.cls.studentId);
         return (
@@ -88,16 +91,7 @@ function ParentDetail({
             onGoals={onGoals}
             onProgress={onProgress}
             onEndClass={onEndClass}
-            switcher={
-              child ? (
-                <ClassChild
-                  students={loaded.students}
-                  childId={child.id}
-                  onOtherChild={onOtherChild}
-                  onManageStudents={onManageStudents}
-                />
-              ) : null
-            }
+            switcher={null}
           >
             {tutorName ? <Field label="Gia sư" value={tutorName} /> : null}
             <Field label="Cho con" value={child ? childLabel(child) : loaded.cls.studentDisplayName} />
@@ -123,7 +117,7 @@ function TutorDetail({
   const sessions = useSessions(classId);
   const data = cls.data && sessions.data ? { cls: cls.data, sessions: sessions.data } : undefined;
   return (
-    <QueryScreen title="Chi tiết lớp" onBack={onBack} query={combine([cls, sessions], data)} placesStaleNotice>
+    <QueryScreen title="Chi tiết lớp" onBack={onBack} query={combine([cls, sessions], data)} placesStaleNotice header={<ClassHeader illustration="mathStack" onBack={onBack} />}>
       {(loaded, staleNotice) => (
         <Detail
           cls={loaded.cls}
@@ -191,6 +185,10 @@ function Detail({
   const heading = cycleHeading(sessions);
   const next = nextSession(sessions, now);
   const ended = cls.state === "ENDED";
+  const cycleTotal = sessions.filter((session) => session.state !== "CANCELLED").length;
+  const completed = sessions.filter((session) => session.resultState === "COMPLETED").length;
+  const waiting = sessions.filter((session) => session.resultState === "AWAITING_PARENT").length;
+  const [agreementOpen, setAgreementOpen] = useState(false);
   return (
     <View style={styles.edgeToEdge}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -198,6 +196,10 @@ function Detail({
         <View style={styles.padded}>
           {tabs}
           {staleNotice}
+          <FolderTabs tabs={[{ key: "schedule", label: "Lịch học", icon: "event" }, { key: "progress", label: "Tiến độ" }]} value="progress" onChange={(key) => { if (key === "schedule") onSessions(cls.id); }}>
+            <Text style={styles.value}>Tiến độ học tập</Text>
+            <View style={styles.progressRow}><ProgressRing size={76} tone="success" progress={cycleTotal ? completed / cycleTotal : 0} label={`${completed}/${cycleTotal}`} accessibilityLabel={`${completed} trên ${cycleTotal} buổi đã xác nhận`} /><View style={styles.progressCopy}><Text style={styles.confirmed}>{`${completed}/${cycleTotal} buổi đã xác nhận`}</Text><Text style={styles.caption}>{`${waiting} buổi chờ xác nhận`}</Text></View></View>
+          </FolderTabs>
           {/* v2 agreement ticket (Figma 89:345, #278): the class's state and people on one paper card. */}
           <PaperCard>
             <StatusLabel {...label} />
@@ -209,6 +211,9 @@ function Detail({
               message="Lớp đã kết thúc. Mọi buổi chưa diễn ra đã bị hủy; không thể đổi lịch, đổi mục tiêu hoặc tạo nội dung mới. Bản công bố đã có vẫn đọc được tối đa 90 ngày."
             />
           ) : null}
+          {!agreementOpen ? <WashiNoteCard title="Mục tiêu đã chốt" quote={cls.goal} meta="Mục tiêu lớp · Đang hiệu lực" /> : null}
+          <PaperCard><Text style={styles.value}>{`Thỏa thuận lớp Toán 8 (${sessions.length} buổi)`}</Text><Text style={styles.caption}>{`${formatVnd(cls.priceVndSession)}/buổi · ${cls.durationMinutes} phút · Quy định đổi lịch`}</Text><LinkButton title={agreementOpen ? "Thu gọn thỏa thuận" : "Xem thỏa thuận ›"} align="start" onPress={() => setAgreementOpen((value) => !value)} /></PaperCard>
+          {agreementOpen ? <View style={styles.padded}>
           <Section title="Mục tiêu đã chốt">
             <Text style={styles.value}>{cls.goal}</Text>
             <LinkButton
@@ -225,19 +230,21 @@ function Detail({
           </Section>
           {heading ? <CycleStrip heading={heading} marks={cycleMarks(sessions, now)} caption="Chấm đặc: buổi đã chốt." /> : null}
           {next ? <Text style={styles.next}>{`Buổi tới: ${sessionWhen(next)}`}</Text> : null}
+          </View> : null}
           <View style={styles.actions}>
-            <Button variant="secondary" title="Tiến trình học ›" onPress={() => onProgress?.(cls.id)} />
+            <Button singleLine variant="secondary" title="Tiến trình học ›" onPress={() => onProgress?.(cls.id)} />
             {ended ? null : (
               <>
-                <Button variant="secondary" title="Đổi, hủy và học bù" onPress={() => onScheduleChanges?.(cls.id)} />
+                <Button singleLine variant="secondary" title="Đổi, hủy và học bù" onPress={() => onScheduleChanges?.(cls.id)} />
                 <LinkButton title="Kết thúc lớp" align="start" onPress={() => onEndClass?.(cls.id)} />
               </>
             )}
           </View>
+
         </View>
       </ScrollView>
       <StickyActionBar>
-        <Button title="Xem lịch lớp" onPress={() => onSessions(cls.id)} />
+        <Button singleLine title="Xem lịch lớp" onPress={() => onSessions(cls.id)} />
       </StickyActionBar>
     </View>
   );
@@ -263,6 +270,9 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  progressRow: { flexDirection: "row", alignItems: "center", gap: 16 },
+  progressCopy: { flex: 1, gap: 6 },
+  confirmed: { ...typography.bodyStrong, color: colors.success },
   // Undoes QueryScreen's padding so the switcher bar and the action bar span the screen, as on CL02.
   edgeToEdge: { flex: 1, marginHorizontal: -spacing.md },
   content: { gap: spacing.md, paddingBottom: spacing.lg },

@@ -1,11 +1,15 @@
 // GS04 Lịch rảnh và ngoại lệ (UC07, FR-08, BR04, OP-26). Thiết kế: docs/design/ui/screens/GS04.md
 // PR 1 of #69: no "đã có buổi" chip (#69 Q1) and no "Ngoại lệ" section (#69 Q2) yet. Đính approved leaving
 // both to a later PR on the #263 review (28/11/2026); Q1 and Q2 stay open for that PR.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { formatDate } from "@tutorbridge/shared";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { WeekAvailability } from "@/features/calendar/components/WeekAvailability";
 import { readWeek, vietnamDate, type WeekPattern } from "@/features/calendar/weekly";
 import { Button } from "@/shared/ui/Button";
+import { LinkButton } from "@/shared/ui/LinkButton";
+import { BrandHeader } from "@/shared/ui/BrandHeader";
+import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
@@ -33,14 +37,18 @@ type Step = "edit" | "review";
 export function TutorCalendarScreen({ onBack, now = () => new Date() }: Props) {
   const query = useTutorCalendar();
   const [step, setStep] = useState<Step>("edit");
+  const [reviewRequest, setReviewRequest] = useState(0);
   const review = step === "review";
+  const previewStart = now();
+  const previewRange = `${formatDate(previewStart)} – ${formatDate(new Date(previewStart.getTime() + 27 * 86_400_000))}`;
   return (
     <QueryScreen
       title={review ? "Xem lại lịch rảnh" : "Lịch rảnh"}
       onBack={review ? () => setStep("edit") : onBack}
       query={query}
+      header={review ? undefined : <View style={styles.brand}><BrandHeader variant="editorial" title="Lịch rảnh 28 ngày" titleSize={22} eyebrow={`Chu kỳ ${previewRange} (Giờ VN)`} action={<Button singleLine title="Lưu lịch" size="sm" disabled={query.isPending || query.isError} onPress={() => setReviewRequest((value) => value + 1)} />} /></View>}
     >
-      {(loaded) => <CalendarEditor latest={loaded} onReload={query.refetch} step={step} onStep={setStep} now={now} />}
+      {(loaded) => <CalendarEditor latest={loaded} onReload={query.refetch} step={step} onStep={setStep} now={now} reviewRequest={reviewRequest} onBack={onBack} />}
     </QueryScreen>
   );
 }
@@ -51,6 +59,8 @@ function CalendarEditor({
   step,
   onStep,
   now,
+  reviewRequest,
+  onBack,
 }: {
   /** The query's newest answer, every render; `null` before the first save. */
   latest: CalendarRevision | null;
@@ -58,6 +68,8 @@ function CalendarEditor({
   step: Step;
   onStep: (step: Step) => void;
   now: () => Date;
+  reviewRequest: number;
+  onBack: () => void;
 }) {
   // Read on every render, so a screen left open past midnight moves its 56 days with the date.
   const today = vietnamDate(now());
@@ -85,6 +97,15 @@ function CalendarEditor({
   const drafts = draftCount(value, read.available);
   const stale = save.state === "failed" && save.error?.kind === "stale";
   const keptBlocked = windows.some((w) => w.kind === "BLOCKED");
+  const handledReview = useRef(reviewRequest);
+  useEffect(() => {
+    if (handledReview.current === reviewRequest) return;
+    handledReview.current = reviewRequest;
+    if (hasChanges && !limit?.blocks && save.state !== "sending" && save.state !== "unknown") {
+      save.reset();
+      onStep("review");
+    }
+  }, [reviewRequest, hasChanges, limit?.blocks, save, onStep]);
 
   // Only the server's answer moves the base and its ETag, also when it comes from the retry after an unknown
   // outcome; the screen then shows the saved calendar.
@@ -122,7 +143,7 @@ function CalendarEditor({
     <Notice
       tone="warning"
       message="Dữ liệu đã thay đổi từ lúc bạn mở. Tải lại để xem bản mới; phần bạn đã nhập hợp lệ được giữ lại."
-      action={<Button variant="secondary" title="Tải lại" onPress={() => void reload()} />}
+      action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reload()} />}
     />
   ) : null;
 
@@ -147,13 +168,13 @@ function CalendarEditor({
         </ScrollView>
         <StickyActionBar>
           {staleNotice ?? <CommandStatus command={command} confirmedMessage="" />}
-          <Button
+          <Button singleLine
             title="Xác nhận lịch rảnh"
             busy={busy}
             disabled={stale || save.state === "unknown"}
             onPress={() => void confirm()}
           />
-          <Button variant="secondary" title="Sửa tiếp" disabled={busy || save.state === "unknown"} onPress={() => onStep("edit")} />
+          <Button singleLine variant="secondary" title="Sửa tiếp" disabled={busy || save.state === "unknown"} onPress={() => onStep("edit")} />
         </StickyActionBar>
       </View>
     );
@@ -192,15 +213,19 @@ function CalendarEditor({
             }`}
           />
         ) : null}
-        {empty ? null : <Legend />}
+        <SectionHeader index="01" title="Chọn ngày mở lớp" meta={`${value.filter((day) => day.length > 0).length} ngày / tuần`} />
         {/* v2 (Figma 90:580, #278): the week on one paper card, as PH04. */}
         <PaperCard style={styles.week}>
-          <WeekAvailability value={value} onChange={setValue} saved={read.available} />
+          <WeekAvailability compact value={value} onChange={setValue} saved={read.available} />
         </PaperCard>
+        <SectionHeader index="02" title="Phân bổ 4 tuần tiếp theo" />
+        <PaperCard><View style={styles.weeks}>{[0, 1, 2, 3].map((week) => <View key={week} style={[styles.weekTile, week === 0 && styles.currentWeek]}><Text style={styles.weekTitle}>{`Tuần ${week + 1}`}</Text><Text style={styles.weekCount}>{`${value.reduce((count, day) => count + day.length, 0)} khung`}</Text><Text style={styles.caption}>Theo mẫu tuần</Text></View>)}</View></PaperCard>
+        {empty ? null : <Legend />}
+        <LinkButton title="Quay lại" align="start" onPress={onBack} />
       </ScrollView>
       {noFreeTime || hasChanges ? (
         <StickyActionBar>
-          <Button
+          <Button singleLine
             variant={hasChanges ? "primary" : "secondary"}
             title="Xem lại"
             // Removing every slot of a stored calendar is a change to save (Đính, #263 review): the calendar is
@@ -211,7 +236,7 @@ function CalendarEditor({
               onStep("review");
             }}
           />
-          {hasChanges ? <Button variant="secondary" title="Bỏ thay đổi" onPress={discard} /> : null}
+          {hasChanges ? <Button singleLine variant="secondary" title="Bỏ thay đổi" onPress={discard} /> : null}
         </StickyActionBar>
       ) : null}
     </KeyboardAvoidingView>
@@ -238,6 +263,12 @@ function Legend() {
 }
 
 const styles = StyleSheet.create({
+  brand: { marginHorizontal: -spacing.md, marginTop: -spacing.md },
+  weeks: { flexDirection: "row", gap: 6 },
+  weekTile: { flex: 1, paddingVertical: 8, paddingHorizontal: 4, gap: 3, backgroundColor: colors.field, borderWidth: 1, borderColor: colors.rule, borderRadius: 11 },
+  currentWeek: { backgroundColor: colors.accentSoft, borderColor: colors.accentBorder },
+  weekTitle: { ...typography.sectionLabel, color: colors.text },
+  weekCount: { ...typography.sectionLabel, color: colors.successStrong },
   // The days carry their own rules and padding.
   week: { gap: 0, paddingVertical: 0 },
   fill: { flex: 1 },

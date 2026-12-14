@@ -4,6 +4,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "@/shared/ui/Button";
 import { TextField } from "@/shared/ui/TextField";
 import { TimeChip } from "@/shared/ui/TimeChip";
+import { DayChipRow } from "@/shared/ui/DayChipRow";
+import { DashedAddCard } from "@/shared/ui/DashedAddCard";
 import { colors, minTouchSize, radius, spacing, typography } from "@/shared/ui/theme";
 import { DAY_NAMES, addSlot, removeSlot, slotError, type Slot, type WeekPattern } from "../weekly";
 
@@ -13,6 +15,7 @@ type Props = {
   onChange: (next: WeekPattern) => void;
   /** What the server holds: a slot found here shows as in effect, any other as a draft (`03`). */
   saved: WeekPattern;
+  compact?: boolean;
 };
 
 const label = (s: Slot) => `${s.start}–${s.end}`;
@@ -22,11 +25,15 @@ const same = (a: Slot, b: Slot) => a.start === b.start && a.end === b.end;
  * Figma `WeekAvailability` (PH04, GS04): one row per weekday with its `TimeChip`s and "Thêm giờ",
  * no 7-column grid, since it does not fit 360 points (`03-thanh-phan.md`). Vietnam time, 24 hours.
  */
-export function WeekAvailability({ value, onChange, saved }: Props) {
+export function WeekAvailability({ value, onChange, saved, compact = false }: Props) {
   const [adding, setAdding] = useState<number | null>(null);
+  const [selectedDay, setSelectedDay] = useState(0);
+  const keys = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const;
   return (
     <View>
+      {compact ? <DayChipRow size="md" days={keys.map((key, day) => ({ key, state: value[day].length > 0 ? "selected" : "idle" }))} onToggle={(key) => { const day = keys.indexOf(key); setSelectedDay(day); setAdding(day); }} /> : null}
       {DAY_NAMES.map((name, day) => (
+        compact && value[day].length === 0 ? null :
         <View key={name} style={[styles.day, day > 0 && styles.divided]}>
           <View style={styles.dayHeader}>
             <Text accessibilityRole="header" style={styles.dayName}>
@@ -58,6 +65,7 @@ export function WeekAvailability({ value, onChange, saved }: Props) {
           )}
         </View>
       ))}
+      {compact ? <DashedAddCard label="+ Thêm khung giờ rảnh" size="sm" onPress={() => setAdding(selectedDay)} /> : null}
       <AddSlotSheet
         day={adding}
         onClose={() => setAdding(null)}

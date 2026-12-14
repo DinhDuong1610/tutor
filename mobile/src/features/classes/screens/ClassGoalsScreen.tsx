@@ -191,7 +191,7 @@ function GoalsBody({
             <Notice
               tone="warning"
               message={STALE_MESSAGE}
-              action={<Button variant="secondary" title="Tải lại" onPress={() => void reload()} />}
+              action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reload()} />}
             />
           ) : (
             <>
@@ -202,7 +202,7 @@ function GoalsBody({
             </>
           )}
           {!ended ? (
-            <Button
+            <Button singleLine
               title="Gửi đề xuất mục tiêu"
               busy={propose.state === "sending"}
               disabled={blocked}
@@ -284,10 +284,10 @@ function GoalVersionCard({
       {awaitingMe ? (
         <View style={styles.decisionRow}>
           <View style={styles.rejectWrap}>
-            <Button variant="secondary" title="Từ chối" disabled={blocked} onPress={onReject} />
+            <Button singleLine variant="secondary" title="Từ chối" disabled={blocked} onPress={onReject} />
           </View>
           <View style={styles.approveWrap}>
-            <Button title="Chấp thuận mục tiêu" disabled={blocked} onPress={onApprove} />
+            <Button singleLine title="Chấp thuận mục tiêu" disabled={blocked} onPress={onApprove} />
           </View>
         </View>
       ) : null}

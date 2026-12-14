@@ -492,7 +492,7 @@ function SessionLogBody({
             <Notice
               tone="warning"
               message={STALE_MESSAGE}
-              action={<Button variant="secondary" title="Tải lại" onPress={() => void reloadAll()} />}
+              action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reloadAll()} />}
             />
           ) : (
             <>
@@ -506,7 +506,7 @@ function SessionLogBody({
           {isEditing ? (
             <View style={styles.footerRow}>
               <View style={styles.saveWrap}>
-                <Button
+                <Button singleLine
                   variant="secondary"
                   title="Lưu nháp"
                   busy={(lastAction === "create" || lastAction === "update") && busy}
@@ -515,7 +515,7 @@ function SessionLogBody({
                 />
               </View>
               <View style={styles.publishWrap}>
-                <Button
+                <Button singleLine
                   title="Công bố nhật ký ›"
                   busy={lastAction === "publish" && busy && confirmRepublishInput === null}
                   disabled={blocked}
@@ -534,7 +534,7 @@ function SessionLogBody({
               </View>
             </View>
           ) : (
-            <Button
+            <Button singleLine
               title="Tạo bản sửa mới"
               onPress={() => {
                 resetCommands();
@@ -597,14 +597,14 @@ function PublishedLogView({ version, ended }: { version: LogVersion; ended: bool
 
 const styles = StyleSheet.create({
   fill: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
-  scrollContent: { gap: spacing.md, paddingBottom: spacing.lg },
-  padded: { paddingHorizontal: spacing.md, gap: spacing.md },
+  scrollContent: { gap: spacing.section, paddingBottom: spacing.lg },
+  padded: { paddingHorizontal: spacing.md, gap: spacing.section },
   card: { gap: spacing.sm },
   attendanceRow: { marginTop: spacing.xs },
-  label: { ...typography.caption, color: colors.textMuted },
-  value: { ...typography.body, color: colors.text },
-  valueStrong: { ...typography.bodyStrong, color: colors.text },
-  caption: { ...typography.caption, color: colors.textMuted },
+  label: { ...typography.meta, color: colors.textMuted },
+  value: { ...typography.bodySm, color: colors.text },
+  valueStrong: { ...typography.rowTitle, color: colors.text },
+  caption: { ...typography.meta, color: colors.textMuted },
   versionRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
   footerRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   saveWrap: { flexGrow: 1, flexBasis: 120 },
