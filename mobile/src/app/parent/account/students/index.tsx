@@ -11,6 +11,9 @@ export default function StudentsRoute() {
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/parent"))}
       onAdd={() => router.push("/parent/account/students/new")}
       onEdit={(studentId) => router.push({ pathname: "/parent/account/students/[studentId]", params: { studentId } })}
+      onNeeds={() => router.push("/parent/needs")}
+      onSecurity={() => router.push("/parent/security")}
+      onPrivacy={() => router.push("/parent/privacy")}
     />
   );
 }

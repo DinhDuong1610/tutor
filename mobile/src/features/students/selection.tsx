@@ -16,16 +16,26 @@ export function SelectedStudentProvider({ children }: { children: ReactNode }) {
 }
 
 /**
+ * Same as `useSelectedStudent`, returning `null` when rendered outside `SelectedStudentProvider`
+ * (e.g. standalone screen unit tests).
+ */
+export function useOptionalSelectedStudent<T extends { id: string }>(students: readonly T[]) {
+  const selection = useContext(SelectedStudent);
+  if (!selection) return null;
+  const selected = students.find((student) => student.id === selection.selectedId) ?? students[0];
+  return { selected, select: selection.select };
+}
+
+/**
  * The chosen child among the parent's children as the server listed them. Nothing chosen yet, or a
  * child no longer in the list (deleted, another session), falls back to the first one.
  */
 export function useSelectedStudent<T extends { id: string }>(students: readonly T[]) {
-  const selection = useContext(SelectedStudent);
+  const selection = useOptionalSelectedStudent(students);
   if (!selection) {
     throw new Error("useSelectedStudent needs SelectedStudentProvider (app/parent/_layout.tsx)");
   }
-  const selected = students.find((student) => student.id === selection.selectedId) ?? students[0];
-  return { selected, select: selection.select };
+  return selection;
 }
 
 /** The switcher's choices for the parent's children, as PH01 shows them. */

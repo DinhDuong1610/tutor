@@ -12,7 +12,7 @@ import { BentoStat } from "@/shared/ui/BentoStat";
 import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { Button } from "@/shared/ui/Button";
 import { Notice } from "@/shared/ui/Notice";
-import { QueryScreen } from "@/shared/ui/QueryScreen";
+import { isLostAccess, QueryScreen } from "@/shared/ui/QueryScreen";
 import { StudentSwitcher } from "@/shared/ui/StudentSwitcher";
 import { colors, spacing, typography } from "@/shared/ui/theme";
 import { HomeInboxSection } from "../components/HomeInboxSection";
@@ -51,7 +51,7 @@ export function ParentHomeScreen({
 }: Props) {
   const students = useStudents();
   const items = students.data?.pages.flatMap((page) => page.items) ?? [];
-  const hasStudents = !students.isPending && !students.isError && items.length > 0;
+  const hasStudents = !students.isPending && !isLostAccess(students.error) && items.length > 0;
 
   return (
     <QueryScreen

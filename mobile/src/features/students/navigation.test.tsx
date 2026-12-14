@@ -34,7 +34,7 @@ describe("PH02 routes", () => {
     expect(screen).toHavePathname("/parent/account/students");
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
-    expect(await screen.findByRole("header", { name: "Tổng quan" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Tổng quan học tập" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/parent");
     // The choice lives in the parent area's layout, so PH01 still shows the same child.
     expect(screen.getByRole("button", { name: "Đổi con. Đang xem Bảo Ngọc, lớp 8" })).toBeOnTheScreen();
@@ -59,10 +59,10 @@ describe("PH02 routes", () => {
     await screen.findByText("Không cập nhật được. Đang hiển thị dữ liệu đã tải trước đó.", {}, { timeout: 10_000 });
     clock.mockRestore();
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
-    await screen.findByRole("header", { name: "Tổng quan" });
+    await screen.findByRole("header", { name: "Tổng quan học tập" });
 
     const tree = JSON.stringify(screen.toJSON());
-    const switcherAt = tree.indexOf("Đang xem");
+    const switcherAt = tree.indexOf("Minh An");
     const warningAt = tree.indexOf("Không cập nhật được. Đang hiển thị dữ liệu đã tải trước đó.");
     expect(switcherAt).toBeGreaterThan(-1);
     expect(warningAt).toBeGreaterThan(switcherAt);
@@ -74,7 +74,7 @@ describe("PH02 routes", () => {
     await renderRouter("./src/app", { initialUrl: "/parent" });
     await screen.findByText("Chào bạn");
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Thêm hồ sơ con" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: /^Thêm hồ sơ con/ })));
 
     expect(await screen.findByRole("header", { name: "Thêm hồ sơ con" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/parent/account/students/new");
@@ -163,7 +163,7 @@ describe("PH02 routes", () => {
       },
     });
     await renderRouter("./src/app", { initialUrl: "/parent/account/students" });
-    await screen.findByText("Minh An");
+    await screen.findByRole("button", { name: "Sửa hồ sơ Minh An" });
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Sửa hồ sơ Minh An" })));
     expect(await screen.findByRole("header", { name: "Sửa hồ sơ" })).toBeOnTheScreen();
@@ -196,7 +196,7 @@ describe("PH02 routes", () => {
       },
     });
     await renderRouter("./src/app", { initialUrl: "/parent/account/students" });
-    await screen.findByText("Minh An");
+    await screen.findByRole("button", { name: "Sửa hồ sơ Minh An" });
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Sửa hồ sơ Minh An" })));
     await screen.findByDisplayValue("Minh An");
@@ -234,13 +234,13 @@ describe("PH02 routes", () => {
       },
     });
     await renderRouter("./src/app", { initialUrl: "/parent/account/students" });
-    await screen.findByText("Minh An");
+    await screen.findByRole("button", { name: "Sửa hồ sơ Minh An" });
 
     // Open the edit screen once, so revision 3 is cached, and go back without saving.
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Sửa hồ sơ Minh An" })));
     await screen.findByDisplayValue("Minh An");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
-    await screen.findByText("Minh An");
+    await screen.findByRole("button", { name: "Sửa hồ sơ Minh An" });
 
     // Someone else renames the child: revision 4. The cache still holds revision 3.
     current = { ...current, displayName: "Bé An", revision: 4 };
