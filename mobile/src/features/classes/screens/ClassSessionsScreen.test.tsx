@@ -155,6 +155,8 @@ describe("CL02 Lịch lớp", () => {
     const { onSessionChange } = await renderParent();
     await screen.findByRole("button", { name: new RegExp("Buổi 1 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan") });
 
+    // The v2 schedule already shows the class title; the sheet adds one more.
+    const titlesBefore = screen.getAllByText("Toán 8 với Nguyễn Thị Lan").length;
     await press(/Buổi 1 trên 8\. 90 phút/);
 
     const sheet = screen.getByRole("header", { name: "Buổi 1 trên 8" });
@@ -162,7 +164,7 @@ describe("CL02 Lịch lớp", () => {
     assertMobileA11y();
     expect(screen.getByText("Thứ 4, 18/11/2026, 18:00–19:30 (giờ Việt Nam)")).toBeOnTheScreen();
     expect(screen.getByText("90 phút")).toBeOnTheScreen();
-    expect(screen.getByText("Toán 8 với Nguyễn Thị Lan")).toBeOnTheScreen();
+    expect(screen.getAllByText("Toán 8 với Nguyễn Thị Lan")).toHaveLength(titlesBefore + 1);
     // Once on the switcher bar, once as the sheet's "Cho con".
     expect(screen.getByText("Cho con")).toBeOnTheScreen();
     expect(screen.getByText("Minh An, lớp 8")).toBeOnTheScreen();

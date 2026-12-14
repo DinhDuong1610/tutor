@@ -171,7 +171,7 @@ describe("tutor tab bar", () => {
     expect(screen.getByRole("tab", { name: "Đề nghị" })).toBeSelected();
 
     await pressTab("Lớp học");
-    expect(screen).toHavePathname("/tutor/calendar");
+    expect(screen).toHavePathname("/tutor/classes");
     expect(screen.getByRole("tab", { name: "Lớp học" })).toBeSelected();
   });
 
