@@ -8,7 +8,14 @@ import { vietnamDatetimeLocalToIso } from "@/shared/lib/admin";
 import { Button } from "@/shared/ui/button";
 import { FormField } from "@/shared/ui/form-field";
 import { auditFilterSchema, type AuditFilterFormValues } from "./schemas";
-import { auditHref, auditLocalFromInstant, hasActiveAuditFilters, type AuditFilterQuery } from "./status";
+import {
+  AUDIT_EVENT_OPTIONS,
+  AUDIT_OBJECT_OPTIONS,
+  auditHref,
+  auditLocalFromInstant,
+  hasActiveAuditFilters,
+  type AuditFilterQuery,
+} from "./status";
 
 /** AD10 filter bar for listAuditEvents query parameters; resets cursor on submit. */
 export function AuditFilterForm({ filters }: { filters: AuditFilterQuery }) {
@@ -52,7 +59,7 @@ export function AuditFilterForm({ filters }: { filters: AuditFilterQuery }) {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <FormField
           id="audit-objectId"
-          label="Mã đối tượng (objectId)"
+          label="Mã đối tượng"
           hint="UUID vụ việc, tài khoản hoặc đối tượng cần đối chiếu."
           placeholder="00000000-0000-0000-0000-000000000000"
           error={form.formState.errors.objectId?.message}
@@ -60,7 +67,7 @@ export function AuditFilterForm({ filters }: { filters: AuditFilterQuery }) {
         />
         <FormField
           id="audit-actorId"
-          label="Người thực hiện (actorId)"
+          label="Người thực hiện"
           hint="UUID tài khoản thao tác."
           placeholder="00000000-0000-0000-0000-000000000000"
           error={form.formState.errors.actorId?.message}
@@ -68,21 +75,23 @@ export function AuditFilterForm({ filters }: { filters: AuditFilterQuery }) {
         />
         <FormField
           id="audit-eventType"
-          label="Loại thao tác (eventType)"
+          label="Loại thao tác"
           hint="Tối đa 100 ký tự."
+          list="audit-event-options"
           error={form.formState.errors.eventType?.message}
           {...form.register("eventType")}
         />
         <FormField
           id="audit-objectType"
-          label="Loại đối tượng (objectType)"
+          label="Loại đối tượng"
           hint="Tối đa 100 ký tự."
+          list="audit-object-options"
           error={form.formState.errors.objectType?.message}
           {...form.register("objectType")}
         />
         <FormField
           id="audit-traceId"
-          label="Mã truy vết (traceId)"
+          label="Mã truy vết"
           hint="Tối đa 100 ký tự."
           error={form.formState.errors.traceId?.message}
           {...form.register("traceId")}
@@ -102,6 +111,20 @@ export function AuditFilterForm({ filters }: { filters: AuditFilterQuery }) {
           {...form.register("toLocal")}
         />
       </div>
+      <datalist id="audit-event-options">
+        {AUDIT_EVENT_OPTIONS.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+      </datalist>
+      <datalist id="audit-object-options">
+        {AUDIT_OBJECT_OPTIONS.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+      </datalist>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit">Lọc nhật ký</Button>
         {active ? (

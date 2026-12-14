@@ -9,7 +9,9 @@ import { StatusLabel } from "@/shared/ui/status-label";
 import { AuditFilterForm } from "./filter-form";
 import {
   auditHref,
+  eventTypeLabel,
   hasActiveAuditFilters,
+  objectTypeLabel,
   outcomeStatusOf,
   parseAuditSearchParams,
   type AuditSearchInput,
@@ -108,8 +110,8 @@ export async function AuditLogView({ searchParams }: { searchParams: AuditSearch
                           <span>Hệ thống</span>
                         )}
                       </td>
-                      <td className="px-3 py-2 font-mono break-all">{record.eventType}</td>
-                      <td className="px-3 py-2 break-words">{record.objectType}</td>
+                      <td className="px-3 py-2 break-words">{eventTypeLabel(record.eventType)}</td>
+                      <td className="px-3 py-2 break-words">{objectTypeLabel(record.objectType)}</td>
                       <td className="px-3 py-2 font-mono break-all">{record.objectId}</td>
                       <td className="px-3 py-2 tabular-nums break-words">{record.objectVersion ?? "—"}</td>
                       <td className="max-w-sm px-3 py-2 break-words whitespace-pre-line">{record.reason ?? "—"}</td>
