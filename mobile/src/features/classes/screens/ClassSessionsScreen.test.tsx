@@ -82,7 +82,8 @@ describe("CL02 Lịch lớp", () => {
     const copy = within(selected).getByText("18:00–19:30").parent!;
     expect(copy).not.toHaveStyle({ flexBasis: 0 });
     expect(copy).not.toHaveStyle({ height: 0 });
-    expect(within(selected).getByText(role === "PARENT" ? "Toán 8 với Nguyễn Thị Lan" : "Lớp Toán 8 đại số")).toBeOnTheScreen();
+    // The tutor name arrives with the public-profile read, after the session list.
+    expect(await within(selected).findByText(role === "PARENT" ? "Toán 8 với Nguyễn Thị Lan" : "Lớp Toán 8 đại số")).toBeOnTheScreen();
     expect(within(selected).getByText("Học trực tuyến")).toBeOnTheScreen();
     expect(within(selected).getByText("Xem chi tiết buổi học ›")).toBeOnTheScreen();
     await act(async () => fireEvent.press(selected));
