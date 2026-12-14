@@ -64,17 +64,23 @@ async function go(path) {
 }
 async function fillAndSubmit(fields, buttonText) {
   for (let i = 0; i < 15; i++) {
-    const ok = await evaluate(`(() => {
-      const set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
-        el.dispatchEvent(new Event('input', { bubbles: true })); };
-      const fields = ${JSON.stringify(fields)};
-      for (const [selector, value] of fields) { const el = document.querySelector(selector); if (!el) return false; set(el, value); }
-      const button = [...document.querySelectorAll('button[type=submit]')].find((b) => b.textContent.trim() === ${JSON.stringify(buttonText)});
-      if (!button || button.disabled) return false;
-      button.click();
-      return true;
-    })()`);
-    if (ok) return;
+    let ready = true;
+    for (const [selector, value] of fields) {
+      // Real key input (CDP), so React and react-hook-form see the same value the server action gets.
+      const found = await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) return false; el.focus(); el.select?.(); return true; })()`);
+      if (!found) { ready = false; break; }
+      await send("Input.insertText", { text: value });
+    }
+    if (ready) {
+      const clicked = await evaluate(`(() => {
+        const button = [...document.querySelectorAll('button[type=submit]')].find((b) => b.textContent.trim() === ${JSON.stringify(buttonText)});
+        if (!button || button.disabled) return false;
+        button.click();
+        return true;
+      })()`);
+      if (clicked) return;
+    }
     await sleep(1000);
   }
   const { data } = await send("Page.captureScreenshot", { format: "png" });
