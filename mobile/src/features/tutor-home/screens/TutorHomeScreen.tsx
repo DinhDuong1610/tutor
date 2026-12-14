@@ -2,6 +2,10 @@
 // TB-14b: hồ sơ, xác minh, lịch rảnh. #14: buổi sắp tới, đề nghị đang chờ trong "Việc cần làm" và "Thông báo
 // mới" (Đính, 01/12/2026); thanh tab ở #205.
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { formatVnd } from "@tutorbridge/shared";
+import { BrandHeader } from "@/shared/ui/BrandHeader";
+import { BentoStat } from "@/shared/ui/BentoStat";
+import { Notice } from "@/shared/ui/Notice";
 import { Icon } from "@/shared/ui/Icon";
 import { LinkButton } from "@/shared/ui/LinkButton";
 import { PaperCard } from "@/shared/ui/PaperCard";
@@ -49,7 +53,12 @@ export function TutorHomeScreen({
   const waiting = (received ?? []).filter((offer) => offer.state === "PENDING").sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
   return (
     <QueryScreen
-      title="Tổng quan"
+      title="Tổng quan giảng dạy"
+      padded={false}
+      header={<BrandHeader variant="editorial" title="Tổng quan giảng dạy" titleSize={23}
+        eyebrow={`${new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "long", timeZone: "Asia/Ho_Chi_Minh" }).format(now())} · Gia sư Toán 8`}
+        right={<View style={styles.profileChip}><Icon name="person" size={24} /><View><Text style={styles.chipTitle}>Hồ sơ gia sư</Text><Text style={styles.chipMeta}>Gia sư Toán 8</Text></View></View>}
+        tags={received !== undefined ? [{ label: `${waiting.length} đề nghị chờ`, tone: "accent" }] : undefined} />}
       query={home}
       // The tab bar (#205) replaces the temporary buttons to GS05, COM01 and AUTH06.
     >
@@ -63,28 +72,30 @@ export function TutorHomeScreen({
           />
         );
         return (
-          <ScrollView contentContainerStyle={styles.content}>
-            {/* No API returns the tutor's own name yet (TB-14 Q2), so the greeting is the one PH01 uses. */}
-            <Text style={styles.greeting}>Chào bạn</Text>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+            {waiting.length > 0 ? <View style={styles.section}>
+              <SectionHeader title="Đề nghị chờ trả lời" />
+              {waiting.map((offer) => <OfferTaskCard key={offer.id} offer={offer} now={now()} onOpen={onOpenOffer} />)}
+            </View> : received !== undefined ? <NoTaskCard /> : offersRead.isError ? <Notice tone="warning" message="Không tải được đề nghị chờ. Mở Đề nghị để thử lại." /> : null}
+            <BentoStat items={[
+              { ring: { size: 42, progress: visibility.kind === "verified" ? 1 : 0, label: visibility.kind === "verified" ? "✓" : "–", tone: "success", accessibilityLabel: visibility.kind === "verified" ? "Hồ sơ đã xác minh" : "Hồ sơ chưa xác minh" }, label: "Hồ sơ xác thực", value: visibility.kind === "verified" ? "Toán 8" : "Chưa xác minh", caption: data.profile ? `${formatVnd(data.profile.rateVnd60)}/60p` : "Chưa có học phí" },
+              { ring: { size: 42, progress: 0, label: classes.isError || !classes.data ? "–" : String(classes.data.items.filter((item) => item.nextSession !== null && item.class.state !== "ENDED").length), tone: "accent", accessibilityLabel: "Số lớp có buổi sắp tới" }, label: "Lịch dạy", value: classes.isError || !classes.data ? "Chưa tải được" : `${classes.data.items.filter((item) => item.nextSession !== null && item.class.state !== "ENDED").length} lớp sắp học`, caption: "Xem lịch dạy", valueTone: "accent" },
+            ]} />
+            <UpcomingSessions role="TUTOR" query={classes} onSessions={onClassSessions} />
+            <AssignedClasses query={classes} onOpenClass={onOpenClass} />
             {visibilityFirst ? listing : null}
-            {tasks.length > 0 || waiting.length > 0 || received !== undefined ? (
+            {tasks.length > 0 ? (
               <View style={styles.section}>
                 {/* v2 ruled section heading (Figma 90:580, #278). */}
                 <SectionHeader title="Việc cần làm" />
                 {/* Frame "Dữ liệu xấu nhất": the offers first, then the steps. */}
-                {waiting.map((offer) => (
-                  <OfferTaskCard key={offer.id} offer={offer} now={now()} onOpen={onOpenOffer} />
-                ))}
                 {tasks.map((task) => (
                   <TaskCard key={`${task.kind}-${task.title}`} task={task} onOpen={onOpen} />
                 ))}
                 {/* Frame "Chưa có lớp", once the offers are known to hold none. */}
-                {tasks.length === 0 && waiting.length === 0 ? <NoTaskCard /> : null}
               </View>
             ) : null}
             {/* Figma 23:618: after "Việc cần làm", before "Hồ sơ khi phụ huynh tìm". */}
-            <UpcomingSessions role="TUTOR" query={classes} onSessions={onClassSessions} />
-            <AssignedClasses query={classes} onOpenClass={onOpenClass} />
             {/* No GS01 frame draws it; placed as on PH01, after the sessions (Đính, #14 Q2). */}
             <HomeNotifications role="TUTOR" onNotifications={onNotifications} />
             {visibilityFirst ? null : listing}
@@ -124,7 +135,10 @@ function Listing({
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.lg, paddingBottom: spacing.md },
+  content: { gap: spacing.section, paddingHorizontal: spacing.md, paddingTop: 10, paddingBottom: spacing.md },
+  profileChip: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4, paddingHorizontal: 8, borderRadius: radius.full, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.card },
+  chipTitle: { ...typography.micro, color: colors.text },
+  chipMeta: { ...typography.dockLabel, color: colors.textMuted },
   greeting: { ...typography.heading, color: colors.text },
   section: { gap: spacing.sm },
   // v2 verified pill, as GS02 (Figma 166:3172): icon and words on successSurface (success 5.79:1 on it).

@@ -152,7 +152,7 @@ describe("GS08 and GS09 tutor routes", () => {
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/plans/new`);
 
     await fireEvent.changeText(await screen.findByLabelText("Chủ đề buổi học"), "Bình phương một tổng");
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Tôi tự soạn thủ công ›" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Soạn thủ công ›" })));
     await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/draft`));
     expect(await screen.findByDisplayValue("Bình phương một tổng")).toBeOnTheScreen();
 
@@ -295,7 +295,7 @@ describe("GS08 and GS09 tutor routes", () => {
     expect(await screen.findByText("Chưa có trích dẫn nguồn học liệu nào trong bản nháp này.")).toBeOnTheScreen();
   });
 
-  it("opens CL06 published lesson from parent CL02 and navigates back to class list on child switch", async () => {
+  it("opens CL06 published lesson from parent CL02 and returns to the same class session without a student switcher", async () => {
     storeSession(fakeSession("PARENT"));
     const MINH = { id: CLASS.studentId, displayName: "Minh An", grade: 8, revision: 1, shortGoal: "" };
     const NGOC = { id: "7c2e9a14-3b6d-4f8e-a1c5-2d4b6e8f0a13", displayName: "Bảo Ngọc", grade: 8, revision: 1, shortGoal: "" };
@@ -364,10 +364,8 @@ describe("GS08 and GS09 tutor routes", () => {
     expect(screen.getByText("Làm bài 1, 2 SGK.")).toBeOnTheScreen();
     expect(screen.queryByText(/Đáp án riêng/)).toBeNull();
 
-    await act(async () =>
-      fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })),
-    );
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
-    await waitFor(() => expect(screen).toHavePathname("/parent/classes"));
+    expect(screen.queryByRole("button", { name: /Đổi con/ })).toBeNull();
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    await waitFor(() => expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions`));
   });
 });

@@ -83,7 +83,7 @@ export function ScheduleChangesScreen({
                 message: "Lớp chưa có đề nghị đổi lịch hoặc học bù nào.",
                 action:
                   cls.state !== "ENDED" && onOpenSessions ? (
-                    <Button variant="secondary" title="Mở lịch lớp" onPress={() => onOpenSessions(classId)} />
+                    <Button singleLine variant="secondary" title="Mở lịch lớp" onPress={() => onOpenSessions(classId)} />
                   ) : undefined,
               }}
             >
@@ -93,7 +93,7 @@ export function ScheduleChangesScreen({
                     tone="info"
                     message="Hiện không có đề nghị nào đang chờ phản hồi."
                     action={
-                      <Button variant="secondary" title="Xem tất cả" onPress={() => setTab("all")} />
+                      <Button singleLine variant="secondary" title="Xem tất cả" onPress={() => setTab("all")} />
                     }
                   />
                 ) : (
@@ -108,7 +108,7 @@ export function ScheduleChangesScreen({
                       />
                     ))}
                     {changes.hasNextPage ? (
-                      <Button
+                      <Button singleLine
                         variant="secondary"
                         title="Xem thêm"
                         busy={changes.isFetchingNextPage}
@@ -166,14 +166,14 @@ function ChangeRequestCard({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: spacing.md },
-  list: { gap: spacing.md },
+  body: { gap: spacing.section },
+  list: { gap: spacing.section },
   card: { gap: spacing.xs },
   topRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
-  kind: { ...typography.bodyStrong, color: colors.text },
-  label: { ...typography.caption, color: colors.textMuted },
+  kind: { ...typography.rowTitle, color: colors.text },
+  label: { ...typography.meta, color: colors.textMuted },
   keepNote: { ...typography.label, color: colors.info },
-  value: { ...typography.bodyStrong, color: colors.text },
-  caption: { ...typography.caption, color: colors.textMuted },
-  reason: { ...typography.body, color: colors.text },
+  value: { ...typography.rowTitle, color: colors.text },
+  caption: { ...typography.meta, color: colors.textMuted },
+  reason: { ...typography.bodySm, color: colors.text },
 });

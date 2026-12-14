@@ -3,6 +3,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Offer } from "@/features/offers/api";
 import { remaining, termsLine } from "@/features/offers/status";
 import { Icon, type IconName } from "@/shared/ui/Icon";
+import { TicketCard } from "@/shared/ui/TicketCard";
+import { ProgressRing } from "@/shared/ui/ProgressRing";
+import { Button } from "@/shared/ui/Button";
 import { colors, minTouchSize, radius, shadows, spacing, typography } from "@/shared/ui/theme";
 import type { Task, TaskTarget } from "../derive";
 
@@ -54,16 +57,15 @@ export function TaskCard({ task, onOpen }: { task: Task; onOpen: (target: TaskTa
  * 01/12/2026). No student name: an offer carries none before the class (OP-25).
  */
 export function OfferTaskCard({ offer, now, onOpen }: { offer: Offer; now: Date; onOpen: (offerId: string) => void }) {
+  const hours = Math.max(0, Math.ceil((Date.parse(offer.expiresAt) - now.getTime()) / 3_600_000));
   return (
-    <View style={styles.card}>
-      <View style={[styles.chip, { backgroundColor: colors.infoSurface }]}>
-        <Icon name="schedule" color={colors.info} size={16} />
-        <Text style={[styles.chipText, { color: colors.info }]}>Đề nghị đang chờ bạn</Text>
-      </View>
+    <TicketCard tone="accent" emphasized stub={<View style={styles.offerRow}>
+      <ProgressRing size={40} progress={hours / 48} label={`${hours}h`} tone="accent" accessibilityLabel={`Còn ${hours} giờ trả lời`} />
+      <View style={styles.offerCopy}>
       <Text style={styles.title}>Đề nghị nhận lớp mới, Toán 8 đại số</Text>
       <Text style={styles.body}>{`${termsLine(offer)}. Hết hạn lúc ${formatDateTime(offer.expiresAt)} (${remaining(offer.expiresAt, now)}).`}</Text>
-      <TextAction title="Xem đề nghị" onPress={() => onOpen(offer.id)} />
-    </View>
+      </View>
+    </View>} body={<Button singleLine title="Xem & Trả lời đề nghị ›" onPress={() => onOpen(offer.id)} />} />
   );
 }
 
@@ -95,6 +97,8 @@ function TextAction({ title, onPress }: { title: string; onPress: () => void }) 
 }
 
 const styles = StyleSheet.create({
+  offerRow: { flexDirection: "row", alignItems: "center", gap: 11 },
+  offerCopy: { flex: 1, gap: 4 },
   card: {
     gap: spacing.xs,
     padding: spacing.md,
@@ -107,8 +111,8 @@ const styles = StyleSheet.create({
   doneCard: { backgroundColor: colors.surface, boxShadow: "none" },
   chip: { flexDirection: "row", alignItems: "center", gap: spacing.xs, alignSelf: "flex-start", paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.full },
   chipText: { ...typography.caption, flexShrink: 1 },
-  title: { ...typography.bodyStrong, color: colors.text },
-  body: { ...typography.body, color: colors.textMuted },
+  title: { ...typography.cardTitle, color: colors.text },
+  body: { ...typography.meta, color: colors.textMuted },
   // A text button as in the frames; the pressable area stays at least 48 tall (minTouchSize).
   action: { alignSelf: "flex-start", minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", borderRadius: radius.sm, marginLeft: -spacing.xs, paddingHorizontal: spacing.xs },
   actionPressed: { backgroundColor: colors.accentSurface },

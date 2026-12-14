@@ -203,7 +203,7 @@ describe("account routes", () => {
     storeSession(fakeSession("TUTOR"));
     await renderRouter("./src/app", { initialUrl: "/register" });
 
-    expect(await screen.findByRole("header", { name: "Tổng quan" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Tổng quan giảng dạy" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/tutor");
   });
 });

@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import { act, fireEvent, renderRouter, screen, waitFor } from "expo-router/testing-library";
 import { json, mockApi } from "@/shared/test/mockApi";
 import { clearStore, fakeSession, storeSession } from "@/shared/test/session";
 import { preloadRoutes } from "@/shared/test/preloadRoutes";
@@ -38,6 +38,23 @@ let server: ReturnType<typeof mockApi>;
 beforeEach(() => clearStore());
 afterEach(() => server.restore());
 
+// FK-16: leave a class-bound screen before changing the globally selected child.
+async function openStudentChooser() {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Đổi con/ }) ?? screen.queryByRole("button", { name: "Quay lại" })).toBeTruthy());
+    const chooser = screen.queryByRole("button", { name: /Đổi con/ });
+    if (chooser) { await act(async () => fireEvent.press(chooser)); return; }
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+  }
+  throw new Error("Student chooser was not reachable from the top-level screen");
+}
+async function chooseOtherChild() {
+  await openStudentChooser();
+  await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
+  const classesTab = screen.queryByRole("tab", { name: "Lớp học" });
+  if (classesTab) await act(async () => fireEvent.press(classesTab));
+}
+
 describe("CL02 routes", () => {
   it("opens a class's sessions for the parent", async () => {
     storeSession(fakeSession("PARENT"));
@@ -64,7 +81,7 @@ describe("CL02 routes", () => {
   it.each([
     ["choosing another child leaves for the class list", "Bảo Ngọc. Lớp 8.", "radio", "/parent/classes"],
     ["'Quản lý hồ sơ các con' opens PH02", "Quản lý hồ sơ các con", "button", "/parent/account/students"],
-  ] as const)("in the switcher, %s", async (_, name, role, pathname) => {
+  ] as const)("after leaving the class for the top-level switcher, %s", async (_, name, role, pathname) => {
     storeSession(fakeSession("PARENT"));
     server = mockApi({
       "GET /classes/{classId}": () => json(200, CLASS),
@@ -76,7 +93,7 @@ describe("CL02 routes", () => {
     await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}/sessions` });
     await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030");
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })));
+    await openStudentChooser();
     await act(async () => fireEvent.press(screen.getByRole(role, { name })));
 
     expect(screen).toHavePathname(pathname);
@@ -109,7 +126,7 @@ describe("CL01 routes", () => {
     await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}` });
 
     expect(await screen.findByText("Củng cố hằng đẳng thức.")).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "Chi tiết lớp" })).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Lớp học" })).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem lịch lớp" })));
     expect(await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030")).toBeOnTheScreen();
@@ -137,7 +154,7 @@ describe("CL01 routes", () => {
     expect(await screen.findByText("Minh An chưa có lớp nào. Lớp sẽ hiện ở đây sau khi gia sư chấp nhận đề nghị.")).toBeOnTheScreen();
   });
 
-  it("choosing another child on CL01 opens that child's class list", async () => {
+  it("leaving CL01 and choosing another child opens that child's class list", async () => {
     storeSession(fakeSession("PARENT"));
     server = mockApi({
       "GET /classes/{classId}": () => json(200, CLASS),
@@ -149,12 +166,11 @@ describe("CL01 routes", () => {
     await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}` });
     await screen.findByText("Củng cố hằng đẳng thức.");
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })));
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
+    await chooseOtherChild();
 
     expect(screen).toHavePathname("/parent/classes");
     expect(await screen.findByText("Bảo Ngọc chưa có lớp nào. Lớp sẽ hiện ở đây sau khi gia sư chấp nhận đề nghị.")).toBeOnTheScreen();
-    const read = server.requests.map((r) => new URL(r.url)).find((url) => url.pathname.endsWith("/me/classes"));
+    const read = server.requests.map((r) => new URL(r.url)).filter((url) => url.pathname.endsWith("/me/classes")).at(-1);
     expect(read?.searchParams.get("studentId")).toBe(NGOC.id);
   });
 
@@ -224,8 +240,7 @@ describe("choosing another child on a class screen (Codex review of #295)", () =
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lịch lớp" })));
     expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions`);
     await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030");
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })));
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
+    await chooseOtherChild();
     expect(screen).toHavePathname("/parent/classes");
     expect(await screen.findByText("Bảo Ngọc chưa có lớp nào. Lớp sẽ hiện ở đây sau khi gia sư chấp nhận đề nghị.")).toBeOnTheScreen();
   }
@@ -247,15 +262,14 @@ describe("choosing another child on a class screen (Codex review of #295)", () =
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lịch lớp" })));
     await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030");
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })));
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
+    await chooseOtherChild();
 
     expect(screen).toHavePathname("/parent/classes");
     expect(await screen.findByText(/^Bảo Ngọc chưa có lớp nào/)).toBeOnTheScreen();
     expect(router.canGoBack()).toBe(false);
   });
 
-  it("from PH01's 'Buổi sắp tới' to CL02: back from the other child's list returns to PH01, not to the old class", async () => {
+  it("from PH01 to CL02: leaving before switching child never leaves the old class in history", async () => {
     storeSession(fakeSession("PARENT"));
     server = serve();
     await renderRouter("./src/app", { initialUrl: "/parent" });
@@ -263,13 +277,12 @@ describe("choosing another child on a class screen (Codex review of #295)", () =
     expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions`);
     await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030");
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })));
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
+    await chooseOtherChild();
     expect(screen).toHavePathname("/parent/classes");
     expect(await screen.findByText(/^Bảo Ngọc chưa có lớp nào/)).toBeOnTheScreen();
 
-    await act(async () => router.back());
-    expect(screen).toHavePathname("/parent");
+    expect(router.canGoBack()).toBe(false);
+    expect(screen).toHavePathname("/parent/classes");
   });
 });
 
@@ -298,6 +311,7 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
     });
     await renderRouter("./src/app", { initialUrl: `/tutor/classes/${CLASS_ID}` });
 
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem thỏa thuận ›" })));
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Đổi mục tiêu & lịch sử ›" })));
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/goals`);
     expect(await screen.findByRole("header", { name: "Mục tiêu lớp học" })).toBeOnTheScreen();

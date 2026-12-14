@@ -55,7 +55,7 @@ describe("navigation without a session", () => {
 describe("navigation with a session", () => {
   it.each([
     ["PARENT", "/parent", "Tổng quan"],
-    ["TUTOR", "/tutor", "Tổng quan"],
+    ["TUTOR", "/tutor", "Tổng quan giảng dạy"],
   ] as const)("sends a %s to %s", async (role, home, title) => {
     storeSession(fakeSession(role));
     await renderRouter("./src/app", { initialUrl: "/" });
@@ -76,7 +76,7 @@ describe("navigation with a session", () => {
     storeSession(fakeSession("TUTOR"));
     await renderRouter("./src/app", { initialUrl: "/sign-in" });
 
-    expect(await screen.findByRole("header", { name: "Tổng quan" })).toBeOnTheScreen();
+    expect(await screen.findByRole("header", { name: "Tổng quan giảng dạy" })).toBeOnTheScreen();
     expect(screen).toHavePathname("/tutor");
   });
 

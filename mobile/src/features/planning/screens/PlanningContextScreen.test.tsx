@@ -327,17 +327,17 @@ describe("GS08 Ngữ cảnh soạn bài cho buổi học", () => {
     );
 
     expect(await screen.findByText(/Tính năng AI chưa bật ở giai đoạn này/)).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Tạo nháp bằng AI ›" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Tạo nháp bằng AI ›" })).toBeNull();
 
     await press("Tiếp tục sửa nháp ›");
     expect(onOpenDraft).toHaveBeenCalledWith(PLAN_V1_ID);
 
     // Blank topic validation
-    await press("Tôi tự soạn thủ công ›");
+    await press("Soạn thủ công ›");
     expect(await screen.findByText("Lỗi: Nhập chủ đề buổi học trước khi soạn bài.")).toBeOnTheScreen();
 
     await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học"), "Phân tích đa thức");
-    await press("Tôi tự soạn thủ công ›");
+    await press("Soạn thủ công ›");
     await waitFor(() => expect(onOpenDraft).toHaveBeenCalledWith("new-plan-1"));
   });
 
@@ -407,7 +407,7 @@ describe("GS08 Ngữ cảnh soạn bài cho buổi học", () => {
     expect(matTitle.props.numberOfLines).toBeUndefined();
 
     await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học"), "Nháp ổn định");
-    await press("Tôi tự soạn thủ công ›");
+    await press("Soạn thủ công ›");
 
     expect(await screen.findByText(/Chưa rõ kết quả/)).toBeOnTheScreen();
     expect(sent(server, "GET", `/operations/${OP_ID}`)).toHaveLength(1);
@@ -522,13 +522,13 @@ describe("GS08 Ngữ cảnh soạn bài cho buổi học", () => {
     await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: /Chỉ soạn tay/ })));
     expect(screen.getByText(/Học liệu đã chọn chưa có quyền Dùng cho AI/)).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Tạo nháp bằng AI ›" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Tôi tự soạn thủ công ›" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Soạn thủ công ›" })).toBeEnabled();
 
     await press("Đổi ›");
     await act(async () => fireEvent.press(screen.getByRole("radio", { name: /Buổi 4/ })));
     expect(await screen.findByText("Buổi 4 · 90 phút")).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học"), "Ôn tập học kỳ");
-    await press("Tôi tự soạn thủ công ›");
+    await press("Soạn thủ công ›");
     await waitFor(() => expect(onOpenDraft).toHaveBeenCalledWith("manual-after-grant"));
 
     // ENDED class hides creation buttons (AC-UC08-03)
@@ -553,7 +553,7 @@ describe("GS08 Ngữ cảnh soạn bài cho buổi học", () => {
       { session: fakeSession("TUTOR") },
     );
     expect(await screen.findByText("Lớp học đã kết thúc nên không tạo giáo án mới.")).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Tôi tự soạn thủ công ›" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Soạn thủ công ›" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Tạo nháp bằng AI ›" })).toBeNull();
   });
 });

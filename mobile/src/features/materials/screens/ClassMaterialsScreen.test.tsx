@@ -65,7 +65,7 @@ describe("GS06 Kho học liệu của lớp", () => {
     return { ...handlers, ...result };
   }
 
-  it("shows empty state without the top 'Tải tệp' button and launches picker from empty CTA", async () => {
+  it("shows empty state and launches picker from empty CTA", async () => {
     server = mockApi({
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/materials": () => json(200, { items: [], nextCursor: null }),
@@ -74,7 +74,7 @@ describe("GS06 Kho học liệu của lớp", () => {
 
     expect(await screen.findByText("Lớp chưa có học liệu.")).toBeOnTheScreen();
     expect(screen.getByText("0/20 đang dùng")).toBeOnTheScreen();
-    expect(screen.queryByRole("button", { name: "Tải tệp" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Tải tệp" })).toBeEnabled();
     expect(screen.getByRole("tab", { name: "Học liệu" })).toBeSelected();
 
     await press("Tải tệp học liệu ›");

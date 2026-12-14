@@ -288,7 +288,7 @@ export function MaterialUploadScreen({
                 <Notice
                   tone="info"
                   message="Chưa chọn tệp học liệu. Chọn PDF có văn bản hoặc DOCX, tối đa 10 MiB."
-                  action={<Button variant="secondary" title="Chọn tệp ›" onPress={() => void chooseFile()} />}
+                  action={<Button singleLine variant="secondary" title="Chọn tệp ›" onPress={() => void chooseFile()} />}
                 />
               )}
 
@@ -330,7 +330,7 @@ export function MaterialUploadScreen({
                   tone="warning"
                   title="Chưa rõ kết quả."
                   message="Yêu cầu có thể đã được ghi nhận. Thử lại sẽ không tạo bản trùng."
-                  action={<Button title="Thử lại ›" busy={sending} onPress={() => void retryUnknown()} />}
+                  action={<Button singleLine title="Thử lại ›" busy={sending} onPress={() => void retryUnknown()} />}
                 />
               ) : expired ? (
                 <Notice
@@ -338,7 +338,7 @@ export function MaterialUploadScreen({
                   title="Hết thời gian gửi tệp."
                   message="Tệp không gửi kịp trong thời gian cho phép. Bấm thử lại để gửi lại cùng tệp."
                   action={
-                    <Button
+                    <Button singleLine
                       title="Thử lại ›"
                       busy={sending}
                       onPress={form.handleSubmit((values) => void startUpload(values))}
@@ -369,10 +369,10 @@ export function MaterialUploadScreen({
             <StickyActionBar>
               <View style={styles.footerRow}>
                 <View style={styles.cancelWrap}>
-                  <Button variant="secondary" title="Hủy" disabled={sending} onPress={onBack} />
+                  <Button singleLine variant="secondary" title="Hủy" disabled={sending} onPress={onBack} />
                 </View>
                 <View style={styles.submitWrap}>
-                  <Button
+                  <Button singleLine
                     title="Tải lên ›"
                     busy={sending}
                     disabled={ended || !readyToSubmit}
@@ -390,17 +390,17 @@ export function MaterialUploadScreen({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
-  content: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+  content: { gap: spacing.section, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   fileCard: { gap: spacing.sm },
   fileRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   fileBadge: { width: 32, height: 32, borderRadius: radius.full, backgroundColor: colors.successSurface, alignItems: "center", justifyContent: "center" },
   fileBadgeError: { backgroundColor: colors.dangerSurface },
   fileBody: { flex: 1, gap: 2 },
-  fileName: { ...typography.bodyStrong, color: colors.text },
-  fileDetail: { ...typography.caption, color: colors.textMuted },
+  fileName: { ...typography.rowTitle, color: colors.text },
+  fileDetail: { ...typography.meta, color: colors.textMuted },
   changeButton: { minHeight: minTouchSize, minWidth: minTouchSize, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm, borderRadius: radius.sm },
   changePressed: { backgroundColor: colors.surface },
-  changeText: { ...typography.label, color: colors.primary },
+  changeText: { ...typography.micro, color: colors.primary },
   footerRow: { flexDirection: "row", gap: spacing.sm },
   cancelWrap: { flexGrow: 1, flexBasis: 96 },
   submitWrap: { flexGrow: 2, flexBasis: 180 },

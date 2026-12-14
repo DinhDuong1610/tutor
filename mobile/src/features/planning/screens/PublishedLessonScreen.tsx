@@ -2,7 +2,6 @@
 // Thiết kế: docs/design/ui/screens/CL06.md
 import { ScrollView, StyleSheet, Text, View, type TextStyle } from "react-native";
 import { combine } from "@/features/classes/api";
-import { ClassChild } from "@/features/classes/components/ClassChild";
 import type { Class } from "@/features/classes/labels";
 import { dayMonth, vietnamDay, weekdayName, type Session } from "@/features/classes/weeks";
 import type { MaterialVersion } from "@/features/materials/labels";
@@ -138,15 +137,7 @@ function ParentPublishedLesson({
       placesStaleNotice
     >
       {(loaded, staleNotice) => {
-        const child = loaded.students.find((s) => s.id === loaded.cls.studentId);
-        const switcher = child ? (
-          <ClassChild
-            students={loaded.students}
-            childId={child.id}
-            onOtherChild={onOtherChild}
-            onManageStudents={onManageStudents}
-          />
-        ) : null;
+        const switcher = null;
 
         return (
           <PublishedLessonBody
@@ -246,7 +237,7 @@ function PublishedLessonBody({
           <Notice
             tone="danger"
             message="Không tìm thấy buổi học này trong lớp."
-            action={<Button variant="secondary" title="Quay lại" onPress={onBack} />}
+            action={<Button singleLine variant="secondary" title="Quay lại" onPress={onBack} />}
           />
         </View>
       </View>
@@ -322,6 +313,7 @@ function PublishedLessonBody({
         </PaperCard>
 
         <SectionHeader title="Hoạt động" meta={`${totalMinutes} phút`} />
+        {publication.activities.length === 0 ? <Notice tone="info" message="Bài soạn chưa có hoạt động." /> : null}
         <PaperCard style={styles.cardList}>
           {publication.activities.map((activity, index) => (
             <View
@@ -384,7 +376,7 @@ function PublishedLessonBody({
 }
 
 const minutesStyle: TextStyle = {
-  ...typography.bodyStrong,
+  ...typography.rowTitle,
   color: colors.text,
   fontVariant: ["tabular-nums"],
 };
@@ -392,9 +384,9 @@ const minutesStyle: TextStyle = {
 const styles = StyleSheet.create({
   edgeToEdge: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
   scrollOuter: { paddingBottom: spacing.lg },
-  padded: { paddingHorizontal: spacing.md, gap: spacing.md },
-  goalCard: { gap: spacing.xs },
-  goalQuote: { ...typography.bodyStrong, color: colors.text },
+  padded: { paddingHorizontal: spacing.md, gap: spacing.section },
+  goalCard: { gap: spacing.xs, backgroundColor: colors.paperNote, borderColor: colors.paperNoteBorder },
+  goalQuote: { ...typography.rowTitle, color: colors.text },
   cardList: { gap: 0, paddingVertical: spacing.xs },
   activityRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, paddingVertical: spacing.sm },
   homeworkRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, paddingVertical: spacing.sm },
@@ -419,8 +411,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   activityBody: { flex: 1, gap: 2 },
-  rowTitle: { ...typography.bodyStrong, color: colors.text },
-  bodyText: { ...typography.body, color: colors.text },
-  captionText: { ...typography.caption, color: colors.textMuted },
+  rowTitle: { ...typography.rowTitle, color: colors.text },
+  bodyText: { ...typography.bodySm, color: colors.text },
+  captionText: { ...typography.meta, color: colors.textMuted },
   minutesText: minutesStyle,
 });

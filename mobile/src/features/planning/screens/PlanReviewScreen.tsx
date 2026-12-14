@@ -12,7 +12,8 @@ import { Icon } from "@/shared/ui/Icon";
 import { LinkButton } from "@/shared/ui/LinkButton";
 import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
-import { QueryScreen } from "@/shared/ui/QueryScreen";
+import { isLostAccess } from "@/shared/ui/QueryScreen";
+import { PlanningQueryScreen as QueryScreen } from "../components/PlanningQueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
@@ -95,7 +96,7 @@ export function PlanReviewScreen({
   onOpenPublication,
 }: Props) {
   const draftQuery = usePlanDraft(planVersionId);
-  const draft = draftQuery.data?.data;
+  const draft = isLostAccess(draftQuery.error) ? undefined : draftQuery.data?.data;
   const clsQuery = usePlanningClass(draft?.classId);
   const sessionsQuery = usePlanningSessions(draft?.classId);
   const materialsQuery = usePlanningMaterials(draft?.classId);
@@ -457,7 +458,7 @@ function PlanReviewBody({
 
         {!classEnded ? (
           <StickyActionBar>
-            <Button
+            <Button singleLine
               title="Sửa thành nháp mới ›"
               busy={branchDraft.state === "sending"}
               disabled={busy || hasUnknown}
@@ -522,7 +523,7 @@ function PlanReviewBody({
             }
             action={
               classEnded ? undefined : (
-                <Button
+                <Button singleLine
                   title={firstRevokedOrdinal ? `Sửa hoạt động ${firstRevokedOrdinal} ›` : "Sửa bài soạn ›"}
                   onPress={openFixSource}
                 />
@@ -603,7 +604,7 @@ function PlanReviewBody({
             tone="warning"
             title="Bài soạn vừa thay đổi"
             message={STALE_MESSAGE}
-            action={<Button variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
+            action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
           />
         ) : !sourceRejectedByServer && activeCmd.state !== "confirmed" ? (
           <CommandStatus
@@ -617,7 +618,7 @@ function PlanReviewBody({
         <StickyActionBar>
           <View style={styles.footerRow}>
             <View style={styles.backWrap}>
-              <Button
+              <Button singleLine
                 variant="secondary"
                 title="Quay lại sửa"
                 disabled={busy}
@@ -626,7 +627,7 @@ function PlanReviewBody({
             </View>
             {isApprovedUnpublished && sourceOk ? (
               <View style={styles.primaryWrap}>
-                <Button
+                <Button singleLine
                   title="Công bố ›"
                   busy={publish.state === "sending"}
                   disabled={blocked}
@@ -635,8 +636,9 @@ function PlanReviewBody({
               </View>
             ) : !isApprovedUnpublished && allChecksPass ? (
               <View style={styles.primaryWrap}>
-                <Button
+                <Button singleLine
                   title="Duyệt và công bố ›"
+                  size="sm"
                   busy={approve.state === "sending" || publish.state === "sending"}
                   disabled={blocked}
                   onPress={() => void handleApproveAndPublish()}
@@ -669,9 +671,9 @@ function CheckRow({
       : status === "warn"
         ? styles.warnBadge
         : styles.dangerBadge;
-  const iconName = status === "pass" ? "check_circle" : status === "warn" ? "warning" : "error";
+  const iconName = status === "pass" ? "check" : status === "warn" ? "warning" : "error";
   const iconColor =
-    status === "pass" ? colors.success : status === "warn" ? colors.warning : colors.danger;
+    status === "pass" ? colors.onPrimary : status === "warn" ? colors.warning : colors.danger;
   const titleStyle = status === "danger" ? styles.rowTitleDanger : styles.rowTitle;
 
   return (
@@ -699,7 +701,7 @@ function CheckRow({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
-  scrollContent: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+  scrollContent: { gap: spacing.section, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   cardList: { gap: 0, paddingVertical: spacing.xs },
   checkRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
@@ -707,7 +709,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: radius.full,
-    backgroundColor: colors.successSurface,
+    backgroundColor: colors.successStrong,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -728,9 +730,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   checkBody: { flex: 1, gap: 2 },
-  rowTitle: { ...typography.bodyStrong, color: colors.text },
-  rowTitleDanger: { ...typography.bodyStrong, color: colors.danger },
-  rowSub: { ...typography.caption, color: colors.textMuted },
+  rowTitle: { ...typography.rowTitle, color: colors.text },
+  rowTitleDanger: { ...typography.rowTitle, color: colors.danger },
+  rowSub: { ...typography.meta, color: colors.textMuted },
   editLink: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", alignItems: "flex-end" },
   editLinkPressed: { backgroundColor: colors.accentSurface, borderRadius: radius.sm },
   editLinkText: { ...typography.label, color: colors.primary },

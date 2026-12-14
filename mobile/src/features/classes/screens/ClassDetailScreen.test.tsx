@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { SelectedStudentProvider } from "@/features/students/selection";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
@@ -72,6 +72,9 @@ describe("CL01 Chi tiết lớp", () => {
       </SelectedStudentProvider>,
       { session: fakeSession("PARENT") },
     );
+    await waitFor(() => expect(screen.queryByLabelText("Đang tải")).toBeNull(), { timeout: 10_000 });
+    const agreement = screen.queryByRole("button", { name: "Xem thỏa thuận ›" });
+    if (agreement) await act(async () => fireEvent.press(agreement));
     return handlers;
   }
 
@@ -80,13 +83,13 @@ describe("CL01 Chi tiết lớp", () => {
     const handlers = await renderParent();
 
     expect(await screen.findByText("Nguyễn Thị Lan")).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "Chi tiết lớp" })).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Lớp học" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /Đổi con/ })).toBeNull();
     expect(screen.getByText("Chưa bắt đầu")).toBeOnTheScreen();
     expect(screen.getByText("Gia sư")).toBeOnTheScreen();
     expect(screen.getByText("Cho con")).toBeOnTheScreen();
     // In the switcher and in "Cho con".
-    expect(screen.getAllByText("Minh An, lớp 8")).toHaveLength(2);
+    expect(screen.getByText("Minh An, lớp 8")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Mục tiêu đã chốt" })).toBeOnTheScreen();
     expect(screen.getByText(GOAL)).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Học phí đã chốt" })).toBeOnTheScreen();
@@ -114,6 +117,17 @@ describe("CL01 Chi tiết lớp", () => {
     expect(server.unexpected).toEqual([]);
   });
 
+  it("FK-16 shows confirmed and awaiting-parent counts without counting a cancelled session twice", async () => {
+    server = parentServer({ "GET /classes/{classId}/sessions": () => page(SESSIONS.map((session, index) => ({
+      ...session,
+      state: index === 3 ? "CANCELLED" : "SCHEDULED",
+      resultState: index < 2 ? "COMPLETED" : index === 2 ? "AWAITING_PARENT" : index === 3 ? "CANCELLED" : "UPCOMING",
+    }))) });
+    await renderParent();
+    expect(screen.getByLabelText("2 trên 7 buổi đã xác nhận")).toBeOnTheScreen();
+    expect(screen.getByText("1 buổi chờ xác nhận")).toBeOnTheScreen();
+  });
+
   it("shows ENDED state read-only without reschedule or end buttons while keeping goal history and progress", async () => {
     server = parentServer({ "GET /classes/{classId}": () => json(200, { ...CLASS, state: "ENDED" }) });
     const onGoals = jest.fn();
@@ -133,7 +147,9 @@ describe("CL01 Chi tiết lớp", () => {
       { session: fakeSession("PARENT") },
     );
 
-    expect(await screen.findByText("Đã kết thúc")).toBeOnTheScreen();
+    await screen.findByRole("button", { name: "Xem thỏa thuận ›" });
+    await press("Xem thỏa thuận ›");
+    expect(screen.getByText("Đã kết thúc")).toBeOnTheScreen();
     expect(screen.getByText(/Lớp đã kết thúc\. Mọi buổi chưa diễn ra đã bị hủy/)).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Đổi, hủy và học bù" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Kết thúc lớp" })).toBeNull();
@@ -176,18 +192,16 @@ describe("CL01 Chi tiết lớp", () => {
     expect(screen.getByText("Cho con")).toBeOnTheScreen();
   });
 
-  it("choosing another child keeps the choice and leaves; 'Quản lý hồ sơ các con' opens PH02", async () => {
+  it("FK-16 fixes class context and leaves student management to the account tab", async () => {
     server = parentServer();
     const handlers = await renderParent();
     await screen.findByText(GOAL);
 
-    await press("Đổi con. Đang xem Minh An, lớp 8");
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
-    expect(handlers.onOtherChild).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /Đổi con/ })).toBeNull();
+    expect(handlers.onOtherChild).not.toHaveBeenCalled();
 
-    await press("Đổi con. Đang xem Minh An, lớp 8");
-    await press("Quản lý hồ sơ các con");
-    expect(handlers.onManageStudents).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Quản lý hồ sơ các con" })).toBeNull();
+    expect(handlers.onManageStudents).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -228,7 +242,9 @@ describe("CL01 Chi tiết lớp", () => {
       session: fakeSession("TUTOR"),
     });
 
-    expect(await screen.findByText("Học sinh")).toBeOnTheScreen();
+    await screen.findByRole("button", { name: "Xem thỏa thuận ›" });
+    await press("Xem thỏa thuận ›");
+    expect(screen.getByText("Học sinh")).toBeOnTheScreen();
     expect(screen.getByText("Minh An")).toBeOnTheScreen();
     expect(screen.getByText("375.000 ₫ / buổi 90 phút")).toBeOnTheScreen();
     expect(screen.queryByText("Cho con")).toBeNull();
@@ -261,6 +277,7 @@ describe("CL01 Chi tiết lớp", () => {
     );
 
     expect(await screen.findByRole("tab", { name: "Tổng quan lớp" })).toBeSelected();
+    await press("Xem thỏa thuận ›");
     await press("Tiến trình học ›");
     expect(onProgress).toHaveBeenCalledWith(CLASS_ID);
     await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Học liệu" })));

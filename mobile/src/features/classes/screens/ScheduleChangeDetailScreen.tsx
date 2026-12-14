@@ -294,7 +294,7 @@ function DetailBody({
                 multiline
               />
               <View style={styles.inlineActions}>
-                <Button
+                <Button singleLine
                   title="Gửi từ chối"
                   busy={reject.state === "sending"}
                   disabled={blocked}
@@ -303,7 +303,7 @@ function DetailBody({
                     void reject.submit({ etag: revision.etag, reason: values.reason });
                   })}
                 />
-                <Button
+                <Button singleLine
                   variant="secondary"
                   title="Đóng"
                   disabled={busy}
@@ -333,7 +333,7 @@ function DetailBody({
             <Notice
               tone="warning"
               message={STALE_MESSAGE}
-              action={<Button variant="secondary" title="Tải lại" onPress={() => void reloadAll()} />}
+              action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reloadAll()} />}
             />
           ) : conflict ? (
             <Notice
@@ -341,7 +341,7 @@ function DetailBody({
               message={CONFLICT_MESSAGE}
               action={
                 onProposeAnother && origin && origin.state !== "COMPLETED" ? (
-                  <Button
+                  <Button singleLine
                     variant="secondary"
                     title="Chọn giờ khác"
                     onPress={() => onProposeAnother(origin.id)}
@@ -356,7 +356,7 @@ function DetailBody({
           {canAct && isCounterparty ? (
             <View style={styles.footerRow}>
               <View style={styles.rejectWrap}>
-                <Button
+                <Button singleLine
                   variant="secondary"
                   title="Từ chối đề nghị"
                   disabled={blocked}
@@ -364,7 +364,7 @@ function DetailBody({
                 />
               </View>
               <View style={styles.acceptWrap}>
-                <Button
+                <Button singleLine
                   title="Chấp thuận đề nghị"
                   busy={accept.state === "sending"}
                   disabled={blocked || isClientExpired}
@@ -373,7 +373,7 @@ function DetailBody({
               </View>
             </View>
           ) : canAct && isProposer ? (
-            <Button
+            <Button singleLine
               title="Rút đề nghị"
               busy={withdraw.state === "sending" && confirmWithdrawReason === null}
               disabled={blocked}
@@ -421,16 +421,16 @@ function DetailBody({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  scrollContent: { gap: spacing.md, paddingBottom: spacing.lg },
-  padded: { paddingHorizontal: spacing.md, gap: spacing.md },
+  scrollContent: { gap: spacing.section, paddingBottom: spacing.lg },
+  padded: { paddingHorizontal: spacing.md, gap: spacing.section },
   screenTitle: { ...typography.heading, color: colors.text },
   card: { gap: spacing.sm },
   topRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
-  kind: { ...typography.bodyStrong, color: colors.text },
-  strong: { ...typography.bodyStrong, color: colors.text },
+  kind: { ...typography.rowTitle, color: colors.text },
+  strong: { ...typography.rowTitle, color: colors.text },
   field: { gap: spacing.xs / 2 },
-  label: { ...typography.caption, color: colors.textMuted },
-  value: { ...typography.body, color: colors.text },
+  label: { ...typography.meta, color: colors.textMuted },
+  value: { ...typography.bodySm, color: colors.text },
   inlineActions: { gap: spacing.sm },
   footerRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   rejectWrap: { flexGrow: 1, flexBasis: 140 },

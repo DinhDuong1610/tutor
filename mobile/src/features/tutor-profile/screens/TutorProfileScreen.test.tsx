@@ -46,6 +46,9 @@ const notFound = (code: string) => () => problem(404, code, "Không tìm thấy.
 async function renderProfile() {
   const handlers = { onBack: jest.fn(), onNext: jest.fn() };
   const { queryClient } = await renderScreen(<TutorProfileScreen {...handlers} />, { session: fakeSession("TUTOR") });
+  await waitFor(() => expect(screen.queryByLabelText("Đang tải")).toBeNull());
+  const edit = screen.queryByRole("button", { name: "Sửa ›" });
+  if (edit) await act(async () => fireEvent.press(edit));
   return { ...handlers, queryClient };
 }
 
@@ -56,6 +59,24 @@ const type = (label: string, text: string) => act(async () => fireEvent.changeTe
 describe("GS02 Hồ sơ chuyên môn và học phí", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
+
+  it.each(["APPROVED", "DRAFT"] as const)("FK-16 opens a saved %s profile as a summary, then opens the existing editor explicitly", async (status) => {
+    server = mockApi({
+      "GET /me/tutor-profile": () => withEtag({ ...DRAFT, status }),
+      "GET /me/tutor-profile/verification": () => json(200, verification({ state: "VERIFIED", scope: "MATH8_ALGEBRA", approvedVersion: 1 })),
+    });
+    const onNext = jest.fn();
+    await renderScreen(<TutorProfileScreen onBack={jest.fn()} onNext={onNext} />, { session: fakeSession("TUTOR") });
+    expect(await screen.findByText("Giá cơ sở / 60 phút")).toBeOnTheScreen();
+    expect(screen.getByText("250.000 ₫")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Mô tả cách dạy")).toBeNull();
+    expect(screen.queryByText(/MATH8_ALGEBRA/)).toBeNull();
+    if (status === "DRAFT") expect(screen.queryByText("Đã xác thực: Toán 8, đại số")).toBeNull();
+    await press("Xem minh chứng ›");
+    expect(onNext).toHaveBeenCalledTimes(1);
+    await press("Sửa ›");
+    expect(screen.getByLabelText("Mô tả cách dạy")).toHaveProp("value", DESCRIPTION);
+  });
 
   it("AC-UC03-01 creates the first version with If-None-Match: *, then saves it again with its own ETag", async () => {
     let revision = 1;

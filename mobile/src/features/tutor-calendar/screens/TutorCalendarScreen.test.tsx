@@ -39,7 +39,8 @@ const press = (name: string) => act(async () => fireEvent.press(screen.getByRole
 const puts = (server: ReturnType<typeof mockApi>) => server.requests.filter((r) => r.method === "PUT");
 
 async function addSlot(day: string, start: string, end: string) {
-  await press(`Thêm giờ, ${day}`);
+  const add = screen.queryByRole("button", { name: `Thêm giờ, ${day}` });
+  await act(async () => fireEvent.press(add ?? screen.getByRole("checkbox", { name: new RegExp(`^${day},`) })));
   await act(async () => fireEvent.changeText(screen.getByLabelText("Từ"), start));
   await act(async () => fireEvent.changeText(screen.getByLabelText("Đến"), end));
   await press("Thêm khung giờ");
@@ -65,13 +66,13 @@ describe("GS04 Lịch rảnh", () => {
         "Bạn chưa có lịch rảnh. Phụ huynh chỉ thấy bạn khi có lịch rảnh đã xác nhận, đủ cho chu kỳ 28 ngày của họ.",
       ),
     ).toBeTruthy();
-    expect(screen.getAllByText("Không rảnh")).toHaveLength(7);
+    expect(screen.getAllByRole("checkbox", { name: /chưa chọn$/ })).toHaveLength(7);
     expect(screen.getByRole("button", { name: "Xem lại" })).toBeDisabled();
 
     await addSlot("Thứ 2", "18:00", "21:00");
     expect(screen.getByText("Bạn có 1 khung giờ chưa xác nhận. Phụ huynh chưa tìm thấy bạn trong các giờ này.")).toBeTruthy();
 
-    await press("Xem lại");
+    await press("Lưu lịch");
     expect(screen.getByRole("header", { name: "Xem lại lịch rảnh" })).toBeTruthy();
     expect(screen.getByText("Áp dụng từ 18/11/2026 đến 12/01/2027")).toBeTruthy();
     expect(screen.getByText("Mỗi tuần: Thứ 2 18:00–21:00.")).toBeTruthy();
@@ -88,7 +89,7 @@ describe("GS04 Lịch rảnh", () => {
     expect(
       await screen.findByText("Đã xác nhận lịch rảnh. Phụ huynh tìm gia sư sẽ thấy các giờ này."),
     ).toBeTruthy();
-    expect(screen.getByRole("header", { name: "Lịch rảnh" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Lịch rảnh 28 ngày" })).toBeTruthy();
     expect(screen.queryByText(/khung giờ chưa xác nhận/)).toBeNull();
   });
 
@@ -160,7 +161,7 @@ describe("GS04 Lịch rảnh", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByText("Đã xác nhận lịch rảnh. Phụ huynh tìm gia sư sẽ thấy các giờ này.")).toBeNull();
-    expect(screen.getAllByText("Không rảnh")).toHaveLength(7);
+    expect(screen.getAllByRole("checkbox", { name: /chưa chọn$/ })).toHaveLength(7);
     expect(screen.getByRole("button", { name: "Xem lại" })).toBeDisabled();
   });
 
@@ -186,7 +187,7 @@ describe("GS04 Lịch rảnh", () => {
     expect(screen.getByRole("button", { name: "Xác nhận lịch rảnh" })).toBeDisabled();
 
     await press("Tải lại");
-    expect(await screen.findByRole("header", { name: "Lịch rảnh" })).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Lịch rảnh 28 ngày" })).toBeTruthy();
     expect(screen.getByText("Bạn có 1 khung giờ chưa xác nhận. Phụ huynh chưa tìm thấy bạn trong các giờ này.")).toBeTruthy();
 
     await press("Xem lại");
@@ -237,7 +238,7 @@ describe("GS04 Lịch rảnh", () => {
 
     await press("Xem lại");
     await press("Quay lại");
-    expect(screen.getByRole("header", { name: "Lịch rảnh" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Lịch rảnh 28 ngày" })).toBeTruthy();
     expect(onBack).not.toHaveBeenCalled();
     await press("Quay lại");
     expect(onBack).toHaveBeenCalledTimes(1);
@@ -319,7 +320,7 @@ describe("GS04 Lịch rảnh", () => {
   it("only the tutor's own calendar is read, from /me (INV-03)", async () => {
     server = mockApi({ "GET /me/tutor-calendar": () => calendar(1, []) });
     await renderCalendar();
-    await screen.findAllByText("Không rảnh");
+    await screen.findAllByRole("checkbox", { name: /chưa chọn$/ });
     expect(server.requests.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual(["GET /api/v1/me/tutor-calendar"]);
   });
 });

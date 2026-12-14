@@ -3,12 +3,12 @@ import { useUnreadNotifications } from "@/features/notifications/api";
 import { NavigationBar, type NavigationTab } from "@/shared/ui/NavigationBar";
 
 type Role = "PARENT" | "TUTOR";
-type Tab = Omit<NavigationTab, "unread"> & { href: Href; path: string };
+type Tab = Omit<NavigationTab, "unread"> & { href: Href; path: string; alsoPaths?: string[] };
 
 /**
  * The tabs of each role (v2 `FloatingPaperDock`, FK-16). Both parent and tutor show 5 tabs with
- * "Lớp học" as the raised center action. For the tutor, "Lớp học" currently opens GS04
- * (`/tutor/calendar`, matching Figma GS04 `90:742` where the "Lớp học" dock item is active).
+ * "Lớp học" as the raised center action. For the tutor, "Lớp học" opens the class list (`/tutor/classes`)
+ * and also stays selected on GS04 (`/tutor/calendar`, Figma `90:742` shows the dock there with "Lớp học" active).
  */
 const TABS: Record<Role, Tab[]> = {
   PARENT: [
@@ -21,7 +21,7 @@ const TABS: Record<Role, Tab[]> = {
   TUTOR: [
     { key: "home", label: "Tổng quan", icon: "home", activeIcon: "home_fill", href: "/tutor", path: "/tutor" },
     { key: "offers", label: "Đề nghị", icon: "mark_email_unread", href: "/tutor/offers", path: "/tutor/offers" },
-    { key: "classes", label: "Lớp học", icon: "event", href: "/tutor/calendar", path: "/tutor/calendar" },
+    { key: "classes", label: "Lớp học", icon: "event", href: "/tutor/classes", path: "/tutor/classes", alsoPaths: ["/tutor/calendar"] },
     { key: "notifications", label: "Thông báo", icon: "notifications", activeIcon: "notifications_fill", href: "/tutor/notifications", path: "/tutor/notifications" },
     { key: "account", label: "Tài khoản", icon: "person", activeIcon: "person_fill", href: "/tutor/account", path: "/tutor/account" },
   ],
@@ -35,7 +35,7 @@ const TABS: Record<Role, Tab[]> = {
 export function RoleTabBar({ role }: { role: Role }) {
   const pathname = usePathname();
   const tabs = TABS[role];
-  const current = tabs.find((tab) => tab.path === pathname);
+  const current = tabs.find((tab) => tab.path === pathname || tab.alsoPaths?.includes(pathname));
   if (!current) return null;
   return <Bar tabs={tabs} selectedKey={current.key} />;
 }

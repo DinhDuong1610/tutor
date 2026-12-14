@@ -1,5 +1,6 @@
 import type { components } from "@tutorbridge/api-client";
 import { formatVnd } from "@tutorbridge/shared";
+import { scopeLabel } from "../tutor-profile/schemas";
 
 export type TutorProfile = components["schemas"]["TutorProfileDraft"];
 export type TutorVerification = components["schemas"]["TutorVerificationView"];
@@ -112,7 +113,7 @@ export function deriveTutorHome({ profile, verification, calendar }: TutorHomeDa
       tasks: calendarTasks,
       visibility: {
         kind: "verified",
-        scope: verification.scope,
+        scope: scopeLabel(verification.scope),
         message: hasCalendar ? verifiedMessage(profile, verification) : NOT_LISTED + "chưa có lịch rảnh.",
       },
       visibilityFirst: false,

@@ -7,7 +7,6 @@ import { useForm, useWatch } from "react-hook-form";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { combine, useClass, useSessions } from "@/features/classes/api";
-import { ClassChild } from "@/features/classes/components/ClassChild";
 import type { Class } from "@/features/classes/labels";
 import type { Session } from "@/features/classes/weeks";
 import { useStudents } from "@/features/students/api";
@@ -137,15 +136,7 @@ export function ConfirmAttendanceScreen({
       placesStaleNotice
     >
       {(loaded, staleNotice) => {
-        const child = loaded.students.find((s) => s.id === loaded.cls.studentId);
-        const switcher = child ? (
-          <ClassChild
-            students={loaded.students}
-            childId={child.id}
-            onOtherChild={onOtherChild}
-            onManageStudents={onManageStudents}
-          />
-        ) : null;
+        const switcher = null;
         const target = loaded.sessions.find((s) => s.id === sessionId);
         if (!target) {
           return (
@@ -156,7 +147,7 @@ export function ConfirmAttendanceScreen({
                 <Notice
                   tone="danger"
                   message="Không tìm thấy buổi học này trong lớp."
-                  action={<Button variant="secondary" title="Quay lại" onPress={onBack} />}
+                  action={<Button singleLine variant="secondary" title="Quay lại" onPress={onBack} />}
                 />
               </View>
             </View>
@@ -242,7 +233,7 @@ function ConfirmAttendanceBody({
               tone="info"
               title="Chưa có nhật ký buổi học"
               message="Gia sư chưa công bố nhật ký cho buổi học này. Bạn sẽ nhận được thông báo khi nhật ký được công bố."
-              action={<Button variant="secondary" title="Quay lại" onPress={onBack} />}
+              action={<Button singleLine variant="secondary" title="Quay lại" onPress={onBack} />}
             />
           </View>
         </ScrollView>
@@ -377,7 +368,7 @@ function ConfirmAttendanceBody({
                 title="Đã ghi nhận phản hồi khác biệt"
                 message="Buổi học chưa được tính hoàn thành. Hai bên giữ nguyên ý kiến riêng; bạn có thể trao đổi lại với gia sư hoặc gửi yêu cầu hỗ trợ."
                 action={
-                  <Button
+                  <Button singleLine
                     variant="secondary"
                     title="Gửi yêu cầu hỗ trợ ›"
                     onPress={() => (onSupport ? onSupport() : setSupportDeferredVisible(true))}
@@ -453,7 +444,7 @@ function ConfirmAttendanceBody({
                 tone="warning"
                 title="Nhật ký vừa thay đổi"
                 message={STALE_MESSAGE}
-                action={<Button variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
+                action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void onReload()} />}
               />
             ) : (
               <>
@@ -471,7 +462,7 @@ function ConfirmAttendanceBody({
         <StickyActionBar>
           <View style={styles.actionRow}>
             <View style={styles.disputeBtnWrap}>
-              <Button
+              <Button singleLine
                 variant="secondary"
                 title="Báo khác biệt"
                 disabled={blocked}
@@ -482,7 +473,7 @@ function ConfirmAttendanceBody({
               />
             </View>
             <View style={styles.agreeBtnWrap}>
-              <Button
+              <Button singleLine
                 title={isAbsent ? "Xác nhận buổi học vắng" : "Xác nhận tham gia"}
                 busy={busy && !disputeOpen}
                 disabled={blocked}
@@ -572,7 +563,7 @@ function DisputeSheet({
               tone="warning"
               title="Nhật ký vừa thay đổi"
               message={STALE_MESSAGE}
-              action={<Button variant="secondary" title="Tải lại" onPress={onReload} />}
+              action={<Button singleLine variant="secondary" title="Tải lại" onPress={onReload} />}
             />
           ) : (
             <>
@@ -582,13 +573,13 @@ function DisputeSheet({
               {respond.state !== "confirmed" ? <CommandStatus command={respond} confirmedMessage="" /> : null}
             </>
           )}
-          <Button
+          <Button singleLine
             title="Gửi báo khác biệt"
             busy={busy}
             disabled={disabled}
             onPress={onSubmit}
           />
-          <Button variant="secondary" title="Quay lại" disabled={busy} onPress={onClose} />
+          <Button singleLine variant="secondary" title="Quay lại" disabled={busy} onPress={onClose} />
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -597,29 +588,29 @@ function DisputeSheet({
 
 const styles = StyleSheet.create({
   fill: { flex: 1, marginHorizontal: -spacing.md, marginBottom: -spacing.md },
-  padded: { gap: spacing.md },
-  paddedHorizontal: { gap: spacing.md, paddingHorizontal: spacing.md },
-  scrollPlain: { gap: spacing.md, paddingBottom: spacing.lg },
-  scrollOuter: { gap: spacing.md, paddingBottom: spacing.lg },
+  padded: { gap: spacing.section },
+  paddedHorizontal: { gap: spacing.section, paddingHorizontal: spacing.md },
+  scrollPlain: { gap: spacing.section, paddingBottom: spacing.lg },
+  scrollOuter: { gap: spacing.section, paddingBottom: spacing.lg },
   attendanceCard: { gap: spacing.xs },
   cardHeading: { ...typography.label, color: colors.textMuted },
-  bodyStrongText: { ...typography.bodyStrong, color: colors.text },
-  bodyText: { ...typography.body, color: colors.text },
+  bodyStrongText: { ...typography.rowTitle, color: colors.text },
+  bodyText: { ...typography.bodySm, color: colors.text },
   metaGroup: { gap: 2, paddingTop: spacing.xs },
-  metaLabel: { ...typography.caption, color: colors.textMuted },
+  metaLabel: { ...typography.meta, color: colors.textMuted },
   decisionsCard: { gap: spacing.sm },
   decisionRow: { gap: spacing.xs },
   decisionDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: spacing.sm },
   decisionHeader: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: spacing.xs },
-  decisionTitle: { ...typography.bodyStrong, color: colors.text },
-  decisionTime: { ...typography.caption, color: colors.textMuted },
-  actionRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  disputeBtnWrap: { flexGrow: 1, flexBasis: 128 },
-  agreeBtnWrap: { flexGrow: 2, flexBasis: 196 },
+  decisionTitle: { ...typography.rowTitle, color: colors.text },
+  decisionTime: { ...typography.meta, color: colors.textMuted },
+  actionRow: { flexDirection: "row", gap: spacing.sm },
+  disputeBtnWrap: { flex: 1 },
+  agreeBtnWrap: { flex: 2 },
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: `${colors.text}66` },
   modalFill: { flex: 1 },
   sheet: {
-    gap: spacing.md,
+    gap: spacing.section,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     backgroundColor: colors.background,

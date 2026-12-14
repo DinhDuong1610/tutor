@@ -54,7 +54,7 @@ export function deriveEvidenceMode({ profile, verification }: TutorProfileData):
       }
       return { kind: "waiting", scope: scopeLabel(ofNewest?.scope) };
     case "APPROVED":
-      return { kind: "verified", scope: ofNewest?.state === "VERIFIED" ? ofNewest.scope : null };
+      return { kind: "verified", scope: ofNewest?.state === "VERIFIED" ? scopeLabel(ofNewest.scope) : null };
     default:
       return { kind: "rejected", reason: ofNewest?.state === "REJECTED" ? ofNewest.reason : null, stillPublic };
   }

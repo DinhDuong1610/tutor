@@ -340,7 +340,7 @@ function SessionChangeBody({
           <Notice
             tone="warning"
             message={STALE_MESSAGE}
-            action={<Button variant="secondary" title="Tải lại" onPress={() => void reload()} />}
+            action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reload()} />}
           />
         ) : conflict ? (
           <Notice tone="danger" message={CONFLICT_MESSAGE} />
@@ -364,7 +364,7 @@ function SessionChangeBody({
         )}
 
         {activeTab === "propose" ? (
-          <Button
+          <Button singleLine
             title={isMakeup ? "Gửi đề nghị học bù" : "Gửi đề nghị đổi lịch"}
             busy={busy}
             disabled={blocked}
@@ -382,7 +382,7 @@ function SessionChangeBody({
             })}
           />
         ) : (
-          <Button
+          <Button singleLine
             title="Hủy buổi học này"
             busy={busy && confirmCancelReason === null}
             disabled={blocked}
@@ -414,9 +414,9 @@ function SessionChangeBody({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  plain: { gap: spacing.md, paddingBottom: spacing.lg },
-  scrollContent: { gap: spacing.md, paddingBottom: spacing.lg },
-  padded: { paddingHorizontal: spacing.md, gap: spacing.md },
+  plain: { gap: spacing.section, paddingBottom: spacing.lg },
+  scrollContent: { gap: spacing.section, paddingBottom: spacing.lg },
+  padded: { paddingHorizontal: spacing.md, gap: spacing.section },
   sectionTitle: { ...typography.heading, color: colors.text },
-  card: { gap: spacing.md },
+  card: { gap: spacing.section },
 });

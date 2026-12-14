@@ -6,12 +6,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStudents } from "@/features/students/api";
 import { Button } from "@/shared/ui/Button";
 import { LinkButton } from "@/shared/ui/LinkButton";
+import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
-import { SessionCard } from "@/shared/ui/SessionCard";
+import { ClassHeader } from "../components/ClassHeader";
+import { FolderTabs } from "@/shared/ui/FolderTabs";
+import { WeekStrip } from "@/shared/ui/WeekStrip";
+import { MiniPaperCal } from "@/shared/ui/MiniPaperCal";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { colors, minTouchSize, radius, shadows, spacing, typography } from "@/shared/ui/theme";
 import { combine, useClass, useSessions, useTutorName } from "../api";
-import { ClassChild } from "../components/ClassChild";
 import type { Class } from "../labels";
 import {
   classWeeks,
@@ -34,6 +37,7 @@ type Props = {
   classId: string;
   role: "PARENT" | "TUTOR";
   onBack: () => void;
+  onOverview?: () => void;
   /** Opens CL03 schedule changes list of this class. */
   onScheduleChanges?: (classId: string) => void;
   /** Opens CL03 create reschedule / makeup / cancel for a session. */
@@ -72,6 +76,7 @@ export function ClassSessionsScreen(props: Props) {
 function ParentSessions({
   classId,
   onBack,
+  onOverview,
   onScheduleChanges,
   onSessionChange,
   onConfirmAttendance,
@@ -89,9 +94,10 @@ function ParentSessions({
       ? { cls: cls.data, sessions: sessions.data, students: students.data.pages.flatMap((page) => page.items) }
       : undefined;
   return (
-    <QueryScreen title="Lịch lớp" onBack={onBack} query={combine([cls, sessions, students], data)} placesStaleNotice>
+    <QueryScreen title="Lịch lớp" onBack={onBack} query={combine([cls, sessions, students], data)} placesStaleNotice header={<ClassHeader illustration="paperClock" onBack={onBack} />}>
       {(loaded, staleNotice) => (
         <Week
+          onOverview={onOverview ?? onBack}
           loaded={loaded}
           parent
           tutorName={tutorName}
@@ -112,6 +118,7 @@ function ParentSessions({
 function TutorSessions({
   classId,
   onBack,
+  onOverview,
   onScheduleChanges,
   onSessionChange,
   onSessionLog,
@@ -123,9 +130,10 @@ function TutorSessions({
   const sessions = useSessions(classId);
   const data = cls.data && sessions.data ? { cls: cls.data, sessions: sessions.data, students: [] } : undefined;
   return (
-    <QueryScreen title="Lịch lớp" onBack={onBack} query={combine([cls, sessions], data)} placesStaleNotice>
+    <QueryScreen title="Lịch lớp" onBack={onBack} query={combine([cls, sessions], data)} placesStaleNotice header={<ClassHeader illustration="paperClock" onBack={onBack} />}>
       {(loaded, staleNotice) => (
         <Week
+          onOverview={onOverview ?? onBack}
           loaded={loaded}
           parent={false}
           tutorName={undefined}
@@ -144,6 +152,7 @@ function TutorSessions({
 
 function Week({
   loaded,
+  onOverview,
   parent,
   tutorName,
   now,
@@ -157,6 +166,7 @@ function Week({
   onOtherChild,
   onManageStudents,
 }: {
+  onOverview?: () => void;
   loaded: Loaded;
   parent: boolean;
   tutorName: string | undefined;
@@ -174,6 +184,11 @@ function Week({
   const weeks = classWeeks(loaded.sessions);
   const [week, setWeek] = useState(() => (weeks ? openingWeek(weeks, now) : 0));
   const [open, setOpen] = useState<Session | null>(null);
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const weekSessions = weeks ? sessionsInWeek(weeks, loaded.sessions, week) : [];
+  const activeDay = selectedDay !== null && weeks && selectedDay >= weeks.firstDay + week * 7 && selectedDay < weeks.firstDay + week * 7 + 7 ? selectedDay : weekSessions[0] ? vietnamDay(weekSessions[0].during.start) : weeks ? weeks.firstDay + week * 7 : 0;
+  const selectedSessions = weekSessions.filter((session) => vietnamDay(session.during.start) === activeDay);
+  const remainingSessions = weekSessions.filter((session) => vietnamDay(session.during.start) !== activeDay);
   const child = loaded.students.find((student) => student.id === loaded.cls.studentId);
 
   // Parent: "Toán 8 với Nguyễn Thị Lan". Tutor: the fixed scope, as in the Figma "Gia sư" frame; the
@@ -185,9 +200,6 @@ function Week({
 
   return (
     <ScrollView style={styles.edgeToEdge} contentContainerStyle={styles.content}>
-      {parent && child ? (
-        <ClassChild students={loaded.students} childId={child.id} onOtherChild={onOtherChild} onManageStudents={onManageStudents} />
-      ) : null}
       <View style={styles.padded}>
         {staleNotice}
         {weeks ? (
@@ -200,15 +212,18 @@ function Week({
               align="start"
               onPress={() => onScheduleChanges?.(loaded.cls.id)}
             />
-            <WeekBar weeks={weeks} week={week} last={lastWeek(weeks, now)} onChange={setWeek} />
+            <FolderTabs tabs={[{ key: "schedule", label: "Lịch học", icon: "event" }, { key: "progress", label: "Tiến độ" }]} value="schedule" onChange={(key) => { if (key === "progress") onOverview?.(); }}>
+            <WeekBar weeks={weeks} week={week} last={lastWeek(weeks, now)} onChange={setWeek} sessions={weekSessions} value={activeDay} onSelect={setSelectedDay} />
             <SessionList
-              sessions={sessionsInWeek(weeks, loaded.sessions, week)}
+              sessions={selectedSessions}
               total={total}
               durationMinutes={loaded.cls.durationMinutes}
               inCard={inCard}
               now={now}
               onOpen={setOpen}
             />
+            </FolderTabs>
+            {remainingSessions.length > 0 ? <><SectionHeader title="Buổi tiếp theo trong tuần" /><SessionList compact sessions={remainingSessions} total={total} durationMinutes={loaded.cls.durationMinutes} inCard={inCard} now={now} onOpen={setOpen} /></> : null}
           </>
         ) : (
           <Text style={styles.lead}>Không có buổi nào trong tuần này.</Text>
@@ -253,22 +268,15 @@ function Week({
   );
 }
 
-function WeekBar({ weeks, week, last, onChange }: { weeks: ClassWeeks; week: number; last: number; onChange: (week: number) => void }) {
-  return (
-    // CL02 "Hành vi": the label on top, the two buttons on the row below.
-    <View style={styles.weekBar}>
-      <Text accessibilityRole="header" style={styles.weekLabel}>
-        {weekLabel(weeks, week)}
-      </Text>
-      <View style={styles.weekButtons}>
-        <TextAction title="Tuần trước" disabled={week <= 0} onPress={() => onChange(week - 1)} />
-        <TextAction title="Tuần sau" disabled={week >= last} onPress={() => onChange(week + 1)} />
-      </View>
-    </View>
-  );
+function WeekBar({ weeks, week, last, onChange, sessions, value, onSelect }: { weeks: ClassWeeks; week: number; last: number; onChange: (week: number) => void; sessions: Session[]; value: number; onSelect: (day: number) => void }) {
+  const first = weeks.firstDay + week * 7;
+  return <WeekStrip label={weekLabel(weeks, week)} sessionLabel={`${sessions.length} buổi`} value={String(value)}
+    days={Array.from({ length: 7 }, (_, offset) => { const day = first + offset; const date = dateBlock(day); return { key: String(day), weekday: date.weekday, day: date.day, hasSession: sessions.some((session) => vietnamDay(session.during.start) === day) }; })}
+    onChange={(key) => onSelect(Number(key))} onPrevious={week > 0 ? () => onChange(week - 1) : undefined} onNext={week < last ? () => onChange(week + 1) : undefined} />;
 }
 
 function SessionList({
+  compact = false,
   sessions,
   total,
   durationMinutes,
@@ -276,6 +284,7 @@ function SessionList({
   now,
   onOpen,
 }: {
+  compact?: boolean;
   sessions: Session[];
   total: number;
   durationMinutes: number;
@@ -288,16 +297,20 @@ function SessionList({
   }
   return (
     <View style={styles.list}>
-      {sessions.map((session) => (
-        <SessionCard
-          key={session.id}
-          variant={sessionLook(session, now)}
-          date={dateBlock(vietnamDay(session.during.start))}
-          time={timeRange(session)}
-          detail={`Buổi ${session.ordinal} trên ${total}. ${durationMinutes} phút, ${inCard}`}
-          onPress={() => onOpen(session)}
-        />
-      ))}
+      {sessions.map((session) => {
+        const look = sessionLook(session, now);
+        const status = SHEET_LABELS[look];
+        const date = dateBlock(vietnamDay(session.during.start));
+        const detail = `Buổi ${session.ordinal} trên ${total}. ${durationMinutes} phút, ${inCard}`;
+        return <Pressable key={session.id} accessibilityRole="button" accessibilityLabel={`${date.weekday} ${date.day} ${date.month}, ${timeRange(session)}. ${detail}. ${status.label}`} onPress={() => onOpen(session)} style={compact ? styles.nextSession : styles.selectedSession}>
+          {compact ? <MiniPaperCal weekday={date.weekday} day={date.day} size="sm" /> : null}
+          <View style={styles.sessionCopy}>
+            <Text style={[compact ? styles.sessionTitle : styles.sessionTime, look === "cancelled" && { textDecorationLine: "line-through" }]}>{timeRange(session)}</Text>
+            <Text style={styles.sessionMeta}>{`${date.weekday}, ${dayMonth(vietnamDay(session.during.start))} · Buổi ${session.ordinal}/${total} · ${durationMinutes} phút`}</Text>
+            {!compact ? <><StatusLabel {...status} /><Text style={styles.sessionTitle}>{inCard}</Text><Text style={styles.sessionMeta}>Học trực tuyến</Text><View style={styles.sessionCta}><Text style={styles.sessionTitle}>Xem chi tiết buổi học ›</Text></View></> : <><Text style={styles.sessionMeta}>{inCard}</Text><StatusLabel {...status} /></>}
+          </View>
+        </Pressable>;
+      })}
     </View>
   );
 }
@@ -374,31 +387,31 @@ function SessionSheet({
             <Field label="Học bù" value={originOrdinal ? `Học bù cho buổi ${originOrdinal}` : "Buổi học bù"} />
           ) : null}
           {canRescheduleOrCancel ? (
-            <Button title="Đổi lịch hoặc hủy buổi" onPress={() => onSessionChange(session.id)} />
+            <Button singleLine title="Đổi lịch hoặc hủy buổi" onPress={() => onSessionChange(session.id)} />
           ) : canMakeup ? (
-            <Button title="Đề nghị học bù" onPress={() => onSessionChange(session.id)} />
+            <Button singleLine title="Đề nghị học bù" onPress={() => onSessionChange(session.id)} />
           ) : null}
           {canPreparePlan && onPreparePlan ? (
-            <Button variant="secondary" title="Soạn bài cho buổi" onPress={() => onPreparePlan(session.id)} />
+            <Button singleLine variant="secondary" title="Soạn bài cho buổi" onPress={() => onPreparePlan(session.id)} />
           ) : null}
           {canViewLesson && onViewLesson ? (
-            <Button variant="secondary" title="Bài soạn buổi học" onPress={() => onViewLesson(session.id)} />
+            <Button singleLine variant="secondary" title="Bài soạn buổi học" onPress={() => onViewLesson(session.id)} />
           ) : null}
           {canOpenLog ? (
-            <Button
+            <Button singleLine
               variant="secondary"
               title={ended ? "Xem nhật ký buổi học" : "Nhật ký chuyên môn"}
               onPress={() => onSessionLog(session.id)}
             />
           ) : null}
           {canConfirmAttendance && onConfirmAttendance ? (
-            <Button
+            <Button singleLine
               variant={canMakeup ? "secondary" : "primary"}
               title="Xác nhận tham gia buổi"
               onPress={() => onConfirmAttendance(session.id)}
             />
           ) : null}
-          <Button variant="secondary" title="Đóng" onPress={onClose} />
+          <Button singleLine variant="secondary" title="Đóng" onPress={onClose} />
         </View>
       </View>
     </Modal>
@@ -414,22 +427,15 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
-function TextAction({ title, onPress, disabled }: { title: string; onPress: () => void; disabled: boolean }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-    >
-      <Text style={[styles.actionText, disabled && styles.actionDisabled]}>{title}</Text>
-    </Pressable>
-  );
-}
 
 const styles = StyleSheet.create({
+  selectedSession: { padding: 16, backgroundColor: colors.infoSurface, borderRadius: 16, minHeight: minTouchSize },
+  nextSession: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 10, paddingHorizontal: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 16, minHeight: minTouchSize },
+  sessionCopy: { flex: 1, gap: 7 },
+  sessionTime: { ...typography.heading, color: colors.text },
+  sessionTitle: { ...typography.rowTitle, color: colors.text },
+  sessionMeta: { ...typography.meta, color: colors.textMuted },
+  sessionCta: { paddingVertical: 11, paddingHorizontal: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 13, alignItems: "center" },
   // Undoes QueryScreen's padding so the switcher bar spans the screen, as on PH01.
   edgeToEdge: { marginHorizontal: -spacing.md },
   content: { gap: spacing.md, paddingBottom: spacing.md },

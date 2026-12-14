@@ -136,7 +136,7 @@ describe("CL03 Danh sách đề nghị đổi, hủy và học bù", () => {
     expect(onOpenSessions).toHaveBeenCalledWith(CLASS_ID);
   });
 
-  it("switches child via StudentSwitcher and handles 403 lost access", async () => {
+  it("FK-16 has no student switcher and handles 403 lost access", async () => {
     server = mockApi({
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => page([SESSION_1]),
@@ -147,9 +147,8 @@ describe("CL03 Danh sách đề nghị đổi, hủy và học bù", () => {
     const { onOtherChild } = await renderParent();
     await screen.findByText("Đang chờ phản hồi");
 
-    await press("Đổi con. Đang xem Minh An, lớp 8");
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 8." })));
-    expect(onOtherChild).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /Đổi con/ })).toBeNull();
+    expect(onOtherChild).not.toHaveBeenCalled();
 
     server.restore();
     server = mockApi({
