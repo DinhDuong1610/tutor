@@ -167,3 +167,9 @@ Phiên desktop dừng vì Đính đổi tài khoản. Tiếp tục bằng CLI: `
 ## S0 (CLI), 14/12/2026 tối: U2a gộp `dev`
 - U2a xong (Codex): PH02–PH10, GS05, COM02–COM04, AUTH01–AUTH06. S0 sửa 5 bộ test đợi tiêu đề cũ ("Chào mừng trở lại", "Tổng quan học tập", nhãn lớp không có id) trong `7bc581d`. Mobile Jest 940/940 (`--maxWorkers=1`), lint, typecheck OK.
 - Còn: S2-4 (danh sách bản soạn bỏ bản lệch epoch), gate đầy đủ, U3 (demo sạch, smoke, PM chấm lại theo Figma).
+
+## S0 (CLI), 15/12/2026 ~02:30: gate đạt, U3 vòng 1, giao U2c
+- Gate đầy đủ trên `dev`: backend 1429 test (chạy với `JAVA_TOOL_OPTIONS=-Duser.timezone=UTC`, đã đưa vào `verify.ps1`), mobile 940, web 288, worker 161.
+- Demo sạch (`down -Wipe`, seed, smoke): 15/16, D10 hỏng chờ Đính về scope STUDENT. Lưu ý: `seed.ps1` để lại Gradle daemon giữ pipe output, lệnh nền trông như treo dù seed đã xong.
+- PM chấm lại (`docs/ai/acceptance/report-2026-12-15-ui.md`, ảnh `ui-2026-12-15/`): 0/11 màn đạt (3 lệch nặng PH02, PH04, CL01; 8 cần sửa). Quyết định ở DECISIONS 15/12 "U3 vòng 1".
+- Đang chạy: Codex U2c trên `tutor-wt/S6` (brief cuối `docs/ai/streams/S6.md`). Demo đã tắt để đỡ RAM (dữ liệu còn). Sau U2c: gộp, bật lại demo (không -Wipe), chụp lại, PM chấm vòng 2. Seed còn thiếu nhu cầu đang mở, đề nghị chờ, buổi sắp tới cho ảnh: giao S4 sau.
