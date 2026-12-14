@@ -89,6 +89,19 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
+  it("U2c appends goal suggestions without writing and displays the selected weekly count", async () => {
+    server = mockApi({ "GET /students": students, "GET /students/{studentId}/calendar": noCalendar });
+    await renderNew();
+    await screen.findByText("Phạm vi cố định: Toán 8 · Đại số · Trực tuyến");
+    await press("Thêm mục tiêu Hằng đẳng thức");
+    expect(screen.getByDisplayValue("Hằng đẳng thức")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Thêm mục tiêu Hằng đẳng thức" })).toBeDisabled();
+    await choose("2 buổi");
+    expect(screen.getByText("2 buổi/tuần")).toBeOnTheScreen();
+    expect(screen.getByText("8 buổi / chu kỳ")).toBeOnTheScreen();
+    expect(writes(server)).toHaveLength(0);
+  });
+
   it("PH04 adjusts the budget through the accessible slider without submitting a draft", async () => {
     server = mockApi({
       "GET /students": students,
@@ -118,8 +131,8 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     });
     await renderNew();
 
-    expect(await screen.findByText("Minh An, lớp 8")).toBeTruthy();
-    expect(screen.getByText("Toán 8, đại số, học trực tuyến. Thí điểm hiện chỉ có phạm vi này.")).toBeTruthy();
+    expect(await screen.findByText("Minh An")).toBeTruthy();
+    expect(screen.getByText("Phạm vi cố định: Toán 8 · Đại số · Trực tuyến")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Xem lại nhu cầu ›" })).toBeDisabled();
     expect(screen.getByLabelText("Ngân sách tối đa cho một buổi (VND)")).toBeTruthy();
 
@@ -156,7 +169,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
   it("checks the fields on the device with PH04's copy and sends nothing until they are fixed", async () => {
     server = mockApi({ "GET /students": students, "GET /students/{studentId}/calendar": noCalendar });
     await renderNew();
-    await screen.findByText("Minh An, lớp 8");
+    await screen.findByLabelText("Mục tiêu học kèm");
 
     await type("Mục tiêu học kèm", "Học thêm Toán.");
     await type("Ngân sách tối đa cho một buổi (VND)", "0");
@@ -221,7 +234,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
       "PUT /students/{studentId}/calendar": async (request) => calendar(1, (await request.clone().json()).windows),
     });
     await renderNew();
-    await screen.findByText("Minh An, lớp 8");
+    await screen.findByLabelText("Mục tiêu học kèm");
     await type("Mục tiêu học kèm", GOAL);
     await addSlot("Thứ 2", "18:00", "21:00");
 
@@ -423,7 +436,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
       },
     });
     await renderNew();
-    await screen.findByText("Minh An, lớp 8");
+    await screen.findByLabelText("Mục tiêu học kèm");
     await type("Mục tiêu học kèm", GOAL);
     await press("Lưu nháp");
 
@@ -446,7 +459,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
         problem(409, "NEED_ALREADY_OPEN", "Con đã có một nhu cầu đang mở. Hãy sửa nhu cầu đó thay vì tạo mới."),
     });
     await renderNew();
-    await screen.findByText("Minh An, lớp 8");
+    await screen.findByLabelText("Mục tiêu học kèm");
     await type("Mục tiêu học kèm", GOAL);
     await press("Lưu nháp");
 
@@ -463,7 +476,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
         problem(422, "VALIDATION_FAILED", "Dữ liệu chưa hợp lệ.", [{ path: "budgetVndSession", message: "Ngân sách quá lớn." }]),
     });
     await renderNew();
-    await screen.findByText("Minh An, lớp 8");
+    await screen.findByLabelText("Mục tiêu học kèm");
     await type("Ngân sách tối đa cho một buổi (VND)", "999.999.999");
     await press("Lưu nháp");
 

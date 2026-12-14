@@ -16,13 +16,11 @@ import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
-import { SegmentTabs } from "@/shared/ui/SegmentTabs";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
-import { StickyActionBar } from "@/shared/ui/StickyActionBar";
+import { CLASS_LABELS } from "../labels";
 import { colors, spacing, typography } from "@/shared/ui/theme";
 import { combine, useClass, useSessions, useTutorName } from "../api";
 import { cycleHeading, cycleMarks, nextSession, sessionWhen } from "../cycle";
-import { CLASS_LABELS as LABELS } from "../labels";
 import type { Session } from "../weeks";
 
 type Class = components["schemas"]["Class"];
@@ -77,7 +75,7 @@ function ParentDetail({
   const all = students.data?.pages.flatMap((page) => page.items);
   const data = cls.data && sessions.data && all ? { cls: cls.data, sessions: sessions.data, students: all } : undefined;
   return (
-    <QueryScreen title="Chi tiết lớp" onBack={onBack} query={combine([cls, sessions, students], data)} placesStaleNotice header={<ClassHeader illustration="mathStack" onBack={onBack} />}>
+    <QueryScreen title="Chi tiết lớp" onBack={onBack} query={combine([cls, sessions, students], data)} placesStaleNotice header={<ClassHeader illustration="mathStack" onBack={onBack} studentName={cls.isError ? undefined : cls.data?.studentDisplayName} />}>
       {(loaded, staleNotice) => {
         const child = loaded.students.find((student) => student.id === loaded.cls.studentId);
         return (
@@ -117,7 +115,7 @@ function TutorDetail({
   const sessions = useSessions(classId);
   const data = cls.data && sessions.data ? { cls: cls.data, sessions: sessions.data } : undefined;
   return (
-    <QueryScreen title="Chi tiết lớp" onBack={onBack} query={combine([cls, sessions], data)} placesStaleNotice header={<ClassHeader illustration="mathStack" onBack={onBack} />}>
+    <QueryScreen title="Chi tiết lớp" onBack={onBack} query={combine([cls, sessions], data)} placesStaleNotice header={<ClassHeader illustration="mathStack" onBack={onBack} studentName={cls.isError ? undefined : cls.data?.studentDisplayName} />}>
       {(loaded, staleNotice) => (
         <Detail
           cls={loaded.cls}
@@ -129,19 +127,7 @@ function TutorDetail({
           onGoals={onGoals}
           onProgress={onProgress}
           onEndClass={onEndClass}
-          tabs={
-            <SegmentTabs
-              label="Mục trong lớp"
-              tabs={[
-                { key: "overview", label: "Tổng quan lớp" },
-                { key: "materials", label: "Học liệu" },
-              ]}
-              selectedKey="overview"
-              onSelect={(tab) => {
-                if (tab === "materials") onMaterials?.(classId);
-              }}
-            />
-          }
+          tabs={<LinkButton title="Học liệu ›" align="start" onPress={() => onMaterials?.(classId)} />}
         >
           {/* OP-25 (#97): the tutor of the class sees the student's display name. */}
           <Field label="Học sinh" value={loaded.cls.studentDisplayName} />
@@ -181,7 +167,6 @@ function Detail({
   onEndClass?: (classId: string) => void;
   children: ReactNode;
 }) {
-  const label = LABELS[cls.state];
   const heading = cycleHeading(sessions);
   const next = nextSession(sessions, now);
   const ended = cls.state === "ENDED";
@@ -201,17 +186,14 @@ function Detail({
             <View style={styles.progressRow}><ProgressRing size={76} tone="success" progress={cycleTotal ? completed / cycleTotal : 0} label={`${completed}/${cycleTotal}`} accessibilityLabel={`${completed} trên ${cycleTotal} buổi đã xác nhận`} /><View style={styles.progressCopy}><Text style={styles.confirmed}>{`${completed}/${cycleTotal} buổi đã xác nhận`}</Text><Text style={styles.caption}>{`${waiting} buổi chờ xác nhận`}</Text></View></View>
           </FolderTabs>
           {/* v2 agreement ticket (Figma 89:345, #278): the class's state and people on one paper card. */}
-          <PaperCard>
-            <StatusLabel {...label} />
-            <View style={styles.people}>{children}</View>
-          </PaperCard>
+          {agreementOpen ? <View style={styles.people}><StatusLabel {...CLASS_LABELS[cls.state]} />{children}</View> : null}
           {ended ? (
             <Notice
               tone="info"
               message="Lớp đã kết thúc. Mọi buổi chưa diễn ra đã bị hủy; không thể đổi lịch, đổi mục tiêu hoặc tạo nội dung mới. Bản công bố đã có vẫn đọc được tối đa 90 ngày."
             />
           ) : null}
-          {!agreementOpen ? <WashiNoteCard title="Mục tiêu đã chốt" quote={cls.goal} meta="Mục tiêu lớp · Đang hiệu lực" /> : null}
+          <WashiNoteCard title="Nhận xét của gia sư" emptyMessage="Xem nhật ký từng buổi để đọc nhận xét gia sư đã công bố." />
           <PaperCard><Text style={styles.value}>{`Thỏa thuận lớp Toán 8 (${sessions.length} buổi)`}</Text><Text style={styles.caption}>{`${formatVnd(cls.priceVndSession)}/buổi · ${cls.durationMinutes} phút · Quy định đổi lịch`}</Text><LinkButton title={agreementOpen ? "Thu gọn thỏa thuận" : "Xem thỏa thuận ›"} align="start" onPress={() => setAgreementOpen((value) => !value)} /></PaperCard>
           {agreementOpen ? <View style={styles.padded}>
           <Section title="Mục tiêu đã chốt">
@@ -231,6 +213,7 @@ function Detail({
           {heading ? <CycleStrip heading={heading} marks={cycleMarks(sessions, now)} caption="Chấm đặc: buổi đã chốt." /> : null}
           {next ? <Text style={styles.next}>{`Buổi tới: ${sessionWhen(next)}`}</Text> : null}
           </View> : null}
+          <Button singleLine title="Xem lịch lớp" onPress={() => onSessions(cls.id)} />
           <View style={styles.actions}>
             <Button singleLine variant="secondary" title="Tiến trình học ›" onPress={() => onProgress?.(cls.id)} />
             {ended ? null : (
@@ -243,9 +226,6 @@ function Detail({
 
         </View>
       </ScrollView>
-      <StickyActionBar>
-        <Button singleLine title="Xem lịch lớp" onPress={() => onSessions(cls.id)} />
-      </StickyActionBar>
     </View>
   );
 }

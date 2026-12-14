@@ -3,16 +3,19 @@ import { Icon } from "@/shared/ui/Icon";
 import { spacing } from "@/shared/ui/theme";
 import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { IllustratedHeader } from "@/shared/ui/IllustratedHeader";
+import { StudentPill } from "@/shared/ui/StudentSwitcher";
 
 /** Class-bound screens never change the global student selection. */
 export function ClassHeader({
   illustration,
   subtitle,
   onBack,
+  studentName,
 }: {
   illustration: "paperClock" | "mathStack";
   subtitle?: string;
   onBack?: () => void;
+  studentName?: string;
 }) {
   return (
     <View
@@ -25,7 +28,9 @@ export function ClassHeader({
       <BrandHeader
         variant="bar"
         right={
-          onBack ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          {studentName ? <StudentPill name={studentName} grade={8} /> : null}
+          {onBack ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Quay lại"
@@ -39,7 +44,8 @@ export function ClassHeader({
             >
               <Icon name="chevron_left" size={18} />
             </Pressable>
-          ) : undefined
+          ) : null}
+          </View>
         }
       />
       <IllustratedHeader

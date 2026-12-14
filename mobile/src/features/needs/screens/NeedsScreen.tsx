@@ -1,6 +1,6 @@
 // PH03 Danh sách và phiên bản nhu cầu (UC04, FR-04). Thiết kế: docs/design/ui/screens/PH03.md
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useStudents } from "@/features/students/api";
 import { SectionHeading } from "@/features/home/components/v2Primitives";
 import { BrandHeader } from "@/shared/ui/BrandHeader";
@@ -120,9 +120,7 @@ function ChildNeeds({
               const facts = offerFactsByNeed(offers, tutorNames);
               return (
                 <View style={styles.list}>
-                  <Text style={styles.lead}>
-                    Mỗi nhu cầu là một lần tìm gia sư. Sửa nhu cầu đã xác nhận sẽ tạo bản nháp mới; lớp đã chốt không đổi.
-                  </Text>
+
                   {loaded.some((need) => need.status === "CONFIRMED") ? <SectionHeading label="ĐANG HOẠT ĐỘNG" /> : null}
                   {loaded.filter((need) => need.status === "CONFIRMED").map((need) => (
                     <NeedCardView key={need.id} draft={need.draft} card={needCard(need, facts.get(need.id) ?? { pending: 0 }, freeTime)} onAction={onAction} />

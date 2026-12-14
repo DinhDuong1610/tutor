@@ -35,7 +35,10 @@ const TABS: Record<Role, Tab[]> = {
 export function RoleTabBar({ role }: { role: Role }) {
   const pathname = usePathname();
   const tabs = TABS[role];
-  const current = tabs.find((tab) => tab.path === pathname || tab.alsoPaths?.includes(pathname));
+  const current = tabs.find((tab) => tab.path === pathname || tab.alsoPaths?.includes(pathname))
+    ?? (pathname === "/parent/account/students" ? tabs.find((tab) => tab.key === "account") : undefined)
+    ?? (role === "TUTOR" && ["/tutor/profile", "/tutor/evidence"].includes(pathname) ? tabs.find((tab) => tab.key === "account") : undefined)
+    ?? (/^\/(parent|tutor)\/classes\/[^/]+(?:\/sessions|\/materials)?$/.test(pathname) ? tabs.find((tab) => tab.key === "classes") : undefined);
   if (!current) return null;
   return <Bar tabs={tabs} selectedKey={current.key} />;
 }

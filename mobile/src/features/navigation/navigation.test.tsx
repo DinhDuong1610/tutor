@@ -97,7 +97,7 @@ describe("parent tab bar", () => {
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Hồ sơ các con" })));
     expect(screen).toHavePathname("/parent/account/students");
     expect(await screen.findByRole("header", { name: "Hồ sơ các con" })).toBeOnTheScreen();
-    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(screen.queryAllByRole("tab")).toHaveLength(5);
   });
 
   it("Tài khoản opens COM02 support and COM04 privacy for parent", async () => {

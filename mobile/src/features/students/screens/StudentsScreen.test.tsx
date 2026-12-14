@@ -22,6 +22,14 @@ describe("PH02 Hồ sơ các con: danh sách", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
+  it("U2c ignores bracketed seed prefixes when rendering the avatar", async () => {
+    server = mockApi({ "GET /students": () => page([{ ...MINH, displayName: "[DEMO] [SMOKE] Minh An" }]) });
+    await renderList();
+    await screen.findByText("[DEMO] [SMOKE] Minh An");
+    expect(screen.getByText("M", { includeHiddenElements: true })).toHaveTextContent("M");
+    expect(screen.queryByText("[", { includeHiddenElements: true })).toBeNull();
+  });
+
   it("AC-UC02-02 lists the signed-in parent's children with the session token and no owner in the request", async () => {
     server = mockApi({ "GET /students": () => page([MINH, NGOC, BIN]) });
 
@@ -33,7 +41,7 @@ describe("PH02 Hồ sơ các con: danh sách", () => {
     // An empty or missing goal reads as "no goal", never a blank line.
     expect(screen.getAllByText("Chưa ghi mục tiêu.")).toHaveLength(2);
     expect(screen.getAllByText("Lớp 8")).toHaveLength(3);
-    expect(screen.getByText("Mỗi thao tác tìm gia sư, lịch và lớp đều gắn với một con. Chỉ bạn quản lý các hồ sơ này.")).toBeOnTheScreen();
+    expect(screen.queryByText("Mỗi thao tác tìm gia sư, lịch và lớp đều gắn với một con. Chỉ bạn quản lý các hồ sơ này.")).toBeNull();
 
     const request = server.requests[0];
     expect(request.headers.get("Authorization")).toBe("Bearer test-access-token-not-a-secret");
@@ -82,12 +90,13 @@ describe("PH02 Hồ sơ các con: danh sách", () => {
     expect(onEdit).toHaveBeenCalledWith(NGOC.id);
   });
 
-  it("goes back from the top bar", async () => {
+  it("U2c uses the account dock instead of an extra back button", async () => {
     server = mockApi({ "GET /students": () => page([MINH]) });
     const { onBack } = await renderList();
 
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
-    expect(onBack).toHaveBeenCalledTimes(1);
+    await screen.findByText("Minh An");
+    expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+    expect(onBack).not.toHaveBeenCalled();
   });
 
   it("loads the next page with the server's cursor", async () => {

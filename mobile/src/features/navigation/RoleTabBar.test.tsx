@@ -6,9 +6,10 @@ import { fakeSession } from "@/shared/test/session";
 import { RoleTabBar } from "./RoleTabBar";
 
 // The badge of the Thông báo tab (#205). The route is PH01's; the router itself is not under test here.
+let mockPathname = "/parent";
 jest.mock("expo-router", () => ({
   ...jest.requireActual("expo-router"),
-  usePathname: () => "/parent",
+  usePathname: () => mockPathname,
   useRouter: () => ({ replace: jest.fn() }),
 }));
 
@@ -32,7 +33,20 @@ const Home = () => (
 
 describe("RoleTabBar badge", () => {
   let server: ReturnType<typeof mockApi>;
+  beforeEach(() => { mockPathname = "/parent"; });
   afterEach(() => server.restore());
+
+  it.each([
+    ["/parent/account/students", "Tài khoản"],
+    ["/parent/classes/class-1", "Lớp học"],
+    ["/parent/classes/class-1/sessions", "Lớp học"],
+  ])("U2c keeps the dock on %s", async (path, selected) => {
+    mockPathname = path;
+    server = mockApi({ "GET /me/notifications": () => json(200, { items: [], nextCursor: null }) });
+    await renderScreen(<Home />, { session: fakeSession("PARENT") });
+    expect(screen.getByRole("tab", { name: selected })).toBeSelected();
+    expect(screen.getAllByRole("tab")).toHaveLength(5);
+  });
 
   it("INV-06 a refresh answering 403 drops the badge loaded before (Codex, #298)", async () => {
     let reads = 0;

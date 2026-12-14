@@ -59,6 +59,7 @@ describe("CL02 routes", () => {
   it("opens a class's sessions for the parent", async () => {
     storeSession(fakeSession("PARENT"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [SESSION], nextCursor: null }),
       "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
@@ -67,7 +68,7 @@ describe("CL02 routes", () => {
     });
     await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}/sessions` });
 
-    expect(await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030")).toBeOnTheScreen();
+    expect(await screen.findByRole("tab", { name: "Lịch học", selected: true })).toBeOnTheScreen();
     expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions`);
 
     // Opened straight from a link: back has no history, so it lands on the class list (Đính, #73, 01/12/2026).
@@ -84,6 +85,7 @@ describe("CL02 routes", () => {
   ] as const)("after leaving the class for the top-level switcher, %s", async (_, name, role, pathname) => {
     storeSession(fakeSession("PARENT"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [SESSION], nextCursor: null }),
       "GET /students": () => json(200, { items: [MINH, NGOC], nextCursor: null }),
@@ -91,7 +93,7 @@ describe("CL02 routes", () => {
       "GET /me/classes": () => json(200, { items: [], nextCursor: null }),
     });
     await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}/sessions` });
-    await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030");
+    await screen.findByRole("tab", { name: "Lịch học", selected: true });
 
     await openStudentChooser();
     await act(async () => fireEvent.press(screen.getByRole(role, { name })));
@@ -102,12 +104,13 @@ describe("CL02 routes", () => {
   it("opens a class's sessions for the tutor", async () => {
     storeSession(fakeSession("TUTOR"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [SESSION], nextCursor: null }),
     });
     await renderRouter("./src/app", { initialUrl: `/tutor/classes/${CLASS_ID}/sessions` });
 
-    expect(await screen.findByText("Lớp Toán 8 đại số, 1 buổi từ 20/11 đến 20/11/2030")).toBeOnTheScreen();
+    expect(await screen.findByRole("tab", { name: "Lịch học", selected: true })).toBeOnTheScreen();
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/sessions`);
     expect(server.unexpected).toEqual([]);
   });
@@ -117,6 +120,7 @@ describe("CL01 routes", () => {
   it("opens a class for the parent and goes on to its sessions", async () => {
     storeSession(fakeSession("PARENT"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [SESSION], nextCursor: null }),
       "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
@@ -125,11 +129,11 @@ describe("CL01 routes", () => {
     });
     await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}` });
 
-    expect(await screen.findByText("Củng cố hằng đẳng thức.")).toBeOnTheScreen();
+    expect(await screen.findByRole("button", { name: "Xem thỏa thuận ›" })).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Lớp học" })).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem lịch lớp" })));
-    expect(await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030")).toBeOnTheScreen();
+    expect(await screen.findByRole("tab", { name: "Lịch học", selected: true })).toBeOnTheScreen();
     expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions`);
 
     // Back from CL02 returns to the class it came from.
@@ -140,6 +144,7 @@ describe("CL01 routes", () => {
   it("opened from a link, back lands on the class list", async () => {
     storeSession(fakeSession("PARENT"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [SESSION], nextCursor: null }),
       "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
@@ -147,7 +152,7 @@ describe("CL01 routes", () => {
       "GET /me/classes": () => json(200, { items: [], nextCursor: null }),
     });
     await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}` });
-    await screen.findByText("Củng cố hằng đẳng thức.");
+    await screen.findByRole("button", { name: "Xem thỏa thuận ›" });
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
     expect(screen).toHavePathname("/parent/classes");
@@ -157,6 +162,7 @@ describe("CL01 routes", () => {
   it("leaving CL01 and choosing another child opens that child's class list", async () => {
     storeSession(fakeSession("PARENT"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [SESSION], nextCursor: null }),
       "GET /students": () => json(200, { items: [MINH, NGOC], nextCursor: null }),
@@ -164,7 +170,7 @@ describe("CL01 routes", () => {
       "GET /me/classes": () => json(200, { items: [], nextCursor: null }),
     });
     await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}` });
-    await screen.findByText("Củng cố hằng đẳng thức.");
+    await screen.findByRole("button", { name: "Xem thỏa thuận ›" });
 
     await chooseOtherChild();
 
@@ -177,14 +183,15 @@ describe("CL01 routes", () => {
   it("opens a class for the tutor, named by the student, and goes on to its sessions", async () => {
     storeSession(fakeSession("TUTOR"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => json(200, CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [SESSION], nextCursor: null }),
     });
     await renderRouter("./src/app", { initialUrl: `/tutor/classes/${CLASS_ID}` });
 
-    expect(await screen.findByText("Minh An")).toBeOnTheScreen();
+    expect(await screen.findByText("Minh An · Lớp 8")).toBeOnTheScreen();
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem lịch lớp" })));
-    expect(await screen.findByText("Lớp Toán 8 đại số, 1 buổi từ 20/11 đến 20/11/2030")).toBeOnTheScreen();
+    expect(await screen.findByRole("tab", { name: "Lịch học", selected: true })).toBeOnTheScreen();
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/sessions`);
     expect(server.unexpected).toEqual([]);
   });
@@ -194,6 +201,7 @@ describe("class list route", () => {
   it("the Lớp học tab opens the list, 'Xem lớp' opens CL01 and back returns to the list", async () => {
     storeSession(fakeSession("PARENT"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
       "GET /students/{studentId}/needs": () => json(200, { items: [], nextCursor: null }),
       "GET /me/offers": () => json(200, { items: [], nextCursor: null }),
@@ -211,7 +219,7 @@ describe("class list route", () => {
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem lớp" })));
     expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}`);
-    expect(await screen.findByText("Củng cố hằng đẳng thức.")).toBeOnTheScreen();
+    expect(await screen.findByRole("button", { name: "Xem thỏa thuận ›" })).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
     expect(screen).toHavePathname("/parent/classes");
@@ -239,7 +247,7 @@ describe("choosing another child on a class screen (Codex review of #295)", () =
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lớp" })));
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lịch lớp" })));
     expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions`);
-    await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030");
+    await screen.findByRole("tab", { name: "Lịch học", selected: true });
     await chooseOtherChild();
     expect(screen).toHavePathname("/parent/classes");
     expect(await screen.findByText("Bảo Ngọc chưa có lớp nào. Lớp sẽ hiện ở đây sau khi gia sư chấp nhận đề nghị.")).toBeOnTheScreen();
@@ -260,7 +268,7 @@ describe("choosing another child on a class screen (Codex review of #295)", () =
     server = serve();
     await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}` });
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lịch lớp" })));
-    await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030");
+    await screen.findByRole("tab", { name: "Lịch học", selected: true });
 
     await chooseOtherChild();
 
@@ -275,7 +283,7 @@ describe("choosing another child on a class screen (Codex review of #295)", () =
     await renderRouter("./src/app", { initialUrl: "/parent" });
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lịch của Minh An" })));
     expect(screen).toHavePathname(`/parent/classes/${CLASS_ID}/sessions`);
-    await screen.findByText("Toán 8, 1 buổi từ 20/11 đến 20/11/2030");
+    await screen.findByRole("tab", { name: "Lịch học", selected: true });
 
     await chooseOtherChild();
     expect(screen).toHavePathname("/parent/classes");
@@ -303,6 +311,7 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
     const ACTIVE_CLASS = { ...CLASS, state: "ACTIVE" };
     storeSession(fakeSession("TUTOR"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => withEtag(200, ACTIVE_CLASS, '"1"'),
       "GET /classes/{classId}/sessions": () => json(200, { items: [PAST, SESSION], nextCursor: null }),
       "GET /classes/{classId}/goal-versions": () => json(200, { items: [], nextCursor: null }),
@@ -323,11 +332,13 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lịch lớp" })));
-    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Đổi, hủy và học bù ›" })));
+    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Tiến độ" })));
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Đổi, hủy và học bù" })));
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/schedule-changes`);
     expect(await screen.findByText("Lớp chưa có đề nghị đổi lịch hoặc học bù nào.")).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lịch lớp" })));
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: /Buổi 2 trên 2/ })));
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Nhật ký chuyên môn" })));
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/sessions/${PAST.id}/log`);
@@ -355,6 +366,7 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
     const ACTIVE_CLASS = { ...CLASS, state: "ACTIVE" };
     storeSession(fakeSession("PARENT"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => json(200, ACTIVE_CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [PAST], nextCursor: null }),
       "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
@@ -432,6 +444,7 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
     // 1. Parent CL01 -> PH10 progress
     storeSession(fakeSession("PARENT"));
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => json(200, ACTIVE_CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [PAST], nextCursor: null }),
       "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
@@ -481,6 +494,7 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
     storeSession(fakeSession("TUTOR"));
     server.restore();
     server = mockApi({
+      "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
       "GET /classes/{classId}": () => json(200, ACTIVE_CLASS),
       "GET /classes/{classId}/sessions": () => json(200, { items: [PAST], nextCursor: null }),
       "GET /students/{studentId}/classes/{classId}/progress": () => json(200, progress),

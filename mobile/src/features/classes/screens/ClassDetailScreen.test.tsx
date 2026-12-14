@@ -229,6 +229,7 @@ describe("CL01 Chi tiết lớp", () => {
     await screen.findByText("Không tải được dữ liệu. Kiểm tra kết nối rồi thử lại.", {}, { timeout: 10_000 });
     expect(screen.queryByText(GOAL)).toBeNull();
     await press("Thử lại");
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem thỏa thuận ›" })));
     expect(await screen.findByText(GOAL)).toBeOnTheScreen();
   }, 15_000);
 
@@ -276,11 +277,11 @@ describe("CL01 Chi tiết lớp", () => {
       { session: fakeSession("TUTOR") },
     );
 
-    expect(await screen.findByRole("tab", { name: "Tổng quan lớp" })).toBeSelected();
+    expect(await screen.findByRole("tab", { name: "Tiến độ" })).toBeSelected();
     await press("Xem thỏa thuận ›");
     await press("Tiến trình học ›");
     expect(onProgress).toHaveBeenCalledWith(CLASS_ID);
-    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Học liệu" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Học liệu ›" })));
     expect(onMaterials).toHaveBeenCalledWith(CLASS_ID);
   });
 });
