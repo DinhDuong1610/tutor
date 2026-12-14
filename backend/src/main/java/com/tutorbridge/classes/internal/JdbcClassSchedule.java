@@ -17,6 +17,23 @@ public class JdbcClassSchedule implements ClassSchedule {
 
     @Override
     @Transactional(propagation=Propagation.MANDATORY, readOnly=true)
+    public List<StartedClass> startedClasses(Instant from, Instant to, UUID afterClassId, int limit) {
+        return jdbc.sql("""
+                select c.id,s.started,c.ended_at from classes c
+                join lateral (select min(lower(during)) as started from lesson_sessions
+                    where class_id=c.id and state<>'CANCELLED') s on true
+                where s.started>=:from and s.started<:to
+                    and (cast(:after as uuid) is null or c.id>cast(:after as uuid))
+                order by c.id limit :limit
+                """).param("from",Timestamp.from(from)).param("to",Timestamp.from(to))
+                .param("after",afterClassId==null ? null : afterClassId.toString())
+                .param("limit",Math.min(200,Math.max(1,limit))).query((rs,n)->new StartedClass(
+                        rs.getObject("id",UUID.class),rs.getTimestamp("started").toInstant(),
+                        rs.getTimestamp("ended_at")==null ? null : rs.getTimestamp("ended_at").toInstant())).list();
+    }
+
+    @Override
+    @Transactional(propagation=Propagation.MANDATORY, readOnly=true)
     public List<Session> page(UUID classId, Instant from, Instant to, UUID afterSessionId, int limit) {
         return jdbc.sql("""
                 select id,lower(during) as starts,upper(during) as ends,state,revision
