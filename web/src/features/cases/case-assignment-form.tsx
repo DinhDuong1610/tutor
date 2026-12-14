@@ -66,7 +66,7 @@ export function CaseAssignmentForm({
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">Phân công xử lý</h2>
         <p className="text-sm text-muted-foreground">
-          Chỉ quản trị có quyền điều phối hỗ trợ (MANAGE_SUPPORT) mới được phân công vụ việc.
+          Chỉ nhân sự điều phối hỗ trợ mới được phân công vụ việc.
         </p>
       </div>
       {staffResult.status !== "ok" ? (

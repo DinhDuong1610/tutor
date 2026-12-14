@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { formatDateTime } from "@tutorbridge/shared";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useServerCommand } from "@/shared/form/use-server-command";
 import { useServerFieldErrors } from "@/shared/form/use-server-field-errors";
@@ -62,7 +62,18 @@ export function GrantRequestForm({ caseId, etag, caseState, defaultRequestedUnti
   );
 
   const command = useServerCommand(trackedAction);
-  const otherErrors = useServerFieldErrors(command.result, form.setError, ["materialVersionId", "purpose"]);
+  const mappedResult = useMemo(() => {
+    if (command.result?.state !== "failed" || !command.result.fields.requestedUntil) {
+      return command.result;
+    }
+    const { requestedUntil, ...rest } = command.result.fields;
+    return { ...command.result, fields: { requestedUntilLocal: requestedUntil, ...rest } };
+  }, [command.result]);
+  const otherErrors = useServerFieldErrors(mappedResult, form.setError, [
+    "materialVersionId",
+    "purpose",
+    "requestedUntilLocal",
+  ]);
   const { locked, busy, markSubmitted } = useEtagLock(etag, command);
   useRefreshOnConfirm(command.result);
 
@@ -75,7 +86,7 @@ export function GrantRequestForm({ caseId, etag, caseState, defaultRequestedUnti
     <div className="flex flex-col gap-4">
       <Notice
         tone="info"
-        message="Quản trị không mặc định đọc học liệu riêng. Chỉ xin quyền VIEW_ORIGINAL tối đa 24 giờ khi cần thiết cho vụ việc; chủ sở hữu nguồn phải chấp thuận trước khi xem được tài liệu."
+        message="Quản trị không mặc định đọc học liệu riêng. Chỉ xin quyền xem tài liệu gốc tối đa 24 giờ khi cần thiết cho vụ việc; chủ sở hữu nguồn phải chấp thuận trước khi xem được tài liệu."
       />
       {!activeCase ? (
         <Notice
@@ -102,7 +113,11 @@ export function GrantRequestForm({ caseId, etag, caseState, defaultRequestedUnti
         <div className="flex flex-col gap-1">
           <h3 className="font-semibold">Xin cấp quyền tạm đọc học liệu</h3>
           <p className="text-sm text-muted-foreground">
-            Phạm vi yêu cầu cố định: <span className="font-medium text-foreground">VIEW_ORIGINAL</span> (chỉ xem bản gốc, không tải hàng loạt, không AI, không đáp án).
+            Phạm vi yêu cầu cố định:{" "}
+            <span className="font-medium text-foreground">
+              Xem tài liệu gốc (tối đa 24 giờ, chỉ xem bản gốc, không tải hàng loạt, không AI, không đáp án)
+            </span>
+            .
           </p>
         </div>
         <FormField

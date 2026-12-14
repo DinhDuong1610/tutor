@@ -52,7 +52,7 @@ export function PrivacyRetryForm({ requestId, etag, action }: Props) {
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">Thử lại các kho xóa đang lỗi</h2>
         <p className="text-sm text-muted-foreground">
-          Đưa các kho ở trạng thái Lỗi khi xóa (FAILED) vào hàng chờ xử lý lại. Quyền truy cập dữ liệu vẫn bị chặn cho tới khi toàn bộ kho hoàn tất.
+          Đưa các kho ở trạng thái Lỗi khi xóa vào hàng chờ xử lý lại. Quyền truy cập dữ liệu vẫn bị chặn cho tới khi toàn bộ kho hoàn tất.
         </p>
       </div>
       <TextareaField

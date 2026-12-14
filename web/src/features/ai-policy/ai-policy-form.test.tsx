@@ -153,4 +153,28 @@ describe("AiPolicyForm (AD08)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Lưu cấu hình AI" }));
     expect(await screen.findByText("Đã lưu cấu hình AI phiên bản v5 (đang bật).")).toBeTruthy();
   });
+
+  it("syncs defaults when policy updates while form is clean and shows reload action on 409 conflict", async () => {
+    const action = vi.fn<Action>().mockResolvedValueOnce({
+      state: "failed",
+      title: "Conflict",
+      fields: {},
+      kind: "conflict",
+      code: "IDEMPOTENCY_KEY_REUSED",
+    });
+
+    const view = render(<AiPolicyForm policy={ENABLED_POLICY} etag='"3"' action={action} />);
+    expect((screen.getByRole("radio", { name: /Bật AI/ }) as HTMLInputElement).checked).toBe(true);
+
+    // Clean form syncs to external policy updates (such as emergency disable refresh)
+    view.rerender(<AiPolicyForm policy={{ ...ENABLED_POLICY, version: "v4", enabled: false }} etag='"4"' action={action} />);
+    await waitFor(() => expect((screen.getByRole("radio", { name: /Tắt AI/ }) as HTMLInputElement).checked).toBe(true));
+
+    await userEvent.type(screen.getByLabelText("Lý do thay đổi cấu hình"), "Thử xung đột khóa.");
+    await userEvent.click(screen.getByRole("button", { name: "Lưu cấu hình AI" }));
+    expect(await screen.findByText(/trùng khóa thao tác nhưng nội dung khác trước/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tải lại" })).toBeTruthy();
+    expect((screen.getByLabelText("Lý do thay đổi cấu hình") as HTMLTextAreaElement).value).toBe("Thử xung đột khóa.");
+    expect(screen.queryByText(/GS08|spentVnd/)).toBeNull();
+  });
 });

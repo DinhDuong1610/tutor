@@ -28,6 +28,7 @@ import { LookupIdForm } from "./lookup-id-form";
 import {
   CASE_FILTERS,
   CASE_QUEUES,
+  caseCategoryLabel,
   caseDetailHref,
   caseFilterOf,
   caseListHref,
@@ -35,6 +36,7 @@ import {
   caseStatusOf,
   defaultCaseQueue,
   defaultGrantUntilLocal,
+  grantCapabilityLabel,
   grantRequestStatusOf,
   grantStatusOf,
   isGrantActive,
@@ -237,7 +239,7 @@ export async function CasesQueueView({
       {invalidAssigneeParam ? (
         <Notice
           tone="warning"
-          message="Mã người xử lý (assigneeId) trên đường dẫn chưa đúng định dạng UUID."
+          message="Mã người xử lý trên đường dẫn chưa đúng định dạng UUID."
           action={
             <Link
               href={caseListHref({ queue, state: filter })}
@@ -291,7 +293,7 @@ export async function CasesQueueView({
                   return (
                     <tr key={c.id} className="border-t align-top">
                       <td className="px-3 py-2 font-mono">{code}</td>
-                      <td className="px-3 py-2 break-words">{c.category}</td>
+                      <td className="px-3 py-2 break-words">{caseCategoryLabel(c.category)}</td>
                       <td className="px-3 py-2">
                         <StatusLabel label={status.label} tone={status.tone} />
                       </td>
@@ -396,7 +398,7 @@ function CaseGrantRequestsList({
                           aria-describedby={`grant-code-${grant.id}`}
                           className="font-medium text-primary underline-offset-4 hover:underline"
                         >
-                          Xem tài liệu gốc (VIEW_ORIGINAL)
+                          Xem tài liệu gốc
                         </a>
                       ) : null}
                       <Link
@@ -529,7 +531,7 @@ export async function CaseDetailView({
               <dt className="text-muted-foreground">Mã vụ việc</dt>
               <dd className="font-mono break-all">{supportCase.id}</dd>
               <dt className="text-muted-foreground">Phân loại</dt>
-              <dd className="break-words">{supportCase.category}</dd>
+              <dd className="break-words">{caseCategoryLabel(supportCase.category)}</dd>
               <dt className="text-muted-foreground">Người xử lý</dt>
               <dd className="break-words">{formatAssignee(supportCase.assigneeId, session.accountId, staffMap)}</dd>
               <dt className="text-muted-foreground">Mã người báo cáo</dt>
@@ -552,7 +554,7 @@ export async function CaseDetailView({
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Tài khoản liên quan và hạn chế (AD05)</h2>
+            <h2 className="text-lg font-semibold">Tài khoản liên quan và hạn chế</h2>
             <p className="text-sm text-muted-foreground">
               Mở hồ sơ hạn chế tài khoản từ vụ việc này để xem lớp bị ảnh hưởng, khóa hoặc mở khóa theo đúng quyền vụ việc.
             </p>
@@ -577,14 +579,14 @@ export async function CaseDetailView({
                   href={`/admin/accounts?caseId=${encodeURIComponent(supportCase.id)}`}
                   className="rounded-md border px-3 py-2 text-sm font-medium text-primary"
                 >
-                  Mở AD05 nhập mã thành viên lớp
+                  Tra cứu thành viên lớp để xem hạn chế
                 </Link>
               ) : null}
             </div>
             <LookupIdForm
               id="case-lookup-account"
               label="Mở tài khoản khác trong vụ việc (UUID)"
-              hint="Nhập UUID tài khoản liên quan (như gia sư hoặc phụ huynh của lớp liên quan) để mở AD05 gắn với vụ việc này."
+              hint="Nhập UUID tài khoản liên quan (như gia sư hoặc phụ huynh của lớp liên quan) để mở hồ sơ hạn chế gắn với vụ việc này."
               buttonLabel="Mở hồ sơ hạn chế tài khoản"
               basePath="/admin/accounts"
               queryParams={{ caseId: supportCase.id }}
@@ -633,9 +635,20 @@ export async function CaseDetailView({
           ) : (
             <Notice
               tone="info"
-              message="Chỉ quản trị có quyền điều phối hỗ trợ (MANAGE_SUPPORT) mới được phân công hoặc đổi người xử lý."
+              message="Chỉ nhân sự điều phối hỗ trợ mới được phân công hoặc đổi người xử lý."
             />
           )}
+          {supportCase.assigneeId === null ? (
+            <Notice
+              tone="info"
+              message="Vụ việc chưa có người xử lý; cần phân công người phụ trách trước khi xử lý tiếp."
+            />
+          ) : supportCase.assigneeId !== session.accountId ? (
+            <Notice
+              tone="info"
+              message="Vụ việc này hiện được giao cho người xử lý khác; chỉ người được giao mới chuyển trạng thái, phản hồi hoặc xin quyền đọc học liệu trừ khi được phân công lại."
+            />
+          ) : null}
           <CaseTransitionForm
             caseId={supportCase.id}
             etag={etag}
@@ -738,7 +751,7 @@ export async function GrantRequestDetailView({ grantRequestId }: { grantRequestI
 
 /** AD07 active grant workspace view: verifies admin session, loads getSupportGrant with ETag, exposes VIEW_ORIGINAL and revoke. */
 export async function SupportGrantView({ grantId }: { grantId: string }) {
-  await verifyAdminSession();
+  const session = await getAdminSessionView();
 
   const back = (
     <Link href="/admin/cases" className="self-start text-primary underline-offset-4 hover:underline">
@@ -786,9 +799,15 @@ export async function SupportGrantView({ grantId }: { grantId: string }) {
         tone="info"
         message="Chỉ xem được tài liệu gốc khi quyền tạm còn hiệu lực (tối đa 24 giờ), chưa bị thu hồi và học liệu chưa bị thu hồi/xóa. Mọi lần mở tài liệu đều được kiểm quyền và ghi nhật ký."
       />
+      {grant.revokedAt === null && isActive && grant.granteeId !== session.accountId ? (
+        <Notice
+          tone="info"
+          message="Chỉ người được cấp quyền tạm mới mở xem trực tiếp tài liệu gốc khi quyền còn hiệu lực."
+        />
+      ) : null}
 
       <section className="flex flex-col gap-3 rounded-lg border bg-background p-4">
-        <h2 className="text-lg font-semibold">Thông tin quyền tạm ({grant.capability})</h2>
+        <h2 className="text-lg font-semibold">Thông tin quyền tạm</h2>
         <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[12rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Mã quyền tạm</dt>
           <dd className="font-mono break-all">{grant.id}</dd>
@@ -806,7 +825,7 @@ export async function SupportGrantView({ grantId }: { grantId: string }) {
           <dt className="text-muted-foreground">Chủ nguồn chấp thuận</dt>
           <dd className="font-mono break-all">{grant.approvedBy}</dd>
           <dt className="text-muted-foreground">Phạm vi</dt>
-          <dd>{grant.capability}</dd>
+          <dd>{grantCapabilityLabel(grant.capability)}</dd>
           <dt className="text-muted-foreground">Hiệu lực đến</dt>
           <dd className="tabular-nums">{formatDateTime(grant.expiresAt)}</dd>
           {grant.revokedAt ? (
@@ -824,7 +843,7 @@ export async function SupportGrantView({ grantId }: { grantId: string }) {
               rel="noopener noreferrer"
               className="inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
             >
-              Xem tài liệu gốc (VIEW_ORIGINAL)
+              Xem tài liệu gốc
             </a>
           </div>
         ) : (

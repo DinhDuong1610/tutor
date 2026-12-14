@@ -21,12 +21,12 @@ describe("AuditFilterForm (AD10)", () => {
   it("validates UUIDs and date range before navigating", async () => {
     render(<AuditFilterForm filters={{}} />);
 
-    await userEvent.type(screen.getByLabelText("Mã đối tượng (objectId)"), "bad-uuid");
+    await userEvent.type(screen.getByLabelText("Mã đối tượng"), "bad-uuid");
     await userEvent.click(screen.getByRole("button", { name: "Lọc nhật ký" }));
     expect(await screen.findByText("Lỗi: Nhập mã đối tượng đúng định dạng UUID.")).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
 
-    await userEvent.clear(screen.getByLabelText("Mã đối tượng (objectId)"));
+    await userEvent.clear(screen.getByLabelText("Mã đối tượng"));
     fireEvent.change(screen.getByLabelText("Từ thời điểm (giờ Việt Nam)"), { target: { value: "2026-12-13T12:00" } });
     fireEvent.change(screen.getByLabelText("Đến thời điểm (giờ Việt Nam)"), { target: { value: "2026-12-13T10:00" } });
     await userEvent.click(screen.getByRole("button", { name: "Lọc nhật ký" }));
@@ -38,10 +38,10 @@ describe("AuditFilterForm (AD10)", () => {
     render(<AuditFilterForm filters={{ objectId: CASE_ID }} />);
     expect(screen.getByRole("link", { name: "Xóa bộ lọc" }).getAttribute("href")).toBe("/admin/audit");
 
-    await userEvent.type(screen.getByLabelText("Người thực hiện (actorId)"), ACTOR_ID);
-    await userEvent.type(screen.getByLabelText("Loại thao tác (eventType)"), "ACCOUNT_LOCKED");
-    await userEvent.type(screen.getByLabelText("Loại đối tượng (objectType)"), "ACCOUNT");
-    await userEvent.type(screen.getByLabelText("Mã truy vết (traceId)"), "trace-abc");
+    await userEvent.type(screen.getByLabelText("Người thực hiện"), ACTOR_ID);
+    await userEvent.type(screen.getByLabelText("Loại thao tác"), "ACCOUNT_LOCKED");
+    await userEvent.type(screen.getByLabelText("Loại đối tượng"), "ACCOUNT");
+    await userEvent.type(screen.getByLabelText("Mã truy vết"), "trace-abc");
     fireEvent.change(screen.getByLabelText("Từ thời điểm (giờ Việt Nam)"), { target: { value: "2026-12-13T07:00" } });
     fireEvent.change(screen.getByLabelText("Đến thời điểm (giờ Việt Nam)"), { target: { value: "2026-12-13T15:00" } });
     await userEvent.click(screen.getByRole("button", { name: "Lọc nhật ký" }));
@@ -49,5 +49,6 @@ describe("AuditFilterForm (AD10)", () => {
     expect(push).toHaveBeenCalledWith(
       `/admin/audit?actorId=${ACTOR_ID}&objectType=ACCOUNT&objectId=${CASE_ID}&eventType=ACCOUNT_LOCKED&traceId=trace-abc&from=${encodeURIComponent("2026-12-13T00:00:00.000Z")}&to=${encodeURIComponent("2026-12-13T08:00:00.000Z")}`,
     );
+    expect(screen.queryByText(/\(objectId\)|\(actorId\)|\(eventType\)|\(objectType\)|\(traceId\)/)).toBeNull();
   });
 });

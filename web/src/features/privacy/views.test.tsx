@@ -290,19 +290,29 @@ describe("AD09 PrivacyQueueView & PrivacyRequestDetailView", () => {
     expect(screen.getByText("Đang giữ tối thiểu")).toBeTruthy();
     expect(screen.getByText("Quá hạn rà lại")).toBeTruthy();
     expect(screen.getByText("Đã giải phóng")).toBeTruthy();
-    expect(screen.getByText("Có quyết định giữ tối thiểu đã quá hạn rà lại. Dữ liệu vẫn được giữ nguyên cho tới khi nhân sự PRIVACY giải phóng hoặc đặt quyết định giữ tối thiểu mới.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Có quyết định giữ tối thiểu đã quá hạn rà lại. Dữ liệu vẫn được giữ nguyên cho tới khi nhân sự phụ trách quyền riêng tư giải phóng hoặc đặt quyết định giữ tối thiểu mới.",
+      ),
+    ).toBeTruthy();
     expect(screen.getAllByText("Ngày rà lại")).toHaveLength(3);
     expect(screen.getByText("Thời điểm giải phóng")).toBeTruthy();
     expect(screen.getByText("09:15 14/12/2026")).toBeTruthy();
     // Only the two unreleased holds have "Giải phóng" button; the released hold has none.
     expect(screen.getAllByRole("button", { name: "Giải phóng" })).toHaveLength(2);
+    expect(screen.queryByText(/DB_CONTENT|RETRIEVAL_INDEX|\(CLOSED\)|\(PRIVACY\)|\(FAILED\)|Mã kho/)).toBeNull();
     detailPrivacy.unmount();
 
-    // Non-PRIVACY admin (e.g. requester viewing detail without PRIVACY capability) cannot see release buttons.
+    // Non-PRIVACY admin (e.g. requester viewing detail without PRIVACY capability) cannot see interactive privacy forms.
     stubPrivacyApi(() => json(200, overdueRequest, { ETag: '"5"' }), ["AUDIT"]);
     render(await PrivacyRequestDetailView({ requestId: REQUEST_ID }));
     expect(screen.getByText("Quá hạn rà lại")).toBeTruthy();
     expect(screen.getByText("09:15 14/12/2026")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Giải phóng" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Thử lại các kho đang lỗi" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Đặt giữ tối thiểu và thông báo" })).toBeNull();
+    expect(
+      screen.getByText(/Chỉ nhân sự phụ trách quyền riêng tư mới có quyền thử lại kho lỗi/),
+    ).toBeTruthy();
   });
 });

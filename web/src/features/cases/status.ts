@@ -116,6 +116,25 @@ export function caseStatusOf(state: CaseState): { label: string; tone: StatusTon
   }
 }
 
+const CASE_CATEGORY_LABELS: Record<string, string> = {
+  CLASS: "Lớp học",
+  SESSION: "Buổi học",
+  SCHEDULE: "Lịch học",
+  MATERIAL: "Học liệu",
+  CONTENT: "Nội dung",
+  ACCOUNT: "Tài khoản",
+  VERIFICATION: "Xác minh hồ sơ",
+  PRIVACY: "Quyền riêng tư",
+  TECHNICAL: "Kỹ thuật",
+  GENERAL: "Hỗ trợ chung",
+  OTHER: "Khác",
+};
+
+export function caseCategoryLabel(category: string): string {
+  const normalized = category.trim().toUpperCase();
+  return CASE_CATEGORY_LABELS[normalized] ?? category;
+}
+
 export function messageAudienceOf(audience: MessageAudience): { label: string; tone: StatusTone } {
   return audience === "INTERNAL_SUPPORT"
     ? { label: "Ghi chú nội bộ", tone: "warning" }
@@ -155,6 +174,15 @@ export function grantStatusOf(
     return { label: "Đã hết hạn", tone: "warning" };
   }
   return { label: "Đang hiệu lực", tone: "success" };
+}
+
+export function grantCapabilityLabel(capability: string): string {
+  switch (capability) {
+    case "VIEW_ORIGINAL":
+      return "Xem tài liệu gốc (tối đa 24 giờ, chỉ xem tại chỗ)";
+    default:
+      return capability;
+  }
 }
 
 export type TransitionOption = {

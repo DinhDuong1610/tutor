@@ -16,6 +16,7 @@ import { CommandFeedback, useEtagLock } from "./command-feedback";
 import { GrantRevokeForm } from "./grant-revoke-form";
 import { makeApproveAccessScreenSchema, type ApproveAccessScreen } from "./schemas";
 import {
+  grantCapabilityLabel,
   grantStatusOf,
   shortCode,
   toVietnamDatetimeLocal,
@@ -43,7 +44,14 @@ export function GrantApproveForm({ grantRequestId, caseId, etag, requestedUntil,
     defaultValues: { expiresAtLocal: toVietnamDatetimeLocal(requestedUntil) },
   });
   const command = useServerCommand(approveAction);
-  const otherErrors = useServerFieldErrors(command.result, form.setError, ["expiresAtLocal" as never]);
+  const mappedResult = useMemo(() => {
+    if (command.result?.state !== "failed" || !command.result.fields.expiresAt) {
+      return command.result;
+    }
+    const { expiresAt, ...rest } = command.result.fields;
+    return { ...command.result, fields: { expiresAtLocal: expiresAt, ...rest } };
+  }, [command.result]);
+  const otherErrors = useServerFieldErrors(mappedResult, form.setError, ["expiresAtLocal"]);
   const { locked, busy, markSubmitted } = useEtagLock(etag, command);
 
   const expiresLocalValue = useWatch({ control: form.control, name: "expiresAtLocal" }) ?? "";
@@ -56,7 +64,7 @@ export function GrantApproveForm({ grantRequestId, caseId, etag, requestedUntil,
       <div className="flex flex-col gap-4">
         <Notice
           tone="success"
-          message={`Đã cấp quyền tạm ${shortCode(grant.id)} (${grant.capability}), hết hạn lúc ${formatDateTime(grant.expiresAt)}.`}
+          message={`Đã cấp quyền tạm ${shortCode(grant.id)} (${grantCapabilityLabel(grant.capability)}), hết hạn lúc ${formatDateTime(grant.expiresAt)}.`}
         />
         <section className="flex flex-col gap-3 rounded-lg border bg-background p-4">
           <div className="flex flex-wrap items-center gap-3">
@@ -67,7 +75,7 @@ export function GrantApproveForm({ grantRequestId, caseId, etag, requestedUntil,
             <dt className="text-muted-foreground">Mã quyền tạm</dt>
             <dd className="font-mono break-all">{grant.id}</dd>
             <dt className="text-muted-foreground">Phạm vi</dt>
-            <dd>{grant.capability}</dd>
+            <dd>{grantCapabilityLabel(grant.capability)}</dd>
             <dt className="text-muted-foreground">Hiệu lực đến</dt>
             <dd className="tabular-nums">{formatDateTime(grant.expiresAt)}</dd>
             <dt className="text-muted-foreground">Phiên bản</dt>
@@ -80,7 +88,7 @@ export function GrantApproveForm({ grantRequestId, caseId, etag, requestedUntil,
               rel="noopener noreferrer"
               className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
             >
-              Xem tài liệu gốc (VIEW_ORIGINAL)
+              Xem tài liệu gốc
             </a>
             <Link
               href={`/admin/support-grants/${grant.id}`}
@@ -115,7 +123,7 @@ export function GrantApproveForm({ grantRequestId, caseId, etag, requestedUntil,
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">Chấp thuận quyền tạm</h2>
         <p className="text-sm text-muted-foreground">
-          Chỉ chủ sở hữu nguồn hiện tại mới được chấp thuận (VIEW_ORIGINAL); người hỗ trợ không thể tự cấp quyền cho chính mình.
+          Chỉ chủ sở hữu nguồn hiện tại mới được chấp thuận quyền xem tài liệu gốc; người hỗ trợ không thể tự cấp quyền cho chính mình.
         </p>
       </div>
       <FormField

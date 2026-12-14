@@ -33,8 +33,8 @@ describe("EvaluationFilterForm (AD02)", () => {
 
     expect(screen.getByRole("link", { name: "Xóa bộ lọc" }).getAttribute("href")).toBe("/admin/overview");
 
-    await userEvent.selectOptions(screen.getByLabelText("Chỉ số (metric)"), "PLAN_APPROVAL");
-    await userEvent.selectOptions(screen.getByLabelText("Chế độ phễu (funnelMode)"), "S");
+    await userEvent.selectOptions(screen.getByLabelText("Chỉ số"), "PLAN_APPROVAL");
+    await userEvent.selectOptions(screen.getByLabelText("Chế độ phễu"), "S");
     fireEvent.change(screen.getByLabelText("Từ thời điểm (giờ Việt Nam)"), {
       target: { value: "2026-12-01T07:00" },
     });

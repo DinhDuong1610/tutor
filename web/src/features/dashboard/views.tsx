@@ -16,6 +16,7 @@ import {
   funnelModeLabelOf,
   metricLabelOf,
   parseEvaluationSearchParams,
+  stepLabelOf,
   type EvaluationFilterQuery,
   type EvaluationMetric,
   type EvaluationSearchInput,
@@ -111,7 +112,7 @@ export async function EvaluationOverviewView({ searchParams }: { searchParams: E
       {metrics.dataCompleteness === "PARTIAL" ? (
         <Notice
           tone="warning"
-          message="Dữ liệu sự kiện trong kỳ chưa đầy đủ (PARTIAL). Hệ thống không tự bù số bị thiếu."
+          message="Dữ liệu sự kiện trong kỳ chưa đầy đủ. Hệ thống không tự bù số bị thiếu."
         />
       ) : null}
 
@@ -127,7 +128,7 @@ export async function EvaluationOverviewView({ searchParams }: { searchParams: E
         <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[14rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Kỳ báo cáo (giờ Việt Nam)</dt>
           <dd className="tabular-nums">{`${formatDateTime(metrics.from)} – ${formatDateTime(metrics.to)}`}</dd>
-          <dt className="text-muted-foreground">Chốt số liệu lúc (asOf)</dt>
+          <dt className="text-muted-foreground">Chốt số liệu lúc</dt>
           <dd className="tabular-nums">{formatDateTime(metrics.asOf)}</dd>
           <dt className="text-muted-foreground">Chế độ phễu</dt>
           <dd>{funnelModeLabelOf(metrics.funnelMode)}</dd>
@@ -161,7 +162,7 @@ export async function EvaluationOverviewView({ searchParams }: { searchParams: E
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Chi tiết từng bước (steps)</h2>
+        <h2 className="text-lg font-semibold">Chi tiết từng bước</h2>
         {metrics.steps.length === 0 ? (
           <EmptyState message="Chưa có bước thống kê chi tiết cho chỉ số này." />
         ) : (
@@ -180,7 +181,7 @@ export async function EvaluationOverviewView({ searchParams }: { searchParams: E
               <tbody>
                 {metrics.steps.map((step) => (
                   <tr key={step.name} className="border-t align-top">
-                    <td className="px-3 py-2 font-medium break-words">{step.name}</td>
+                    <td className="px-3 py-2 font-medium break-words">{stepLabelOf(step.name)}</td>
                     <td className="px-3 py-2 tabular-nums">{step.count.toLocaleString("vi-VN")}</td>
                   </tr>
                 ))}
@@ -188,6 +189,28 @@ export async function EvaluationOverviewView({ searchParams }: { searchParams: E
             </table>
           </div>
         )}
+      </section>
+
+      <section aria-labelledby="supplemental-metrics-heading" className="flex flex-col gap-3">
+        <h2 id="supplemental-metrics-heading" className="text-lg font-semibold">
+          Chỉ số vận hành bổ sung
+        </h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-1 rounded-lg border bg-background p-4">
+            <h3 className="text-sm font-semibold text-muted-foreground">Chi phí AI thực tế</h3>
+            <p className="text-sm font-medium text-foreground">Chưa có số liệu tách riêng từ API</p>
+            <p className="text-sm text-muted-foreground">
+              Giao diện không tự suy diễn; kiểm tra cấu hình và dự toán theo phiên bản ở mục Chính sách AI.
+            </p>
+          </div>
+          <div className="flex flex-col gap-1 rounded-lg border bg-background p-4">
+            <h3 className="text-sm font-semibold text-muted-foreground">Tình trạng hàng chờ hỗ trợ</h3>
+            <p className="text-sm font-medium text-foreground">Chưa có số liệu tách riêng từ API</p>
+            <p className="text-sm text-muted-foreground">
+              Theo dõi chi tiết các vụ việc đang mở tại hàng chờ hỗ trợ.
+            </p>
+          </div>
+        </div>
       </section>
     </>
   );

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   allowedTransitionsOf,
+  caseCategoryLabel,
   caseDetailHref,
   caseFilterOf,
   caseListHref,
@@ -8,6 +9,7 @@ import {
   caseStatusOf,
   defaultCaseQueue,
   defaultGrantUntilLocal,
+  grantCapabilityLabel,
   grantRequestStatusOf,
   grantStatusOf,
   messageAudienceOf,
@@ -105,5 +107,12 @@ describe("AD06/AD07 support case status helpers", () => {
     const base = Date.parse("2026-12-13T05:00:00.000Z");
     expect(defaultGrantUntilLocal(24, base)).toBe("2026-12-14T11:59");
     expect(defaultGrantUntilLocal(4, base)).toBe("2026-12-13T16:00");
+  });
+
+  it("translates uppercase support case categories while keeping custom strings intact", () => {
+    expect(caseCategoryLabel("CLASS")).toBe("Lớp học");
+    expect(caseCategoryLabel("material")).toBe("Học liệu");
+    expect(caseCategoryLabel("Kỹ thuật")).toBe("Kỹ thuật");
+    expect(grantCapabilityLabel("VIEW_ORIGINAL")).toBe("Xem tài liệu gốc (tối đa 24 giờ, chỉ xem tại chỗ)");
   });
 });

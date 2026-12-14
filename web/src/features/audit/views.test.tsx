@@ -140,7 +140,11 @@ describe("AD10 AuditLogView", () => {
     expect(screen.getByText("11:15 13/12/2026")).toBeTruthy();
     expect(screen.getByText(ADMIN_ID)).toBeTruthy();
     expect(screen.getByText("Hệ thống")).toBeTruthy();
-    expect(screen.getByText("ACCOUNT_LOCKED")).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Khóa tài khoản" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Tài khoản" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Hết hạn quyền tạm đọc học liệu" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Quyền truy cập tạm" })).toBeTruthy();
+    expect(screen.queryByText(/^(ACCOUNT_LOCKED|ACCOUNT|SUPPORT_GRANT_EXPIRED|SUPPORT_GRANT)$/)).toBeNull();
     expect(screen.getByText("Nghi ngờ chia sẻ thông tin trái phép trong vụ việc.")).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();
     expect(screen.getByText("Thành công")).toBeTruthy();
@@ -208,7 +212,8 @@ describe("AD10 AuditLogView", () => {
 
     const fetchInvalid = stubAuditApi(() => json(200, { items: [], nextCursor: null }));
     render(await AuditLogView({ searchParams: { objectId: "not-a-uuid" } }));
-    expect(screen.getByText("Mã đối tượng (objectId) chưa đúng định dạng UUID.")).toBeTruthy();
+    expect(screen.getByText("Mã đối tượng chưa đúng định dạng UUID.")).toBeTruthy();
+    expect(screen.queryByText(/\(objectId\)|\(actorId\)|\(eventType\)|\(objectType\)|\(traceId\)/)).toBeNull();
     expect(fetchInvalid).toHaveBeenCalledTimes(1); // Only /admin/session, never called /admin/audit
   });
 

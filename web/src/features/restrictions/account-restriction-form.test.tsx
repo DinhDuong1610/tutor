@@ -164,8 +164,8 @@ describe("AccountRestrictionForm (AD05)", () => {
     expect(unlockAction.mock.calls[1][1]).toBe(unlockAction.mock.calls[0][1]);
   });
 
-  it("shows read-only notice for DELETED accounts", () => {
-    render(
+  it("shows read-only notice for DELETED and UNVERIFIED accounts", () => {
+    const deleted = render(
       <AccountRestrictionForm
         accountId={ACCOUNT_ID}
         accountRole="TUTOR"
@@ -177,6 +177,76 @@ describe("AccountRestrictionForm (AD05)", () => {
       />,
     );
     expect(screen.getByText(/Tài khoản đã ở trạng thái đã xóa/)).toBeTruthy();
+    deleted.unmount();
+
+    render(
+      <AccountRestrictionForm
+        accountId={ACCOUNT_ID}
+        accountRole="PARENT"
+        accountStatus="UNVERIFIED"
+        etag='"6"'
+        requiresCaseId={false}
+        lockAction={vi.fn<Action>()}
+        unlockAction={vi.fn<Action>()}
+      />,
+    );
+    expect(screen.getByText(/Tài khoản chưa xác minh email nên chưa thể thực hiện khóa hoặc mở khóa/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Khóa tài khoản|Mở khóa tài khoản/ })).toBeNull();
+  });
+
+  it("keeps lock confirmation message after router refresh flips accountStatus to LOCKED and handles 409 conflict", async () => {
+    const lockAction = vi
+      .fn<Action>()
+      .mockResolvedValueOnce({
+        state: "failed",
+        title: "Yêu cầu không được chấp nhận.",
+        fields: {},
+        kind: "conflict",
+        code: "ACCOUNT_STATE_CONFLICT",
+      })
+      .mockResolvedValueOnce({
+        state: "confirmed",
+        data: { operationId: OP_ID, state: "SUCCEEDED", traceId: "0".repeat(32) },
+      });
+
+    const view = render(
+      <AccountRestrictionForm
+        accountId={ACCOUNT_ID}
+        accountRole="TUTOR"
+        accountStatus="ACTIVE"
+        etag='"1"'
+        requiresCaseId={false}
+        lockAction={lockAction}
+        unlockAction={vi.fn<Action>()}
+      />,
+    );
+
+    await userEvent.type(screen.getByLabelText("Lý do khóa tài khoản"), "Kiểm tra khóa và xung đột.");
+    await userEvent.click(screen.getByRole("button", { name: "Khóa tài khoản và thu hồi phiên" }));
+    expect(
+      await screen.findByText(/Trạng thái tài khoản đã thay đổi từ lúc bạn mở\. Tải lại để xem trạng thái hiện tại\./),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tải lại" })).toBeTruthy();
+    expect((screen.getByLabelText("Lý do khóa tài khoản") as HTMLTextAreaElement).value).toBe(
+      "Kiểm tra khóa và xung đột.",
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Khóa tài khoản và thu hồi phiên" }));
+    expect(await screen.findByText(/Đã khóa tài khoản 11111111/)).toBeTruthy();
+
+    view.rerender(
+      <AccountRestrictionForm
+        accountId={ACCOUNT_ID}
+        accountRole="TUTOR"
+        accountStatus="LOCKED"
+        etag='"2"'
+        requiresCaseId={false}
+        lockAction={lockAction}
+        unlockAction={vi.fn<Action>()}
+      />,
+    );
+    expect(screen.getByText(/Đã khóa tài khoản 11111111/)).toBeTruthy();
+    expect(screen.queryByText(/Đã mở khóa tài khoản 11111111/)).toBeNull();
   });
 });
 

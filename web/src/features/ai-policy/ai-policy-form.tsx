@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { CommandFeedback, useEtagLock, useRefreshOnConfirm } from "@/shared/form/etag-command";
 import { useServerCommand } from "@/shared/form/use-server-command";
@@ -29,7 +29,7 @@ const ENABLED_OPTIONS = [
   {
     value: "false",
     label: "Tắt AI",
-    hint: "GS08 hiện 'AI tạm không dùng được'. Gia sư vẫn soạn thủ công bình thường.",
+    hint: "Màn hình soạn bài của gia sư sẽ hiện 'AI tạm không dùng được'. Gia sư vẫn soạn thủ công bình thường.",
   },
   {
     value: "true",
@@ -145,6 +145,18 @@ export function AiPolicyForm({ policy, etag, action }: Props) {
   );
   useRefreshOnConfirm(command.result, resetReasonOnConfirm);
 
+  useEffect(() => {
+    if (!form.formState.isDirty) {
+      form.reset({
+        enabled: policy.enabled ? "true" : "false",
+        provider: policy.provider ?? "",
+        model: policy.model ?? "",
+        moneyCapVnd: policy.moneyCapVnd !== null ? String(policy.moneyCapVnd) : "",
+        reason: "",
+      });
+    }
+  }, [policy.version, policy.enabled, policy.provider, policy.model, policy.moneyCapVnd, form]);
+
   const selectedEnabled = useWatch({ control: form.control, name: "enabled" });
   const moneyCapRaw = useWatch({ control: form.control, name: "moneyCapVnd" }) ?? "";
   const reasonValue = useWatch({ control: form.control, name: "reason" }) ?? "";
@@ -179,7 +191,7 @@ export function AiPolicyForm({ policy, etag, action }: Props) {
         <div className="flex flex-col gap-1">
           <h2 className="text-lg font-semibold">Cập nhật cấu hình AI</h2>
           <p className="text-sm text-muted-foreground">
-            Mỗi lần lưu tạo một phiên bản chính sách mới. Tiền đã chi/dự toán (spentVnd) được tính theo từng phiên bản chính sách.
+            Mỗi lần lưu tạo một phiên bản chính sách mới. Tiền đã chi và dự toán được tính theo từng phiên bản chính sách.
           </p>
         </div>
 

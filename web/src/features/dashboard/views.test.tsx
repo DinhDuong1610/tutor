@@ -147,7 +147,8 @@ describe("AD02 EvaluationOverviewView", () => {
     );
 
     const partialView = render(await EvaluationOverviewView({ searchParams: {} }));
-    expect(screen.getByText(/Dữ liệu sự kiện trong kỳ chưa đầy đủ \(PARTIAL\)/)).toBeTruthy();
+    expect(screen.getByText(/Dữ liệu sự kiện trong kỳ chưa đầy đủ\. Hệ thống không tự bù số bị thiếu\./)).toBeTruthy();
+    expect(screen.queryByText(/\(PARTIAL\)/)).toBeNull();
     expect(screen.getByText("Không áp dụng (N = 0)")).toBeTruthy();
     expect(screen.queryByText("0%")).toBeNull();
     expect(screen.getByText("500")).toBeTruthy();
@@ -221,9 +222,35 @@ describe("AD02 EvaluationOverviewView", () => {
 
     const fetchInvalid = stubEvaluationApi(() => json(200, {}));
     const invalidQuery = render(await EvaluationOverviewView({ searchParams: { metric: "INVALID" } }));
-    expect(screen.getByText("Chỉ số đánh giá (metric) trên đường dẫn chưa hợp lệ.")).toBeTruthy();
+    expect(screen.getByText("Chỉ số đánh giá trên đường dẫn chưa hợp lệ.")).toBeTruthy();
     expect(fetchInvalid).toHaveBeenCalledTimes(1); // Only /admin/session
     invalidQuery.unmount();
+
+    stubEvaluationApi(() =>
+      json(200, {
+        from: "2026-12-01T00:00:00Z",
+        to: "2026-12-13T10:00:00Z",
+        definitionVersion: "eval-def-v2",
+        metric: "SESSION_CONFIRMATION",
+        asOf: "2026-12-13T10:05:00Z",
+        steps: [
+          { name: "DUE", count: 10 },
+          { name: "AWAITING_PARENT", count: 3 },
+        ],
+        eligibleCohortCount: 10,
+        notYetEligibleCount: 2,
+        funnelMode: "ALL",
+        ratio: { numerator: 7, denominator: 10, value: 0.7, status: "AVAILABLE" },
+        dataCompleteness: "COMPLETE",
+      }),
+    );
+    const enumStepsView = render(await EvaluationOverviewView({ searchParams: {} }));
+    expect(screen.getByText("Buổi học đến hạn xác nhận")).toBeTruthy();
+    expect(screen.getByText("Đang chờ phụ huynh xác nhận")).toBeTruthy();
+    expect(screen.getAllByText("Chưa có số liệu tách riêng từ API").length).toBe(2);
+    expect(screen.queryByText(/^(DUE|AWAITING_PARENT)$/)).toBeNull();
+    expect(screen.queryByText(/\(asOf\)|\(steps\)|\(PARTIAL\)/)).toBeNull();
+    enumStepsView.unmount();
 
     stubEvaluationApi(() =>
       json(401, {

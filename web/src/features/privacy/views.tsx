@@ -300,7 +300,7 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
 
       <Notice
         tone="info"
-        message="Quyền truy cập đã bị chặn ngay tại thời điểm tiếp nhận. Yêu cầu chỉ tự chuyển Đã đóng (CLOSED) khi mọi kho đều Đã xóa hoặc Giữ tối thiểu và đã qua hạn sao lưu; bản sao lưu khôi phục phải áp lại nhật ký xóa trước khi mở dịch vụ."
+        message="Quyền truy cập đã bị chặn ngay tại thời điểm tiếp nhận. Yêu cầu chỉ tự chuyển Đã đóng khi mọi kho đều Đã xóa hoặc Giữ tối thiểu và đã qua hạn sao lưu; bản sao lưu khôi phục phải áp lại nhật ký xóa trước khi mở dịch vụ."
       />
 
       {hasFailedStore ? (
@@ -320,7 +320,7 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
       {hasOverdueHold ? (
         <Notice
           tone="warning"
-          message="Có quyết định giữ tối thiểu đã quá hạn rà lại. Dữ liệu vẫn được giữ nguyên cho tới khi nhân sự PRIVACY giải phóng hoặc đặt quyết định giữ tối thiểu mới."
+          message="Có quyết định giữ tối thiểu đã quá hạn rà lại. Dữ liệu vẫn được giữ nguyên cho tới khi nhân sự phụ trách quyền riêng tư giải phóng hoặc đặt quyết định giữ tối thiểu mới."
         />
       ) : null}
 
@@ -355,7 +355,7 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
             <table className="w-full text-left text-sm">
               <thead className="bg-muted">
                 <tr>
-                  {["Kho lưu trữ", "Mã kho", "Trạng thái", "Mã lỗi gần nhất"].map((column) => (
+                  {["Kho lưu trữ", "Trạng thái", "Mã lỗi gần nhất"].map((column) => (
                     <th key={column} scope="col" className="px-3 py-2 font-semibold">
                       {column}
                     </th>
@@ -368,7 +368,6 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
                   return (
                     <tr key={store.store} className="border-t align-top">
                       <td className="px-3 py-2 font-medium break-words">{privacyStoreLabel(store.store)}</td>
-                      <td className="px-3 py-2 font-mono">{store.store}</td>
                       <td className="px-3 py-2">
                         <StatusLabel label={storeStatus.label} tone={storeStatus.tone} />
                       </td>
@@ -382,7 +381,7 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
         )}
       </section>
 
-      {hasFailedStore && req.state !== "CLOSED" ? (
+      {canPrivacy && hasFailedStore && req.state !== "CLOSED" ? (
         <PrivacyRetryForm requestId={req.id} etag={etag} action={retryPrivacyStoresAction} />
       ) : null}
 
@@ -438,13 +437,20 @@ export async function PrivacyRequestDetailView({ requestId }: { requestId: strin
         )}
       </section>
 
-      <PrivacyHoldForm
-        requestId={req.id}
-        etag={etag}
-        requestState={req.state}
-        defaultReviewAtLocal={defaultReviewLocal}
-        action={holdMinimalPrivacyDataAction}
-      />
+      {canPrivacy ? (
+        <PrivacyHoldForm
+          requestId={req.id}
+          etag={etag}
+          requestState={req.state}
+          defaultReviewAtLocal={defaultReviewLocal}
+          action={holdMinimalPrivacyDataAction}
+        />
+      ) : (
+        <Notice
+          tone="info"
+          message="Chỉ nhân sự phụ trách quyền riêng tư mới có quyền thử lại kho lỗi, đặt hoặc giải phóng quyết định giữ tối thiểu."
+        />
+      )}
     </AdminPage>
   );
 }

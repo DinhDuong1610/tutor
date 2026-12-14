@@ -6,6 +6,7 @@ import {
   funnelModeLabelOf,
   metricLabelOf,
   parseEvaluationSearchParams,
+  stepLabelOf,
 } from "./status";
 
 describe("AD02 evaluation status helpers", () => {
@@ -70,5 +71,13 @@ describe("AD02 evaluation status helpers", () => {
     expect(completenessStatusOf("COMPLETE")).toEqual({ label: "Dữ liệu đầy đủ", tone: "success" });
     expect(completenessStatusOf("PARTIAL")).toEqual({ label: "Thiếu một phần dữ liệu", tone: "warning" });
     expect(completenessStatusOf("NO_DATA")).toEqual({ label: "Chưa có dữ liệu", tone: "neutral" });
+  });
+
+  it("translates backend step enum codes into Vietnamese while keeping custom labels intact", () => {
+    expect(stepLabelOf("NEED_CONFIRMED")).toBe("Nhu cầu đã xác nhận");
+    expect(stepLabelOf("CLASS_STARTED_ELIGIBLE_28_DAYS")).toBe("Lớp đủ hạn theo dõi 28 ngày");
+    expect(stepLabelOf("AWAITING_PARENT")).toBe("Đang chờ phụ huynh xác nhận");
+    expect(stepLabelOf("FIRST_APPROVAL_ELIGIBLE_14_DAYS")).toBe("Bài soạn duyệt lần đầu đủ hạn 14 ngày");
+    expect(stepLabelOf("Nhu cầu đã xác nhận")).toBe("Nhu cầu đã xác nhận");
   });
 });
