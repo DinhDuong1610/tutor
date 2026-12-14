@@ -10,6 +10,8 @@ Thứ tự (sau khi cắt P1, PLAN-R0 10.6): S6-prep chỉ `Checkbox`, `SegmentT
 - Nhóm lịch/ngân sách: `DayChipRow`, `TimeSlotChip`, `Stepper`, `BudgetSlider`, `WeekStrip` cùng test riêng. Commit `f35fbcb`.
 - Đã chạy `npm test --workspace @tutorbridge/mobile -- --runInBand --testPathPatterns='(DayChipRow|TimeSlotChip|Stepper|BudgetSlider|WeekStrip).test'`: **5 suite, 9 test đạt**. Test dùng API async của Testing Library v14; các lần chạy đầu lỗi do thiếu await đã sửa.
 - `npm run typecheck --workspace @tutorbridge/mobile`: đạt sau khi thêm các nhóm tiếp theo. Lint và các test nhóm thẻ/header đang kiểm tra; chưa kết luận gate toàn mobile.
+- Nhóm thẻ/chỉ số: `ProgressRing`, `BentoStat`, `TicketCard`, `MiniPaperCal`, `StatusPill`, `SpecRow`, `DashedAddCard`, `IconTileRow`, `MaterialRow`, mỗi component có test riêng. Commit `97be378`.
+- Kiểm tra sau nhóm thẻ/header: `npm run lint --workspace @tutorbridge/mobile` và `npm run typecheck --workspace @tutorbridge/mobile` đạt; `npm test --workspace @tutorbridge/mobile -- --maxWorkers=2 --testPathPatterns='src/shared/ui/.*.test.tsx'`: **20 suite, 115 test đạt** (gồm test UI có sẵn). Đang chạy toàn bộ mobile.
 - Tiếp theo: hoàn thiện thẻ/header/tab, chạy lint/typecheck/toàn bộ test mobile. Chỉ tạo file UI mới, không sửa file thuộc U1a. Không sửa HANDOFF/TASKS chung theo giới hạn giao việc.
 
 Đã hoàn thành toàn bộ phạm vi R0-A của luồng **S6b** trên nhánh `feature/S6b-mobile-b` (không chạm file thuộc S6a, `shared/**`, `contracts/**`, `packages/api-client`, và đã cắt sạch P1 theo `PLAN-R0` mục 10.6):
