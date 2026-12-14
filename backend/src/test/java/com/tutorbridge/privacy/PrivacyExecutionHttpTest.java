@@ -209,6 +209,33 @@ class PrivacyExecutionHttpTest extends HttpTest {
         purge.sweep(); assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
         assertThat(store.exists(objectKey)).isFalse();
     }
+    @Test void AC_UC16_04_manual_retry_after_exhaustion_purges_real_bytes_without_resetting_the_fence() throws Exception {
+        UUID id=createSource();
+        jdbc.sql("update material_versions set object_key=? where id=?").params("../invalid-"+source,source).update();
+        for (int n=0;n<3;n++) {
+            purge.sweep();
+            jdbc.sql("update privacy_store_tasks set retry_at=now()-interval '1 second' where request_id=? and state='FAILED'").param(id).update();
+        }
+        assertThat(state(id)).isEqualTo("PARTIAL_FAILURE");
+        assertThat(jdbc.sql("select attempts from privacy_store_tasks where request_id=? and store='OBJECTS_AND_VERSIONS'").param(id).query(Integer.class).single()).isEqualTo(3);
+        assertThat(store.exists(objectKey)).isTrue();
+        jdbc.sql("update material_versions set object_key=? where id=?").params(objectKey,source).update();
+        privacy=newActor(Actor.Role.ADMIN);
+        jdbc.sql("insert into admin_assignments(account_id,capability,granted_by) values (?,'PRIVACY',?)")
+                .params(privacy.accountId(),privacy.accountId()).update();
+        long revision=jdbc.sql("select revision from privacy_requests where id=?").param(id).query(Long.class).single();
+        mvc.perform(post("/api/v1/admin/privacy/"+id+"/retry").with(sessions().as(privacy))
+                .header("Idempotency-Key",UUID.randomUUID().toString()).header("If-Match","\""+revision+"\"")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Storage repaired\"}"))
+                .andExpect(Contract.matches()).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("PURGING"));
+        assertThat(store.exists(objectKey)).isTrue(); // Queued is not completed.
+        purge.sweep();
+        assertThat(state(id)).isEqualTo("ACTIVE_STORES_PURGED");
+        assertThat(store.exists(objectKey)).isFalse();
+        assertThat(jdbc.sql("select attempts from privacy_store_tasks where request_id=? and store='OBJECTS_AND_VERSIONS'").param(id).query(Integer.class).single()).isEqualTo(4);
+        assertThat(jdbc.sql("select count(*) from privacy_store_tasks where request_id=? and state='SUCCEEDED' and evidence_ref is not null").param(id).query(Integer.class).single()).isEqualTo(6);
+        assertThat(jdbc.sql("select state from material_versions where id=?").param(source).query(String.class).single()).isEqualTo("DELETED");
+    }
     @Test void AC_UC16_04_a_failed_final_commit_resumes_from_the_accepted_intent_without_reauth_secret() throws Exception {
         var input=new com.tutorbridge.privacy.internal.PrivacyCreationService.Input("MATERIAL_VERSION",source,token(owner));
         // The existing audit API refuses a missing trace. Failure occurs after all final transaction writes.
