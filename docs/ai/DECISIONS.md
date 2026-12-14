@@ -20,6 +20,10 @@
 | FK-11 | Gộp vào nền: #357 (vòng claim của worker, còn 1 ý rà phải sửa), TB-352 (hợp đồng đánh dấu đoạn nguồn, V24), #359 (cảnh báo trang PDF ít chữ), #360 (tài liệu). | Đính | 12/12/2026 |
 | FK-15 | UC16 giữ tối thiểu: hết `reviewAt` mà chưa gia hạn thì **không tự xóa**, chờ người duyệt. Hold giữ nguyên tới khi PRIVACY được giao giải phóng (`releaseMinimalPrivacyHold`, thao tác mới trong hợp đồng) hoặc giữ tiếp bằng hold mới; quá hạn thì nhắc lại hằng ngày và hiện cảnh báo quá hạn trên màn quản trị. Bỏ cờ `tutorbridge.privacy.hold-lapse-purge` và đường tự xóa sau hạn. | Đính | 14/12/2026 |
 | FK-16 | Giao diện mobile dựng lại theo frame v2 trên trang Figma `87:2` (bố cục, component, cỡ chữ, khoảng cách, câu chữ, trạng thái), theo báo cáo `docs/ai/acceptance/report-2026-12-14-ui.md`. Màn chỉ tính đạt khi PM chấm mọi tiêu chí ≥4/5 trên ảnh đặt cạnh Figma. Màu nút chính `#B04D0A` và font Be Vietnam Pro giữ theo #278/ADR-0009 (AA) cho tới khi Đính nói khác. | Đính | 14/12/2026 |
+| FK-17 | Bản P0 **cắt xóa dữ liệu phạm vi STUDENT** (xóa hồ sơ con). UC16 trong P0 chỉ gồm phạm vi tài khoản và phiên bản tài liệu; phụ huynh muốn xóa hồ sơ con thì gửi yêu cầu hỗ trợ. D10 nghiệm thu theo phạm vi còn lại. | Đính | 15/12/2026 |
+| FK-18 | Nhà cung cấp AI: **OpenRouter** (API tương thích OpenAI), model **Claude Sonnet 5.5**. Tên model để trong cấu hình `OPENROUTER_MODEL`, khóa `OPENROUTER_API_KEY` do Đính tự đặt vào `.env`; agent không đọc, không in khóa. Giữ quy tắc FK-04: thiếu khóa thì AI báo tạm không dùng được, không giả kết quả. | Đính | 15/12/2026 |
+| FK-19 | Cho phép push lên `origin` (`DinhDuong1610/tutor`) nhánh `dev` và các nhánh `feature/S#-...`. Không push `main`; repo nhóm cũ vẫn chặn. | Đính | 15/12/2026 |
+| FK-20 | Gộp nhánh phiên PM (`claude/pm-acceptance-50f51e`, tiêu chí D01–D12, bản rà kế hoạch, bằng chứng D01–D02) vào `dev`. | Đính | 15/12/2026 |
 
 ## Manager chọn (Đính xem lại sau)
 Ghi mỗi quyết định một dòng: ngày, luồng, nội dung, căn cứ tài liệu.

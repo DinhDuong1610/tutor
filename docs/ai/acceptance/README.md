@@ -16,7 +16,7 @@ PM chỉ ghi tiêu chí và biên bản. PM không sửa code sản phẩm, khô
 | [D06](D06.md) | Nhật ký buổi, phụ huynh xác nhận | UC09 | AT18 | S4, S6 | Chưa |
 | [D08](D08.md) | Tiến trình học (phần buổi học), số đo đánh giá | UC13 P0 | AT20 | S4, S6, S7 | Chưa |
 | [D09](D09.md) | Hỗ trợ, quyền tạm 24 giờ, khóa tài khoản, kiểm toán | UC14 | AT11, AT15 | S5, S6, S7 | Chưa |
-| [D10](D10.md) | Yêu cầu xóa dữ liệu và xử lý | UC16 | AT07, AT19 | S5, S6, S7 | Chưa |
+| [D10](D10.md) | Yêu cầu xóa dữ liệu và xử lý (phạm vi tài khoản, phiên bản tài liệu; STUDENT cắt theo FK-17) | UC16 | AT07, AT19 | S5, S6, S7 | Chưa |
 | [D12](D12.md) | Hộp thông báo | UC15 | AT13, AT16 (độ trễ) | mọi luồng, S0 | Có hộp thư và thông báo đề nghị |
 
 ### Phạm vi lần này (FK-14, 13/12/2026)
