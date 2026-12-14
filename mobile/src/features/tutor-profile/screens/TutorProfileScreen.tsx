@@ -44,11 +44,13 @@ const FIELDS = ["description", "experienceMonths", "rateVnd60"] as const;
  */
 export function TutorProfileScreen({ onBack, onNext }: Props) {
   const query = useTutorProfile();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<boolean | null>(null);
+  // A first save must keep the mounted editor and its command state; only a later visit opens summary.
+  if (query.data !== undefined && editing === null) setEditing(query.data.profile === null);
   return (
     <QueryScreen title={TITLE} onBack={onBack} query={query} padded={false}
       header={editing ? undefined : <BrandHeader variant="editorial" title="Hồ sơ của bạn" titleSize={23} eyebrow="Gia sư Toán 8" action={<Button singleLine title="Quay lại" variant="neutral" size="sm" onPress={onBack} />} />}>
-      {(loaded) => !editing && loaded.profile?.data.status === "APPROVED" ? <ProfileSummary loaded={loaded} onEdit={() => setEditing(true)} onEvidence={onNext} /> : <View style={styles.editor}><ProfileForm latest={loaded} onReload={query.refetch} onNext={onNext} /></View>}
+      {(loaded) => editing === false && loaded.profile && (loaded.profile.data.status === "APPROVED" || loaded.profile.data.status === "DRAFT") ? <ProfileSummary loaded={loaded} onEdit={() => setEditing(true)} onEvidence={onNext} /> : <View style={styles.editor}><ProfileForm latest={loaded} onReload={query.refetch} onNext={onNext} /></View>}
     </QueryScreen>
   );
 }
@@ -56,9 +58,12 @@ export function TutorProfileScreen({ onBack, onNext }: Props) {
 function ProfileSummary({ loaded, onEdit, onEvidence }: { loaded: TutorProfileData; onEdit: () => void; onEvidence: () => void }) {
   const profile = loaded.profile!.data;
   const mode = deriveProfileMode(loaded);
-  const verified = loaded.verification?.state === "VERIFIED";
+  const verified = profile.status === "APPROVED" && loaded.verification?.state === "VERIFIED" && loaded.verification.profileVersionId === profile.id;
   return <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.summary}>
     {verified ? <View style={styles.verified}><Icon name="verified_fill" color={colors.success} size={18} /><Text style={styles.verifiedText}>Đã xác thực: Toán 8, đại số</Text></View> : null}
+    {mode.kind === "edit" && mode.label && !verified ? <StatusRow {...mode.label} /> : null}
+    {mode.kind === "edit" && mode.verdict ? <Notice tone={mode.verdict.tone} message={mode.verdict.message} /> : null}
+    {mode.kind === "edit" && mode.stillPublicVersion !== null ? <Text style={styles.muted}>{`Phụ huynh vẫn thấy bản hồ sơ đã duyệt trước của bạn (phiên bản ${mode.stillPublicVersion}).`}</Text> : null}
     <View style={styles.summaryHeading}><SectionHeader index="01" title="Học phí & phương pháp" />{mode.kind !== "waiting" ? <Button singleLine title="Sửa ›" size="sm" variant="neutral" onPress={onEdit} /> : null}</View>
     <PaperCard><View style={styles.summaryStats}><View style={styles.summaryStat}><Text style={styles.caption}>Giá cơ sở / 60 phút</Text><Text style={styles.price}>{`${formatThousands(profile.rateVnd60)} ₫`}</Text></View><View style={styles.summaryStat}><Text style={styles.caption}>Kinh nghiệm (tự khai)</Text><Text style={styles.heading}>{`${profile.experienceMonths} tháng`}</Text></View></View>
       <WashiNoteCard title="Cách dạy (gia sư tự giới thiệu)" quote={profile.description} />

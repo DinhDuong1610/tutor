@@ -60,9 +60,9 @@ describe("GS02 Hồ sơ chuyên môn và học phí", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
-  it("FK-16 opens an approved profile as a summary, then opens the existing editor explicitly", async () => {
+  it.each(["APPROVED", "DRAFT"] as const)("FK-16 opens a saved %s profile as a summary, then opens the existing editor explicitly", async (status) => {
     server = mockApi({
-      "GET /me/tutor-profile": () => withEtag({ ...DRAFT, status: "APPROVED" }),
+      "GET /me/tutor-profile": () => withEtag({ ...DRAFT, status }),
       "GET /me/tutor-profile/verification": () => json(200, verification({ state: "VERIFIED", scope: "MATH8_ALGEBRA", approvedVersion: 1 })),
     });
     const onNext = jest.fn();
@@ -71,6 +71,7 @@ describe("GS02 Hồ sơ chuyên môn và học phí", () => {
     expect(screen.getByText("250.000 ₫")).toBeOnTheScreen();
     expect(screen.queryByLabelText("Mô tả cách dạy")).toBeNull();
     expect(screen.queryByText(/MATH8_ALGEBRA/)).toBeNull();
+    if (status === "DRAFT") expect(screen.queryByText("Đã xác thực: Toán 8, đại số")).toBeNull();
     await press("Xem minh chứng ›");
     expect(onNext).toHaveBeenCalledTimes(1);
     await press("Sửa ›");
