@@ -70,7 +70,9 @@ class SecurityConfig {
         http
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(c -> c.disable())
-                .cors(c -> c.configurationSource(cors(corsOrigins)))
+                // With an Expo web origin listed, CORS checks every Origin; the admin origins are added so the Next.js
+                // server's calls are not refused. Cookie writes from them still go through OriginFilter and CSRF.
+                .cors(c -> c.configurationSource(cors(withAdminOrigins(corsOrigins, adminOrigins))))
                 .formLogin(f -> f.disable())
                 .httpBasic(b -> b.disable())
                 .logout(l -> l.disable())
@@ -106,6 +108,11 @@ class SecurityConfig {
      * Browser origins of the Expo web build (local demo, PLAN-R0 W0-3). Bearer only: no cookies cross,
      * so cookie writes keep their Origin and CSRF checks. Empty, the default, allows no other origin.
      */
+    static List<String> withAdminOrigins(List<String> corsOrigins, List<String> adminOrigins) {
+        if (corsOrigins.stream().allMatch(o -> o.isBlank())) return corsOrigins;
+        return java.util.stream.Stream.concat(corsOrigins.stream(), adminOrigins.stream()).toList();
+    }
+
     static UrlBasedCorsConfigurationSource cors(List<String> origins) {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         List<String> allowed = origins.stream().map(String::strip).filter(o -> !o.isEmpty()).toList();

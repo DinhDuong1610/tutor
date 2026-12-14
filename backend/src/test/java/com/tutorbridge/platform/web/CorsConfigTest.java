@@ -20,7 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 /** The Expo web origin may call with a bearer token; no other origin, and never with cookies. */
 @WebMvcTest(controllers = CorsConfigTest.Probe.class)
 @Import({CorsConfigTest.Probe.class, WebSecurityTestConfig.class})
-@TestPropertySource(properties = "tutorbridge.security.cors-origins=http://localhost:8081")
+@TestPropertySource(properties = {"tutorbridge.security.cors-origins=http://localhost:8081",
+        "tutorbridge.security.admin-origins=http://localhost:3000"})
 class CorsConfigTest {
 
     private static final String EXPO_WEB = "http://localhost:8081";
@@ -47,6 +48,14 @@ class CorsConfigTest {
                         .header("Access-Control-Request-Headers", "authorization"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", EXPO_WEB))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+    }
+
+    @Test
+    void the_admin_web_origin_is_not_refused_when_expo_web_is_listed() throws Exception {
+        mvc.perform(options("/probe/cors").header("Origin", "http://localhost:3000")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isOk())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
     }
 
