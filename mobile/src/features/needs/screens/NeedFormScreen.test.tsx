@@ -100,6 +100,8 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     expect(screen.getByText("2 buổi/tuần")).toBeOnTheScreen();
     expect(screen.getByText("8 buổi / chu kỳ")).toBeOnTheScreen();
     expect(writes(server)).toHaveLength(0);
+    expect(screen.getByLabelText("Ngày bắt đầu chu kỳ").props.value).toBe("18/11/2026");
+    expect(screen.getByText("8 buổi · 90 phút · Trần chưa nhập")).toBeTruthy();
   });
 
   it("PH04 adjusts the budget through the accessible slider without submitting a draft", async () => {
@@ -152,10 +154,10 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     const [created] = writes(server);
     expect(new URL(created.url).pathname).toBe(`/api/v1/students/${MINH.id}/needs`);
     expect(created.headers.get("Idempotency-Key")).toBeTruthy();
-    expect(await created.json()).toEqual({ goal: GOAL, durationMinutes: 90, frequencyPer7Days: 2 });
+    expect(await created.json()).toEqual({ goal: GOAL, durationMinutes: 90, frequencyPer7Days: 2, cycleStartDate: TODAY });
     expect(
       await screen.findByText(
-        "Đã lưu nháp. Cần thêm: ngân sách, ngày bắt đầu, giờ rảnh của con. Chưa thể tìm gia sư từ bản nháp.",
+        "Đã lưu nháp. Cần thêm: ngân sách, giờ rảnh của con. Chưa thể tìm gia sư từ bản nháp.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Xem lại nhu cầu ›" })).toBeDisabled();
@@ -167,7 +169,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     expect(updated.method).toBe("PATCH");
     expect(updated.headers.get("If-Match")).toBe('"1"');
     // The whole draft, as updateNeedDraft replaces it (#16 Q3).
-    expect(await updated.json()).toEqual({ goal: GOAL, durationMinutes: 90, frequencyPer7Days: 2, budgetVndSession: 400000 });
+    expect(await updated.json()).toEqual({ goal: GOAL, durationMinutes: 90, frequencyPer7Days: 2, budgetVndSession: 400000, cycleStartDate: TODAY });
   });
 
   it("checks the fields on the device with PH04's copy and sends nothing until they are fixed", async () => {
@@ -252,7 +254,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     expect(await put.json()).toEqual({ timezone: "Asia/Ho_Chi_Minh", windows: MONDAY });
     // The saved calendar gives free time, so it is no longer missing.
     expect(
-      await screen.findByText("Đã lưu nháp. Cần thêm: ngân sách, ngày bắt đầu. Chưa thể tìm gia sư từ bản nháp."),
+      await screen.findByText("Đã lưu nháp. Cần thêm: ngân sách. Chưa thể tìm gia sư từ bản nháp."),
     ).toBeTruthy();
   });
 

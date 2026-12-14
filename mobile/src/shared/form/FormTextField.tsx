@@ -15,6 +15,7 @@ type Props<T extends FieldValues, TOut extends FieldValues> = InputProps & {
   hint?: string;
   variant?: TextFieldVariant;
   passwordToggle?: boolean;
+  leadingIcon?: import("@/shared/ui/Icon").IconName;
 };
 
 /**

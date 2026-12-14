@@ -72,13 +72,16 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     expect(screen.getByText("≤ 3.200.000 ₫")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Xem lại nhu cầu" })).toBeTruthy();
     for (const text of [
-      "Minh An, lớp 8",
+      "Lớp 8",
       "Toán 8, đại số, học trực tuyến",
       GOAL,
       "90 phút",
       "2 buổi/tuần",
       "400.000 ₫",
-      "Thứ 2, 4, 6: 18:00–21:00; Thứ 7: 08:00–11:00",
+      "T2 · 18:00–21:00",
+      "T4 · 18:00–21:00",
+      "T6 · 18:00–21:00",
+      "T7 · 08:00–11:00",
       "Không chọn",
       "8 buổi trong 28 ngày, 2 buổi mỗi tuần, từ 02/12 đến 29/12/2026",
       "Vòng nét đứt: số buổi cần mỗi tuần. Giờ cụ thể có khi gửi đề nghị cho gia sư.",
@@ -87,7 +90,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     }
     expect(screen.getByLabelText("Tuần 1, 2 buổi")).toBeTruthy();
     expect(screen.getByLabelText("Tuần 4, 2 buổi")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Xác nhận & Tìm gia sư ›" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Xác nhận & Tìm gia sư" })).toBeEnabled();
   });
 
   it("asks first, then confirms exactly the version shown (If-Match) and offers to find tutors", async () => {
@@ -104,7 +107,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     const { onFindTutors } = await renderReview();
     await screen.findByText(GOAL);
 
-    await press("Xác nhận & Tìm gia sư ›");
+    await press("Xác nhận & Tìm gia sư");
     expect(screen.getByRole("header", { name: "Xác nhận nhu cầu này?" })).toBeTruthy();
     expect(
       screen.getByText(
@@ -124,7 +127,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     expect(screen.getByText("Đã xác nhận")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Sửa lại" })).toBeEnabled();
 
-    await press("Tìm gia sư");
+    await press("Xác nhận & Tìm gia sư");
     expect(onFindTutors).toHaveBeenCalledWith(NEED_ID);
   });
 
@@ -137,7 +140,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     await renderReview();
     await screen.findByText(GOAL);
 
-    await press("Xác nhận & Tìm gia sư ›");
+    await press("Xác nhận & Tìm gia sư");
     // The top bar's back button has the same name; the sheet's comes last.
     await pressInSheet("Quay lại");
 
@@ -160,17 +163,17 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     await screen.findByText(GOAL);
     stored = need(3, "DRAFT", { ...COMPLETE, budgetVndSession: 500000 });
 
-    await press("Xác nhận & Tìm gia sư ›");
+    await press("Xác nhận & Tìm gia sư");
     await pressInSheet("Xác nhận nhu cầu");
     expect(
       await screen.findByText("Dữ liệu đã thay đổi từ lúc bạn mở. Tải lại để xem bản mới; phần bạn đã nhập hợp lệ được giữ lại."),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Xác nhận & Tìm gia sư ›" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xác nhận & Tìm gia sư" })).toBeDisabled();
 
     await press("Tải lại");
     // The newer version is what the parent now sees, and confirms.
     expect(await screen.findByText("500.000 ₫")).toBeTruthy();
-    await press("Xác nhận & Tìm gia sư ›");
+    await press("Xác nhận & Tìm gia sư");
     await pressInSheet("Xác nhận nhu cầu");
 
     expect(confirms(server).map((r) => r.headers.get("If-Match"))).toEqual(['"2"', '"3"']);
@@ -194,7 +197,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     });
     await screen.findByText("400.000 ₫");
 
-    await press("Xác nhận & Tìm gia sư ›");
+    await press("Xác nhận & Tìm gia sư");
     stored = need(3, "DRAFT", { ...COMPLETE, budgetVndSession: 500000 });
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: ["needs"] });
@@ -222,13 +225,13 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     });
     const { onFindTutors } = await renderReview();
     await screen.findByText(GOAL);
-    await press("Xác nhận & Tìm gia sư ›");
+    await press("Xác nhận & Tìm gia sư");
     await pressInSheet("Xác nhận nhu cầu");
 
     expect(
       await screen.findByText("Chưa rõ kết quả. Yêu cầu có thể đã được ghi nhận. Thử lại sẽ không tạo bản trùng."),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Xác nhận & Tìm gia sư ›" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xác nhận & Tìm gia sư" })).toBeDisabled();
     expect(onFindTutors).not.toHaveBeenCalled();
     await press("Thử lại");
 
@@ -249,7 +252,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     });
     await renderReview();
     await screen.findByText(GOAL);
-    await press("Xác nhận & Tìm gia sư ›");
+    await press("Xác nhận & Tìm gia sư");
     await pressInSheet("Xác nhận nhu cầu");
 
     expect(await screen.findByText("Giờ rảnh chưa đủ cho tuần 3.")).toBeTruthy();
@@ -268,7 +271,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
         "Đã lưu nháp. Cần thêm: ngân sách, số buổi mỗi tuần, ngày bắt đầu, giờ rảnh của con. Chưa thể tìm gia sư từ bản nháp.",
       ),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Xác nhận & Tìm gia sư ›" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Xác nhận & Tìm gia sư" })).toBeDisabled();
     await press("Sửa lại");
     expect(onEdit).toHaveBeenCalledWith(NEED_ID);
   });
@@ -283,7 +286,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
 
     expect(await screen.findByRole("header", { name: "Xem lại nhu cầu" })).toBeTruthy();
     // The title comes with the need; the actions wait for the child's calendar.
-    expect(await screen.findByRole("button", { name: "Tìm gia sư" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Xác nhận & Tìm gia sư" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Xác nhận nhu cầu" })).toBeNull();
     expect(screen.queryByText("Đã xác nhận nhu cầu. Bạn có thể tìm gia sư từ bản này.")).toBeNull();
   });
