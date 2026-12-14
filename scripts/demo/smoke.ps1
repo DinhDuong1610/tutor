@@ -156,7 +156,7 @@ try {
         $start = [DateTime]::Today.AddDays(7)
         $windows = @()
         for ($i=0; $i -lt 4; $i++) {
-            $at = [DateTimeOffset]::new($start.AddDays(7*$i).AddHours(10))
+            $at = [DateTimeOffset]::new($start.AddDays(7*$i).AddHours(19.5))
             $windows += @{start=$at.ToUniversalTime().ToString('o');end=$at.AddMinutes(90).ToUniversalTime().ToString('o');kind='AVAILABLE'}
         }
         $cal = Invoke-Api PH-A GET "/students/$($state.student)/calendar" -Expected @(200,404)
@@ -228,7 +228,7 @@ try {
         $goal = Invoke-Api GS-1 POST "/classes/$id/goal-versions" @{goal="$tag Practice linear equations in grade eight"} @{'If-Match'=$class.ETag} @(201)
         $null = Invoke-Api PH-A POST "/classes/$id/goal-versions/$($goal.Data.id)/decision" @{decision='APPROVE'} @{'If-Match'=$goal.ETag}
         $ss = Invoke-Api GS-1 GET "/classes/$id/sessions?limit=50"; $s = $ss.Data.items[0]
-        $at = ([DateTimeOffset]$s.during.start).AddHours(3)
+        $at = ([DateTimeOffset]$s.during.start).AddDays(2)
         # Explicitly make both proposed slots available; acceptance rechecks the real calendars.
         $cal = Invoke-Api PH-A GET "/students/$($state.student)/calendar"
         $windows = @($cal.Data.windows)
