@@ -42,9 +42,10 @@ public class ClassesDemoSeed implements LocalSeed {
             jdbc.sql("insert into availability_windows(id,calendar_id,during,kind) values (?,?,tstzrange(?,?,'[)'),'AVAILABLE') on conflict do nothing")
                     .params(id(key+"-window"),id(key+"-calendar"),now.minusDays(30),now.plusDays(60)).update();
         }
-        classroom("L1","A1","GS-1",now);
+        classroom("L1","A1","GS-1",evening(now));
         classroom("L2","B1","GS-2",evening(now));
-        classroom("L-END","A2","GS-1",now.plusHours(4));
+        // Past bookings remain active: keep GS-1's ended series a day after L1.
+        classroom("L-END","A2","GS-1",evening(now).plusDays(1));
         pendingOffer(now);
     }
     private static OffsetDateTime evening(OffsetDateTime time) {

@@ -40,17 +40,23 @@ class DemoSeedTest extends HttpTest {
         jdbc.sql("set constraints all immediate").update();
         var zone=java.time.ZoneId.of("Asia/Ho_Chi_Minh");
         var today=fixed.instant().atZone(zone).toLocalDate();
-        var l2=jdbc.sql("select lower(during) from lesson_sessions where class_id=? order by ordinal")
-                .param(IdentityDemoSeed.id("L2")).query(OffsetDateTime.class).list();
-        assertThat(l2).hasSize(8);
-        for (int i=0;i<8;i++) {
-            var local=l2.get(i).atZoneSameInstant(zone);
-            assertThat(local.toLocalTime()).isEqualTo(java.time.LocalTime.of(18,0));
-            assertThat(local.toLocalDate()).isEqualTo(today.minusDays(21).plusDays(i/2*7+i%2*3));
+        for (String key:java.util.List.of("L1","L2","L-END")) {
+            var starts=jdbc.sql("select lower(during) from lesson_sessions where class_id=? order by ordinal")
+                    .param(IdentityDemoSeed.id(key)).query(OffsetDateTime.class).list();
+            assertThat(starts).hasSize(8);
+            var firstDate=today.minusDays(21).plusDays(key.equals("L-END") ? 1 : 0);
+            for (int i=0;i<8;i++) {
+                var local=starts.get(i).atZoneSameInstant(zone);
+                assertThat(local.toLocalTime()).isEqualTo(java.time.LocalTime.of(18,0));
+                assertThat(local.toLocalDate()).isEqualTo(firstDate.plusDays(i/2*7+i%2*3));
+            }
+            assertThat(jdbc.sql("select upper(during) at time zone 'Asia/Ho_Chi_Minh' from lesson_sessions where class_id=?")
+                    .param(IdentityDemoSeed.id(key)).query(java.time.LocalDateTime.class).list())
+                    .hasSize(8).allSatisfy(end->assertThat(end.toLocalTime()).isEqualTo(java.time.LocalTime.of(19,30)));
+            assertThat(jdbc.sql("select lower(during) from offer_sessions where offer_id=? order by ordinal")
+                    .param(IdentityDemoSeed.id(key+"-offer")).query(OffsetDateTime.class).list())
+                    .containsExactlyElementsOf(starts);
         }
-        assertThat(jdbc.sql("select upper(during) at time zone 'Asia/Ho_Chi_Minh' from lesson_sessions where class_id=?")
-                .param(IdentityDemoSeed.id("L2")).query(java.time.LocalDateTime.class).list())
-                .allSatisfy(end->assertThat(end.toLocalTime()).isEqualTo(java.time.LocalTime.of(19,30)));
         var classStarts=jdbc.sql("select lower(during) from lesson_sessions where class_id in (?,?,?) order by id")
                 .params(IdentityDemoSeed.id("L1"),IdentityDemoSeed.id("L2"),IdentityDemoSeed.id("L-END"))
                 .query(OffsetDateTime.class).list();
