@@ -176,6 +176,15 @@ export function grantStatusOf(
   return { label: "Đang hiệu lực", tone: "success" };
 }
 
+export function grantCapabilityLabel(capability: string): string {
+  switch (capability) {
+    case "VIEW_ORIGINAL":
+      return "Xem tài liệu gốc (tối đa 24 giờ, chỉ xem tại chỗ)";
+    default:
+      return capability;
+  }
+}
+
 export type TransitionOption = {
   value: CaseTransitionState;
   label: string;

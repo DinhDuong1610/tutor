@@ -440,8 +440,10 @@ describe("Temporary 24h grant flow (AD07, INV-04, CR-006)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Chấp thuận quyền tạm" }));
 
-    expect(await screen.findByText(/Đã cấp quyền tạm 55555555 \(VIEW_ORIGINAL\)/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Xem tài liệu gốc (VIEW_ORIGINAL)" }).getAttribute("href")).toBe(
+    expect(
+      await screen.findByText(/Đã cấp quyền tạm 55555555 \(Xem tài liệu gốc \(tối đa 24 giờ, chỉ xem tại chỗ\)\)/),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Xem tài liệu gốc" }).getAttribute("href")).toBe(
       `/admin/support-grants/${GRANT_ID}/original`,
     );
 
@@ -489,5 +491,71 @@ describe("Temporary 24h grant flow (AD07, INV-04, CR-006)", () => {
     await userEvent.type(screen.getByLabelText("Mở tài khoản khác trong vụ việc (UUID)"), GRANT_ID);
     await userEvent.click(screen.getByRole("button", { name: "Mở hồ sơ hạn chế tài khoản" }));
     expect(push).toHaveBeenCalledWith(`/admin/accounts/${GRANT_ID}?caseId=${CASE_ID}`);
+  });
+
+  it("maps server 422 requestedUntil/expiresAt field errors and renders 409 conflict guidance with reload", async () => {
+    const requestedUntilIso = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
+    const validLocal = toVietnamDatetimeLocal(requestedUntilIso);
+
+    const reqAction = vi
+      .fn<ReqAction>()
+      .mockResolvedValueOnce({
+        state: "failed",
+        title: "Không hợp lệ.",
+        fields: { requestedUntil: "Thời hạn không được vượt quá 24 giờ." },
+        kind: "invalid",
+      })
+      .mockResolvedValueOnce({
+        state: "failed",
+        title: "Conflict",
+        fields: {},
+        kind: "conflict",
+        code: "SUPPORT_GRANT_STATE_CONFLICT",
+      });
+
+    const reqView = render(
+      <GrantRequestForm
+        caseId={CASE_ID}
+        etag='"2"'
+        caseState="IN_PROGRESS"
+        defaultRequestedUntilLocal={validLocal}
+        action={reqAction}
+      />,
+    );
+
+    await userEvent.type(screen.getByLabelText("Mã phiên bản học liệu (UUID)"), MATERIAL_VERSION_ID);
+    await userEvent.type(screen.getByLabelText("Mục đích xin quyền"), "Kiểm tra lỗi server field.");
+    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu quyền tạm" }));
+    expect(await screen.findByText("Lỗi: Thời hạn không được vượt quá 24 giờ.")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu quyền tạm" }));
+    expect(
+      await screen.findByText(
+        /Trạng thái yêu cầu hoặc quyền truy cập tạm đã thay đổi từ lúc bạn mở\. Tải lại để xem trạng thái hiện tại\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tải lại" })).toBeTruthy();
+    reqView.unmount();
+
+    const approveAction = vi.fn<ApproveAction>().mockResolvedValueOnce({
+      state: "failed",
+      title: "Không hợp lệ.",
+      fields: { expiresAt: "Hiệu lực vượt quá đề nghị." },
+      kind: "invalid",
+    });
+
+    render(
+      <GrantApproveForm
+        grantRequestId={REQUEST_ID}
+        caseId={CASE_ID}
+        etag='"1"'
+        requestedUntil={requestedUntilIso}
+        approveAction={approveAction}
+        revokeAction={vi.fn<RevokeAction>()}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Chấp thuận quyền tạm" }));
+    expect(await screen.findByText("Lỗi: Hiệu lực vượt quá đề nghị.")).toBeTruthy();
   });
 });

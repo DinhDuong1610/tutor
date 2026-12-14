@@ -9,6 +9,7 @@ import {
   caseStatusOf,
   defaultCaseQueue,
   defaultGrantUntilLocal,
+  grantCapabilityLabel,
   grantRequestStatusOf,
   grantStatusOf,
   messageAudienceOf,
@@ -112,5 +113,6 @@ describe("AD06/AD07 support case status helpers", () => {
     expect(caseCategoryLabel("CLASS")).toBe("Lớp học");
     expect(caseCategoryLabel("material")).toBe("Học liệu");
     expect(caseCategoryLabel("Kỹ thuật")).toBe("Kỹ thuật");
+    expect(grantCapabilityLabel("VIEW_ORIGINAL")).toBe("Xem tài liệu gốc (tối đa 24 giờ, chỉ xem tại chỗ)");
   });
 });

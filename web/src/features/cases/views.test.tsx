@@ -360,16 +360,18 @@ describe("AD07 CaseDetailView and Grant views", () => {
     expect(screen.getByRole("link", { name: /Xem \/ hạn chế chủ nguồn/ }).getAttribute("href")).toBe(
       `/admin/accounts/${OWNER_ID}?caseId=${CASE_ID}`,
     );
-    expect(screen.getByRole("link", { name: "Mở AD05 nhập mã thành viên lớp" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Tra cứu thành viên lớp để xem hạn chế" }).getAttribute("href")).toBe(
       `/admin/accounts?caseId=${CASE_ID}`,
     );
 
     // Grant list backed by listCaseGrantRequests
     expect(screen.getByText("Yêu cầu 44444444")).toBeTruthy();
     expect(screen.getByText("Quyền tạm 55555555")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Xem tài liệu gốc (VIEW_ORIGINAL)" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Xem tài liệu gốc" }).getAttribute("href")).toBe(
       `/admin/support-grants/${GRANT_ID}/original`,
     );
+    expect(screen.queryByText(/VIEW_ORIGINAL|\(AD05\)|\(MANAGE_SUPPORT\)/)).toBeNull();
+    expect(screen.getByText(/được giao cho người xử lý khác/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Quản lý / thu hồi quyền tạm" }).getAttribute("href")).toBe(
       `/admin/support-grants/${GRANT_ID}`,
     );
@@ -453,9 +455,12 @@ describe("AD07 CaseDetailView and Grant views", () => {
     const grantView = render(await SupportGrantView({ grantId: GRANT_ID }));
     expect(screen.getByRole("heading", { name: "Quyền tạm 55555555" })).toBeTruthy();
     expect(screen.getByText("Đang hiệu lực")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Xem tài liệu gốc (VIEW_ORIGINAL)" }).getAttribute("href")).toBe(
+    expect(screen.getByText("Xem tài liệu gốc (tối đa 24 giờ, chỉ xem tại chỗ)")).toBeTruthy();
+    expect(screen.getByText(/Chỉ người được cấp quyền tạm mới mở xem trực tiếp/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Xem tài liệu gốc" }).getAttribute("href")).toBe(
       `/admin/support-grants/${GRANT_ID}/original`,
     );
+    expect(screen.queryByText(/VIEW_ORIGINAL/)).toBeNull();
     // ETag comes from GET /support/grants/{grantId}, so no manual ETag input is shown.
     expect(screen.queryByLabelText("ETag phiên bản quyền tạm (If-Match)")).toBeNull();
     expect(screen.getByRole("button", { name: "Thu hồi quyền tạm" })).toBeTruthy();
@@ -483,7 +488,7 @@ describe("AD07 CaseDetailView and Grant views", () => {
 
     const revoked = render(await SupportGrantView({ grantId: GRANT_ID }));
     expect(screen.getByText("Đã thu hồi")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Xem tài liệu gốc (VIEW_ORIGINAL)" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Xem tài liệu gốc" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Thu hồi quyền tạm" })).toBeNull();
     revoked.unmount();
 
