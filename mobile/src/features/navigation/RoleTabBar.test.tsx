@@ -47,6 +47,7 @@ describe("RoleTabBar badge", () => {
 
   it.each([
     ["/parent/account/students", "Tài khoản"],
+    ["/parent/needs/need-1/matches", "Tìm gia sư"],
     ["/parent/classes/class-1", "Lớp học"],
     ["/parent/classes/class-1/sessions", "Lớp học"],
   ])("U2c keeps the dock on %s", async (path, selected) => {

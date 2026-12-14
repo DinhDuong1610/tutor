@@ -1,23 +1,23 @@
 // PH06 Kết quả và so sánh gia sư (UC05, FR-09–FR-14, BR01, BR03). Thiết kế: docs/design/ui/screens/PH06.md
 import { formatVnd } from "@tutorbridge/shared";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNeed, type Need, type NeedRevision } from "@/features/needs/api";
 import { useStudents } from "@/features/students/api";
 import { AvatarBadge, FilterChips, PaperSheet } from "@/features/home/components/v2Primitives";
 import { BrandHeader } from "@/shared/ui/BrandHeader";
+import { DayChipRow } from "@/shared/ui/DayChipRow";
 import { Button } from "@/shared/ui/Button";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { Notice } from "@/shared/ui/Notice";
 import { paperCardStyle } from "@/shared/ui/PaperCard";
-import { PriceBlock } from "@/shared/ui/PriceBlock";
 import { QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { VerificationLabel } from "@/shared/ui/VerificationLabel";
 import { colors, minTouchSize, spacing, typography } from "@/shared/ui/theme";
 import { useCreateMatchingRun, type Candidate } from "../api";
 import { ChildOfNeed } from "../components/ChildOfNeed";
-import { commonScheduleText, shownReasons, verifiedText } from "../text";
+import { commonScheduleText, sessionDate, sessionTime, shownReasons, verifiedText } from "../text";
 
 type Child = { id: string; displayName: string; grade: number };
 type Props = {
@@ -32,6 +32,8 @@ type Props = {
   onManageStudents: () => void;
   /** The clock, so a test can pass a run's expiry. */
   now?: () => Date;
+  /** The parent already chose "Tìm gia sư" to enter this route (R0 uses B only, FK-14). */
+  startOnOpen?: boolean;
 };
 
 /**
@@ -39,7 +41,7 @@ type Props = {
  * shows the run as the server answered it. Nothing is ranked or scored here: the order and the reasons are
  * the server's (INV-37), and a result is no reservation (BR01).
  */
-export function MatchesScreen({ needId, onBack, onEdit, onOpenTutor, onOtherChild, onManageStudents, now = () => new Date() }: Props) {
+export function MatchesScreen({ needId, onBack, onEdit, onOpenTutor, onOtherChild, onManageStudents, startOnOpen = false, now = () => new Date() }: Props) {
   const need = useNeed(needId);
   const students = useStudents();
   const errors = [need.error, students.error].filter((error) => error !== null);
@@ -51,9 +53,11 @@ export function MatchesScreen({ needId, onBack, onEdit, onOpenTutor, onOtherChil
     refetch: () => Promise.all([need.refetch(), students.refetch()]),
   };
   return (
-    <QueryScreen title="Tìm gia sư phù hợp" header={<></>} onBack={onBack} query={query}>
+    <QueryScreen title="Tìm gia sư phù hợp" padded={false} header={<></>} onBack={onBack} query={query}>
       {(loaded) => (
         <Matches
+          key={needId}
+          startOnOpen={startOnOpen}
           revision={loaded.need}
           students={loaded.students}
           onReload={async () => {
@@ -81,6 +85,7 @@ function Matches({
   onOtherChild,
   onManageStudents,
   now,
+  startOnOpen,
 }: {
   revision: NeedRevision;
   students: Child[];
@@ -99,6 +104,12 @@ function Matches({
     setSearched(need.draft);
     void run.submit({ needId: need.id, needVersionId: need.versionId, etag: revision.etag });
   };
+  const started = useRef(false);
+  useEffect(() => {
+    if (!startOnOpen || started.current || need.status !== "CONFIRMED") return;
+    started.current = true;
+    search();
+  });
   // 412 (another revision) or 409 NEED_VERSION_CHANGED: the need changed since it loaded (INV-23).
   const stale = run.state === "failed" && (run.error?.kind === "stale" || run.error?.code === "NEED_VERSION_CHANGED");
   const reload = async () => {
@@ -186,20 +197,15 @@ function Matches({
     return (
       <Body header={header} bar={searchAgain}>
         <FilterChips options={[{key: "all", label: `Tất cả (${result.candidates.length})`}, {key: "price", label: "Giá thấp → cao"}, {key: "experience", label: "Có kinh nghiệm"}]} value={sort} onChange={setSort} />
-        {mutedNotice ?? (
-          <>
-            <Notice
-              tone="info"
-              message="Danh sách lọc theo điều kiện của bạn, không dùng xếp hạng AI. Xếp theo kinh nghiệm tự khai và mức khớp giờ ưu tiên."
-            />
-            <Text style={styles.caption}>Gợi ý chưa giữ chỗ. Lớp chỉ được chốt khi gia sư chấp nhận đề nghị.</Text>
-          </>
-        )}
+        <Notice tone="success" message={`Học phí khớp: ${vnd(Math.min(...result.candidates.map((candidate) => candidate.priceVndSession)))} – ${vnd(Math.max(...result.candidates.map((candidate) => candidate.priceVndSession)))} / buổi · Đều ≤ ${vnd(terms.budgetVndSession)}`} />
+        {mutedNotice}
+        <Text style={styles.caption}>Danh sách lọc không dùng AI · Chưa giữ chỗ</Text>
         {[...result.candidates].sort((a, b) => sort === "price" ? a.priceVndSession - b.priceVndSession : sort === "experience" ? b.tutor.experienceMonths - a.tutor.experienceMonths : a.rank - b.rank).map((candidate) => (
           <TutorCard
             key={candidate.tutor.tutorId}
             candidate={candidate}
             durationMinutes={terms.durationMinutes ?? 0}
+            budgetVndSession={terms.budgetVndSession}
             muted={muted}
             onOpen={() => onOpenTutor(candidate.tutor.tutorId, result.id)}
           />
@@ -245,7 +251,7 @@ function Body({ header, bar, children }: { header: ReactNode; bar?: ReactNode; c
   return (
     <View style={styles.fill}>
       {header}
-      <ScrollView contentContainerStyle={styles.content}><Text accessibilityRole="header" style={styles.heading}>Tìm gia sư phù hợp</Text>{children}</ScrollView>
+      <ScrollView style={styles.fill} contentContainerStyle={styles.content}><Text accessibilityRole="header" style={styles.heading}>Tìm gia sư phù hợp</Text>{children}</ScrollView>
       {bar}
     </View>
   );
@@ -255,49 +261,57 @@ function Body({ header, bar, children }: { header: ReactNode; bar?: ReactNode; c
 function TutorCard({
   candidate,
   durationMinutes,
+  budgetVndSession,
   muted,
   onOpen,
 }: {
   candidate: Candidate;
   durationMinutes: number;
+  budgetVndSession?: number;
   muted: boolean;
   onOpen: () => void;
 }) {
   const { tutor } = candidate;
   const verified = verifiedText(tutor.verificationScopes);
   const reasons = shownReasons(candidate.reasons);
+  const [expanded, setExpanded] = useState(false);
   return (
     <View style={[styles.card, muted ? styles.cardMuted : null]}>
       <View style={styles.cardHeader}>
         <AvatarBadge name={tutor.displayName} size={44} tone="info" />
-        <Text style={styles.name} numberOfLines={2}>
+        <View style={{ flex: 1, gap: spacing.xs }}><Text style={styles.name} numberOfLines={2}>
           {tutor.displayName}
         </Text>
+        <Text style={styles.match} accessibilityLabel={`${verified ?? "Chưa có thông tin xác minh"}. Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`}>{`${verified ? "✓ " : ""}Toán 8 · ${tutor.experienceMonths} thg (tự khai)`}</Text></View>
+        <View style={{ alignItems: "flex-end" }}><Text style={styles.price}>{vnd(candidate.priceVndSession)}</Text><Text style={styles.caption}>{`/ buổi ${durationMinutes}p`}</Text></View>
       </View>
-      <View style={styles.labels}>
+      <PaperSheet style={{backgroundColor: colors.paperNote, padding: 10}}>
+        <View style={styles.methodHeader}><Text style={styles.match}>Phương pháp dạy</Text><Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel={`Lý do phù hợp ${tutor.displayName}`} accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)}><Text style={styles.match}>Lý do khớp ›</Text></Pressable></View>
+        <Text style={styles.cardBody}>{tutor.description || "Gia sư chưa giới thiệu phương pháp dạy."}</Text>
+      </PaperSheet>
+      <View style={styles.scheduleRow}><View style={{ flex: 1 }}><Text style={styles.cardBody}>{[...new Set(candidate.commonSchedule.map(sessionTime))].join(" · ")}</Text><Text style={styles.match}>{`Khớp đủ ${candidate.commonSchedule.length} buổi`}</Text></View>
+        <DayChipRow size="xs" readOnlyTone="muted" days={(["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const).map((key) => ({ key, state: candidate.commonSchedule.some((window) => sessionDate(window.start).weekday === key) ? "selected" : "idle" }))} />
+      </View>
+      {expanded ? <View style={styles.reasons}>
         {verified ? <VerificationLabel kind="verified" text={verified} /> : null}
         <VerificationLabel kind="self" text={`Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`} />
-      </View>
-      <PriceBlock priceVndSession={candidate.priceVndSession} durationMinutes={durationMinutes} rateVnd60={tutor.rateVnd60} />
-      <PaperSheet style={{backgroundColor: colors.paperNote, padding: 10}}>
-        <Text style={styles.caption}>Phương pháp dạy</Text>
-        <Text style={styles.body}>{tutor.description || "Gia sư chưa giới thiệu phương pháp dạy."}</Text>
-      </PaperSheet>
-      <Text style={styles.body}>{commonScheduleText(candidate.commonSchedule)}</Text>
-      <View style={styles.reasons}>
+        <Text style={styles.caption}>{commonScheduleText(candidate.commonSchedule)}</Text>
         {reasons.lines.map((line, index) => (
           <Text key={index} style={styles.caption}>{`• ${line}`}</Text>
         ))}
         {reasons.more ? <Text style={styles.caption}>{reasons.more}</Text> : null}
-      </View>
+      </View> : null}
+      <View style={styles.footer}>
+      <Text style={[styles.caption, { flex: 1 }]}>{`${vnd(tutor.rateVnd60)}/60p · Trong trần ${vnd(budgetVndSession)}`}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Xem chi tiết ${tutor.displayName}`}
         onPress={onOpen}
         style={styles.link}
       >
-        <Text style={styles.linkText}>Xem chi tiết</Text>
+        <Text style={styles.linkText}>Xem hồ sơ →</Text>
       </Pressable>
+      </View>
     </View>
   );
 }
@@ -318,11 +332,17 @@ function useExpired(expiresAt: string | undefined, now: () => Date): boolean {
 const vnd = (amount: number | undefined) => (amount === undefined ? "" : formatVnd(amount));
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
+  fill: { flex: 1, minHeight: 0 },
   content: { gap: spacing.lg, padding: spacing.md },
   loading: { alignItems: "center", gap: spacing.md, paddingVertical: spacing.xl },
   loadingText: { ...typography.body, color: colors.textMuted, textAlign: "center" },
-  heading: { ...typography.heading, color: colors.text },
+  heading: { ...typography.heading, fontSize: 22, color: colors.text },
+  price: { ...typography.heading, fontSize: 17.5, color: colors.primary },
+  match: { ...typography.meta, color: colors.successStrong },
+  cardBody: { ...typography.buttonSm, fontSize: 11.5, color: colors.text },
+  methodHeader: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
+  footer: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  scheduleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   body: { ...typography.body, color: colors.text },
   bodyMuted: { ...typography.body, color: colors.textMuted },
   caption: { ...typography.caption, color: colors.textMuted },
