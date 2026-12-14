@@ -108,3 +108,16 @@ Phiên desktop dừng vì Đính đổi tài khoản. Tiếp tục bằng CLI: `
 - Seed và smoke chạy trong Git Bash: `set -a; . <(tr -d '\r' < .env); set +a`.
 - Khi chạy `shots.mjs` cần `MSYS_NO_PATHCONV=1`.
 - Thư mục object store cũ đã chuyển sang `..\tutor-runs\backend-var-old*`.
+
+## S0 (CLI), 14/12/2026 08:20: U1 đang chạy
+- Đã gộp S5-6 `listAuditEvents` (`cdd4965`). Codex treo sau khi xong nên đã dừng tay; lượt đó không có script canh.
+- Đặc tả Figma v2: `docs/design/ui/v2/components.md`, `docs/design/ui/v2/screens.md`, ảnh trong `v2/img/`, đã commit `2bfef7e`. Token v2 thêm vào `theme.ts` cùng bảng `02-nen-thiet-ke.md`.
+- Gate sau khi gộp: VERIFY OK. Backend 1425, mobile 855, web 271, worker 161.
+- Đang chạy:
+  - Gemini U1a, S6, hội thoại `4a4ae53c`.
+  - Codex U1b, S6b, log `..\tutor-runs\S6b-codex-20261214-081852.log`.
+  - Brief ở cuối `S6.md` và `S6b.md`.
+- Việc tiếp theo:
+  1. Rà U1a và U1b, gộp, chạy gate.
+  2. Giao U2a (Gemini) và U2b (Codex) theo `PLAN-UI-V2.md`.
+  3. U3: chạy `down.ps1` rồi `up.ps1` có nạp `.env` để demo lên code mới (đặt `TUTORBRIDGE_SECURITY_ADMINORIGINS` gồm `:3001`). Sau đó seed thêm nhu cầu đang mở, smoke (dự kiến 15/16, chỉ còn D10 STUDENT), rồi PM chấm lại giao diện.
