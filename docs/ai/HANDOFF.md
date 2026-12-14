@@ -121,3 +121,33 @@ Phiên desktop dừng vì Đính đổi tài khoản. Tiếp tục bằng CLI: `
   1. Rà U1a và U1b, gộp, chạy gate.
   2. Giao U2a (Gemini) và U2b (Codex) theo `PLAN-UI-V2.md`.
   3. U3: chạy `down.ps1` rồi `up.ps1` có nạp `.env` để demo lên code mới (đặt `TUTORBRIDGE_SECURITY_ADMINORIGINS` gồm `:3001`). Sau đó seed thêm nhu cầu đang mở, smoke (dự kiến 15/16, chỉ còn D10 STUDENT), rồi PM chấm lại giao diện.
+
+## S0 (CLI), 14/12/2026 ~10:00: TẠM DỪNG theo yêu cầu Đính (máy nặng)
+Đính bảo nghỉ, khi nào bảo "tiếp tục" mới làm tiếp. Không có task nền nào đang chạy. Demo, Gradle daemon và web :3001 đã tắt để giải phóng RAM.
+
+**Đã vào `dev`:**
+- U1a (Gemini) và U1b (Codex): component v2 dùng chung. Test `shared/ui` và `navigation` trên `dev`: 149/149.
+- Token v2 trong `theme.ts`.
+- S5-6 `listAuditEvents`.
+- Gate gần nhất trên `dev` (trước khi gộp U1): VERIFY OK, backend 1425.
+
+**Chưa gộp, làm tiếp theo thứ tự:**
+1. **U2b, nhánh `feature/S6b-mobile-b`** (15 màn gia sư và lớp học, route `/tutor/classes`, token `illus*`). Lint và typecheck đạt. Jest toàn mobile **929/935, 6 ca hỏng ngoài vùng Codex**:
+   - `ClassSessionsScreen` 2 ca: `FolderTabs` cần `minHeight: 48` trên `styles.tab` (S0 sửa trong `shared/ui/FolderTabs.tsx`).
+   - `needs/navigation.test.tsx` 1 ca, `account/navigation.test.tsx` 1 ca, `src/navigation.test.tsx` 2 ca: đang chờ tiêu đề cũ. Kiểm lại tiêu đề mới đúng `screens.md` rồi sửa kỳ vọng; không xóa ca.
+   - S0 nối tab "Lớp học" trong `RoleTabBar` (`features/navigation`) tới `/tutor/classes`.
+   - Câu hỏi về route tiến trình phía gia sư `tutor/classes/[classId]/progress.tsx`: S0 quyết.
+
+   Xem cuối `docs/ai/streams/S6b.md`.
+2. **U2a, nhánh `feature/S6-mobile`:**
+   - Đã commit PH01 + COM01 (`1f69b24`).
+   - Gemini treo (STALLED 45 phút, exit 125) khi đang làm PH02. Còn **7 file chưa commit** trong `tutor-wt/S6` (`features/students/*`, `app/parent/account/students/index.tsx`). Kiểm, chạy test rồi commit hoặc bỏ, sau đó giao lại U2a phần còn lại: PH02–PH09, GS05, PH10, COM02–04, AUTH.
+3. **S2-3** (GET plan-version trả 409): Codex bị dừng vì thiếu RAM, còn 2 file sửa dở trong `tutor-wt/S2`. Giao lại khi đủ RAM. Mobile đã ánh xạ 409 thành câu nghiệp vụ.
+4. Gate đầy đủ sau khi gộp U2.
+5. U3: bật lại demo bằng `.env` và `TUTORBRIDGE_SECURITY_ADMINORIGINS` gồm `:3001`; seed thêm nhu cầu đang mở; smoke (kỳ vọng 15/16); PM chấm lại giao diện so với Figma.
+
+**Lưu ý máy:** RAM 15,7 GB, thường chỉ còn 0,3–2,7 GB trống (Chrome, tanphuongnam, Jest).
+- Chạy Jest với `--maxWorkers=2`.
+- Không chạy cùng lúc gate backend với hai agent.
+
+**Chờ Đính:** xóa hồ sơ con (scope STUDENT), nhà cung cấp AI, quyền push, gộp nhánh PM.

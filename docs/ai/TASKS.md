@@ -11,12 +11,12 @@ Cập nhật 13/12/2026: **tạm dừng chờ hồi token** (Đính). Không lư
 | S0 | Claude Manager | — | W0 xong | Xem "Việc của S0" |
 | PM | Claude PM | — | chưa (nhánh `claude/pm-acceptance-50f51e`, D01–D12 theo FK-14, `eb4084d`) | Chờ Đính cho gộp |
 | S1 | Codex | C | S1-1..S1-3, SourceOwners, `find`/`title`, `usable` | Rảnh |
-| S2 | Codex | C | S2-1, S2-2 (cổng trích dẫn) | Chờ nhà cung cấp AI của Đính để chạy AI thật |
+| S2 | Codex | C | S2-1, S2-2, S2-3 dở (GET plan-version 409, 2 file chưa commit) | Giao lại S2-3 khi đủ RAM |
 | S3 | Codex | B | S3-1, S3-2, AccountClasses, ClassGoals.effective | Rảnh |
-| S4 | Codex | A | S4-1, S4-2, S8-1, S8-2 seed, `smoke.ps1` | **Đang chạy** S4-3: `getClassProgress`, `getEvaluationMetrics` → seed privacy |
-| S5 | Codex | B | S5-1, S5-2, AD05, phần S5-3 (đã gộp 13/12) | **Đang chạy** S5-3 hold UC16 theo DECISIONS 13/12 |
-| S6 | Gemini | S6a/S6b | Toàn bộ màn mobile R0, a11y polish | **Đang chạy** S6-polish-2: cảnh báo prop `acc…` trên Expo web |
-| S7 | Gemini | 2 | Toàn bộ web admin R0, AT14 a11y | Rảnh |
+| S4 | Codex | A | S4-1..S4-4 (tiến trình, chỉ số AUDIT), seed, smoke | Rảnh |
+| S5 | Codex | B | S5-1..S5-6 (hỗ trợ, hold FK-15, retry, audit) | Chờ Đính về scope STUDENT |
+| S6 | Gemini | S6a/S6b | U1a gộp; U2a: PH01+COM01 commit, PH02 dở (7 file chưa commit) | Tiếp U2a |
+| S7 | Gemini | 2 | Web admin R0, nút giải phóng hold | Nghiệm thu AD02–AD10 trên :3001 sau U2 |
 
 ## Việc của S0 khi làm tiếp
 - [ ] Giao lượt tiếp theo cho cả 5 khe theo cột "Lát tiếp theo".
