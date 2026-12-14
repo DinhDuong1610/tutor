@@ -78,7 +78,7 @@ export function TextField({
       {...withoutNameAndHint(input)}
       multiline={multiline}
       editable={!isDisabled}
-      secureTextEntry={secureTextEntry === true && !revealed}
+      secureTextEntry={secureTextEntry ? !revealed : secureTextEntry}
       textAlignVertical={multiline ? "top" : undefined}
       onFocus={(event) => {
         if (!isDisabled) setFocused(true);

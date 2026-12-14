@@ -133,14 +133,17 @@ export function Notice({ tone, title, message, body, variant = "stripe", icon, a
               <Text style={[styles.title, { color: t.color }]}>{title}</Text>
             </View>
             <Text style={styles.message}>{text}</Text>
+            {action ? <View style={styles.action}>{action}</View> : null}
           </>
         ) : (
           <View style={styles.bodyRow}>
             <Icon name={icon ?? t.icon} size={16} color={t.color} label={t.label} />
-            <Text style={[styles.message, styles.bodyText]}>{text}</Text>
+            <View style={styles.bodyCol}>
+              <Text style={styles.message}>{text}</Text>
+              {action ? <View style={styles.action}>{action}</View> : null}
+            </View>
           </View>
         )}
-        {action ? <View style={styles.action}>{action}</View> : null}
       </View>
     </View>
   );
@@ -187,8 +190,9 @@ const styles = StyleSheet.create({
     lineHeight: 16.5,
     color: colors.text,
   },
-  bodyText: {
+  bodyCol: {
     flex: 1,
+    gap: 7,
   },
   action: {
     alignSelf: "flex-start",

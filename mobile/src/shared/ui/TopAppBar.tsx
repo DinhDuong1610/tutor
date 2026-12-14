@@ -23,8 +23,8 @@ const BACK_TILE = 34;
 
 /**
  * Top bar of a screen, v2 `SubTopBar` (Figma `166:1650`, `166:3004`, FK-16): a 34×34 paper back tile
- * inside a 48×48 touch target, single-line `appBarTitle` (16.5 ExtraBold) + `meta` subtitle with
- * `minWidth: 0` so long titles truncate instead of wrapping beside `right`.
+ * inside a 48×48 touch target, `appBarTitle` (16.5 ExtraBold) + `meta` subtitle with `minWidth: 0`
+ * (truncating on one line when `right` is present, wrapping freely at 200% font scale otherwise).
  */
 export function TopAppBar({ title, onBack, subtitle, right, tone = "default", padded = false, style }: Props) {
   const [backFocused, setBackFocused] = useState(false);
@@ -49,14 +49,18 @@ export function TopAppBar({ title, onBack, subtitle, right, tone = "default", pa
       <View style={styles.heading}>
         <Text
           accessibilityRole="header"
-          numberOfLines={1}
-          ellipsizeMode="tail"
+          numberOfLines={right ? 1 : undefined}
+          ellipsizeMode={right ? "tail" : undefined}
           style={onBack ? styles.subTitle : styles.title}
         >
           {title}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} ellipsizeMode="tail" style={styles.subtitle}>
+          <Text
+            numberOfLines={right ? 1 : undefined}
+            ellipsizeMode={right ? "tail" : undefined}
+            style={styles.subtitle}
+          >
             {subtitle}
           </Text>
         ) : null}
