@@ -361,7 +361,7 @@ describe("CL05 Xác nhận tham gia buổi học", () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
-  it("switches child via StudentSwitcher (AC-UC02-01), handles 403 lost access and 200% font scale", async () => {
+  it("FK-16 fixes session context, handles 403 lost access and 200% font scale", async () => {
     jest.spyOn(PixelRatio, "getFontScale").mockReturnValue(2);
     const onOtherChild = jest.fn();
     server = mockApi({
@@ -378,9 +378,8 @@ describe("CL05 Xác nhận tham gia buổi học", () => {
     expect(contentNode.props.numberOfLines).toBeUndefined();
     expect(screen.getByRole("button", { name: "Xác nhận tham gia" })).toBeOnTheScreen();
 
-    await press(/Đổi con/);
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: /Gia Hân/ })));
-    expect(onOtherChild).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /Đổi con/ })).toBeNull();
+    expect(onOtherChild).not.toHaveBeenCalled();
 
     server.restore();
     server = mockApi({
