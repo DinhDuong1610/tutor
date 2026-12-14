@@ -140,7 +140,12 @@ describe("AD08 AiPolicyView", () => {
     );
     const unconfigured = render(await AiPolicyView());
     expect(screen.getByText("Đang tắt")).toBeTruthy();
-    expect(screen.getByText(/AI đang tắt \(GS08 hiển thị 'AI tạm không dùng được'\)/)).toBeTruthy();
+    expect(screen.getAllByText("Chưa có phiên bản cấu hình").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Hệ thống chưa có cấu hình AI ban đầu/)).toBeTruthy();
+    expect(
+      screen.getByText(/AI đang tắt \(giao diện soạn bài của gia sư hiển thị 'AI tạm không dùng được'\)/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/GS08|spentVnd|UNCONFIGURED/)).toBeNull();
     unconfigured.unmount();
 
     stubAiPolicyApi(
