@@ -481,6 +481,8 @@ describe("GS03 Minh chứng và kết quả xác minh", () => {
     await renderEvidence();
 
     expect(await screen.findByText("Đã duyệt")).toBeOnTheScreen();
+    expect(screen.getAllByText("Đã duyệt")).toHaveLength(1);
+    expect(screen.queryByText("Trạng thái")).toBeNull();
     expect(screen.getByText("Đã xác minh: Toán 8, đại số")).toBeOnTheScreen();
     expect(
       screen.getByText("Phụ huynh tìm gia sư sẽ thấy nhãn này cùng phạm vi đã kiểm. Nhãn không bảo đảm chất lượng giảng dạy, và minh chứng gốc không công khai."),

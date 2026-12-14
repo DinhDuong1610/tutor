@@ -200,6 +200,9 @@ describe("PH10 ProgressScreen (PARENT)", () => {
     expect(screen.getByLabelText("Đã hoàn thành (đủ 2 bên xác nhận): 2")).toBeOnTheScreen();
     expect(screen.getByLabelText("Vắng (đã xác nhận): 1")).toBeOnTheScreen();
     expect(screen.getByLabelText("Đã hủy: 1")).toBeOnTheScreen();
+    expect(screen.getAllByText("Đã hủy")).toHaveLength(1);
+    expect(screen.getAllByText("Vắng (đã xác nhận)")).toHaveLength(1);
+    expect(screen.queryByText("Vắng")).toBeNull();
     expect(screen.getByLabelText("Chờ gia sư ghi nhật ký: 1")).toBeOnTheScreen();
     expect(screen.getByLabelText("Chờ phụ huynh xác nhận: 2")).toBeOnTheScreen();
     expect(screen.getByLabelText("Đang có khác biệt: 1")).toBeOnTheScreen();

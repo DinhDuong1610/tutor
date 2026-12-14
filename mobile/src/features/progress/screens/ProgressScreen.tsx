@@ -87,7 +87,7 @@ function ParentProgress({
             staleNotice={staleNotice}
             switcher={
               child ? (
-                <View style={styles.padded}><StudentPill name={child.displayName} grade={child.grade} /></View>
+                <View style={[styles.padded, { alignItems: "flex-start" }]}><StudentPill name={child.displayName} grade={child.grade} /></View>
               ) : null
             }
             onRefreshBase={() => {
@@ -216,9 +216,10 @@ function ProgressContent({
 
             return (
               <View style={styles.body}>
-                <Text style={styles.periodMeta}>
-                  {`Kỳ từ ${formatDate(progress.from)} đến ${formatDate(progress.to)} · Cập nhật đến ${formatDateTime(progress.asOf)}`}
-                </Text>
+                <View style={{ gap: 2 }}>
+                  <Text style={styles.periodMeta}>{`Kỳ từ ${formatDate(progress.from)} đến ${formatDate(progress.to)}`}</Text>
+                  <Text style={styles.periodMeta}>{`Cập nhật đến ${formatDateTime(progress.asOf)}`}</Text>
+                </View>
 
                 {/* INV-71: Factual data notice must always be rendered verbatim. */}
                 <Notice tone="info" message={progress.notice} />
@@ -242,8 +243,7 @@ function ProgressContent({
                   {ARRIVED_COUNT_ROWS.map((row, index) => (
                     <View key={row.key} style={[styles.countRow, index > 0 && styles.divided]}>
                       <View style={styles.countLeft}>
-                        <StatusLabel label={row.badge} tone={row.tone} icon={row.icon} />
-                        <Text style={styles.countLabel}>{row.label}</Text>
+                        <StatusLabel label={row.label} tone={row.tone} icon={row.icon} />
                       </View>
                       <Text
                         accessibilityLabel={`${row.label}: ${counts[row.key]}`}

@@ -20,9 +20,11 @@ type ClassListItem = components["schemas"]["ClassListItem"];
 export function AssignedClasses({
   query,
   onOpenClass,
+  compact = false,
 }: {
   query: UseQueryResult<{ items: ClassListItem[] }>;
   onOpenClass?: (classId: string) => void;
+  compact?: boolean;
 }) {
   if (!onOpenClass || isLostAccess(query.error) || !query.data) {
     return null;
@@ -41,15 +43,22 @@ export function AssignedClasses({
           const { class: cls, nextSession } = item;
           const label = CLASS_LABELS[cls.state];
           const title = cls.studentDisplayName ? `Toán 8 · ${cls.studentDisplayName}` : "Toán 8";
+          const details = <>
+            <Text style={styles.muted}>{`${cls.durationMinutes} phút / buổi`}</Text>
+            {cls.state !== "ENDED" && nextSession ? <Text style={styles.next}>{`Buổi tới: ${sessionWhen(nextSession)}`}</Text> : null}
+          </>;
+          const link = <LinkButton title="Xem lớp" align="start" onPress={() => onOpenClass(cls.id)} />;
           return (
             <PaperCard key={cls.id} style={styles.card}>
-              {label ? <StatusLabel {...label} /> : null}
-              <Text style={styles.title}>{title}</Text>
-              <Text style={styles.muted}>{`${cls.durationMinutes} phút / buổi`}</Text>
-              {cls.state !== "ENDED" && nextSession ? (
-                <Text style={styles.next}>{`Buổi tới: ${sessionWhen(nextSession)}`}</Text>
-              ) : null}
-              <LinkButton title="Xem lớp" align="start" onPress={() => onOpenClass(cls.id)} />
+              {compact ? <>
+                <View style={styles.heading}><Text style={styles.title}>{title}</Text>{label ? <StatusLabel {...label} /> : null}</View>
+                <View style={styles.details}><View style={styles.detailCopy}>{details}</View>{link}</View>
+              </> : <>
+                {label ? <StatusLabel {...label} /> : null}
+                <Text style={styles.title}>{title}</Text>
+                {details}
+                {link}
+              </>}
             </PaperCard>
           );
         })}
@@ -59,6 +68,9 @@ export function AssignedClasses({
 }
 
 const styles = StyleSheet.create({
+  heading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
+  details: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  detailCopy: { flex: 1, minWidth: 0 },
   section: { gap: spacing.xs },
   cards: { gap: spacing.sm },
   card: { gap: spacing.xs },

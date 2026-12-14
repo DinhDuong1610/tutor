@@ -190,18 +190,20 @@ function Evidence({
     return (
       <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.body}>
         <SectionHeader index="02" title="Minh chứng chuyên môn" meta="Bảo mật nội bộ" />
-        <PaperCard><View style={styles.verified}><Icon name="description_fill" color={colors.primary} size={24} /><Text style={styles.verifiedText}>Minh chứng đã kiểm duyệt · Không công khai</Text></View><Text style={styles.muted}>Thông tin tệp gốc không được trả lại trong hồ sơ. Không công khai minh chứng cho phụ huynh.</Text><Button singleLine title="Nộp phiên bản minh chứng mới" variant="neutral" size="sm" onPress={onEditProfile} /></PaperCard>
-        <StatusRow {...APPROVED} />
-        {mode.scope ? (
-          <View style={styles.verified}>
-            <Icon name="verified_fill" color={colors.success} size={16} />
-            <Text style={styles.verifiedText}>{`Đã xác minh: ${mode.scope}`}</Text>
-          </View>
-        ) : null}
-        <Text style={styles.text}>
-          Phụ huynh tìm gia sư sẽ thấy nhãn này cùng phạm vi đã kiểm. Nhãn không bảo đảm chất lượng giảng dạy, và minh chứng gốc không công khai.
-        </Text>
-        <Text style={styles.muted}>Kinh nghiệm và học phí vẫn hiện là thông tin tự khai.</Text>
+        <PaperCard style={{ gap: spacing.sm }}>
+          <StatusLabel {...APPROVED} />
+          {mode.scope ? (
+            <View style={styles.verified}>
+              <Icon name="verified_fill" color={colors.success} size={16} />
+              <Text style={styles.verifiedText}>{`Đã xác minh: ${mode.scope}`}</Text>
+            </View>
+          ) : null}
+          <Text style={styles.text}>
+            Phụ huynh tìm gia sư sẽ thấy nhãn này cùng phạm vi đã kiểm. Nhãn không bảo đảm chất lượng giảng dạy, và minh chứng gốc không công khai.
+          </Text>
+          <Text style={styles.muted}>Kinh nghiệm và học phí vẫn hiện là thông tin tự khai.</Text>
+          <Button singleLine title="Nộp phiên bản minh chứng mới" variant="neutral" size="sm" onPress={onEditProfile} />
+        </PaperCard>
       </ScrollView>
     );
   }

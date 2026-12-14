@@ -46,7 +46,7 @@ export function TutorClassListScreen({
     >
       {() => (
         <View style={styles.body}>
-          <AssignedClasses query={query} onOpenClass={onOpenClass} />
+          <AssignedClasses compact query={query} onOpenClass={onOpenClass} />
         </View>
       )}
     </QueryScreen>

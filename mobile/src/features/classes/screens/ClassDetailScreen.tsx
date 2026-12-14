@@ -183,10 +183,9 @@ function Detail({
       <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.content}>
         {switcher}
         <View style={styles.padded}>
-          {tabs}
           {staleNotice}
           <FolderTabs tabs={[{ key: "schedule", label: "Lịch học", icon: "event" }, { key: "progress", label: "Tiến độ" }]} value="progress" onChange={(key) => { if (key === "schedule") onSessions(cls.id); }}>
-            <Text style={styles.value}>Tiến độ học tập</Text>
+            {tabs ? <View style={styles.materialsRow}><Text style={styles.value}>Tiến độ học tập</Text>{tabs}</View> : <Text style={styles.value}>Tiến độ học tập</Text>}
             <View style={styles.progressRow}><ProgressRing size={76} tone="success" progress={cycleTotal ? completed / cycleTotal : 0} label={`${completed}/${cycleTotal}`} accessibilityLabel={`${completed} trên ${cycleTotal} buổi đã xác nhận`} /><View style={styles.progressCopy}><Text style={styles.confirmed}>{`${completed}/${cycleTotal} buổi đã xác nhận`}</Text><Text style={styles.caption}>{`${waiting} buổi chờ xác nhận`}</Text></View></View>
           </FolderTabs>
           {/* v2 agreement ticket (Figma 89:345, #278): the class's state and people on one paper card. */}
@@ -254,6 +253,7 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  materialsRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   progressRow: { flexDirection: "row", alignItems: "center", gap: 16 },
   progressCopy: { flex: 1, gap: 6 },
   confirmed: { ...typography.bodyStrong, color: colors.success },
