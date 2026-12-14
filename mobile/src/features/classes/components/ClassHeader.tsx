@@ -1,5 +1,4 @@
-import { Pressable, View } from "react-native";
-import { Icon } from "@/shared/ui/Icon";
+import { View } from "react-native";
 import { spacing } from "@/shared/ui/theme";
 import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { IllustratedHeader } from "@/shared/ui/IllustratedHeader";
@@ -27,24 +26,10 @@ export function ClassHeader({
     >
       <BrandHeader
         variant="bar"
+        onBack={onBack}
         right={
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
           {studentName ? <StudentPill name={studentName} grade={8} /> : null}
-          {onBack ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Quay lại"
-              onPress={onBack}
-              style={{
-                minHeight: 48,
-                minWidth: 48,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="chevron_left" size={18} />
-            </Pressable>
-          ) : null}
           </View>
         }
       />

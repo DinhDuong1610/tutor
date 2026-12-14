@@ -1,8 +1,8 @@
 import { formatDate, formatTime } from "@tutorbridge/shared";
+import { remaining, remainingRing } from "@/features/offers/status";
 
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const HOUR_MS = 60 * 60 * 1000;
 
 const WEEKDAYS_FULL = [
   "Chủ nhật",
@@ -72,23 +72,15 @@ export function formatInboxMeta(createdAtIso: string, now: Date): string {
   return `${two(p.day)}/${two(p.month)}`;
 }
 
-/** Capitalized remaining label for BentoStat / OfferTicket ("Còn 2 ngày", "Còn 42 giờ", "Đã quá hạn"). */
+/** Offer titles and rings share the same countdown as PH08 and GS05. */
 export function formatRemainingTitle(expiresAtIso: string, now: Date): string {
-  const left = Date.parse(expiresAtIso) - now.getTime();
-  if (left <= 0) return "Đã quá hạn";
-  if (left >= 2 * DAY_MS) return `Còn ${Math.floor(left / DAY_MS)} ngày`;
-  if (left >= HOUR_MS) return `Còn ${Math.floor(left / HOUR_MS)} giờ`;
-  return "Còn dưới 1 giờ";
+  const label = remaining(expiresAtIso, now);
+  return label[0].toUpperCase() + label.slice(1);
 }
 
-/** Ring label inside ProgressRing 40/42 for an offer countdown ("42h", "2ng", "<1h", "0h"). */
+/** Ring label in hours ("42h", "<1h", "0h"). */
 export function formatRemainingRing(expiresAtIso: string, now: Date): string {
-  const left = Date.parse(expiresAtIso) - now.getTime();
-  if (left <= 0) return "0h";
-  const hours = Math.floor(left / HOUR_MS);
-  if (hours >= 48) return `${Math.floor(hours / 24)}ng`;
-  if (hours >= 1) return `${hours}h`;
-  return "<1h";
+  return remainingRing(expiresAtIso, now);
 }
 
 /** Short date range "dd/mm – dd/mm" from ISO date strings or Date numbers. */

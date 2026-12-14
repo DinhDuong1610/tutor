@@ -245,7 +245,8 @@ describe("GS01 Trang chủ gia sư", () => {
     expect(await screen.findByText("Đề nghị nhận lớp mới, Toán 8 đại số")).toBeOnTheScreen();
     expect(screen.getByRole("header", { name: "Đề nghị chờ trả lời" })).toBeOnTheScreen();
     // NOW is 22/11/2026 10:00 Vietnam time.
-    expect(screen.getByText("2 buổi, 90 phút, 375.000 ₫ / buổi. Hết hạn lúc 18:00 24/11/2026 (còn 2 ngày).")).toBeOnTheScreen();
+    expect(screen.getByText("2 buổi, 90 phút, 375.000 ₫ / buổi. Hết hạn lúc 18:00 24/11/2026 (còn 56 giờ).")).toBeOnTheScreen();
+    expect(screen.getByText("56h")).toBeOnTheScreen();
     expect(screen.getAllByText("Đề nghị nhận lớp mới, Toán 8 đại số")).toHaveLength(1);
     // Before the steps, as the frame "Dữ liệu xấu nhất".
     const texts = screen.getAllByText(/^(Đề nghị nhận lớp mới|Bước 1)/).map((node) => node.props.children);

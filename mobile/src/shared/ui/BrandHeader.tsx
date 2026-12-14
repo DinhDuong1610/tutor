@@ -2,10 +2,13 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { svgAccessibilityProps } from "./svgAccessibility";
+import { HeaderBackButton } from "./TopAppBar";
 import { colors, fonts, radius, typography } from "./theme";
 
 export type BrandHeaderProps = {
   variant: "editorial" | "bar" | "auth";
+  /** Class/offer deep links keep a left back tile; the right slot stays for identity. */
+  onBack?: () => void;
   right?: ReactNode;
   eyebrow?: string;
   title?: string;
@@ -18,6 +21,7 @@ export type BrandHeaderProps = {
 /** The student/tutor chip is supplied by the screen; this header never changes the active child. */
 export function BrandHeader({
   variant,
+  onBack,
   right,
   eyebrow,
   title,
@@ -36,6 +40,7 @@ export function BrandHeader({
     >
       <View style={styles.logoRow}>
         <View style={styles.brand}>
+          {onBack ? <HeaderBackButton onPress={onBack} /> : null}
           <Svg
             width={30}
             height={20}

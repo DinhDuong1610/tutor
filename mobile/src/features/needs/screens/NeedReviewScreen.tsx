@@ -168,6 +168,7 @@ function Review({
             </ScrollView>
             {need.status === "CLOSED" ? null : (
               <StickyActionBar
+                flat
                 summary={draft.frequencyPer7Days && draft.budgetVndSession ? {left: `Tổng tối đa chu kỳ ${draft.frequencyPer7Days * 4} buổi`, right: `≤ ${formatVnd(draft.frequencyPer7Days * 4 * draft.budgetVndSession)}`} : undefined}
                 primary={need.status === "CONFIRMED" ? {title: "Xác nhận & Tìm gia sư", onPress: () => onFindTutors(need.id)} : {title: "Xác nhận & Tìm gia sư", busy, disabled: !complete || stale || confirm.state === "unknown", onPress: () => setAsking({needId: need.id, etag: revision.etag})}}
                 secondary={{title: "Sửa lại", disabled: busy || confirm.state === "unknown", onPress: () => onEdit(need.id)}}

@@ -5,6 +5,7 @@ import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
 import type { Need } from "../api";
 import { NeedReviewScreen } from "./NeedReviewScreen";
+import { StyleSheet } from "react-native";
 
 // 10:00 on Thứ 4 18/11/2026 in Vietnam. Fake children only (AGENTS.md).
 const NOW = () => new Date("2026-11-18T03:00:00Z");
@@ -93,6 +94,10 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     expect(screen.getByLabelText("Tuần 1, 2 buổi")).toBeTruthy();
     expect(screen.getByLabelText("Tuần 4, 2 buổi")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Xác nhận & Tìm gia sư" })).toBeEnabled();
+    let footer = screen.getByRole("button", { name: "Xác nhận & Tìm gia sư" }).parent;
+    while (footer && !StyleSheet.flatten(footer.props.style)?.borderTopWidth) footer = footer.parent;
+    expect(footer).toHaveStyle({ marginHorizontal: -16, borderTopLeftRadius: 0, borderTopRightRadius: 0 });
+    expect(screen.getByText("Chưa phát sinh chi phí · Chỉ chốt lớp khi hai bên đồng ý.")).toBeOnTheScreen();
   });
 
   it("asks first, then confirms exactly the version shown (If-Match) and offers to find tutors", async () => {

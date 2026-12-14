@@ -93,7 +93,7 @@ describe("GS05 Danh sách đề nghị", () => {
     expect(screen.getByRole("header", { name: "Đề nghị nhận lớp" })).toBeTruthy();
     for (const text of [
       "Đề nghị đang chờ lên đầu. Đề nghị chưa giữ chỗ trong lịch của bạn cho tới khi bạn chấp nhận và lớp được chốt.",
-      "Hết hạn lúc 18:00 20/11/2026 (còn 2 ngày).",
+      "Hết hạn lúc 18:00 20/11/2026 (còn 48 giờ).",
       "Đã chốt lớp",
       "Bạn đã từ chối",
       "Lý do bạn chọn: không còn rảnh các giờ này.",
@@ -102,7 +102,7 @@ describe("GS05 Danh sách đề nghị", () => {
     ]) {
       expect(screen.getByText(text)).toBeTruthy();
     }
-    expect(screen.getAllByText("8 buổi, 90 phút, 375.000 ₫ / buổi. 8 buổi, Thứ 4 và Thứ 2, 18:00–19:30, từ 18/11 đến 14/12/2026.")).toHaveLength(4);
+    expect(screen.getAllByText("8 buổi, 90 phút, 375.000 ₫ / buổi")).toHaveLength(4);
     // Waiting first: its "Xem đề nghị" is the first one.
     await act(async () => fireEvent.press(screen.getAllByRole("button", { name: `Xem đề nghị: ${GOAL}` })[0]));
     expect(onOpenOffer).toHaveBeenCalledWith(pending.id);
@@ -170,14 +170,13 @@ describe("GS05 Chi tiết đề nghị", () => {
     expect(screen.getByRole("header", { name: "Chi tiết đề nghị lớp" })).toBeTruthy();
     for (const text of [
       "Phụ huynh gửi lúc 09:15 18/11/2026",
-      "Hạn phản hồi: 18:00 20/11/2026 (còn 2 ngày). Sau giờ này đề nghị tự hết hạn.",
+      "Hạn phản hồi: 18:00 20/11/2026 (còn 48 giờ). Sau giờ này đề nghị tự hết hạn.",
       "375.000 ₫",
       "Chu kỳ",
       "8 buổi · 90p",
       "Học phí",
       "Tổng dự kiến",
       "3.000.000 ₫",
-      "Còn 48h",
       "8 buổi, Thứ 4 và Thứ 2, 18:00–19:30, từ 18/11 đến 14/12/2026",
       "Vòng nét đứt: buổi trong đề nghị, chưa chốt, chưa giữ chỗ.",
       "Tên học sinh được ẩn cho đến khi bạn chấp nhận và lớp được chốt.",
@@ -186,7 +185,11 @@ describe("GS05 Chi tiết đề nghị", () => {
     ]) {
       expect(screen.getByText(text)).toBeTruthy();
     }
-    expect(screen.getByRole("image", { name: "Còn 48 giờ phản hồi" })).toBeOnTheScreen();
+    expect(screen.getByRole("image", { name: "còn 48 giờ phản hồi" })).toBeOnTheScreen();
+    expect(screen.queryByText("Còn 48h")).toBeNull();
+    let footer = screen.getByRole("button", { name: "Chấp nhận và chốt lớp" }).parent;
+    while (footer && !StyleSheet.flatten(footer.props.style)?.borderTopWidth) footer = footer.parent;
+    expect(footer).toHaveStyle({ marginHorizontal: -spacing.md, borderTopLeftRadius: 0, borderTopRightRadius: 0 });
     // No counter-proposal (UC06).
     expect(screen.queryByText(/đề xuất thay đổi/i)).toBeNull();
 

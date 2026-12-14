@@ -1,7 +1,7 @@
 import { formatDateTime } from "@tutorbridge/shared";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Offer } from "@/features/offers/api";
-import { remaining, termsLine } from "@/features/offers/status";
+import { remaining, remainingHours, remainingRing, termsLine } from "@/features/offers/status";
 import { Icon, type IconName } from "@/shared/ui/Icon";
 import { TicketCard } from "@/shared/ui/TicketCard";
 import { ProgressRing } from "@/shared/ui/ProgressRing";
@@ -57,10 +57,10 @@ export function TaskCard({ task, onOpen }: { task: Task; onOpen: (target: TaskTa
  * 01/12/2026). No student name: an offer carries none before the class (OP-25).
  */
 export function OfferTaskCard({ offer, now, onOpen }: { offer: Offer; now: Date; onOpen: (offerId: string) => void }) {
-  const hours = Math.max(0, Math.ceil((Date.parse(offer.expiresAt) - now.getTime()) / 3_600_000));
+  const hours = remainingHours(offer.expiresAt, now);
   return (
     <TicketCard tone="accent" emphasized stub={<View style={styles.offerRow}>
-      <ProgressRing size={40} progress={hours / 48} label={`${hours}h`} tone="accent" accessibilityLabel={`Còn ${hours} giờ trả lời`} />
+      <ProgressRing size={40} progress={hours / 48} label={remainingRing(offer.expiresAt, now)} tone="accent" accessibilityLabel={`${remaining(offer.expiresAt, now)} trả lời`} />
       <View style={styles.offerCopy}>
       <Text style={styles.title}>Đề nghị nhận lớp mới, Toán 8 đại số</Text>
       <Text style={styles.body}>{`${termsLine(offer)}. Hết hạn lúc ${formatDateTime(offer.expiresAt)} (${remaining(offer.expiresAt, now)}).`}</Text>

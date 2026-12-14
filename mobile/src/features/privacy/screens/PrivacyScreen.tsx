@@ -306,6 +306,8 @@ function ParentDataSection({
               </Text>
               <Button
                 variant="secondary"
+                size="sm"
+                style={{ alignSelf: "flex-start" }}
                 title="Yêu cầu xóa hồ sơ con ›"
                 onPress={() =>
                   onSelectTarget({
@@ -407,6 +409,8 @@ function TutorDataSection({
                 ) : null}
                 <Button
                   variant="secondary"
+                  size="sm"
+                  style={{ alignSelf: "flex-start" }}
                   title="Yêu cầu xóa học liệu ›"
                   onPress={() =>
                     onSelectTarget({
@@ -461,6 +465,8 @@ function AccountDeletionCard({
       </Text>
       <Button
         variant="secondary"
+        size="sm"
+        style={{ alignSelf: "flex-start" }}
         title="Yêu cầu xóa tài khoản của tôi ›"
         disabled={disabled}
         onPress={onPress}

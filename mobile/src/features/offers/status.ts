@@ -34,13 +34,22 @@ const REASONS: Record<string, string> = {
 };
 
 const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
+/** U2g: every offer countdown uses whole hours, including its ring. */
+export function remainingHours(expiresAt: string, now: Date): number {
+  return Math.max(0, Math.floor((Date.parse(expiresAt) - now.getTime()) / HOUR));
+}
 
-/** "còn 2 ngày", "còn 5 giờ", "còn dưới 1 giờ": whole days first, rounded down (Đính, #72). */
+export function remainingRing(expiresAt: string, now: Date): string {
+  if (Date.parse(expiresAt) <= now.getTime()) return "0h";
+  const hours = remainingHours(expiresAt, now);
+  return hours > 0 ? `${hours}h` : "<1h";
+}
+
+/** Same unit and rounding as the ring; expired offers never claim time remains. */
 export function remaining(expiresAt: string, now: Date): string {
-  const left = new Date(expiresAt).getTime() - now.getTime();
-  if (left >= DAY) return `còn ${Math.floor(left / DAY)} ngày`;
-  if (left >= HOUR) return `còn ${Math.floor(left / HOUR)} giờ`;
+  if (Date.parse(expiresAt) <= now.getTime()) return "đã hết hạn";
+  const hours = remainingHours(expiresAt, now);
+  if (hours > 0) return `còn ${hours} giờ`;
   return "còn dưới 1 giờ";
 }
 

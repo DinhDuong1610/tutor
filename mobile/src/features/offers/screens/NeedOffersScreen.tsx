@@ -18,7 +18,7 @@ import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, minTouchSize, spacing, typography } from "@/shared/ui/theme";
 import { useCancelOffer, useNeedOffers, useOffer, useTutorNamesOf, type Offer } from "../api";
-import { offerLabel, offerLine, sortOffers, termsLine } from "../status";
+import { offerLabel, offerLine, remaining, remainingHours, remainingRing, sortOffers, termsLine } from "../status";
 
 type Child = { id: string; displayName: string; grade: number };
 type Props = {
@@ -63,7 +63,7 @@ export function NeedOffersScreen({
   };
   const child = students.data?.pages.flatMap((page) => page.items).find((child) => child.id === need.data?.data.studentId);
   return (
-    <QueryScreen title="Đề nghị đã gửi" header={<View style={styles.brand}><BrandHeader variant="editorial" title="Đề nghị đã gửi" titleSize={23} eyebrow="Theo dõi lời mời" right={child ? <StudentPill name={child.displayName} grade={child.grade} /> : undefined} action={<Pressable accessibilityRole="button" accessibilityLabel="Quay lại" onPress={onBack} style={styles.back}><Text style={styles.name}>‹</Text></Pressable>} /></View>} onBack={onBack} query={query}>
+    <QueryScreen title="Đề nghị đã gửi" header={<View style={styles.brand}><BrandHeader variant="editorial" title="Đề nghị đã gửi" titleSize={23} eyebrow="Theo dõi lời mời" onBack={onBack} right={child ? <StudentPill name={child.displayName} grade={child.grade} /> : undefined} /></View>} onBack={onBack} query={query}>
       {(loaded) => {
         const cancelled = loaded.offers.find((offer) => offer.id === cancelledOfferId && offer.state === "CANCELLED");
         const empty = loaded.offers.length === 0;
@@ -128,9 +128,9 @@ function OfferCard({
   const line = offerLine(offer, now);
   // Only the open offer and the class stay in front; the others are kept for reference, muted.
   const open = offer.state === "PENDING" || offer.state === "ACCEPTED";
-  const hours = Math.max(0, Math.ceil((new Date(offer.expiresAt).getTime() - now.getTime()) / 3_600_000));
+  const hours = remainingHours(offer.expiresAt, now);
   if (offer.state === "PENDING") return <TicketCard tone="accent" emphasized stub={<>
-    <View style={styles.pendingHeader}><ProgressRing size={40} tone="accent" progress={hours / 48} label={`${hours}h`} accessibilityLabel={`Còn ${hours} giờ để trả lời`} /><View style={styles.pendingCopy}>
+    <View style={styles.pendingHeader}><ProgressRing size={40} tone="accent" progress={hours / 48} label={remainingRing(offer.expiresAt, now)} accessibilityLabel={`${remaining(offer.expiresAt, now)} để trả lời`} /><View style={styles.pendingCopy}>
     <StatusLabel label={label.label} tone={label.tone} icon={label.icon} />
     <Text style={styles.name}>{name}</Text><Text style={styles.bodyMuted}>{termsLine(offer)}</Text>
     {line ? <Text style={styles.body}>{line}</Text> : null}

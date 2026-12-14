@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon, type IconName } from "@/shared/ui/Icon";
 import { PaperCard } from "@/shared/ui/PaperCard";
-import { TopAppBar } from "@/shared/ui/TopAppBar";
+import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { colors, minTouchSize, spacing, typography } from "@/shared/ui/theme";
 
 export type AccountItem = { key: string; title: string; icon: IconName; onPress: () => void };
@@ -17,7 +17,7 @@ export function AccountMenuScreen({ items }: { items: AccountItem[] }) {
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <View style={styles.container}>
-        <TopAppBar title="Tài khoản" />
+        <BrandHeader variant="editorial" title="Tài khoản" titleSize={23} />
         <ScrollView contentContainerStyle={styles.content}>
           <PaperCard style={styles.card}>
             {items.map((item, index) => (
@@ -28,7 +28,7 @@ export function AccountMenuScreen({ items }: { items: AccountItem[] }) {
                 onPress={item.onPress}
                 style={({ pressed }) => [styles.row, index > 0 && styles.divided, pressed && styles.pressed]}
               >
-                <Icon name={item.icon} color={colors.primary} />
+                <View style={styles.icon}><Icon name={item.icon} color={colors.primary} size={22} /></View>
                 <Text style={styles.title}>{item.title}</Text>
               </Pressable>
             ))}
@@ -41,9 +41,10 @@ export function AccountMenuScreen({ items }: { items: AccountItem[] }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  container: { flex: 1, padding: spacing.md, gap: spacing.md },
-  content: { paddingBottom: spacing.md },
-  card: { paddingVertical: 0 },
+  container: { flex: 1, gap: spacing.md },
+  content: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+  icon: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  card: { paddingVertical: 0, gap: 0 },
   row: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: minTouchSize, paddingVertical: spacing.sm },
   divided: { borderTopWidth: 1, borderTopColor: colors.divider },
   pressed: { backgroundColor: colors.accentSurface },
