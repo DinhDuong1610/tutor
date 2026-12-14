@@ -10,7 +10,7 @@ import { ConfirmSheet } from "@/shared/ui/ConfirmSheet";
 import { Icon } from "@/shared/ui/Icon";
 import { Notice } from "@/shared/ui/Notice";
 import { PaperCard, paperCardStyle } from "@/shared/ui/PaperCard";
-import { QueryBody, QueryScreen } from "@/shared/ui/QueryScreen";
+import { isLostAccess, QueryBody, QueryScreen } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
@@ -63,7 +63,7 @@ export function MaterialDetailScreen({
   previewFile = previewOriginalFile,
 }: Props) {
   const versionQuery = useMaterialVersion(materialVersionId);
-  const version = versionQuery.data?.data;
+  const version = isLostAccess(versionQuery.error) ? undefined : versionQuery.data?.data;
   const isReview = version?.state === "REVIEW";
   const isReady = version?.state === "READY";
 
@@ -266,7 +266,7 @@ function DetailBody({
             <Notice
               tone="warning"
               message={STALE}
-              action={<Button variant="secondary" title="Tải lại" onPress={() => void reloadAll()} />}
+              action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reloadAll()} />}
             />
           ) : noUsable ? (
             <Notice
@@ -276,7 +276,7 @@ function DetailBody({
           ) : activeReviewCmd.state !== "confirmed" ? (
             <CommandStatus command={activeReviewCmd} confirmedMessage="" />
           ) : null}
-          <Button
+          <Button singleLine
             title="Xác nhận dùng nguồn ›"
             busy={markReady.state === "sending"}
             disabled={blocked}
@@ -312,7 +312,7 @@ function DetailBody({
             {grantRows.map((row, index) => (
               <View key={row.key} style={[styles.grantRow, index < grantRows.length - 1 && styles.rowDivider]}>
                 <View style={styles.successBadge}>
-                  <Icon name="check_circle" color={colors.success} size={18} />
+                  <Icon name="check_circle" color={colors.onPrimary} size={18} />
                 </View>
                 <View style={styles.grantBody}>
                   <Text style={styles.rowTitle}>{row.title}</Text>
@@ -327,8 +327,8 @@ function DetailBody({
             <View style={styles.grantRow}>
               <View style={hasAiGrant ? styles.successBadge : styles.neutralBadge}>
                 <Icon
-                  name={hasAiGrant ? "check_circle" : "schedule"}
-                  color={hasAiGrant ? colors.success : colors.textMuted}
+                  name={hasAiGrant ? "check" : "schedule"}
+                  color={hasAiGrant ? colors.onPrimary : colors.textMuted}
                   size={18}
                 />
               </View>
@@ -357,12 +357,12 @@ function DetailBody({
             <Notice
               tone="warning"
               message={STALE}
-              action={<Button variant="secondary" title="Tải lại" onPress={() => void reloadAll()} />}
+              action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reloadAll()} />}
             />
           ) : null}
           <View style={styles.readyActions}>
             <View style={styles.revokeWrap}>
-              <Button
+              <Button singleLine
                 variant="secondary"
                 title="Thu hồi phiên bản"
                 busy={busy && !askingRevoke}
@@ -371,7 +371,7 @@ function DetailBody({
               />
             </View>
             <View style={styles.grantWrap}>
-              <Button title="Cấp quyền ›" disabled={blocked} onPress={onOpenGrant} />
+              <Button singleLine title="Cấp quyền ›" disabled={blocked} onPress={onOpenGrant} />
             </View>
           </View>
         </StickyActionBar>
@@ -423,7 +423,7 @@ function DetailBody({
             <Notice
               tone="warning"
               message={STALE}
-              action={<Button variant="secondary" title="Tải lại" onPress={() => void reloadAll()} />}
+              action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reloadAll()} />}
             />
           ) : revoke.state !== "confirmed" ? (
             <CommandStatus command={revoke} confirmedMessage="" />
@@ -511,7 +511,7 @@ function DetailBody({
           tone="danger"
           title="Không đọc được tệp này."
           message={failureReason(version.failureCode)}
-          action={<Button variant="secondary" title="Quay lại kho học liệu" onPress={onBack} />}
+          action={<Button singleLine variant="secondary" title="Quay lại kho học liệu" onPress={onBack} />}
         />
       </ScrollView>
     );
@@ -525,7 +525,7 @@ function DetailBody({
           tone="info"
           title="Đang xử lý học liệu."
           message="Hệ thống đang trích xuất văn bản. Kiểm tra lại sau giây lát."
-          action={<Button variant="secondary" title="Kiểm tra lại" onPress={() => void reloadAll()} />}
+          action={<Button singleLine variant="secondary" title="Kiểm tra lại" onPress={() => void reloadAll()} />}
         />
       </ScrollView>
     );
@@ -537,7 +537,7 @@ function DetailBody({
       <Notice
         tone="info"
         message="Phiên bản học liệu này đã bị xóa."
-        action={<Button variant="secondary" title="Quay lại kho học liệu" onPress={onBack} />}
+        action={<Button singleLine variant="secondary" title="Quay lại kho học liệu" onPress={onBack} />}
       />
     </ScrollView>
   );
@@ -635,7 +635,7 @@ function OriginalRow({
           {pending ? (
             <ActivityIndicator accessibilityLabel="Đang mở tệp gốc" size="small" color={colors.success} />
           ) : (
-            <Icon name="check_circle" color={colors.success} size={18} />
+            <Icon name="check_circle" color={colors.onPrimary} size={18} />
           )}
         </View>
         <View style={styles.grantBody}>
@@ -678,7 +678,7 @@ function SegmentSheet({ segmentId, onClose }: { segmentId: string | null; onClos
               </ScrollView>
             )}
           </QueryBody>
-          <Button variant="secondary" title="Đóng" onPress={onClose} />
+          <Button singleLine variant="secondary" title="Đóng" onPress={onClose} />
         </View>
       </View>
     </Modal>
@@ -694,17 +694,17 @@ const styles = StyleSheet.create({
   mutedCard: { backgroundColor: colors.surface, boxShadow: "none" },
   grantRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
-  successBadge: { width: 32, height: 32, borderRadius: radius.full, backgroundColor: colors.successSurface, alignItems: "center", justifyContent: "center" },
+  successBadge: { width: 32, height: 32, borderRadius: radius.full, backgroundColor: colors.successStrong, alignItems: "center", justifyContent: "center" },
   neutralBadge: { width: 32, height: 32, borderRadius: radius.full, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   grantBody: { flex: 1, gap: 2 },
-  rowTitle: { ...typography.bodyStrong, color: colors.text },
-  rowSub: { ...typography.caption, color: colors.textMuted },
+  rowTitle: { ...typography.rowTitle, color: colors.text },
+  rowSub: { ...typography.meta, color: colors.textMuted },
   segmentCard: { padding: spacing.md, gap: spacing.sm },
   segmentMuted: { backgroundColor: colors.surface, boxShadow: "none" },
   segmentQuote: { ...typography.body, color: colors.text },
   segmentQuoteMuted: { color: colors.textMuted },
   segmentFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-  segmentLocator: { ...typography.caption, color: colors.textMuted, flexShrink: 1 },
+  segmentLocator: { ...typography.meta, color: colors.textMuted, flexShrink: 1 },
   segmentActions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   segmentOpen: { minHeight: minTouchSize, justifyContent: "center" },
   segmentAction: { minHeight: minTouchSize, minWidth: minTouchSize, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm, borderRadius: radius.sm },
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
   segmentEnableText: { ...typography.label, color: colors.success },
   textDisabled: { color: colors.textMuted },
   excludedPill: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs / 2, borderRadius: radius.full, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.card },
-  excludedText: { ...typography.caption, color: colors.textMuted },
+  excludedText: { ...typography.meta, color: colors.textMuted },
   originalWrap: { gap: spacing.sm },
   originalCard: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, minHeight: minTouchSize },
   originalPressed: { backgroundColor: colors.surface },
@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
   },
   reasonSelected: { borderColor: colors.primary, backgroundColor: colors.primary },
   reasonDisabled: { backgroundColor: colors.surface },
-  reasonText: { ...typography.caption, color: colors.text, flexShrink: 1, textAlign: "center" },
+  reasonText: { ...typography.meta, color: colors.text, flexShrink: 1, textAlign: "center" },
   reasonTextSelected: { ...typography.label, color: colors.onPrimary },
   affectedRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm, minHeight: minTouchSize },
   backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: `${colors.text}66` },

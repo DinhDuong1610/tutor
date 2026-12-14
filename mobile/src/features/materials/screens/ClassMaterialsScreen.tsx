@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { combine, useClass } from "@/features/classes/api";
 import { Button } from "@/shared/ui/Button";
+import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { Icon, type IconName } from "@/shared/ui/Icon";
 import { Notice } from "@/shared/ui/Notice";
 import { PaperCard } from "@/shared/ui/PaperCard";
@@ -39,10 +40,10 @@ const ROW_BADGES: Record<
 > = {
   UPLOADING: { icon: "progress_activity", color: colors.textMuted, surface: colors.surface, rightText: "Đang xử lý", rightColor: colors.textMuted },
   PROCESSING: { icon: "progress_activity", color: colors.textMuted, surface: colors.surface, rightText: "Đang xử lý", rightColor: colors.textMuted },
-  REVIEW: { icon: "error", color: colors.primary, surface: colors.accentSurface, rightText: "Xem lại ›", rightColor: colors.primary },
-  READY: { icon: "check_circle", color: colors.success, surface: colors.successSurface, rightText: "Sẵn sàng", rightColor: colors.success },
-  FAILED: { icon: "error", color: colors.danger, surface: colors.dangerSurface, rightText: "Lỗi ›", rightColor: colors.danger },
-  REVOKED: { icon: "error", color: colors.danger, surface: colors.dangerSurface, rightText: "Đã thu hồi", rightColor: colors.danger },
+  REVIEW: { icon: "error", color: colors.onPrimary, surface: colors.primary, rightText: "Xem lại ›", rightColor: colors.primary },
+  READY: { icon: "check_circle", color: colors.onPrimary, surface: colors.successStrong, rightText: "Sẵn sàng", rightColor: colors.success },
+  FAILED: { icon: "error", color: colors.onPrimary, surface: colors.danger, rightText: "Lỗi ›", rightColor: colors.danger },
+  REVOKED: { icon: "error", color: colors.onPrimary, surface: colors.danger, rightText: "Đã thu hồi", rightColor: colors.danger },
   DELETED: { icon: "error", color: colors.textMuted, surface: colors.surface, rightText: "Đã xóa", rightColor: colors.textMuted },
 };
 
@@ -65,7 +66,9 @@ export function ClassMaterialsScreen({ classId, onBack, onOverview, onStartUploa
   };
 
   return (
-    <QueryScreen title="Chi tiết lớp" onBack={onBack} query={combine([cls, materials], data)} placesStaleNotice>
+    <QueryScreen title="Học liệu của lớp" onBack={onBack} query={combine([cls, materials], data)} placesStaleNotice padded={false}
+      header={<BrandHeader variant="editorial" title="Học liệu của lớp" titleSize={22} eyebrow="Lớp Toán 8 · đại số"
+        action={data ? <Button singleLine title="Tải tệp" size="sm" disabled={data.cls.state === "ENDED" || countActiveMaterials(data.items) >= MAX_ACTIVE_MATERIALS || picking} busy={picking} onPress={() => void startPick()} /> : undefined} />}>
       {(loaded, staleNotice) => {
         const visible = loaded.items.filter((item) => item.state !== "DELETED");
         const activeCount = countActiveMaterials(loaded.items);
@@ -87,20 +90,6 @@ export function ClassMaterialsScreen({ classId, onBack, onOverview, onStartUploa
               />
             }
           >
-            <View style={styles.headerRow}>
-              <View style={styles.headerText}>
-                <Text style={styles.scope}>Lớp Toán 8 · đại số</Text>
-                <Text accessibilityRole="header" style={styles.heading}>
-                  Học liệu của lớp
-                </Text>
-              </View>
-              {isEmpty ? null : (
-                <View style={styles.uploadButton}>
-                  <Button title="Tải tệp" disabled={!canUpload} busy={picking} onPress={() => void startPick()} />
-                </View>
-              )}
-            </View>
-
             <SegmentTabs
               label="Mục trong lớp"
               tabs={[
@@ -134,7 +123,7 @@ export function ClassMaterialsScreen({ classId, onBack, onOverview, onStartUploa
                 message="Tải PDF có văn bản hoặc DOCX, tối đa 10 MiB. Ảnh chụp hoặc bản quét không dùng được vì không có văn bản để trích nguồn."
                 action={
                   ended ? undefined : (
-                    <Button title="Tải tệp học liệu ›" disabled={!canUpload} busy={picking} onPress={() => void startPick()} />
+                    <Button singleLine title="Tải tệp học liệu ›" disabled={!canUpload} busy={picking} onPress={() => void startPick()} />
                   )
                 }
               />
@@ -220,7 +209,7 @@ function MaterialRow({ item, last, onOpen }: { item: MaterialVersion; last: bool
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.md, paddingBottom: spacing.lg },
+  content: { gap: spacing.section, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   headerText: { flex: 1, gap: spacing.xs / 2 },
   scope: { ...typography.label, color: colors.primary },
@@ -230,10 +219,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: minTouchSize, paddingVertical: spacing.sm },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   rowPressed: { backgroundColor: colors.surface, borderRadius: radius.sm },
-  badge: { width: 32, height: 32, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
+  badge: { width: 24, height: 24, borderRadius: radius.full, alignItems: "center", justifyContent: "center" },
   rowBody: { flex: 1, gap: 2 },
-  rowTitle: { ...typography.bodyStrong, color: colors.text },
-  rowSub: { ...typography.caption, color: colors.textMuted },
+  rowTitle: { ...typography.rowTitle, color: colors.text },
+  rowSub: { ...typography.meta, color: colors.textMuted },
   rowSubError: { color: colors.danger },
-  rowRight: { ...typography.label },
+  rowRight: { ...typography.micro },
 });

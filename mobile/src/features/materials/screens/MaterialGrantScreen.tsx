@@ -99,7 +99,7 @@ export function MaterialGrantScreen({ classId, materialVersionId, onBack, onDone
             <Notice
               tone="info"
               message="Chỉ cấp quyền được cho học liệu ở trạng thái Sẵn sàng."
-              action={<Button variant="secondary" title="Quay lại" onPress={onBack} />}
+              action={<Button singleLine variant="secondary" title="Quay lại" onPress={onBack} />}
             />
           </View>
         ) : (
@@ -287,7 +287,7 @@ function GrantFormBody({
           <Notice
             tone="warning"
             message="Dữ liệu đã thay đổi từ lúc bạn mở. Tải lại để xem bản mới."
-            action={<Button variant="secondary" title="Tải lại" onPress={() => void reload()} />}
+            action={<Button singleLine variant="secondary" title="Tải lại" onPress={() => void reload()} />}
           />
         ) : (
           <CommandStatus
@@ -300,10 +300,10 @@ function GrantFormBody({
       <StickyActionBar>
         <View style={styles.footerRow}>
           <View style={styles.cancelWrap}>
-            <Button variant="secondary" title="Hủy" disabled={busy} onPress={onBack} />
+            <Button singleLine variant="secondary" title="Hủy" disabled={busy} onPress={onBack} />
           </View>
           <View style={styles.submitWrap}>
-            <Button
+            <Button singleLine
               title="Cấp quyền ›"
               busy={busy}
               disabled={!canSubmit}
