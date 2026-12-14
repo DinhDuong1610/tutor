@@ -2,7 +2,7 @@
 // #70 PR 3a (the need's fields) and PR 3b (the child's free time). "Giờ ưu tiên" has no input yet: Đính moved it to a later PR (#70 Q6, on #265).
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRef, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useReplaceStudentCalendar, useStudentCalendar, type CalendarRevision } from "@/features/calendar/api";
 import { WeekAvailability } from "@/features/calendar/components/WeekAvailability";
@@ -20,6 +20,8 @@ import { PaperCard } from "@/shared/ui/PaperCard";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { SectionHeading } from "@/features/home/components/v2Primitives";
 import { StepProgressHeader } from "@/shared/ui/StepProgressHeader";
+import { Stepper } from "@/shared/ui/Stepper";
+import { BudgetSlider } from "@/shared/ui/BudgetSlider";
 import { QueryBody, QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, spacing, typography } from "@/shared/ui/theme";
@@ -27,7 +29,6 @@ import { useNeed, useSaveNeedDraft, type NeedRevision } from "../api";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import {
   DURATIONS,
-  FREQUENCIES,
   budgetLabel,
   draftFormSchema,
   startDateHint,
@@ -322,16 +323,35 @@ function NeedForm({
             label="Thời lượng mỗi buổi"
             options={DURATIONS.map((value) => ({ value, label: `${value} phút` }))}
           />
-          <ChoiceGroup
+          <Controller
             control={form.control}
             name="frequencyPer7Days"
-            label="Số buổi mỗi tuần"
-            hint="Đủ số buổi trong mỗi tuần của chu kỳ 28 ngày, tối đa 12 buổi."
-            options={FREQUENCIES.map((value) => ({ value, label: `${value} buổi` }))}
+            render={({ field, fieldState }) => <>
+              <Stepper
+                value={Number(field.value) || 0}
+                min={0}
+                max={3}
+                label={field.value ? `${field.value} buổi/tuần` : "Chọn số buổi mỗi tuần"}
+                hint={field.value ? `${Number(field.value) * 4} buổi / chu kỳ` : "Chu kỳ 28 ngày"}
+                onChange={(value) => field.onChange(value === 0 ? "" : String(value))}
+              />
+              {fieldState.error ? <Text accessibilityRole="alert" style={styles.caption}>{fieldState.error.message}</Text> : null}
+            </>}
           />
         </PaperCard>
         <SectionHeading number="03" label="NGÂN SÁCH TRẦN / BUỔI" />
         <PaperCard>
+          {Number((values.budgetVndSession ?? "").replace(/\./g, "")) > 0 ? (
+            <BudgetSlider
+              value={Number((values.budgetVndSession ?? "").replace(/\./g, ""))}
+              min={200000}
+              max={600000}
+              step={25000}
+              onChange={(value) => form.setValue("budgetVndSession", formatThousands(value), { shouldDirty: true, shouldValidate: true })}
+              unitLabel={`/ buổi ${values.durationMinutes || "…"}p`}
+              ticks={[{ label: "200k" }, { label: "400k (Phổ biến)", emphasized: true }, { label: "600k" }]}
+            />
+          ) : null}
           <FormTextField
             control={form.control}
             name="budgetVndSession"

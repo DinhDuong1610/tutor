@@ -45,7 +45,15 @@ const noCalendar = () => problem(404, "CALENDAR_NOT_FOUND", "Chưa có lịch r�
 const students = () => json(200, { items: [MINH], nextCursor: null });
 const press = (name: string) => act(async () => fireEvent.press(screen.getByRole("button", { name })));
 const type = (label: string, text: string) => act(async () => fireEvent.changeText(screen.getByLabelText(label), text));
-const choose = (label: string) => act(async () => fireEvent.press(screen.getByRole("radio", { name: label })));
+const choose = async (label: string) => {
+  const frequency = /^([123]) buổi$/.exec(label);
+  if (!frequency) return act(async () => fireEvent.press(screen.getByRole("radio", { name: label })));
+  const target = Number(frequency[1]);
+  const current = Number(screen.getByRole("adjustable", { name: /buổi\/tuần|Chọn số/ }).props.accessibilityValue.now);
+  for (let step = 0; step < Math.abs(target - current); step++) {
+    await act(async () => fireEvent.press(screen.getByRole("button", {name: target > current ? "Tăng" : "Giảm"})));
+  }
+};
 const writes = (server: ReturnType<typeof mockApi>) => server.requests.filter((r) => ["POST", "PATCH", "PUT"].includes(r.method));
 
 async function addSlot(day: string, start: string, end: string) {
@@ -80,6 +88,19 @@ async function renderEdit() {
 describe("PH04 Nhập nhu cầu học kèm", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
+
+  it("PH04 adjusts the budget through the accessible slider without submitting a draft", async () => {
+    server = mockApi({
+      "GET /students": students,
+      "GET /needs/{needId}": () => withEtag(need(2, COMPLETE)),
+      "GET /students/{studentId}/calendar": () => calendar(4, MONDAY),
+    });
+    await renderEdit();
+    await screen.findByDisplayValue("400.000");
+    await act(async () => fireEvent(screen.getByRole("adjustable", {name: "Ngân sách mỗi buổi"}), "accessibilityAction", {nativeEvent: {actionName: "increment"}}));
+    expect(screen.getByDisplayValue("425.000")).toBeOnTheScreen();
+    expect(writes(server)).toHaveLength(0);
+  });
 
   it("AC-UC04-01 saves an incomplete draft for the chosen child, names what is missing, then updates it with If-Match", async () => {
     let revision = 0;
@@ -161,7 +182,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     expect(screen.getByDisplayValue("400.000")).toBeTruthy();
     expect(screen.getByDisplayValue("02/12/2026")).toBeTruthy();
     expect(screen.getByText("Thứ 4, 02/12/2026. Từ hôm nay đến 16/12/2026. Chu kỳ gồm 4 tuần liên tiếp kể từ ngày này.")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "2 buổi" })).toBeChecked();
+    expect(screen.getByRole("adjustable", { name: /buổi\/tuần|Chọn số/ })).toHaveAccessibilityValue({now: 2});
     expect(screen.getByText("Giờ Việt Nam. Chỉ gợi ý gia sư rảnh trùng giờ này cho đủ cả chu kỳ.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Bỏ khung Thứ 2 18:00–21:00" })).toBeTruthy();
 
