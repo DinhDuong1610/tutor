@@ -80,16 +80,18 @@ describe("GS06 and GS07 routes and tutor class Học liệu tab", () => {
     });
     await renderRouter("./src/app", { initialUrl: `/tutor/classes/${CLASS_ID}` });
 
-    expect(await screen.findByText("Minh An")).toBeOnTheScreen();
-    expect(screen.getByRole("tab", { name: "Tổng quan lớp" })).toBeSelected();
+    expect(await screen.findByText("Minh An · Lớp 8")).toBeOnTheScreen();
+    expect(screen.getByRole("tab", { name: "Tiến độ" })).toBeSelected();
 
-    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Học liệu" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Học liệu ›" })));
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/materials`);
     expect(await screen.findByText("Lớp chưa có học liệu.")).toBeOnTheScreen();
     expect(screen.getByRole("tab", { name: "Học liệu" })).toBeSelected();
 
     await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Tổng quan lớp" })));
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}`);
+    await screen.findByRole("button", { name: "Xem thỏa thuận ›" });
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem thỏa thuận ›" })));
     expect(await screen.findByText("Củng cố hằng đẳng thức.")).toBeOnTheScreen();
 
     // Parent CL01 has no Học liệu tab and cannot enter tutor materials route.
@@ -108,6 +110,8 @@ describe("GS06 and GS07 routes and tutor class Học liệu tab", () => {
       "GET /me/notifications": () => json(200, { items: [], nextCursor: null }),
     });
     await renderRouter("./src/app", { initialUrl: `/parent/classes/${CLASS_ID}` });
+    await screen.findByRole("button", { name: "Xem thỏa thuận ›" });
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem thỏa thuận ›" })));
     expect(await screen.findByText("Củng cố hằng đẳng thức.")).toBeOnTheScreen();
     expect(screen.queryByRole("tab", { name: "Học liệu" })).toBeNull();
   });

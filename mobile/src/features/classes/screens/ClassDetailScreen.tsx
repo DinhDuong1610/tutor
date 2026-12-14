@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStudents } from "@/features/students/api";
 import { ClassHeader } from "../components/ClassHeader";
+import { ClassFeedback } from "../components/ClassFeedback";
 import { FolderTabs } from "@/shared/ui/FolderTabs";
 import { ProgressRing } from "@/shared/ui/ProgressRing";
 import { WashiNoteCard } from "@/shared/ui/WashiNoteCard";
@@ -173,6 +174,9 @@ function Detail({
   const cycleTotal = sessions.filter((session) => session.state !== "CANCELLED").length;
   const completed = sessions.filter((session) => session.resultState === "COMPLETED").length;
   const waiting = sessions.filter((session) => session.resultState === "AWAITING_PARENT").length;
+  const feedbackSession = sessions
+    .filter((session) => ["COMPLETED", "AWAITING_PARENT", "DISPUTED", "ABSENT"].includes(session.resultState ?? "") && Date.parse(session.during.start) <= now.getTime())
+    .sort((a, b) => b.during.start.localeCompare(a.during.start))[0];
   const [agreementOpen, setAgreementOpen] = useState(false);
   return (
     <View style={styles.edgeToEdge}>
@@ -193,7 +197,7 @@ function Detail({
               message="Lớp đã kết thúc. Mọi buổi chưa diễn ra đã bị hủy; không thể đổi lịch, đổi mục tiêu hoặc tạo nội dung mới. Bản công bố đã có vẫn đọc được tối đa 90 ngày."
             />
           ) : null}
-          <WashiNoteCard title="Nhận xét của gia sư" emptyMessage="Xem nhật ký từng buổi để đọc nhận xét gia sư đã công bố." />
+          {feedbackSession ? <ClassFeedback key={feedbackSession.id} sessionId={feedbackSession.id} ordinal={feedbackSession.ordinal} /> : <WashiNoteCard title="Nhận xét của gia sư" emptyMessage="Xem nhật ký từng buổi để đọc nhận xét gia sư đã công bố." />}
           <PaperCard><Text style={styles.value}>{`Thỏa thuận lớp Toán 8 (${sessions.length} buổi)`}</Text><Text style={styles.caption}>{`${formatVnd(cls.priceVndSession)}/buổi · ${cls.durationMinutes} phút · Quy định đổi lịch`}</Text><LinkButton title={agreementOpen ? "Thu gọn thỏa thuận" : "Xem thỏa thuận ›"} align="start" onPress={() => setAgreementOpen((value) => !value)} /></PaperCard>
           {agreementOpen ? <View style={styles.padded}>
           <Section title="Mục tiêu đã chốt">

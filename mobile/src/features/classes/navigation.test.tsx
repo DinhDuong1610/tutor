@@ -499,6 +499,7 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
       "GET /classes/{classId}/sessions": () => json(200, { items: [PAST], nextCursor: null }),
       "GET /students/{studentId}/classes/{classId}/progress": () => json(200, progress),
       "GET /sessions/{sessionId}/lesson-log-versions": () => json(200, { items: [], nextCursor: null }),
+      "GET /sessions/{sessionId}/lesson-log": () => new Response(JSON.stringify({ sessionId: PAST.id, status: "PUBLISHED", professionalFeedback: "", publishedAt: null }), { status: 200, headers: { "Content-Type": "application/json", ETag: '"3"' } }),
     });
     await renderRouter("./src/app", { initialUrl: `/tutor/classes/${CLASS_ID}` });
 

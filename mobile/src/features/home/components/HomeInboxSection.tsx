@@ -2,7 +2,7 @@ import { formatDateTime } from "@tutorbridge/shared";
 import { Fragment } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useUnreadNotifications } from "@/features/notifications/api";
-import { eventTitle, type InboxRole } from "@/features/notifications/eventTitle";
+import { eventDescription, eventTitle, type InboxRole } from "@/features/notifications/eventTitle";
 import { type IconName } from "@/shared/ui/Icon";
 import { IconTileRow, type IconTileRowProps } from "@/shared/ui/IconTileRow";
 import { colors, fonts, minTouchSize, spacing } from "@/shared/ui/theme";
@@ -74,7 +74,7 @@ export function HomeInboxSection({ role, onNotifications, now = new Date() }: Pr
                 icon={icon}
                 tileTone={tileTone}
                 title={title}
-                subtitle={subtitle}
+                subtitle={eventDescription(notification.eventType)}
                 meta={formatInboxMeta(notification.createdAt, now)}
                 unread
                 accessibilityLabel={`${title}, ${subtitle}`}

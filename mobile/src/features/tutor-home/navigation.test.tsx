@@ -51,7 +51,7 @@ describe("GS01 with the session", () => {
     await waitFor(() => expect(storedSession()).toBeUndefined());
   });
 
-  it("opens CL01 from 'Lớp đang phụ trách' on GS01 even with no upcoming session (#205)", async () => {
+  it("U2c opens CL01 through the class dock even with no upcoming session", async () => {
     const CLASS = {
       id: "3e0f7c61-5d84-4dba-8d76-900000000001",
       studentId: "0b7c4f3e-2a51-4a8e-9a43-6d1f0c2b9e10",
@@ -77,8 +77,12 @@ describe("GS01 with the session", () => {
     storeSession(fakeSession("TUTOR"));
     await renderRouter("./src/app", { initialUrl: "/tutor" });
 
+    await act(async () => fireEvent.press(await screen.findByRole("tab", { name: "Lớp học" })));
+    expect(screen).toHavePathname("/tutor/classes");
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Xem lớp" })));
 
+    await screen.findByRole("button", { name: "Xem thỏa thuận ›" });
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem thỏa thuận ›" })));
     expect(await screen.findByText(CLASS.goal)).toBeOnTheScreen();
     expect(screen).toHavePathname(`/tutor/classes/${CLASS.id}`);
     expect(server.unexpected).toEqual([]);

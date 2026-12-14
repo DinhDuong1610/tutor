@@ -84,6 +84,8 @@ describe("COM01 routes", () => {
       fireEvent.press(await screen.findByRole("button", { name: "Lớp học đã được chốt, Chưa đọc, 21:02 17/11/2026" })),
     );
 
+    await screen.findByRole("button", { name: "Xem thỏa thuận ›" });
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem thỏa thuận ›" })));
     expect(await screen.findByText(CLASS.goal)).toBeOnTheScreen();
     expect(screen).toHavePathname(`/parent/classes/${CLASS.id}`);
     expect(server.requests.filter((r) => r.method === "POST")).toHaveLength(1);
@@ -104,6 +106,8 @@ describe("COM01 routes", () => {
       fireEvent.press(await screen.findByRole("button", { name: "Lớp học đã được chốt, Đã đọc, 21:02 17/11/2026" })),
     );
 
+    await screen.findByRole("button", { name: "Xem thỏa thuận ›" });
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem thỏa thuận ›" })));
     expect(await screen.findByText(CLASS.goal)).toBeOnTheScreen();
     expect(screen).toHavePathname(`/tutor/classes/${CLASS.id}`);
     expect(server.requests.filter((r) => r.method === "POST")).toHaveLength(0);
@@ -372,7 +376,7 @@ describe("COM01 routes", () => {
     await renderRouter("./src/app", { initialUrl: "/tutor/notifications" });
 
     await act(async () =>
-      fireEvent.press(await screen.findByRole("button", { name: "Bạn có thông báo mới, Đã đọc, 21:02 17/11/2026" })),
+      fireEvent.press(await screen.findByRole("button", { name: "Học liệu đã trích xuất, cần kiểm tra đoạn nguồn, Đã đọc, 21:02 17/11/2026" })),
     );
 
     expect(await screen.findByRole("header", { name: "Đề cương Toán 8" })).toBeOnTheScreen();

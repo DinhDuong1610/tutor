@@ -188,7 +188,8 @@ describe("PH10 ProgressScreen (PARENT)", () => {
     ).toBeOnTheScreen();
 
     // Every PH10 body block keeps the 16dp horizontal screen gutter.
-    expect(screen.getByTestId("progress-scroll").props.contentContainerStyle).toEqual(expect.objectContaining({ paddingHorizontal: 16 }));
+    expect(screen.getByTestId("progress-scroll").props.style.marginHorizontal ?? 0).toBe(0);
+    expect(screen.getByTestId("progress-scroll").props.contentContainerStyle.paddingHorizontal ?? 0).toBe(0); // QueryScreen supplies the single 16dp inset.
     expect(screen.queryByText(/Phiên bản định nghĩa R0-v1/)).toBeNull();
     // UnifiedMetricStrip ratio & upcoming sessions
     expect(screen.getByText("50%")).toBeOnTheScreen();

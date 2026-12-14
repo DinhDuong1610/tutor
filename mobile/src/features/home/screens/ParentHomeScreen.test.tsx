@@ -97,7 +97,7 @@ describe("PH01 Trang chủ phụ huynh (v2)", () => {
 
     await renderHome();
 
-    expect(await screen.findByRole("header", { name: "Tổng quan học tập" })).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByRole("header", { name: "Tổng quan học tập" })).toBeOnTheScreen());
     expect(await screen.findByText("TutorBridge")).toBeOnTheScreen();
     expect(await screen.findByText("Minh An")).toBeOnTheScreen();
     expect(screen.getByText("Lớp 8")).toBeOnTheScreen();
@@ -397,13 +397,13 @@ describe("PH01 Trang chủ phụ huynh (v2)", () => {
       expect(await screen.findByRole("header", { name: "Cập nhật mới nhất" })).toBeOnTheScreen();
       expect(screen.getByText("3 mới")).toBeOnTheScreen();
       expect(screen.getByText("Gia sư đã trả lời đề nghị của bạn")).toBeOnTheScreen();
-      expect(screen.getByText("Chưa đọc, 09:15 18/11/2026")).toBeOnTheScreen();
+      expect(screen.getByLabelText(new RegExp("Chưa đọc, 09:15 18/11/2026$"))).toBeOnTheScreen();
       expect(screen.getByText("Lớp học đã được chốt")).toBeOnTheScreen();
-      expect(screen.getByText("Chưa đọc, 21:02 17/11/2026")).toBeOnTheScreen();
+      expect(screen.getByLabelText(new RegExp("Chưa đọc, 21:02 17/11/2026$"))).toBeOnTheScreen();
       expect(screen.getByText("Một đề nghị của bạn đã hết hạn")).toBeOnTheScreen();
-      expect(screen.getAllByText(/^Chưa đọc, /)).toHaveLength(3);
-      expect(screen.queryByText("Chưa đọc, 18:00 16/11/2026")).toBeNull();
-      expect(screen.queryByText("Chưa đọc, 18:00 14/11/2026")).toBeNull();
+      expect(screen.getAllByLabelText(/, Chưa đọc, /)).toHaveLength(3);
+      expect(screen.queryByLabelText(new RegExp("Chưa đọc, 18:00 16/11/2026$"))).toBeNull();
+      expect(screen.queryByLabelText(new RegExp("Chưa đọc, 18:00 14/11/2026$"))).toBeNull();
       expect(server.requests.some((r) => r.method === "POST")).toBe(false);
 
       await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem tất cả thông báo" })));
@@ -439,7 +439,7 @@ describe("PH01 Trang chủ phụ huynh (v2)", () => {
       await renderHome();
 
       expect(await screen.findByText("Một đề nghị của bạn đã hết hạn")).toBeOnTheScreen();
-      expect(screen.getAllByText(/^Chưa đọc, /)).toHaveLength(1);
+      expect(screen.getAllByLabelText(/, Chưa đọc, /)).toHaveLength(1);
       const reads = server.requests.map((r) => new URL(r.url)).filter((url) => url.pathname.endsWith("/me/notifications"));
       expect(reads.map((url) => url.searchParams.get("cursor"))).toEqual([null, "n2"]);
     });
@@ -455,7 +455,7 @@ describe("PH01 Trang chủ phụ huynh (v2)", () => {
       });
       await renderHome();
 
-      expect(await screen.findAllByText(/^Chưa đọc, /)).toHaveLength(3);
+      expect(await screen.findAllByLabelText(/, Chưa đọc, /)).toHaveLength(3);
       expect(server.requests.filter((r) => r.url.includes("/me/notifications"))).toHaveLength(1);
     });
 

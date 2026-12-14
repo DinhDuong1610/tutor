@@ -1,9 +1,23 @@
+import { Text, View } from "react-native";
+import { useAllClasses } from "@/features/classes/api";
+import { AssignedClasses } from "../components/AssignedClasses";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
 import { TutorHomeScreen } from "./TutorHomeScreen";
+
+// U2c removes this block from GS01; keep its navigation and access regression cases.
+function AssignedFixture({ onOpenClass }: { onOpenClass: (id: string) => void }) {
+  const query = useAllClasses(null);
+  return <View><Text accessibilityRole="header">Lớp của gia sư</Text><AssignedClasses query={query} onOpenClass={onOpenClass} /></View>;
+}
+async function renderAssigned() {
+  const onOpenClass = jest.fn();
+  const result = await renderScreen(<AssignedFixture onOpenClass={onOpenClass} />, { session: fakeSession("TUTOR") });
+  return { ...result, onOpenClass };
+}
 
 // Fake data only (AGENTS.md).
 const NOW = new Date("2026-11-22T03:00:00Z");
@@ -449,7 +463,7 @@ describe("GS01 Trang chủ gia sư", () => {
           nextCursor: null,
         }),
     });
-    const { onOpenClass } = await renderHome();
+    const { onOpenClass } = await renderAssigned();
 
     expect(await screen.findByRole("header", { name: "Lớp đang phụ trách" })).toBeOnTheScreen();
     expect(screen.getByText("Toán 8 · Minh An")).toBeOnTheScreen();
@@ -497,7 +511,7 @@ describe("GS01 Trang chủ gia sư", () => {
           : problem(403, "ACCESS_UNAVAILABLE", "Bạn không có quyền.");
       },
     });
-    const { queryClient } = await renderHomeWithClient();
+    const { queryClient } = await renderAssigned();
     expect(await screen.findByText("Toán 8 · Minh An")).toBeOnTheScreen();
 
     await act(async () => queryClient.invalidateQueries({ queryKey: ["classes", "list"] }));

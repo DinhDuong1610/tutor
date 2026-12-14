@@ -53,12 +53,12 @@ describe("COM01 Hộp thông báo", () => {
 
     expect(await screen.findByText("Gia sư đã trả lời đề nghị của bạn")).toBeOnTheScreen();
     // 24-hour Vietnam time, as in Figma "Chưa đọc, 09:15 18/11/2026".
-    expect(screen.getByText("Chưa đọc, 09:15 18/11/2026")).toBeOnTheScreen();
-    expect(screen.getByText("Chưa đọc, 21:02 17/11/2026")).toBeOnTheScreen();
-    expect(screen.getByText("Đã đọc, 18:00 15/11/2026")).toBeOnTheScreen();
+    expect(screen.getByLabelText(new RegExp("Chưa đọc, 09:15 18/11/2026$"))).toBeOnTheScreen();
+    expect(screen.getByLabelText(new RegExp("Chưa đọc, 21:02 17/11/2026$"))).toBeOnTheScreen();
+    expect(screen.getByLabelText(new RegExp("Đã đọc, 18:00 15/11/2026$"))).toBeOnTheScreen();
     expect(screen.getByText("Một đề nghị của bạn đã hết hạn")).toBeOnTheScreen();
     // The server's order is kept.
-    expect(screen.getAllByText(/^(Chưa đọc|Đã đọc), /).map((node) => node.props.children)).toEqual([
+    expect(screen.getAllByLabelText(/, (Chưa đọc|Đã đọc), /).map((node) => node.props.accessibilityLabel.match(/(?:Chưa đọc|Đã đọc), .+$/)[0])).toEqual([
       "Chưa đọc, 09:15 18/11/2026",
       "Chưa đọc, 21:02 17/11/2026",
       "Đã đọc, 18:00 15/11/2026",
@@ -151,14 +151,14 @@ describe("COM01 Hộp thông báo", () => {
     await press("Gia sư đã trả lời đề nghị của bạn, Chưa đọc, 09:15 18/11/2026");
 
     expect(await screen.findByText("Đang gửi…")).toBeOnTheScreen();
-    expect(screen.getByText("Chưa đọc, 09:15 18/11/2026")).toBeOnTheScreen();
+    expect(screen.getByLabelText(new RegExp("Chưa đọc, 09:15 18/11/2026$"))).toBeOnTheScreen();
 
     await act(async () => confirm());
 
-    expect(await screen.findByText("Đã đọc, 09:15 18/11/2026")).toBeOnTheScreen();
+    expect(await screen.findByLabelText(new RegExp("Đã đọc, 09:15 18/11/2026$"))).toBeOnTheScreen();
     expect(screen.queryByText("Đang gửi…")).toBeNull();
     // The other notification is untouched, and no success message is invented.
-    expect(screen.getByText("Chưa đọc, 21:02 17/11/2026")).toBeOnTheScreen();
+    expect(screen.getByLabelText(new RegExp("Chưa đọc, 21:02 17/11/2026$"))).toBeOnTheScreen();
     const [post] = posts(server);
     expect(new URL(post.url).pathname).toBe(`/api/v1/notifications/${REPLIED.id}/read`);
     expect(post.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f]{32}$/);
@@ -190,7 +190,7 @@ describe("COM01 Hộp thông báo", () => {
     await press("Gia sư đã trả lời đề nghị của bạn, Chưa đọc, 09:15 18/11/2026");
 
     expect(await screen.findByText("Bạn không còn quyền xem nội dung này.")).toBeOnTheScreen();
-    expect(screen.getByText("Chưa đọc, 09:15 18/11/2026")).toBeOnTheScreen();
+    expect(screen.getByLabelText(new RegExp("Chưa đọc, 09:15 18/11/2026$"))).toBeOnTheScreen();
   });
 
   it.each([
@@ -210,11 +210,11 @@ describe("COM01 Hộp thông báo", () => {
 
     await press("Gia sư đã trả lời đề nghị của bạn, Chưa đọc, 09:15 18/11/2026");
     expect(await screen.findByText(/Chưa rõ kết quả/)).toBeOnTheScreen();
-    expect(screen.getByText("Chưa đọc, 09:15 18/11/2026")).toBeOnTheScreen();
+    expect(screen.getByLabelText(new RegExp("Chưa đọc, 09:15 18/11/2026$"))).toBeOnTheScreen();
 
     await press("Thử lại");
 
-    expect(await screen.findByText("Đã đọc, 09:15 18/11/2026")).toBeOnTheScreen();
+    expect(await screen.findByLabelText(new RegExp("Đã đọc, 09:15 18/11/2026$"))).toBeOnTheScreen();
     const keys = posts(server).map((r) => r.headers.get("Idempotency-Key"));
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
@@ -236,7 +236,7 @@ describe("COM01 Hộp thông báo", () => {
     await screen.findByText(/Chưa rõ kết quả/);
     await press("Gia sư đã trả lời đề nghị của bạn, Chưa đọc, 09:15 18/11/2026");
 
-    expect(await screen.findByText("Đã đọc, 09:15 18/11/2026")).toBeOnTheScreen();
+    expect(await screen.findByLabelText(new RegExp("Đã đọc, 09:15 18/11/2026$"))).toBeOnTheScreen();
     const keys = posts(server).map((r) => r.headers.get("Idempotency-Key"));
     expect(keys[1]).toBe(keys[0]);
   });
@@ -254,7 +254,7 @@ describe("COM01 Hộp thông báo", () => {
     await screen.findByText(/Chưa rõ kết quả/);
     await press("Lớp học đã được chốt, Chưa đọc, 21:02 17/11/2026");
 
-    expect(await screen.findByText("Đã đọc, 21:02 17/11/2026")).toBeOnTheScreen();
+    expect(await screen.findByLabelText(new RegExp("Đã đọc, 21:02 17/11/2026$"))).toBeOnTheScreen();
     await waitFor(() => expect(screen.queryByText(/Chưa rõ kết quả/)).toBeNull());
     const keys = posts(server).map((r) => r.headers.get("Idempotency-Key"));
     expect(keys).toHaveLength(2);
@@ -558,9 +558,9 @@ describe("COM01 Hộp thông báo", () => {
       });
       const onOpenMaterial = jest.fn();
       await renderInbox("TUTOR", undefined, undefined, { onOpenMaterial });
-      await screen.findByText("Bạn có thông báo mới");
+      await screen.findByText("Học liệu đã trích xuất, cần kiểm tra đoạn nguồn");
 
-      await press("Bạn có thông báo mới, Đã đọc, 09:15 18/11/2026");
+      await press("Học liệu đã trích xuất, cần kiểm tra đoạn nguồn, Đã đọc, 09:15 18/11/2026");
 
       await waitFor(() =>
         expect(onOpenMaterial).toHaveBeenCalledWith({ classId: CLASS_ID, materialVersionId: MATERIAL_ID }),
@@ -702,7 +702,7 @@ describe("COM01 Hộp thông báo", () => {
         onOpenPrivacyRequest,
       });
 
-      await screen.findByText("Chưa đọc, 09:15 18/11/2026");
+      await screen.findByLabelText(new RegExp("Chưa đọc, 09:15 18/11/2026$"));
 
       await press("Bạn có thông báo mới, Chưa đọc, 09:15 18/11/2026");
       await waitFor(() => expect(onOpenSupportCase).toHaveBeenCalledWith(CASE_ID));
