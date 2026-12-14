@@ -72,8 +72,9 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
       "Minh An, lớp 8",
       "Toán 8, đại số, học trực tuyến",
       GOAL,
-      "90 phút, 2 buổi mỗi tuần",
-      "400.000 ₫ / buổi 90 phút",
+      "90 phút",
+      "2 buổi/tuần",
+      "400.000 ₫",
       "Thứ 2, 4, 6: 18:00–21:00; Thứ 7: 08:00–11:00",
       "Không chọn",
       "8 buổi trong 28 ngày, 2 buổi mỗi tuần, từ 02/12 đến 29/12/2026",
@@ -164,7 +165,7 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
 
     await press("Tải lại");
     // The newer version is what the parent now sees, and confirms.
-    expect(await screen.findByText("500.000 ₫ / buổi 90 phút")).toBeTruthy();
+    expect(await screen.findByText("500.000 ₫")).toBeTruthy();
     await press("Xác nhận nhu cầu");
     await pressInSheet("Xác nhận nhu cầu");
 
@@ -187,14 +188,14 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     const { queryClient } = await renderScreen(<NeedReviewScreen needId={NEED_ID} {...handlers} now={NOW} />, {
       session: fakeSession("PARENT"),
     });
-    await screen.findByText("400.000 ₫ / buổi 90 phút");
+    await screen.findByText("400.000 ₫");
 
     await press("Xác nhận nhu cầu");
     stored = need(3, "DRAFT", { ...COMPLETE, budgetVndSession: 500000 });
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: ["needs"] });
     });
-    expect(await screen.findByText("500.000 ₫ / buổi 90 phút")).toBeTruthy();
+    expect(await screen.findByText("500.000 ₫")).toBeTruthy();
     await pressInSheet("Xác nhận nhu cầu");
 
     expect(confirms(server).map((r) => r.headers.get("If-Match"))).toEqual(['"2"']);

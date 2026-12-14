@@ -189,6 +189,7 @@ describe("PH10 ProgressScreen (PARENT)", () => {
 
     // Every PH10 body block keeps the 16dp horizontal screen gutter.
     expect(screen.getByTestId("progress-scroll").props.contentContainerStyle).toEqual(expect.objectContaining({ paddingHorizontal: 16 }));
+    expect(screen.queryByText(/Phiên bản định nghĩa R0-v1/)).toBeNull();
     // UnifiedMetricStrip ratio & upcoming sessions
     expect(screen.getByText("50%")).toBeOnTheScreen();
     expect(screen.getByText("4/8 buổi đã đến hạn")).toBeOnTheScreen();

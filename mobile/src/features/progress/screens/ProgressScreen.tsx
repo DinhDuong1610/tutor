@@ -217,7 +217,7 @@ function ProgressContent({
             return (
               <View style={styles.body}>
                 <Text style={styles.periodMeta}>
-                  {`Kỳ từ ${formatDate(progress.from)} đến ${formatDate(progress.to)} · Cập nhật đến ${formatDateTime(progress.asOf)} · Phiên bản định nghĩa ${progress.definitionVersion}`}
+                  {`Kỳ từ ${formatDate(progress.from)} đến ${formatDate(progress.to)} · Cập nhật đến ${formatDateTime(progress.asOf)}`}
                 </Text>
 
                 {/* INV-71: Factual data notice must always be rendered verbatim. */}

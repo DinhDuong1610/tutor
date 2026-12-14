@@ -338,6 +338,14 @@ function NeedForm({
               {fieldState.error ? <Text accessibilityRole="alert" style={styles.caption}>{fieldState.error.message}</Text> : null}
             </>}
           />
+          <FormTextField
+            control={form.control}
+            name="cycleStartDate"
+            label="Ngày bắt đầu chu kỳ"
+            placeholder="dd/mm/yyyy"
+            hint={start ? `${weekdayLabel(start)}. ${startDateHint(today)}` : startDateHint(today)}
+            keyboardType="numbers-and-punctuation"
+          />
         </PaperCard>
         <SectionHeading number="03" label="NGÂN SÁCH TRẦN / BUỔI" />
         <PaperCard>
@@ -363,15 +371,6 @@ function NeedForm({
             }
             keyboardType="number-pad"
           />
-          <FormTextField
-            control={form.control}
-            name="cycleStartDate"
-            label="Ngày bắt đầu chu kỳ"
-            // #70 Q5 (Đính, #264): typed as dd/mm/yyyy, the weekday shown once the date is valid; no picker.
-            placeholder="dd/mm/yyyy"
-            hint={start ? `${weekdayLabel(start)}. ${startDateHint(today)}` : startDateHint(today)}
-            keyboardType="numbers-and-punctuation"
-          />
         </PaperCard>
         <SectionHeading number="04" label="GIỜ CON RẢNH (GIỜ VN)" />
         <PaperCard>
@@ -382,7 +381,7 @@ function NeedForm({
               message="Lịch rảnh của con có ngày khác mẫu tuần. Lưu ở đây sẽ thay toàn bộ lịch bằng mẫu tuần dưới đây."
             />
           ) : null}
-          <WeekAvailability value={week} onChange={setWeek} saved={stored.available} />
+          <WeekAvailability compact value={week} onChange={setWeek} saved={stored.available} />
           {notEnough ? <Notice tone="warning" message={notEnough} /> : null}
         </PaperCard>
         <View style={styles.section}>

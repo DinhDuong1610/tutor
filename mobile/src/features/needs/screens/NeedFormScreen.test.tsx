@@ -57,7 +57,7 @@ const choose = async (label: string) => {
 const writes = (server: ReturnType<typeof mockApi>) => server.requests.filter((r) => ["POST", "PATCH", "PUT"].includes(r.method));
 
 async function addSlot(day: string, start: string, end: string) {
-  await press(`Thêm giờ, ${day}`);
+  await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: new RegExp(`^${day},`) })));
   await type("Từ", start);
   await type("Đến", end);
   await press("Thêm khung giờ");
