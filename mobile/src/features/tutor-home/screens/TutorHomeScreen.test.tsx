@@ -363,7 +363,7 @@ describe("GS01 Trang chủ gia sư", () => {
     expect(screen.getByText("Phụ huynh có thể thấy và gửi đề nghị cho bạn. Học phí 250.000 ₫ / 60 phút; kinh nghiệm là tự khai.")).toBeOnTheScreen();
     // No step left and no offer waiting: frame "Chưa có lớp" (23:690) under "Việc cần làm" (#14 Q2).
     expect(await screen.findByText("Không có việc chờ")).toBeOnTheScreen();
-    expect(screen.getByRole("header", { name: "Việc cần làm" })).toBeOnTheScreen();
+    expect(screen.queryByRole("header", { name: "Việc cần làm" })).toBeNull();
     expect(screen.getByText("Chưa có đề nghị mới")).toBeOnTheScreen();
     expect(screen.getByText("Đề nghị từ phụ huynh sẽ hiện ở đây và trong Thông báo.")).toBeOnTheScreen();
     assertMobileA11y();

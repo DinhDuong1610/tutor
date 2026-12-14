@@ -84,7 +84,7 @@ export function TutorHomeScreen({
             <UpcomingSessions role="TUTOR" query={classes} onSessions={onClassSessions} />
             <AssignedClasses query={classes} onOpenClass={onOpenClass} />
             {visibilityFirst ? listing : null}
-            {tasks.length > 0 || waiting.length > 0 || received !== undefined ? (
+            {tasks.length > 0 ? (
               <View style={styles.section}>
                 {/* v2 ruled section heading (Figma 90:580, #278). */}
                 <SectionHeader title="Việc cần làm" />
