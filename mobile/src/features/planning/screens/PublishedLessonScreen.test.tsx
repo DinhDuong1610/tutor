@@ -99,7 +99,7 @@ describe("CL06 PublishedLessonScreen", () => {
     server?.restore();
   });
 
-  it("renders published lesson for parent with child switcher, cited material names, and no private tutor answer", async () => {
+  it("renders published lesson for parent with fixed class context, cited material names, and no private tutor answer", async () => {
     const onOtherChild = jest.fn();
     server = mockApi({
       "GET /classes/{classId}": () => json(200, CLASS),
@@ -136,7 +136,7 @@ describe("CL06 PublishedLessonScreen", () => {
     expect(await screen.findByText("“Học sinh rút gọn được phân thức có dùng hằng đẳng thức.”")).toBeOnTheScreen();
     expect(screen.getByText("Rút gọn phân thức")).toBeOnTheScreen();
     expect(screen.getByText("Buổi 3 · Thứ 2, 21/12 · 90 phút")).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /Đổi con/ })).toBeNull();
     assertMobileA11y();
     expect(screen.getByText("Mục tiêu buổi · Có hỗ trợ AI")).toBeOnTheScreen();
     expect(screen.getByText("90 phút")).toBeOnTheScreen();
@@ -154,12 +154,9 @@ describe("CL06 PublishedLessonScreen", () => {
     expect(screen.queryByText(/Ghi chú đáp án riêng/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Mở bản gốc/ })).toBeNull();
 
-    // Parent can switch child via ClassChild bar
-    await act(async () =>
-      fireEvent.press(screen.getByRole("button", { name: "Đổi con. Đang xem Minh An, lớp 8" })),
-    );
-    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Bảo Ngọc. Lớp 6." })));
-    expect(onOtherChild).toHaveBeenCalledTimes(1);
+    // FK-16: publication is bound to this class; changing students belongs to top-level screens.
+    expect(screen.queryByRole("radio", { name: /Bảo Ngọc/ })).toBeNull();
+    expect(onOtherChild).not.toHaveBeenCalled();
   });
 
   it("renders manual lesson without homework or citations for tutor and never reads GET /students (OP-25)", async () => {
