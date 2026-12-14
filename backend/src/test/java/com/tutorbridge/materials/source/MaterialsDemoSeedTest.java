@@ -10,6 +10,7 @@ import com.tutorbridge.classes.api.ClassAccess;
 import com.tutorbridge.classes.internal.ClassesDemoSeed;
 import com.tutorbridge.identity.internal.*;
 import com.tutorbridge.materials.access.internal.MaterialGrants;
+import com.tutorbridge.materials.access.api.SupportOriginals;
 import com.tutorbridge.materials.access.internal.MaterialGrantsDemoSeed;
 import com.tutorbridge.materials.source.api.ExtractionSources;
 import com.tutorbridge.materials.source.api.SourceVersions;
@@ -85,6 +86,7 @@ class MaterialsDemoSeedTest {
     @Autowired SourceSegments segments;
     @Autowired SourceVersions sources;
     @Autowired MaterialGrants grants;
+    @Autowired SupportOriginals originals;
 
     private static UUID id(String key) {
         return UUID.nameUUIDFromBytes(("tutorbridge-demo-v1:"+key).getBytes(StandardCharsets.UTF_8));
@@ -117,19 +119,45 @@ class MaterialsDemoSeedTest {
             var owner=new Actor(id("GS-"+index),Actor.Role.TUTOR,UUID.randomUUID());
             assertThat(reads.get(owner,id("L"+index+"-material-gs"+index+":2")).capabilities().useAi()).isFalse();
         }
+        var pdfOwner=new Actor(id("GS-1"),Actor.Role.TUTOR,UUID.randomUUID());
+        assertThat(reads.get(pdfOwner,id("L1-material-gs1-pdf:2")).capabilities().useAi()).isFalse();
         tx.executeWithoutResult(s->grantSeed.seed());
-        for (int index=1; index<=2; index++) {
+        for (String sourceKey:List.of("gs1","gs2","gs1-pdf")) {
+            boolean pdf=sourceKey.endsWith("-pdf");
+            int index=sourceKey.equals("gs2")?2:1;
             String classKey="L"+index;
             String tutorKey="GS-"+index;
             String parentKey=index==1?"PH-A":"PH-B";
-            UUID version=id(classKey+"-material-gs"+index+":2");
+            UUID version=id(classKey+"-material-"+sourceKey+":2");
             var tutor=new Actor(id(tutorKey),Actor.Role.TUTOR,UUID.randomUUID());
             var view=reads.get(tutor,version);
             assertThat(view.state()).isEqualTo("READY");
             assertThat(view.segmentCount()).isEqualTo(1);
             assertThat(segments.list(tutor,version,null,20).page().items().getFirst().text())
                     .startsWith("[DEMO] Original algebra exercise");
-            assertThat(extraction.file(version)).startsWith((byte)'P',(byte)'K');
+            if (pdf) {
+                byte[] bytes=extraction.file(version);
+                assertThat(segments.list(tutor,version,null,20).page().items().getFirst().text()).isEqualTo("""
+                        [DEMO] Original algebra exercise: multiply x + 3 by x + 2.
+                        Multiply each term, then combine like terms.
+                        Explain why the coefficient of x is 5.""");
+                assertThat(new String(bytes,StandardCharsets.US_ASCII)).startsWith("%PDF-1.4").endsWith("%%EOF\n");
+                assertThat(jdbc.sql("select pdf_pages from material_versions where id=?")
+                        .param(version).query(Integer.class).single()).isEqualTo(1);
+                var original=originals.open(version).orElseThrow();
+                assertThat(original.mediaType()).isEqualTo("application/pdf");
+                assertThat(original.sizeBytes()).isEqualTo(bytes.length);
+                try (var in=original.bytes()) { assertThat(in.readAllBytes()).isEqualTo(bytes); }
+                var response=mvc.perform(get("/api/v1/material-versions/"+version+"/original?disposition=inline")
+                                .with(sessions.as(tutor)))
+                        .andExpect(status().isOk()).andExpect(Contract.matches()).andReturn().getResponse();
+                assertThat(response.getContentAsByteArray()).isEqualTo(bytes);
+                // Public original endpoint uses octet-stream; the support port supplies PDF MIME above.
+                assertThat(response.getContentType()).isEqualTo("application/octet-stream");
+            } else {
+                assertThat(extraction.file(version)).startsWith((byte)'P',(byte)'K');
+                assertThat(originals.open(version)).isEmpty();
+            }
             assertThat(jdbc.sql("select audience||':'||capability from material_grants where material_version_id=?")
                     .param(version).query(String.class).list()).containsExactlyInAnyOrder("OWNER:USE_AI","CLASS_MEMBERS:READ_DERIVATIVE");
             assertThat(view.capabilities().useAi()).isTrue();

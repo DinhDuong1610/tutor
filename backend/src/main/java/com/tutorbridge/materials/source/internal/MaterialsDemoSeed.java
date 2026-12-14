@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.*;
 import org.springframework.transaction.support.TransactionOperations;
 
-/** Authored, synthetic DOCX only. No AI output and no direct writes to source states. */
+/** Authored, synthetic DOCX/PDF only. No AI output and no direct writes to source states. */
 @Component
 @Profile("local")
 @Order(40)
@@ -54,10 +54,12 @@ public class MaterialsDemoSeed implements LocalSeed {
     public void seed() {
         seedSource("L1", "GS-1", "gs1");
         seedSource("L2", "GS-2", "gs2");
+        seedSource("L1", "GS-1", "gs1-pdf");
     }
 
     private void seedSource(String classKey, String tutorKey, String sourceKey) {
         String prefix=classKey+"-material-"+sourceKey;
+        boolean pdf=sourceKey.endsWith("-pdf");
         UUID versionId=id(prefix+":2");
         if (jdbc.sql("select exists(select 1 from material_versions where id=?)")
                 .param(versionId).query(Boolean.class).single()) return;
@@ -67,23 +69,24 @@ public class MaterialsDemoSeed implements LocalSeed {
                 () -> id(prefix+":"+sequence.incrementAndGet()));
         var tutor=new Actor(id(tutorKey),Actor.Role.TUTOR,id(tutorKey+"-demo-material-session"));
         try {
-            byte[] bytes=document();
+            byte[] bytes=pdf?DemoPdf.document():document();
             String sha=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-            String media="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            String media=pdf?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document";
             var ticket=uploads.create(tutor,id(classKey),key(prefix,"create"),new MaterialUploads.Input(
-                    "demo-algebra.docx",media,bytes.length,sha,"[DEMO] "+tutorKey+" algebra practice",
+                    pdf?"demo-algebra.pdf":"demo-algebra.docx",media,bytes.length,sha,"[DEMO] "+tutorKey+" algebra practice"+(pdf?" (PDF)":""),
                     "[DEMO] Original synthetic text authored for local demonstration only"));
             if (!ticket.row().id().equals(versionId)) throw new IllegalStateException("Unexpected demo source ID");
             uploads.put(tutor,versionId,key(prefix,"bytes"),media,sha,new ByteArrayInputStream(bytes));
             uploads.complete(tutor,versionId,key(prefix,"complete"),1,sha);
             // Extract the actual uploaded document, never substitute text unrelated to its bytes.
-            String text=extract(extraction.file(versionId));
+            byte[] stored=extraction.file(versionId);
+            String text=pdf?DemoPdf.extract(stored):extract(stored);
             tx.executeWithoutResult(s -> {
                 var source=extraction.lock(versionId);
                 if (!source.eligible() || !source.state().equals("PROCESSING"))
                     throw new IllegalStateException("Demo source cannot be extracted");
-                extraction.extracted(versionId,"demo-docx-jdk-v1",null,text.codePointCount(0,text.length()),
-                        List.of(),List.of(new ExtractionSources.Segment(1,"[DEMO] Paragraph 1",text)));
+                extraction.extracted(versionId,pdf?"demo-pdf-literal-v1":"demo-docx-jdk-v1",pdf?1:null,text.codePointCount(0,text.length()),
+                        List.of(),List.of(new ExtractionSources.Segment(1,pdf?"[DEMO] Page 1":"[DEMO] Paragraph 1",text)));
             });
             segments.ready(tutor,versionId,key(prefix,"ready"),reads.get(tutor,versionId).revision(),true,true);
         } catch (IOException ex) {
