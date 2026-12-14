@@ -14,6 +14,7 @@ import com.tutorbridge.learning.internal.LearningDemoSeed;
 import com.tutorbridge.platform.api.Actor;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,6 +79,13 @@ class DemoSeedTest extends HttpTest {
                 assertThat(start.atZoneSameInstant(zone).toLocalTime()).isEqualTo(java.time.LocalTime.of(18,0)));
         for (int day=0;day<56;day++) {
             assertThat(windows.get(day+28).atZoneSameInstant(zone).toLocalDate()).isEqualTo(today.plusDays(day));
+        }
+        // Every demo tutor is only available in the evening, so matching never proposes night-time sessions.
+        for (String other:List.of("GS-2","GS-3","GS-4")) {
+            assertThat(jdbc.sql("select lower(during) from availability_windows where calendar_id=?")
+                    .param(IdentityDemoSeed.id(other+"-calendar")).query(OffsetDateTime.class).list())
+                    .hasSize(84).allSatisfy(start->
+                            assertThat(start.atZoneSameInstant(zone).toLocalTime()).isEqualTo(java.time.LocalTime.of(18,0)));
         }
         var tutor=new Actor(IdentityDemoSeed.id("GS-1"),Actor.Role.TUTOR,UUID.randomUUID());
         mvc.perform(get("/api/v1/me/tutor-calendar").with(sessions().as(tutor)))
