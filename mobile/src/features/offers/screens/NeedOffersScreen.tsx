@@ -73,7 +73,7 @@ export function NeedOffersScreen({
               onOtherChild={onOtherChild}
               onManageStudents={onManageStudents}
             />
-            <ScrollView contentContainerStyle={styles.content}>
+            <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.content}>
               <FilterChips options={[{key: "all", label: `Tất cả (${loaded.offers.length})`}, {key: "pending", label: `Chờ trả lời (${loaded.offers.filter((o) => o.state === "PENDING").length})`}, {key: "accepted", label: `Đã chốt (${loaded.offers.filter((o) => o.state === "ACCEPTED").length})`}]} value={filter} onChange={setFilter} />
               {!empty && !loaded.offers.some((offer) => filter === "all" || offer.state === (filter === "pending" ? "PENDING" : "ACCEPTED")) ? <Notice tone="info" message="Không có đề nghị trong nhóm này." /> : null}
               {empty ? (
@@ -164,8 +164,8 @@ function Link({ title, label, onPress }: { title: string; label: string; onPress
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  content: { gap: spacing.lg, padding: spacing.md },
+  fill: { flex: 1, minHeight: 0 },
+  content: { gap: spacing.lg, paddingVertical: spacing.md },
   heading: { ...typography.heading, color: colors.text },
   caption: { ...typography.caption, color: colors.textMuted },
   card: {

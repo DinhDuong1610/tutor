@@ -75,6 +75,15 @@ describe("CL02 Lịch lớp", () => {
     return handlers;
   }
 
+  it("U2d opens the class agreement from the upcoming-session heading", async () => {
+    server = parentServer();
+    const { onOverview } = await renderParent();
+    const agreement = await screen.findByRole("button", { name: "Thỏa thuận lớp ›" });
+    await act(async () => fireEvent.press(agreement));
+    expect(onOverview).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("T2, ngày 23")).toBeOnTheScreen();
+  });
+
   it("FK-16 selects a paper calendar day and opens the progress folder of the same class", async () => {
     server = parentServer();
     const { onOverview } = await renderParent();
@@ -96,7 +105,7 @@ describe("CL02 Lịch lớp", () => {
     expect(screen.queryByRole("button", { name: /Đổi con/ })).toBeNull();
     expect(screen.getByText("Tuần 1: 18/11 – 24/11/2026")).toBeOnTheScreen();
     expect(screen.getAllByText("18:00–19:30")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: new RegExp("Buổi 1 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan") })).toBeOnTheScreen();
+    expect(await screen.findByRole("button", { name: new RegExp("Buổi 1 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan") })).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: new RegExp("Buổi 2 trên 8. 90 phút, Toán 8 với Nguyễn Thị Lan") })).toBeOnTheScreen();
     expect(screen.getAllByText("Đã chốt")).toHaveLength(2);
 

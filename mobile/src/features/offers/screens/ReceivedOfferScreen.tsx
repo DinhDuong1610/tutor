@@ -1,5 +1,6 @@
 // GS05 Chi tiết, chấp nhận và từ chối đề nghị (UC06; FR-16, FR-17; BR05; TX05, TX06). Thiết kế: docs/design/ui/screens/GS05.md
-import { formatDateTime } from "@tutorbridge/shared";
+import { formatDate, formatDateTime, formatVnd } from "@tutorbridge/shared";
+import { addDays } from "@/features/calendar/weekly";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { cycleScheduleText, sessionDate, sessionTime } from "@/features/matching/text";
@@ -11,7 +12,8 @@ import { Notice } from "@/shared/ui/Notice";
 import { paperCardStyle } from "@/shared/ui/PaperCard";
 import { TicketCard } from "@/shared/ui/TicketCard";
 import { WashiNoteCard } from "@/shared/ui/WashiNoteCard";
-import { PriceBlock } from "@/shared/ui/PriceBlock";
+import { DayChipRow } from "@/shared/ui/DayChipRow";
+import { ProgressRing } from "@/shared/ui/ProgressRing";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { ProposedSessionCard } from "@/shared/ui/SessionCard";
@@ -113,6 +115,7 @@ function Detail({
   const label = receivedLabel(accepted ? { state: "ACCEPTED", reasonCode: null } : offer);
   const classId = accepted?.id ?? offer.classId;
   const count = offer.schedule.length;
+  const hoursLeft = Math.max(0, Math.ceil((Date.parse(offer.expiresAt) - now.getTime()) / 3_600_000));
 
   let bar;
   if (pending) {
@@ -159,21 +162,35 @@ function Detail({
 
   return (
     <View style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.content}>
         <Outcome offer={offer} accepted={accepted !== undefined} rejected={reject.state === "confirmed"} conflict={conflict} count={count} />
         {ended && active.error ? <Notice tone="danger" message={active.error.problem.title} /> : null}
         <Text style={styles.caption}>{`Phụ huynh gửi lúc ${formatDateTime(offer.sentAt)}`}</Text>
         {/* v2 OfferDetailTicket (Figma 166:2838): state, deadline and terms on one paper card. */}
-        <TicketCard tone="info" stub={<>
+        <TicketCard tone={pending ? "accent" : "info"} emphasized={pending} stub={<>
+          <View style={styles.heroRow}>
+          {pending ? <ProgressRing size={44} tone="accent" progress={hoursLeft / 48} label={`${hoursLeft}h`} accessibilityLabel={`Còn ${hoursLeft} giờ phản hồi`} /> : null}
+          <View style={{ flex: 1, gap: spacing.xs }}>
+          <Text style={styles.strong}>Lớp Toán 8, đại số · Trực tuyến</Text>
           <StatusLabel label={label.label} tone={label.tone} icon={label.icon} />
           {pending ? (
             <Text style={styles.strong}>
               {`Hạn phản hồi: ${formatDateTime(offer.expiresAt)} (${remaining(offer.expiresAt, now)}). Sau giờ này đề nghị tự hết hạn.`}
             </Text>
           ) : null}
+          </View></View>
           {!pending && offer.state === "REJECTED" ? <Text style={styles.body}>{receivedLine(offer, now)}</Text> : null}
-          <PriceBlock priceVndSession={offer.priceVndSession} durationMinutes={offer.durationMinutes} rateVnd60={offer.rateVnd60} />
-        </>} body={offer.state === "ACCEPTED" || accepted ? (
+          {pending ? <StatusLabel label={`Còn ${hoursLeft}h`} tone="warning" icon="schedule" /> : null}
+          <View style={styles.specs}>
+            <OfferSpec label="Chu kỳ" value={`${count} buổi · ${offer.durationMinutes}p`} />
+            <OfferSpec label="Học phí" value={formatVnd(offer.priceVndSession)} />
+            <OfferSpec label="Tổng dự kiến" value={formatVnd(offer.priceVndSession * count)} />
+          </View>
+          <Text style={styles.caption}>{`Giá ${formatVnd(offer.rateVnd60)} / 60 phút`}</Text>
+        </>} body={<>
+          <Text style={styles.strong}>{`Lịch đề xuất (${formatDate(offer.cycleStartDate)} – ${formatDate(addDays(offer.cycleStartDate, 27))})`}</Text>
+          <DayChipRow size="md" days={(["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const).map((key) => ({ key, state: offer.schedule.some((window) => sessionDate(window.start).weekday === key) ? "selected" : "idle" }))} />
+          {offer.state === "ACCEPTED" || accepted ? (
           <CycleStrip
             heading={cycleScheduleText(offer.schedule)}
             marks={Array.from({ length: 4 }, () => Array.from({ length: offer.frequencyPer7Days }, () => "scheduled" as const))}
@@ -185,7 +202,7 @@ function Detail({
             perWeek={offer.frequencyPer7Days}
             caption="Vòng nét đứt: buổi trong đề nghị, chưa chốt, chưa giữ chỗ."
           />
-        )} />
+        )}</>} />
         {pending ? (
           // v2 OP25Note (Figma 166:2885), without the internal code "OP-25" (GS05.md).
           <Notice tone="info" message="Tên học sinh được ẩn cho đến khi bạn chấp nhận và lớp được chốt." />
@@ -291,9 +308,17 @@ function Outcome({
 
 const DOT = 20;
 
+function OfferSpec({ label, value }: { label: string; value: string }) {
+  return <View style={styles.spec}><Text style={styles.caption}>{label}</Text><Text style={styles.specValue}>{value}</Text></View>;
+}
+
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  content: { gap: spacing.lg, padding: spacing.md },
+  heroRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  specs: { flexDirection: "row", backgroundColor: colors.card, borderRadius: 10, paddingVertical: spacing.sm },
+  spec: { flex: 1, alignItems: "center", gap: 3, paddingHorizontal: spacing.xs, borderRightWidth: 1, borderRightColor: colors.rule },
+  specValue: { ...typography.buttonSm, color: colors.primary, textAlign: "center" },
+  fill: { flex: 1, minHeight: 0 },
+  content: { gap: spacing.lg, paddingVertical: spacing.md },
   caption: { ...typography.caption, color: colors.textMuted },
   ticket: { gap: spacing.sm, padding: spacing.md, ...paperCardStyle },
   strong: { ...typography.bodyStrong, color: colors.text },

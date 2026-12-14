@@ -44,7 +44,7 @@ type Row = { key: number; name: string; detail: string; state: FileState; id?: s
 export function TutorEvidenceScreen({ onBack, ...props }: Props) {
   const query = useTutorProfile();
   return (
-    <QueryScreen title={TITLE} onBack={onBack} query={query}
+    <QueryScreen title={TITLE} onBack={onBack} query={query} padded={false}
       header={<BrandHeader variant="editorial" title="Minh chứng & xác minh" titleSize={22} eyebrow="Gia sư Toán 8 · Bảo mật nội bộ" right={<TutorHeaderChip />} />}>
       {(loaded) => <Evidence data={loaded} onReload={query.refetch} {...props} />}
     </QueryScreen>
@@ -172,7 +172,7 @@ function Evidence({
 
   if (mode.kind === "waiting") {
     return (
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.body}>
         {sent ? <Notice tone="success" message="Đã gửi hồ sơ đi xác minh." /> : null}
         <StatusRow {...WAITING} />
         <Text style={styles.text}>{`Người xác minh sẽ kiểm tra phạm vi ${mode.scope}. Kết quả hiện ở đây và trong Thông báo.`}</Text>
@@ -188,7 +188,7 @@ function Evidence({
 
   if (mode.kind === "verified") {
     return (
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.body}>
         <SectionHeader index="02" title="Minh chứng chuyên môn" meta="Bảo mật nội bộ" />
         <PaperCard><View style={styles.verified}><Icon name="description_fill" color={colors.primary} size={24} /><Text style={styles.verifiedText}>Minh chứng đã kiểm duyệt · Không công khai</Text></View><Text style={styles.muted}>Thông tin tệp gốc không được trả lại trong hồ sơ. Không công khai minh chứng cho phụ huynh.</Text><Button singleLine title="Nộp phiên bản minh chứng mới" variant="neutral" size="sm" onPress={onEditProfile} /></PaperCard>
         <StatusRow {...APPROVED} />
@@ -208,7 +208,7 @@ function Evidence({
 
   if (mode.kind === "rejected") {
     return (
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.body}>
         <StatusRow {...REJECTED} />
         <Text style={styles.text}>
           {stillPublic
@@ -229,7 +229,7 @@ function Evidence({
 
   return (
     <View style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.form}>
+      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.form}>
         <StatusRow {...(mode.needsInfo ? NEEDS_INFO : NOT_SENT)} />
         {mode.needsInfo ? (
           <>
@@ -305,7 +305,7 @@ function StatusRow({ label, tone, icon }: typeof NOT_SENT) {
 
 const styles = StyleSheet.create({
   // QueryScreen is unpadded here; only the scrolling content owns the 16dp inset.
-  fill: { flex: 1 },
+  fill: { flex: 1, minHeight: 0 },
   form: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   body: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   statusRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },

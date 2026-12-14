@@ -50,6 +50,15 @@ describe("GS04 Lịch rảnh", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
+  it.each([{ windows: [] }, { windows: [{ start: "2026-11-21T17:00:00Z", end: "2026-11-22T17:00:00Z", kind: "BLOCKED" as const }] }])("U2d does not warn about a changed weekly free-time pattern when no free time is stored (%j)", async ({ windows }) => {
+    server = mockApi({ "GET /me/tutor-calendar": () => calendar(1, windows) });
+    await renderCalendar();
+    await screen.findByRole("header", { name: "Chọn ngày mở lớp" });
+    expect(screen.getByText("0 ngày / tuần")).toBeOnTheScreen();
+    expect(screen.queryByText(/Lịch rảnh của bạn có ngày khác mẫu tuần/)).toBeNull();
+    expect(puts(server)).toHaveLength(0);
+  });
+
   it("AC-UC07-01 a first calendar is spread over 56 days and created with If-None-Match: *", async () => {
     let version = 0;
     server = mockApi({

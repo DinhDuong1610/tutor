@@ -119,6 +119,7 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Giá thấp → cao" })));
     expect(runs(server)).toHaveLength(1);
     expect(await runs(server)[0].json()).toEqual({mode: "B", needVersionId: VERSION, fallbackExplicitlyChosen: true});
+    assertMobileA11y();
   });
 
   it("says how B filters before searching, and searches only when the parent chooses it (BR03)", async () => {

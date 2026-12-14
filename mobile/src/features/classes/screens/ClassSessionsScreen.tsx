@@ -5,7 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStudents } from "@/features/students/api";
 import { Button } from "@/shared/ui/Button";
-import { SectionHeader } from "@/shared/ui/SectionHeader";
+import { SectionHeading } from "@/features/home/components/v2Primitives";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { ClassHeader } from "../components/ClassHeader";
 import { FolderTabs } from "@/shared/ui/FolderTabs";
@@ -214,7 +214,7 @@ function Week({
               onOpen={setOpen}
             />
             </FolderTabs>
-            {remainingSessions.length > 0 ? <><SectionHeader title="Buổi tiếp theo trong tuần" /><SessionList compact sessions={remainingSessions} total={total} durationMinutes={loaded.cls.durationMinutes} inCard={inCard} now={now} onOpen={setOpen} /></> : null}
+            {remainingSessions.length > 0 ? <><SectionHeading label="Buổi tiếp theo trong tuần" right={{ kind: "link", text: "Thỏa thuận lớp ›" }} onPressRight={onOverview} /><SessionList compact sessions={remainingSessions} total={total} durationMinutes={loaded.cls.durationMinutes} inCard={inCard} now={now} onOpen={setOpen} /></> : null}
           </>
         ) : (
           <Text style={styles.lead}>Không có buổi nào trong tuần này.</Text>
@@ -294,12 +294,13 @@ function SessionList({
         const date = dateBlock(vietnamDay(session.during.start));
         const detail = `Buổi ${session.ordinal} trên ${total}. ${durationMinutes} phút, ${inCard}`;
         return <Pressable key={session.id} accessibilityRole="button" accessibilityLabel={`${date.weekday} ${date.day} ${date.month}, ${timeRange(session)}. ${detail}. ${status.label}`} onPress={() => onOpen(session)} style={compact ? styles.nextSession : styles.selectedSession}>
-          {compact ? <MiniPaperCal weekday={date.weekday} day={date.day} size="sm" /> : null}
+          {compact ? <View style={styles.dateCell}><MiniPaperCal weekday={date.weekday} day={date.day} size="sm" /></View> : null}
           <View style={styles.sessionCopy}>
             <Text style={[compact ? styles.sessionTitle : styles.sessionTime, look === "cancelled" && { textDecorationLine: "line-through" }]}>{timeRange(session)}</Text>
             <Text style={styles.sessionMeta}>{`${date.weekday}, ${dayMonth(vietnamDay(session.during.start))} · Buổi ${session.ordinal}/${total} · ${durationMinutes} phút`}</Text>
             {!compact ? <><StatusLabel {...status} /><Text style={styles.sessionTitle}>{inCard}</Text><Text style={styles.sessionMeta}>Học trực tuyến</Text><View style={styles.sessionCta}><Text style={styles.sessionTitle}>Xem chi tiết buổi học ›</Text></View></> : <><Text style={styles.sessionMeta}>{inCard}</Text><StatusLabel {...status} /></>}
           </View>
+          {compact ? <Text style={styles.sessionMeta}>›</Text> : null}
         </Pressable>;
       })}
     </View>
@@ -420,6 +421,7 @@ function Field({ label, value }: { label: string; value: string }) {
 
 
 const styles = StyleSheet.create({
+  dateCell: { alignSelf: "center", flexShrink: 0 },
   selectedSession: { padding: 16, backgroundColor: colors.infoSurface, borderRadius: 16, minHeight: minTouchSize },
   nextSession: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 10, paddingHorizontal: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 16, minHeight: minTouchSize },
   sessionCopy: { flex: 1, gap: 7 },
@@ -429,7 +431,7 @@ const styles = StyleSheet.create({
   sessionCta: { paddingVertical: 11, paddingHorizontal: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.cardBorder, borderRadius: 13, alignItems: "center" },
   // Undoes QueryScreen's padding so the switcher bar spans the screen, as on PH01.
   edgeToEdge: { marginHorizontal: -spacing.md },
-  content: { gap: spacing.md, paddingBottom: spacing.md },
+  content: { gap: spacing.md, paddingBottom: spacing.xl + spacing.md },
   padded: { paddingHorizontal: spacing.md, gap: spacing.md },
   lead: { ...typography.body, color: colors.textMuted },
   list: { gap: spacing.sm },

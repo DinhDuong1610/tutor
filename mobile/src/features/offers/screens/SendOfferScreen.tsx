@@ -265,8 +265,8 @@ function Sent({
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  content: { gap: spacing.lg, padding: spacing.md },
+  fill: { flex: 1, minHeight: 0 },
+  content: { gap: spacing.lg, paddingVertical: spacing.md },
   // v2 offer ticket (Figma 166:1662, #278): the terms on a paper card.
   terms: { gap: spacing.xs, padding: spacing.md, ...paperCardStyle },
   sessions: { gap: spacing.sm },

@@ -286,7 +286,7 @@ function TutorCard({
         <View style={{ alignItems: "flex-end" }}><Text style={styles.price}>{vnd(candidate.priceVndSession)}</Text><Text style={styles.caption}>{`/ buổi ${durationMinutes}p`}</Text></View>
       </View>
       <PaperSheet style={{backgroundColor: colors.paperNote, padding: 10}}>
-        <View style={styles.methodHeader}><Text style={styles.match}>Phương pháp dạy</Text><Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel={`Lý do phù hợp ${tutor.displayName}`} accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)}><Text style={styles.match}>Lý do khớp ›</Text></Pressable></View>
+        <View style={styles.methodHeader}><Text style={styles.match}>Phương pháp dạy</Text><Pressable style={styles.reasonToggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Lý do phù hợp ${tutor.displayName}`} accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)}><Text style={styles.match}>Lý do khớp ›</Text></Pressable></View>
         <Text style={styles.cardBody}>{tutor.description || "Gia sư chưa giới thiệu phương pháp dạy."}</Text>
       </PaperSheet>
       <View style={styles.scheduleRow}><View style={{ flex: 1 }}><Text style={styles.cardBody}>{[...new Set(candidate.commonSchedule.map(sessionTime))].join(" · ")}</Text><Text style={styles.match}>{`Khớp đủ ${candidate.commonSchedule.length} buổi`}</Text></View>
@@ -341,6 +341,7 @@ const styles = StyleSheet.create({
   match: { ...typography.meta, color: colors.successStrong },
   cardBody: { ...typography.buttonSm, fontSize: 11.5, color: colors.text },
   methodHeader: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
+  reasonToggle: { minHeight: 24, justifyContent: "center" },
   footer: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   scheduleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   body: { ...typography.body, color: colors.text },

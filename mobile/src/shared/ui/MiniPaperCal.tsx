@@ -60,6 +60,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: "hidden",
     alignItems: "center",
+    alignSelf: "center",
+    flexGrow: 0,
+    flexShrink: 0,
   },
   weekday: {
     alignSelf: "stretch",
