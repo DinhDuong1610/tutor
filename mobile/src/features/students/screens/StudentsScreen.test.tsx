@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { SelectedStudentProvider } from "@/features/students/selection";
 import { assertMobileA11y } from "@/shared/test/a11y";
-import { json, mockApi, problem } from "@/shared/test/mockApi";
+import { json, mockApi as createMockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
 import { StudentsScreen } from "./StudentsScreen";
@@ -12,15 +12,48 @@ const NGOC = { id: "1c8d5a4f-3b62-4b9f-8b54-7e2a1d3c0f21", displayName: "Bảo N
 const BIN = { id: "2d9e6b5a-4c73-4caf-9c65-8f3b2e4d1a32", displayName: "Bin", grade: 8, revision: 2 };
 
 const page = (items: unknown[], nextCursor: string | null = null) => json(200, { items, nextCursor });
+const mockApi: typeof createMockApi = (handlers) => createMockApi({ "GET /me/classes": () => page([]), ...handlers });
 
 function renderList(props: Partial<Parameters<typeof StudentsScreen>[0]> = {}) {
   const handlers = { onBack: jest.fn(), onAdd: jest.fn(), onEdit: jest.fn() };
-  return renderScreen(<StudentsScreen {...handlers} {...props} />, { session: fakeSession("PARENT") }).then(() => handlers);
+  return renderScreen(<StudentsScreen {...handlers} {...props} />, { session: fakeSession("PARENT") }).then(({ queryClient }) => ({ ...handlers, queryClient }));
 }
 
 describe("PH02 Hồ sơ các con: danh sách", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
+
+  it("U2d shows a real confirmation count in the avatar ring, excluding cancelled sessions", async () => {
+    server = mockApi({
+      "GET /students": () => page([MINH]),
+      "GET /me/classes": () => page([{ class: { id: "class-1", state: "ACTIVE" } }]),
+      "GET /classes/{classId}/sessions": () => page([
+        { id: "s1", state: "SCHEDULED", resultState: "COMPLETED" },
+        { id: "s2", state: "SCHEDULED", resultState: "AWAITING_PARENT" },
+        { id: "s3", state: "CANCELLED", resultState: "CANCELLED" },
+      ]),
+    });
+    await renderList({ onSecurity: jest.fn(), onPrivacy: jest.fn() });
+    expect(await screen.findByRole("image", { name: "1 trên 2 buổi đã xác nhận" })).toBeOnTheScreen();
+    expect(screen.getByText("Toán 8, đại số · Củng cố hằng đẳng thức.")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "+ Thêm hồ sơ con khác" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Bảo mật & phiên đăng nhập" })).toBeOnTheScreen();
+  });
+
+  it("U2d INV-06 drops the cached confirmation count when the sessions become inaccessible", async () => {
+    let allowed = true;
+    server = mockApi({
+      "GET /students": () => page([MINH]),
+      "GET /me/classes": () => page([{ class: { id: "class-1", state: "ACTIVE" } }]),
+      "GET /classes/{classId}/sessions": () => allowed ? page([{ id: "s1", state: "SCHEDULED", resultState: "COMPLETED" }]) : problem(403, "ACCESS_UNAVAILABLE", "Không còn quyền xem."),
+    });
+    const { queryClient } = await renderList();
+    expect(await screen.findByRole("image", { name: "1 trên 1 buổi đã xác nhận" })).toBeOnTheScreen();
+    allowed = false;
+    await act(async () => { await queryClient.refetchQueries({ queryKey: ["classes", "class-1", "sessions"] }); });
+    expect(await screen.findByRole("image", { name: "Chưa có số liệu tiến độ" })).toBeOnTheScreen();
+    expect(screen.queryByRole("image", { name: "1 trên 1 buổi đã xác nhận" })).toBeNull();
+  });
 
   it("U2c ignores bracketed seed prefixes when rendering the avatar", async () => {
     server = mockApi({ "GET /students": () => page([{ ...MINH, displayName: "[DEMO] [SMOKE] Minh An" }]) });
@@ -111,7 +144,8 @@ describe("PH02 Hồ sơ các con: danh sách", () => {
 
     expect(await screen.findByText("Bảo Ngọc")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Xem thêm" })).toBeNull();
-    expect(new URL(server.requests[1].url).searchParams.get("cursor")).toBe("trang-2");
+    const studentReads = server.requests.filter((request) => new URL(request.url).pathname.endsWith("/students"));
+    expect(new URL(studentReads[1].url).searchParams.get("cursor")).toBe("trang-2");
   });
 
   it("says which profile was saved, using the name from the server's list", async () => {
