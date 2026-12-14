@@ -32,6 +32,47 @@ public class ClassesDemoSeed implements LocalSeed {
         classroom("L1","A1","GS-1",now);
         classroom("L2","B1","GS-2",now.plusHours(2));
         classroom("L-END","A2","GS-1",now.plusHours(4));
+        pendingOffer(now);
+    }
+    private void pendingOffer(OffsetDateTime now) {
+        // Never reopen a need, renew an offer or overwrite a user's later demo actions.
+        if (jdbc.sql("select count(*) from learning_needs where id=? or (student_id=? and status<>'CLOSED')")
+                .params(id("UI-open-need"),id("A2")).query(Integer.class).single()>0) return;
+        OffsetDateTime first=now.plusDays(2).withHour(10).withMinute(0).withSecond(0);
+        var startDate=first.atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate();
+        jdbc.sql("insert into learning_needs(id,student_id,status) values (?,?,'CONFIRMED')")
+                .params(id("UI-open-need"),id("A2")).update();
+        jdbc.sql("""
+                insert into need_versions(id,need_id,version,goal,budget_vnd_session,duration_minutes,frequency,start_date,confirmed_at,student_calendar_id)
+                values (?,?,1,'[DEMO] Practice grade eight algebra',200000,90,2,?,?,?)
+                """).params(id("UI-open-need-version"),id("UI-open-need"),startDate,now,id("A2-calendar")).update();
+        jdbc.sql("update learning_needs set current_version_id=? where id=?")
+                .params(id("UI-open-need-version"),id("UI-open-need")).update();
+        jdbc.sql("""
+                insert into matching_runs(id,need_version_id,mode,algorithm_version,config_version,status,created_at,expires_at)
+                values (?,?,'B','DEMO-v1','DEMO-v1','COMPLETED',?,?)
+                """).params(id("UI-open-run"),id("UI-open-need-version"),now,now.plusHours(48)).update();
+        // Explicit synthetic B fixture, as with the accepted DEMO-v1 runs above; no AI score or evaluation event.
+        var e=MatchingSchedule.e(24);
+        var a=MatchingSchedule.a(0,0);
+        jdbc.sql("""
+                insert into matching_candidates(run_id,tutor_id,profile_id,tutor_calendar_id,rank,s,e,a,score,quoted_price,hard_filters_passed)
+                values (?,?,?,?,1,null,?,?,?,150000,true)
+                """).params(id("UI-open-run"),id("GS-1"),id("GS-1-profile"),id("GS-1-calendar"),e,a,MatchingSchedule.b(e,a)).update();
+        jdbc.sql("""
+                insert into class_offers(id,need_id,need_version_id,tutor_id,profile_id,tutor_calendar_id,student_calendar_id,run_id,state,
+                    goal_snapshot,duration_minutes,frequency,cycle_start_date,rate_vnd_60,price_vnd_session,sent_at,expires_at)
+                values (?,?,?,?,?,?,?,?,'PENDING','[DEMO] Practice grade eight algebra',90,2,?,100000,150000,?,?)
+                """).params(id("UI-pending-offer"),id("UI-open-need"),id("UI-open-need-version"),id("GS-1"),id("GS-1-profile"),
+                        id("GS-1-calendar"),id("A2-calendar"),id("UI-open-run"),startDate,now,
+                        first.isBefore(now.plusHours(48)) ? first : now.plusHours(48)).update();
+        for (int i=1;i<=8;i++) {
+            OffsetDateTime start=first.plusDays(((i-1)/2)*7+((i-1)%2)*3);
+            jdbc.sql("insert into matching_candidate_sessions(run_id,tutor_id,ordinal,during) values (?,?,?,tstzrange(?,?,'[)'))")
+                    .params(id("UI-open-run"),id("GS-1"),i,start,start.plusMinutes(90)).update();
+            jdbc.sql("insert into offer_sessions(offer_id,ordinal,during) values (?,?,tstzrange(?,?,'[)'))")
+                    .params(id("UI-pending-offer"),i,start,start.plusMinutes(90)).update();
+        }
     }
     private void classroom(String key,String student,String tutor,OffsetDateTime now) {
         if (jdbc.sql("select count(*) from classes where id=?").param(id(key)).query(Integer.class).single()>0) return;
