@@ -155,7 +155,13 @@ describe("GS05 Chi tiết đề nghị", () => {
     for (const text of [
       "Phụ huynh gửi lúc 09:15 18/11/2026",
       "Hạn phản hồi: 18:00 20/11/2026 (còn 2 ngày). Sau giờ này đề nghị tự hết hạn.",
-      "375.000 ₫ / buổi 90 phút",
+      "375.000 ₫",
+      "Chu kỳ",
+      "8 buổi · 90p",
+      "Học phí",
+      "Tổng dự kiến",
+      "3.000.000 ₫",
+      "Còn 48h",
       "8 buổi, Thứ 4 và Thứ 2, 18:00–19:30, từ 18/11 đến 14/12/2026",
       "Vòng nét đứt: buổi trong đề nghị, chưa chốt, chưa giữ chỗ.",
       "Tên học sinh được ẩn cho đến khi bạn chấp nhận và lớp được chốt.",
@@ -164,6 +170,7 @@ describe("GS05 Chi tiết đề nghị", () => {
     ]) {
       expect(screen.getByText(text)).toBeTruthy();
     }
+    expect(screen.getByRole("image", { name: "Còn 48 giờ phản hồi" })).toBeOnTheScreen();
     // No counter-proposal (UC06).
     expect(screen.queryByText(/đề xuất thay đổi/i)).toBeNull();
 

@@ -91,12 +91,12 @@ describe("PH03 Nhu cầu của con", () => {
     expect(screen.queryByText("Mỗi nhu cầu là một lần tìm gia sư. Sửa nhu cầu đã xác nhận sẽ tạo bản nháp mới; lớp đã chốt không đổi.")).toBeNull();
     expect(screen.getByText("Đã xác nhận")).toBeOnTheScreen();
     expect(
-      await screen.findByText("90 phút, 2 buổi mỗi tuần, tối đa 400.000 ₫ / buổi. Bắt đầu 18/11/2026. Có 1 đề nghị đang chờ."),
+      await screen.findByText("1 đề nghị chờ"),
     ).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Tìm gia sư" })).toBeOnTheScreen();
-    expect(screen.getByRole("button", { name: "Xem đề nghị" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Xem đề nghị (1)" })).toBeOnTheScreen();
     // The child already has an open need (#16 Q4), so no new one can be created.
-    expect(screen.queryByRole("button", { name: "+ Tạo mới" })).toBeNull();
+    expect(screen.getByRole("button", { name: "+ Tạo mới" })).toBeDisabled();
 
     const needs = server.requests.find((r) => r.url.includes("/needs"));
     const url = new URL(needs!.url);
@@ -119,7 +119,7 @@ describe("PH03 Nhu cầu của con", () => {
     expect(await screen.findByText("Toán 8: ôn thi học kỳ 2")).toBeOnTheScreen();
     expect(screen.getByText("Nháp")).toBeOnTheScreen();
     expect(screen.getByText("Cần thêm: ngân sách. Chưa thể tìm gia sư từ bản nháp.")).toBeOnTheScreen();
-    expect(screen.getByText("Đã đóng")).toBeOnTheScreen();
+    expect(screen.getByText("Đã chốt")).toBeOnTheScreen();
     expect(await screen.findByText("Đã chốt lớp với Nguyễn Thị Lan. Bản này chỉ để đối chiếu.")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Tìm gia sư" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Xem đề nghị" })).toBeNull();
@@ -142,7 +142,10 @@ describe("PH03 Nhu cầu của con", () => {
       "GET /me/offers": () => page([offer("b6875fe9-d50c-4f23-a5fe-18b4b7d69a24", "c7986ffa-e61d-4034-b60f-29c5c8e7ab35", "ACCEPTED", CLASS)]),
     });
     await renderNeeds();
-    expect(await screen.findByText("90 phút, 2 buổi mỗi tuần, tối đa 400.000 ₫ / buổi. Bắt đầu 18/11/2026.")).toBeOnTheScreen();
+    expect(await screen.findByText("18/11/2026 – 15/12/2026")).toBeOnTheScreen();
+    expect(screen.getByText("90 phút")).toBeOnTheScreen();
+    expect(screen.getByText("2 buổi/tuần")).toBeOnTheScreen();
+    expect(screen.getByText("400.000 ₫")).toBeOnTheScreen();
 
     expect(paths(server).some((path) => path.startsWith("/tutors/"))).toBe(false);
     expect(server.unexpected).toEqual([]);
@@ -272,7 +275,7 @@ describe("PH03 Nhu cầu của con", () => {
     });
     await renderNeeds();
 
-    expect(await screen.findByText("90 phút, 2 buổi mỗi tuần, tối đa 400.000 ₫ / buổi. Bắt đầu 18/11/2026.")).toBeOnTheScreen();
+    expect(await screen.findByText("90 phút")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Tìm gia sư" })).toBeOnTheScreen();
   });
 

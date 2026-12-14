@@ -9,6 +9,7 @@ export default function PH06Route() {
   return (
     <MatchesScreen
       needId={needId}
+      startOnOpen
       onBack={leave}
       onEdit={(id) => router.push({ pathname: "/parent/needs/[needId]/edit", params: { needId: id } })}
       onOpenTutor={(tutorId, runId) => router.push({ pathname: "/parent/tutors/[tutorId]", params: { tutorId, runId, needId } })}

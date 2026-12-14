@@ -157,7 +157,7 @@ function NeedForm({
   // parent is typing. It moves to the server's answer after a save, or to the newest one on "Tải lại".
   const [base, setBase] = useState<NeedRevision | null>(latest);
   const [seenEtag, setSeenEtag] = useState<string | null>(latest?.etag ?? null);
-  const loadedValues = toFormValues(base?.data.draft ?? {});
+  const loadedValues = toFormValues(base?.data.draft ?? { durationMinutes: 90, frequencyPer7Days: 2 });
   const form = useForm<DraftFormValues, unknown, DraftForm>({
     resolver: zodResolver(schema),
     values: loadedValues,
@@ -291,7 +291,7 @@ function NeedForm({
 
   return (
     <KeyboardAvoidingView style={styles.fill} behavior="padding">
-      <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
         {stale ? (
           <Notice tone="warning" message={STALE} action={<Button variant="secondary" title="Tải lại" onPress={() => void reload()} />} />
         ) : null}
@@ -343,8 +343,8 @@ function NeedForm({
                 value={Number(field.value) || 0}
                 min={0}
                 max={3}
-                label={field.value ? `${field.value} buổi/tuần` : "Chọn số buổi mỗi tuần"}
-                hint={field.value ? `${Number(field.value) * 4} buổi / chu kỳ` : "Chu kỳ 28 ngày"}
+                label={`${Number(field.value) || 0} buổi/tuần`}
+                hint={`${(Number(field.value) || 0) * 4} buổi / chu kỳ`}
                 onChange={(value) => field.onChange(value === 0 ? "" : String(value))}
               />
               {fieldState.error ? <Text accessibilityRole="alert" style={styles.caption}>{fieldState.error.message}</Text> : null}
@@ -404,7 +404,7 @@ function NeedForm({
         </View>
       </ScrollView>
       <StickyActionBar
-        summary={{left: `${Number(values.frequencyPer7Days || 0) * 4} buổi · ${values.durationMinutes || "…"} phút${values.budgetVndSession ? ` · Trần ${values.budgetVndSession} ₫/buổi` : ""}`, right: draftNow?.budgetVndSession && draftNow?.frequencyPer7Days ? `≤ ${formatThousands(draftNow.budgetVndSession * draftNow.frequencyPer7Days * 4)} ₫ / 28 ngày` : undefined}}
+        summary={values.frequencyPer7Days && values.durationMinutes && values.budgetVndSession ? {left: `${Number(values.frequencyPer7Days) * 4} buổi · ${values.durationMinutes} phút · Trần ${values.budgetVndSession} ₫/buổi`, right: draftNow?.budgetVndSession && draftNow?.frequencyPer7Days ? `≤ ${formatThousands(draftNow.budgetVndSession * draftNow.frequencyPer7Days * 4)} ₫ / 28 ngày` : undefined} : undefined}
         secondary={{title: "Lưu nháp", busy, disabled: blocked, onPress: () => void submit(false)}}
         primary={{title: "Xem lại nhu cầu ›", disabled: busy || blocked || missingNow === null || missingNow.length > 0 || notEnough !== null, onPress: () => (base && !unsaved ? onReview(base.data.id) : void submit(true))}}
       >
@@ -433,16 +433,16 @@ function NeedForm({
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
+  fill: { flex: 1, minHeight: 0 },
   // v2 PH04 (Figma 88:205, #278): the fields grouped on paper cards.
-  form: { gap: spacing.md, paddingBottom: spacing.lg },
+  form: { gap: spacing.md, paddingBottom: spacing.xl },
   scope: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: colors.infoSurface, padding: 8, borderRadius: 7 },
   scopeText: { ...typography.micro, color: colors.info, flexShrink: 1 },
   suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   suggestion: { borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.field, borderRadius: 99, paddingVertical: 5, paddingHorizontal: 8 },
   selectedSuggestion: { backgroundColor: colors.accentSoft, borderColor: colors.primary },
   suggestionText: { ...typography.micro, color: colors.primary },
-  startDate: { flexDirection: "row", alignItems: "center", gap: 8 },
+  startDate: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.field, borderWidth: 1, borderColor: colors.rule, borderRadius: 10, padding: spacing.sm },
   child: { gap: spacing.xs },
   section: { gap: spacing.sm },
   label: { ...typography.label, color: colors.text },

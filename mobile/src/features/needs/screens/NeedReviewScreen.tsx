@@ -1,8 +1,9 @@
 // PH05 Xem lại và xác nhận nhu cầu (UC04, FR-04, AC-UC04-01). Thiết kế: docs/design/ui/screens/PH05.md
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStudentCalendar } from "@/features/calendar/api";
-import { readWeek, vietnamDate } from "@/features/calendar/weekly";
+import { addDays, readWeek, vietnamDate } from "@/features/calendar/weekly";
+import { formatDate, formatVnd } from "@tutorbridge/shared";
 import { useStudents } from "@/features/students/api";
 import { Button } from "@/shared/ui/Button";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
@@ -11,6 +12,7 @@ import { CycleStrip } from "@/shared/ui/CycleStrip";
 import { DayChipRow } from "@/shared/ui/DayChipRow";
 import { Notice } from "@/shared/ui/Notice";
 import { StepProgressHeader } from "@/shared/ui/StepProgressHeader";
+import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { TicketCard } from "@/shared/ui/TicketCard";
 import { QueryBody, QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
@@ -47,11 +49,11 @@ export function NeedReviewScreen({ needId, onBack, onEdit, onFindTutors, now = (
     data: need.data && students.data ? { need: need.data, students: students.data.pages.flatMap((page) => page.items) } : undefined,
     refetch: () => Promise.all([need.refetch(), students.refetch()]),
   };
-  const confirmed = need.data?.data.status === "CONFIRMED";
   return (
-    <QueryScreen title={confirmed ? "Nhu cầu đã xác nhận" : "Xem lại nhu cầu"} header={<StepProgressHeader title={confirmed ? "Nhu cầu đã xác nhận" : "Xem lại nhu cầu"} stepLabel="Bước 2/2 · Kiểm tra & xác nhận" current={2} total={2} onBack={onBack} />} query={query}>
+    <QueryScreen title="Xem lại nhu cầu" header={<StepProgressHeader title="Xem lại nhu cầu" stepLabel="Bước 2/2 · Kiểm tra & xác nhận" current={2} total={2} onBack={onBack} />} query={query}>
       {(loaded) => (
         <Review
+          key={loaded.need.data.id}
           revision={loaded.need}
           child={loaded.students.find((child) => child.id === loaded.need.data.studentId) ?? null}
           onReload={async () => {
@@ -91,6 +93,13 @@ function Review({
   const draft = need.draft;
   const stale = confirm.state === "failed" && confirm.error?.kind === "stale";
   const busy = confirm.state === "sending";
+  const opened = useRef(false);
+  useEffect(() => {
+    if (confirm.state === "confirmed" && confirm.result && !opened.current) {
+      opened.current = true;
+      onFindTutors(confirm.result.data.id);
+    }
+  }, [confirm.state, confirm.result, onFindTutors]);
 
   const reload = async () => {
     await onReload();
@@ -107,12 +116,12 @@ function Review({
     <QueryBody query={calendar}>
       {(stored) => {
         const windows = stored?.data.windows ?? [];
-        const week = readWeek(windows, vietnamDate(now()));
+        const week = readWeek(windows, draft.cycleStartDate ?? vietnamDate(now()));
         const missing = [...missingFields(draft), ...(hasFreeTime(windows) ? [] : [FREE_TIME])];
         const complete = missing.length === 0;
         return (
           <View style={styles.fill}>
-            <ScrollView contentContainerStyle={styles.content}>
+            <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.content}>
               {stale ? (
                 <Notice
                   tone="warning"
@@ -129,9 +138,10 @@ function Review({
                   message={`Đã lưu nháp. Cần thêm: ${missing.join(", ")}. Chưa thể tìm gia sư từ bản nháp.`}
                 />
               ) : null}
-              <Text style={styles.body}>Kiểm tra lại trước khi tìm gia sư. Đây là bản đang lưu trên hệ thống.</Text>
               {/* v2 ConfirmationTicket (Figma 151:1099, #278): the saved version on one paper card. */}
               <TicketCard tone="info" stub={<>
+                <StatusLabel label="Bản đang lưu" tone="success" icon="check_circle" />
+                {need.status === "CONFIRMED" ? <StatusLabel label="Đã xác nhận" tone="success" icon="check_circle" /> : null}
                 <Row label="Cho con" value={child ? `${child.displayName}, lớp ${child.grade}` : ""} />
                 <Text accessibilityRole="header" style={styles.ticketTitle}>Toán 8, đại số, học trực tuyến</Text>
                 <View style={styles.goal}><Row label="Mục tiêu" value={draft.goal ?? ""} last /></View>
@@ -141,20 +151,21 @@ function Review({
                   <View style={styles.spec}><Row label="Trần / buổi" value={draft.budgetVndSession ? `${draft.budgetVndSession.toLocaleString("vi-VN")} ₫` : "Chưa nhập"} last /></View>
                 </View>
                 <DayChipRow size="xs" days={(["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const).map((key, day) => ({ key, state: week.available[day].length ? "selected" : "idle" }))} />
-                <Row label="Giờ con rảnh" value={weekText(week.available)} />
+                <View style={styles.timeChip}><Row label="Giờ con rảnh" value={weekText(week.available)} last /></View>
                 <Row label="Giờ ưu tiên" value={weekText(week.preferred)} last />
               </>} body={draft.frequencyPer7Days && draft.cycleStartDate ? (
-                <CycleStrip
+                <><Text style={styles.cycleChip}>{`${formatDate(draft.cycleStartDate)} – ${formatDate(addDays(draft.cycleStartDate, 27))}`}</Text><CycleStrip
                   heading={cycleText({ frequencyPer7Days: draft.frequencyPer7Days, cycleStartDate: draft.cycleStartDate })}
                   perWeek={draft.frequencyPer7Days}
                   caption="Vòng nét đứt: số buổi cần mỗi tuần. Giờ cụ thể có khi gửi đề nghị cho gia sư."
-                />
+                /></>
               ) : <Text style={styles.body}>Chưa đủ dữ liệu chu kỳ.</Text>} />
             </ScrollView>
             {need.status === "CLOSED" ? null : (
               <StickyActionBar
-                primary={need.status === "CONFIRMED" ? {title: "Tìm gia sư", onPress: () => onFindTutors(need.id)} : {title: "Xác nhận nhu cầu", busy, disabled: !complete || stale || confirm.state === "unknown", onPress: () => setAsking({needId: need.id, etag: revision.etag})}}
-                secondary={need.status === "DRAFT" ? {title: "Sửa", disabled: busy, onPress: () => onEdit(need.id)} : undefined}
+                summary={draft.frequencyPer7Days && draft.budgetVndSession ? {left: `Tổng tối đa chu kỳ ${draft.frequencyPer7Days * 4} buổi`, right: `≤ ${formatVnd(draft.frequencyPer7Days * 4 * draft.budgetVndSession)}`} : undefined}
+                primary={need.status === "CONFIRMED" ? {title: "Tìm gia sư", onPress: () => onFindTutors(need.id)} : {title: "Xác nhận & Tìm gia sư ›", busy, disabled: !complete || stale || confirm.state === "unknown", onPress: () => setAsking({needId: need.id, etag: revision.etag})}}
+                secondary={{title: "Sửa lại", disabled: busy || confirm.state === "unknown", onPress: () => onEdit(need.id)}}
               >
                 {stale || confirm.state === "confirmed" ? null : <CommandStatus command={confirm} confirmedMessage="" />}
               </StickyActionBar>
@@ -185,7 +196,9 @@ function Row({ label, value, last = false }: { label: string; value: string; las
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
+  timeChip: { backgroundColor: colors.successSoft, borderRadius: 7, paddingHorizontal: spacing.sm },
+  cycleChip: { ...typography.label, color: colors.primary },
+  fill: { flex: 1, minHeight: 0 },
   content: { gap: spacing.lg, paddingBottom: spacing.lg },
   body: { ...typography.body, color: colors.textMuted },
   ticketTitle: { ...typography.appBarTitle, color: colors.text, marginVertical: spacing.sm },

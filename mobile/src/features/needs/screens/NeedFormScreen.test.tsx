@@ -134,7 +134,11 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     expect(await screen.findByText("Minh An")).toBeTruthy();
     expect(screen.getByText("Phạm vi cố định: Toán 8 · Đại số · Trực tuyến")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Xem lại nhu cầu ›" })).toBeDisabled();
-    expect(screen.getByLabelText("Ngân sách tối đa cho một buổi (VND)")).toBeTruthy();
+    expect(screen.getByLabelText("Ngân sách tối đa cho một buổi 90 phút (VND)")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "90 phút" })).toBeChecked();
+    expect(screen.getByText("2 buổi/tuần")).toBeOnTheScreen();
+    expect(screen.getByText("8 buổi / chu kỳ")).toBeOnTheScreen();
+    expect(screen.queryByText(/0 buổi ·/)).toBeNull();
 
     await type("Mục tiêu học kèm", GOAL);
     await choose("90 phút");
@@ -148,10 +152,10 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     const [created] = writes(server);
     expect(new URL(created.url).pathname).toBe(`/api/v1/students/${MINH.id}/needs`);
     expect(created.headers.get("Idempotency-Key")).toBeTruthy();
-    expect(await created.json()).toEqual({ goal: GOAL, durationMinutes: 90 });
+    expect(await created.json()).toEqual({ goal: GOAL, durationMinutes: 90, frequencyPer7Days: 2 });
     expect(
       await screen.findByText(
-        "Đã lưu nháp. Cần thêm: ngân sách, số buổi mỗi tuần, ngày bắt đầu, giờ rảnh của con. Chưa thể tìm gia sư từ bản nháp.",
+        "Đã lưu nháp. Cần thêm: ngân sách, ngày bắt đầu, giờ rảnh của con. Chưa thể tìm gia sư từ bản nháp.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Xem lại nhu cầu ›" })).toBeDisabled();
@@ -163,7 +167,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     expect(updated.method).toBe("PATCH");
     expect(updated.headers.get("If-Match")).toBe('"1"');
     // The whole draft, as updateNeedDraft replaces it (#16 Q3).
-    expect(await updated.json()).toEqual({ goal: GOAL, durationMinutes: 90, budgetVndSession: 400000 });
+    expect(await updated.json()).toEqual({ goal: GOAL, durationMinutes: 90, frequencyPer7Days: 2, budgetVndSession: 400000 });
   });
 
   it("checks the fields on the device with PH04's copy and sends nothing until they are fixed", async () => {
@@ -172,7 +176,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     await screen.findByLabelText("Mục tiêu học kèm");
 
     await type("Mục tiêu học kèm", "Học thêm Toán.");
-    await type("Ngân sách tối đa cho một buổi (VND)", "0");
+    await type("Ngân sách tối đa cho một buổi 90 phút (VND)", "0");
     await type("Ngày bắt đầu chu kỳ", "20/12/2026");
     await press("Lưu nháp");
 
@@ -248,7 +252,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     expect(await put.json()).toEqual({ timezone: "Asia/Ho_Chi_Minh", windows: MONDAY });
     // The saved calendar gives free time, so it is no longer missing.
     expect(
-      await screen.findByText("Đã lưu nháp. Cần thêm: ngân sách, thời lượng, số buổi mỗi tuần, ngày bắt đầu. Chưa thể tìm gia sư từ bản nháp."),
+      await screen.findByText("Đã lưu nháp. Cần thêm: ngân sách, ngày bắt đầu. Chưa thể tìm gia sư từ bản nháp."),
     ).toBeTruthy();
   });
 
@@ -477,7 +481,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     });
     await renderNew();
     await screen.findByLabelText("Mục tiêu học kèm");
-    await type("Ngân sách tối đa cho một buổi (VND)", "999.999.999");
+    await type("Ngân sách tối đa cho một buổi 90 phút (VND)", "999.999.999");
     await press("Lưu nháp");
 
     expect(await screen.findByText("Lỗi: Ngân sách quá lớn.")).toBeTruthy();

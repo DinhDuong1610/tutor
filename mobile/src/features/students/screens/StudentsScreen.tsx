@@ -2,11 +2,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { components } from "@tutorbridge/api-client";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { AvatarBadge, PaperSheet, SectionHeading, SheetDivider } from "@/features/home/components/v2Primitives";
+import { PaperSheet, SectionHeading, SheetDivider } from "@/features/home/components/v2Primitives";
 import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { Button } from "@/shared/ui/Button";
 import { DashedAddCard } from "@/shared/ui/DashedAddCard";
 import { Notice } from "@/shared/ui/Notice";
+import { ProgressRing } from "@/shared/ui/ProgressRing";
+import { useAllClasses, useSessions } from "@/features/classes/api";
 import { isLostAccess, QueryScreen } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, fonts, minTouchSize, radius, shadows, spacing, typography } from "@/shared/ui/theme";
@@ -124,8 +126,8 @@ export function StudentsScreen({ onBack, onAdd, onEdit, onNeeds, onSecurity, onP
 
 /**
  * v2 ChildCard (`screens.md` line 38, PH02-figma.png).
- * Keeps Student-only data without inventing class counts or tutor names; shows optional "Xem nhu cầu ›"
- * when wired from the route tree.
+ * Reads the current class and its confirmed sessions for the ring; without those reads the avatar keeps
+ * its initial and announces that progress is unavailable. Never invents counts or tutor names.
  */
 function ChildCard({
   student,
@@ -139,11 +141,13 @@ function ChildCard({
   const goal = student.shortGoal?.trim() ?? "";
   const selectedCtx = useOptionalSelectedStudent([student]);
   const initial = student.displayName.replace(/^(\s*\[[^\]]*\])+\s*/, "").trim().charAt(0).toUpperCase() || "H";
+  const classes = useAllClasses(student.id);
+  const activeClass = !classes.isError ? classes.data?.items.find((item) => item.class.state === "ACTIVE" || item.class.state === "WAITING")?.class : undefined;
 
   return (
     <PaperSheet style={styles.card}>
       <View style={styles.cardTop}>
-        <AvatarBadge name={initial} tone="accent" size={44} />
+        {activeClass ? <ChildProgress classId={activeClass.id} initial={initial} /> : <ProgressRing size={44} tone="success" progress={0} label={initial} accessibilityLabel={`Hồ sơ ${student.displayName}, chưa có số liệu tiến độ`} />}
         <View style={styles.cardMeta}>
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={2}>
@@ -154,7 +158,7 @@ function ChildCard({
             </View>
           </View>
           <Text style={styles.goalText} numberOfLines={3}>
-            {goal === "" ? "Chưa ghi mục tiêu." : `Mục tiêu: ${goal}`}
+            {activeClass ? `Toán ${student.grade}, đại số${goal ? ` · ${goal}` : ""}` : goal === "" ? "Chưa ghi mục tiêu." : `Mục tiêu: ${goal}`}
           </Text>
         </View>
       </View>
@@ -202,6 +206,14 @@ function SettingsRow({ label, onPress }: { label: string; onPress: () => void })
       <Text style={styles.settingsLabel}>›</Text>
     </Pressable>
   );
+}
+
+function ChildProgress({ classId, initial }: { classId: string; initial: string }) {
+  const sessions = useSessions(classId);
+  const known = sessions.data && !sessions.isError;
+  const total = known ? sessions.data.filter((session) => session.state !== "CANCELLED").length : 0;
+  const completed = known ? sessions.data.filter((session) => session.resultState === "COMPLETED").length : 0;
+  return <ProgressRing size={44} tone="success" progress={total ? completed / total : 0} label={total ? `${completed}/${total}` : initial} accessibilityLabel={total ? `${completed} trên ${total} buổi đã xác nhận` : "Chưa có số liệu tiến độ"} />;
 }
 
 const styles = StyleSheet.create({

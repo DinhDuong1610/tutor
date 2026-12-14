@@ -14,6 +14,7 @@ import { useFirstOffers, useNeeds, useTutorNames } from "../api";
 import { NeedCardView, TextAction } from "../components/NeedCardView";
 import { knownFreeTime } from "../freeTime";
 import { useStudentCalendar } from "@/features/calendar/api";
+import { readWeek, vietnamDate } from "@/features/calendar/weekly";
 import { hasOpenNeed, needCard, offerFactsByNeed, type Need, type NeedAction } from "../summary";
 
 type Props = {
@@ -105,7 +106,7 @@ function ChildNeeds({
           titleSize={23}
           eyebrow={`Hồ sơ học tập · ${student.displayName}`}
           right={header}
-          action={canCreate ? <Button size="sm" title="+ Tạo mới" onPress={onCreate} /> : undefined}
+          action={<Button size="sm" title="+ Tạo mới" disabled={!canCreate} onPress={onCreate} />}
         />
         <View style={styles.padded}>
           {staleNotice}
@@ -121,9 +122,9 @@ function ChildNeeds({
               return (
                 <View style={styles.list}>
 
-                  {loaded.some((need) => need.status === "CONFIRMED") ? <SectionHeading label="ĐANG HOẠT ĐỘNG" /> : null}
+                  {loaded.some((need) => need.status === "CONFIRMED") ? <SectionHeading label="ĐANG HOẠT ĐỘNG" right={offers.some((offer) => offer.state === "PENDING" && loaded.some((need) => need.id === offer.needId && need.status === "CONFIRMED")) ? {kind: "badge", text: `${offers.filter((offer) => offer.state === "PENDING" && loaded.some((need) => need.id === offer.needId && need.status === "CONFIRMED")).length} đề nghị chờ`, tone: "accent"} : undefined} /> : null}
                   {loaded.filter((need) => need.status === "CONFIRMED").map((need) => (
-                    <NeedCardView key={need.id} draft={need.draft} card={needCard(need, facts.get(need.id) ?? { pending: 0 }, freeTime)} onAction={onAction} />
+                    <NeedCardView key={need.id} draft={need.draft} pending={facts.get(need.id)?.pending} week={calendar.data && !calendar.isError ? readWeek(calendar.data.data.windows, need.draft.cycleStartDate ?? vietnamDate(new Date())).available : undefined} card={needCard(need, facts.get(need.id) ?? { pending: 0 }, freeTime)} onAction={onAction} />
                   ))}
                   {loaded.some((need) => need.status !== "CONFIRMED") ? <SectionHeading label="BẢN NHÁP & LỊCH SỬ" right={{kind: "note", text: `${loaded.filter((need) => need.status !== "CONFIRMED").length} mục`}} /> : null}
                   {loaded.filter((need) => need.status !== "CONFIRMED").map((need) => (

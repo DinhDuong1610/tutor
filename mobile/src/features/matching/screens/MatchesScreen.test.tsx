@@ -86,11 +86,11 @@ const students = () => json(200, { items: [MINH, LAN], nextCursor: null });
 const press = (name: string) => act(async () => fireEvent.press(screen.getByRole("button", { name })));
 const runs = (server: ReturnType<typeof mockApi>) => server.requests.filter((r) => r.method === "POST");
 
-async function renderMatches(now: () => Date = () => NOW) {
+async function renderMatches(now: () => Date = () => NOW, startOnOpen = false) {
   const handlers = { onBack: jest.fn(), onEdit: jest.fn(), onOpenTutor: jest.fn(), onOtherChild: jest.fn(), onManageStudents: jest.fn() };
   const rendered = await renderScreen(
     <SelectedStudentProvider>
-      <MatchesScreen needId={NEED_ID} {...handlers} now={now} />
+      <MatchesScreen needId={NEED_ID} {...handlers} now={now} startOnOpen={startOnOpen} />
     </SelectedStudentProvider>,
     { session: fakeSession("PARENT") },
   );
@@ -100,6 +100,27 @@ async function renderMatches(now: () => Date = () => NOW) {
 describe("PH06 Kết quả và so sánh gia sư", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
+
+  it("U2d opens results directly after the parent chose search, with one B request and real prices and days", async () => {
+    server = mockApi({
+      "GET /needs/{needId}": () => withEtag(need()),
+      "GET /students": students,
+      "POST /needs/{needId}/matching-runs": () => json(202, run([candidate(1, "Gia sư thử nghiệm", REASONS)])),
+    });
+    await renderMatches(() => NOW, true);
+    expect(await screen.findByText("Gia sư thử nghiệm")).toBeOnTheScreen();
+    expect(runs(server)).toHaveLength(1);
+    expect(screen.queryByText(`Tìm gia sư cho nhu cầu "${GOAL}"`)).toBeNull();
+    expect(screen.getByText("Học phí khớp: 375.000 ₫ – 375.000 ₫ / buổi · Đều ≤ 400.000 ₫")).toBeOnTheScreen();
+    expect(screen.getByText("Khớp đủ 8 buổi")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Thứ 2, đã chọn")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Thứ 4, đã chọn")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Thứ 3, chưa chọn")).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Giá thấp → cao" })));
+    expect(runs(server)).toHaveLength(1);
+    expect(await runs(server)[0].json()).toEqual({mode: "B", needVersionId: VERSION, fallbackExplicitlyChosen: true});
+    assertMobileA11y();
+  });
 
   it("says how B filters before searching, and searches only when the parent chooses it (BR03)", async () => {
     server = mockApi({ "GET /needs/{needId}": () => withEtag(need()), "GET /students": students });
@@ -137,18 +158,16 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     expect(post.headers.get("Idempotency-Key")).toBeTruthy();
     expect(await post.json()).toEqual({ mode: "B", needVersionId: VERSION, fallbackExplicitlyChosen: true });
 
-    expect(
-      await screen.findByText(
-        "Danh sách lọc theo điều kiện của bạn, không dùng xếp hạng AI. Xếp theo kinh nghiệm tự khai và mức khớp giờ ưu tiên.",
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText("Gợi ý chưa giữ chỗ. Lớp chỉ được chốt khi gia sư chấp nhận đề nghị.")).toBeTruthy();
+    expect(await screen.findByText("Danh sách lọc không dùng AI · Chưa giữ chỗ")).toBeTruthy();
     expect(screen.getByText("Nguyễn Thị Lan")).toBeTruthy();
     expect(screen.getByText("Trần Văn Minh")).toBeTruthy();
+    await press("Lý do phù hợp Nguyễn Thị Lan");
+    await press("Lý do phù hợp Trần Văn Minh");
     expect(screen.getAllByText("Đã xác minh: Toán 8, đại số")).toHaveLength(2);
     expect(screen.getAllByText("Kinh nghiệm 24 tháng (tự khai)")).toHaveLength(2);
-    expect(screen.getAllByText("375.000 ₫ / buổi 90 phút")).toHaveLength(2);
-    expect(screen.getAllByText("Giá 250.000 ₫ / 60 phút")).toHaveLength(2);
+    expect(screen.getAllByText("375.000 ₫")).toHaveLength(2);
+    expect(screen.getAllByText("/ buổi 90p")).toHaveLength(2);
+    expect(screen.getAllByText("250.000 ₫/60p · Trong trần 400.000 ₫")).toHaveLength(2);
     expect(screen.getAllByText("Giờ chung: đủ 8 buổi, Thứ 2 và Thứ 4, 18:00–19:30")).toHaveLength(2);
     // Three reasons, then the count of the rest (PH06.md, Hành vi); never a score or a percentage.
     expect(screen.getByText(`• ${REASONS[2]}`)).toBeTruthy();
@@ -328,7 +347,8 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     expect(
       await screen.findByText("Đây là kết quả của bản nhu cầu cũ, chỉ để đối chiếu. Tìm lại từ bản đang hiệu lực để gửi đề nghị."),
     ).toBeTruthy();
-    expect(screen.getByText("375.000 ₫ / buổi 90 phút")).toBeTruthy();
+    expect(screen.getByText("375.000 ₫")).toBeTruthy();
+    expect(screen.getByText("/ buổi 90p")).toBeTruthy();
     expect(screen.queryByText(/buổi 120 phút/)).toBeNull();
   });
 

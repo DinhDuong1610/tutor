@@ -33,7 +33,7 @@ export function ReceivedOffersScreen({ onBack, onOpenOffer, onOpenClass, now = (
   return (
     <QueryScreen title="Đề nghị nhận lớp" onBack={onBack} query={query}>
       {(loaded) => (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={styles.content}>
           {loaded.length === 0 ? (
             <Notice tone="info" message="Chưa có đề nghị nào. Đề nghị từ phụ huynh sẽ hiện ở đây và trong Thông báo." />
           ) : (
@@ -94,7 +94,7 @@ function Link({ title, label, onPress }: { title: string; label: string; onPress
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.lg, padding: spacing.md },
+  content: { gap: spacing.lg, paddingVertical: spacing.md },
   caption: { ...typography.caption, color: colors.textMuted },
   // v2 paper card, as PH09 (Figma 88:762, #278).
   card: { gap: spacing.xs, padding: spacing.md, ...paperCardStyle },

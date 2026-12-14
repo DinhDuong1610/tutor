@@ -196,7 +196,7 @@ function CalendarEditor({
           />
         ) : null}
         {limit ? <Notice tone={limit.blocks ? "danger" : "warning"} message={limit.message} /> : null}
-        {read.irregular ? (
+        {read.irregular && stored.some((window) => window.kind !== "BLOCKED" && vietnamDate(new Date(window.end)) >= today) ? (
           // The PH04 wording (#70 Q2) speaks of the child; Đính approved this one for the tutor (#69 Q3, #263 review).
           <Notice
             tone="warning"
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   weekTitle: { ...typography.sectionLabel, color: colors.text },
   weekCount: { ...typography.sectionLabel, color: colors.successStrong },
   // The days carry their own rules and padding.
-  week: { gap: 0, paddingVertical: 0 },
+  week: { gap: 0, paddingVertical: spacing.sm },
   fill: { flex: 1 },
   content: { gap: spacing.md, paddingBottom: spacing.lg },
   heading: { ...typography.heading, color: colors.text },
