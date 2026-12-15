@@ -91,6 +91,28 @@ describe("call", () => {
 
     await expect(call(gateway.GET("/students", {}))).rejects.toBeInstanceOf(UnknownOutcomeError);
   });
+
+  it("parses integer Retry-After seconds onto ApiError and ignores invalid headers", async () => {
+    const withRetryAfter = client(async () =>
+      new Response(JSON.stringify({ ...PROBLEM, status: 409, code: "EMBEDDING_PENDING", fields: undefined }), {
+        status: 409,
+        headers: { "Content-Type": "application/problem+json", "Retry-After": "7" },
+      }),
+    );
+    const error = await call(withRetryAfter.GET("/students", {})).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).retryAfterSeconds).toBe(7);
+
+    const invalidRetryAfter = client(async () =>
+      new Response(JSON.stringify({ ...PROBLEM, status: 429, code: "RATE_LIMITED", fields: undefined }), {
+        status: 429,
+        headers: { "Content-Type": "application/problem+json", "Retry-After": "0" },
+      }),
+    );
+    const ignored = await call(invalidRetryAfter.GET("/students", {})).catch((e: unknown) => e);
+    expect(ignored).toBeInstanceOf(ApiError);
+    expect((ignored as ApiError).retryAfterSeconds).toBeUndefined();
+  });
 });
 
 describe("callWithEtag", () => {

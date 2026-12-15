@@ -9,6 +9,7 @@ export type StepperProps = {
   onChange: (value: number) => void;
   label: string;
   hint?: string;
+  disabled?: boolean;
 };
 export function Stepper({
   value,
@@ -17,9 +18,11 @@ export function Stepper({
   onChange,
   label,
   hint,
+  disabled = false,
 }: StepperProps) {
   const [focused, setFocused] = useState<string>();
   const change = (delta: number) => {
+    if (disabled) return;
     const next = Math.max(min, Math.min(max, value + delta));
     if (next !== value) onChange(next);
   };
@@ -32,12 +35,13 @@ export function Stepper({
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={label}
+            accessibilityState={{ disabled }}
             accessibilityValue={{ min, max, now: value }}
-            accessibilityActions={[
-              { name: "increment" },
-              { name: "decrement" },
-            ]}
+            accessibilityActions={
+              disabled ? [] : [{ name: "increment" }, { name: "decrement" }]
+            }
             onAccessibilityAction={({ nativeEvent }) => {
+              if (disabled) return;
               if (nativeEvent.actionName === "increment") change(1);
               if (nativeEvent.actionName === "decrement") change(-1);
             }}
@@ -52,23 +56,23 @@ export function Stepper({
             accessibilityRole="button"
             accessibilityLabel={delta < 0 ? "Giảm" : "Tăng"}
             accessibilityState={{
-              disabled: delta < 0 ? value <= min : value >= max,
+              disabled: disabled || (delta < 0 ? value <= min : value >= max),
             }}
-            disabled={delta < 0 ? value <= min : value >= max}
+            disabled={disabled || (delta < 0 ? value <= min : value >= max)}
             hitSlop={12}
             onFocus={() => setFocused(String(delta))}
             onBlur={() => setFocused(undefined)}
             onPress={() => change(delta)}
             style={({ pressed }) => [
               styles.button,
-              (delta < 0 ? value <= min : value >= max) && {
+              (disabled || (delta < 0 ? value <= min : value >= max)) && {
                 backgroundColor: colors.field,
               },
               focused === String(delta) && {
                 borderColor: colors.primary,
                 borderWidth: 2,
               },
-              pressed && { backgroundColor: colors.surface },
+              pressed && !disabled && { backgroundColor: colors.surface },
             ]}
           >
             <Text
@@ -76,11 +80,12 @@ export function Stepper({
                 fontFamily: fonts.bold,
                 fontSize: 13,
                 lineHeight: 19,
-                color: (delta < 0 ? value <= min : value >= max)
-                  ? colors.textMuted
-                  : delta > 0
-                    ? colors.primary
-                    : colors.text,
+                color:
+                  disabled || (delta < 0 ? value <= min : value >= max)
+                    ? colors.textMuted
+                    : delta > 0
+                      ? colors.primary
+                      : colors.text,
               }}
             >
               {delta < 0 ? "−" : "+"}
