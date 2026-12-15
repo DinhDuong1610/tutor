@@ -36,6 +36,8 @@ describe("PH03 card wording (summary)", () => {
     ]);
     expect(missingFields({ goal: "   " })).toContain("mục tiêu");
     expect(missingFields(FULL)).toEqual([]);
+    expect(missingFields({ ...FULL, teachingMode: "IN_PERSON", wardCode: null })).toEqual(["xã/phường nơi con học"]);
+    expect(missingFields({ ...FULL, teachingMode: "BOTH", wardCode: "20195" })).toEqual([]);
   });
 
   it("a draft says what is missing and only offers to continue (UC04: no search from a draft)", () => {

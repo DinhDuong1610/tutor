@@ -24,13 +24,21 @@ describe("PH04 draft form", () => {
     expect(toDraftInput(result)).toEqual({});
   });
 
-  it("reads every field into the contract's NeedDraftInput", () => {
+  it("reads every field including CR-017 criteria into NeedDraftInput", () => {
     const result = schema.parse({
+      ...emptyForm(),
       goal: "  Củng cố hằng đẳng thức và phân thức đại số trước kỳ thi học kỳ 1.  ",
       durationMinutes: "90",
       frequencyPer7Days: "2",
       budgetVndSession: "400.000",
       cycleStartDate: "18/11/2026",
+      teachingMode: "IN_PERSON",
+      wardCode: "20195",
+      learningGoals: ["CONSOLIDATE", "ADVANCED"],
+      curriculum: "KET_NOI_TRI_THUC",
+      teachingStyles: ["PATIENT_EXPLAINING"],
+      tutorGenderRequired: "FEMALE",
+      criminalRecordRequired: true,
     });
     expect(toDraftInput(result)).toEqual({
       goal: "Củng cố hằng đẳng thức và phân thức đại số trước kỳ thi học kỳ 1.",
@@ -38,7 +46,37 @@ describe("PH04 draft form", () => {
       frequencyPer7Days: 2,
       budgetVndSession: 400000,
       cycleStartDate: "2026-11-18",
+      teachingMode: "IN_PERSON",
+      wardCode: "20195",
+      learningGoals: ["CONSOLIDATE", "ADVANCED"],
+      curriculum: "KET_NOI_TRI_THUC",
+      teachingStyles: ["PATIENT_EXPLAINING"],
+      tutorGenderRequired: "FEMALE",
+      criminalRecordRequired: true,
     });
+  });
+
+  it("clears previous optional CR-017 fields on update and omits wardCode when ONLINE", () => {
+    const previous: NeedDraftInput = {
+      teachingMode: "IN_PERSON",
+      wardCode: "20195",
+      learningGoals: ["CONSOLIDATE"],
+      curriculum: "CANH_DIEU",
+      teachingStyles: ["INTERACTIVE"],
+      tutorGenderRequired: "MALE",
+      criminalRecordRequired: true,
+    };
+    const next = schema.parse({ ...emptyForm(), teachingMode: "ONLINE" });
+    expect(toDraftInput(next, previous)).toEqual({
+      teachingMode: "ONLINE",
+      wardCode: null,
+      learningGoals: [],
+      curriculum: null,
+      teachingStyles: [],
+      tutorGenderRequired: null,
+      criminalRecordRequired: false,
+    });
+    expect(toDraftInput(next)).toEqual({ teachingMode: "ONLINE" });
   });
 
   it("shows a stored draft as typed values, and back to the same input", () => {
@@ -51,6 +89,7 @@ describe("PH04 draft form", () => {
     };
     const values = toFormValues(draft);
     expect(values).toEqual({
+      ...emptyForm(),
       goal: draft.goal,
       durationMinutes: "60",
       frequencyPer7Days: "1",

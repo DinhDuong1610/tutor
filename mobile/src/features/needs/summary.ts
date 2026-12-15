@@ -39,10 +39,14 @@ const DRAFT_FIELDS = [
 
 /** The draft fields still empty, by PH04 label. The server still decides on confirm (confirmNeed). */
 export function missingFields(draft: Need["draft"]): string[] {
-  return DRAFT_FIELDS.filter(([field]) => {
+  const missing: string[] = DRAFT_FIELDS.filter(([field]) => {
     const value = draft[field];
     return value === undefined || value === null || (typeof value === "string" && value.trim() === "");
   }).map(([, label]) => label);
+  if ((draft.teachingMode === "IN_PERSON" || draft.teachingMode === "BOTH") && !draft.wardCode?.trim()) {
+    missing.push("xã/phường nơi con học");
+  }
+  return missing;
 }
 
 /** The scope is fixed in R0 (PH04: "Toán 8, đại số, học trực tuyến"), so the title starts with it. */

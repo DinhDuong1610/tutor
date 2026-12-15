@@ -94,7 +94,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
   it("U2f reserves scroll space when the PH04 footer grows with errors or larger text", async () => {
     server = mockApi({ "GET /students": students, "GET /students/{studentId}/calendar": noCalendar });
     await renderNew();
-    await screen.findByText("Phạm vi cố định: Toán 8 · Đại số · Trực tuyến");
+    await screen.findByText("Phạm vi cố định: Toán 8 · Đại số");
     let footer = screen.getByText("8 buổi · 90 phút · Trần chưa nhập").parent;
     while (footer && !StyleSheet.flatten(footer.props.style)?.borderTopWidth) footer = footer.parent;
     for (const height of [140, 240]) {
@@ -107,7 +107,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
   it("U2c appends goal suggestions without writing and displays the selected weekly count", async () => {
     server = mockApi({ "GET /students": students, "GET /students/{studentId}/calendar": noCalendar });
     await renderNew();
-    await screen.findByText("Phạm vi cố định: Toán 8 · Đại số · Trực tuyến");
+    await screen.findByText("Phạm vi cố định: Toán 8 · Đại số");
     await press("Thêm mục tiêu Hằng đẳng thức");
     expect(screen.getByDisplayValue("Hằng đẳng thức")).toBeOnTheScreen();
     expect(screen.getByRole("button", { name: "Thêm mục tiêu Hằng đẳng thức" })).toBeDisabled();
@@ -148,8 +148,8 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     });
     await renderNew();
 
-    expect(await screen.findByText("Minh An")).toBeTruthy();
-    expect(screen.getByText("Phạm vi cố định: Toán 8 · Đại số · Trực tuyến")).toBeTruthy();
+    expect(await screen.findByText("Phạm vi cố định: Toán 8 · Đại số")).toBeTruthy();
+    expect(screen.getByText("Minh An")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Xem lại nhu cầu ›" })).toBeDisabled();
     expect(screen.getByLabelText("Ngân sách tối đa cho một buổi 90 phút (VND)")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "90 phút" })).toBeChecked();
@@ -169,7 +169,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     const [created] = writes(server);
     expect(new URL(created.url).pathname).toBe(`/api/v1/students/${MINH.id}/needs`);
     expect(created.headers.get("Idempotency-Key")).toBeTruthy();
-    expect(await created.json()).toEqual({ goal: GOAL, durationMinutes: 90, frequencyPer7Days: 2, cycleStartDate: TODAY });
+    expect(await created.json()).toEqual({ goal: GOAL, teachingMode: "ONLINE", durationMinutes: 90, frequencyPer7Days: 2, cycleStartDate: TODAY });
     expect(
       await screen.findByText(
         "Đã lưu nháp. Cần thêm: ngân sách, giờ rảnh của con. Chưa thể tìm gia sư từ bản nháp.",
@@ -184,7 +184,7 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     expect(updated.method).toBe("PATCH");
     expect(updated.headers.get("If-Match")).toBe('"1"');
     // The whole draft, as updateNeedDraft replaces it (#16 Q3).
-    expect(await updated.json()).toEqual({ goal: GOAL, durationMinutes: 90, frequencyPer7Days: 2, budgetVndSession: 400000, cycleStartDate: TODAY });
+    expect(await updated.json()).toEqual({ goal: GOAL, teachingMode: "ONLINE", durationMinutes: 90, frequencyPer7Days: 2, budgetVndSession: 400000, cycleStartDate: TODAY });
   });
 
   it("checks the fields on the device with PH04's copy and sends nothing until they are fixed", async () => {
@@ -513,5 +513,91 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
 
     expect(await screen.findByText("Bạn không còn quyền xem nội dung này.")).toBeTruthy();
     expect(screen.queryByLabelText("Mục tiêu học kèm")).toBeNull();
+  });
+
+  it("CR-017 selects teaching mode, ward via DivisionPicker, preferences, and gender/criminal switches", async () => {
+    server = mockApi({
+      "GET /students": students,
+      "GET /students/{studentId}/calendar": () => calendar(4, MONDAY),
+      "GET /admin-divisions": (request) => {
+        const url = new URL(request.url);
+        const provinceCode = url.searchParams.get("provinceCode");
+        const codes = url.searchParams.get("codes");
+        if (provinceCode === "48" || (codes && codes.includes("20195"))) {
+          return json(200, {
+            catalogVersion: "2025-07-v1",
+            items: [{ code: "20195", name: "Phường Hải Châu", level: "WARD", provinceCode: "48" }],
+            nextCursor: null,
+          });
+        }
+        return json(200, {
+          catalogVersion: "2025-07-v1",
+          items: [{ code: "48", name: "Đà Nẵng", level: "PROVINCE", provinceCode: null }],
+          nextCursor: null,
+        });
+      },
+      "POST /students/{studentId}/needs": async (request) => withEtag(need(1, await request.clone().json()), 201),
+      "PATCH /needs/{needId}": async (request) => withEtag(need(2, await request.clone().json())),
+    });
+    await renderNew();
+    expect(await screen.findByText("Mô tả việc học của con. Không ghi tên, trường, số điện thoại hay thông tin sức khỏe của con.")).toBeOnTheScreen();
+
+    // Switching to IN_PERSON opens ward picker; missing ward keeps Xem lại disabled and shows missing copy on draft save.
+    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Học trực tiếp" })));
+    expect(screen.getByText("Nơi con học")).toBeOnTheScreen();
+    await type("Mục tiêu học kèm", GOAL);
+    await type("Ngân sách tối đa cho một buổi 90 phút (VND)", "400.000");
+    await press("Lưu nháp");
+
+    expect(await screen.findByText("Lỗi: Chọn xã/phường nơi con học.")).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Xem lại nhu cầu ›" })).toBeDisabled();
+
+    // Select Đà Nẵng -> Phường Hải Châu
+    await press("Tỉnh/thành phố · Xã/phường: Chọn tỉnh/thành phố rồi xã/phường");
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Đà Nẵng" })));
+    await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Phường Hải Châu, Đà Nẵng" })));
+
+    // Pick 3 learning goals (4th disabled), curriculum, teaching style
+    await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: /Lấy lại gốc/ })));
+    await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: /Củng cố bài trên lớp/ })));
+    await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: /Nâng cao/ })));
+    expect(screen.getByRole("checkbox", { name: /Ôn thi vào lớp 10/ })).toBeDisabled();
+
+    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Kết nối tri thức với cuộc sống" })));
+    await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: /Giảng chậm, kỹ/ })));
+
+    // Enable gender filter -> choose Nam, and enable criminal record check
+    await act(async () => fireEvent(screen.getByRole("switch", { name: "Chỉ gợi ý gia sư nữ/nam" }), "valueChange", true));
+    await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Nam" })));
+    await act(async () => fireEvent(screen.getByRole("switch", { name: "Cần lý lịch tư pháp đã xác minh" }), "valueChange", true));
+
+    await press("Lưu nháp");
+    const patch = writes(server)[1];
+    expect(await patch.json()).toEqual({
+      goal: GOAL,
+      durationMinutes: 90,
+      frequencyPer7Days: 2,
+      budgetVndSession: 400000,
+      cycleStartDate: TODAY,
+      teachingMode: "IN_PERSON",
+      wardCode: "20195",
+      learningGoals: ["FOUNDATION", "CONSOLIDATE", "ADVANCED"],
+      curriculum: "KET_NOI_TRI_THUC",
+      teachingStyles: ["PATIENT_EXPLAINING"],
+      tutorGenderRequired: "MALE",
+      criminalRecordRequired: true,
+    });
+  });
+
+  it("CR-017 resolves saved ward name via listAdminDivisions?codes= and falls back to Mã đơn vị if missing", async () => {
+    const savedInPerson: Need["draft"] = { ...COMPLETE, teachingMode: "IN_PERSON", wardCode: "99999" };
+    server = mockApi({
+      "GET /students": students,
+      "GET /needs/{needId}": () => withEtag(need(2, savedInPerson)),
+      "GET /students/{studentId}/calendar": () => calendar(4, MONDAY),
+      "GET /admin-divisions": () => json(200, { catalogVersion: "2025-07-v1", items: [], nextCursor: null }),
+    });
+    await renderEdit();
+    expect(await screen.findByText("Mã đơn vị 99999")).toBeOnTheScreen();
   });
 });
