@@ -32,7 +32,7 @@ class PrivacyCompletionMigrationTest {
                             java.nio.file.Files.copy(migration,previous.resolve(migration.getFileName()));
                     }
                     Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator)
-                            .defaultSchema("public").locations("filesystem:"+previous).load().migrate();
+                            .defaultSchema("public").locations("filesystem:"+previous).target("54").load().migrate();
                 } finally {
                     try (var files=java.nio.file.Files.list(previous)) {
                         for (var file:files.toList()) java.nio.file.Files.delete(file);
@@ -63,7 +63,7 @@ class PrivacyCompletionMigrationTest {
                     insert into privacy_minimal_holds(id,request_id,approved_by,minimal_scope,reason,review_at,notified_at)
                     values (?,?,?,'Synthetic dispute metadata','Synthetic hold',now()+interval '1 day',now())
                     """).params(hold,request,account).update();
-            Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator).defaultSchema("public").load().migrate();
+            Flyway.configure().dataSource(db.getJdbcUrl(),"tutorbridge_migrator",migrator).defaultSchema("public").target("55").load().migrate();
             jdbc.sql("update privacy_requests set revision=revision+1 where id=?").param(request).update();
             assertThat(jdbc.sql("select count(*) from information_schema.tables where table_schema='tutorbridge' "
                     +"and table_name in ('privacy_creation_intents','privacy_request_sources','privacy_request_classes')")

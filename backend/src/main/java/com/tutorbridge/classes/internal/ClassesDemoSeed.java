@@ -26,8 +26,8 @@ public class ClassesDemoSeed implements LocalSeed {
         OffsetDateTime now=clock.instant().atOffset(ZoneOffset.UTC).withNano(0);
         for (String key:List.of("A1","A2","B1","GS-1","GS-2","GS-3","GS-4")) {
             String kind=key.startsWith("GS") ? "TUTOR" : "STUDENT";
-            int created=jdbc.sql("insert into calendars(id,owner_kind,owner_id,version,effective) values (?,?,?,1,true) on conflict do nothing")
-                    .params(id(key+"-calendar"),kind,id(key)).update();
+            int created=jdbc.sql("insert into calendars(id,owner_kind,owner_id,version,effective,confirmed_at) values (?,?,?,1,true,?) on conflict do nothing")
+                    .params(id(key+"-calendar"),kind,id(key),now).update();
             if (kind.equals("TUTOR")) {
                 if (created>0) {
                     // Finite daily evening slots (18:00-21:00 Vietnam) for every demo tutor, so matching never
