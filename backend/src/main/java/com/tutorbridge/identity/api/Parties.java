@@ -1,5 +1,6 @@
 package com.tutorbridge.identity.api;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -14,7 +15,33 @@ public interface Parties {
      * contact, no evidence. {@code verificationScopes} are the VERIFIED decisions of this very version.
      */
     record PublicTutor(UUID tutorId, UUID profileVersionId, String displayName, String description, int rateVnd60,
-            int experienceMonths, List<String> verificationScopes, long revision) {}
+            int experienceMonths, List<String> verificationScopes, long revision, String teachingMode, List<String> verifiedKinds,
+            String occupation,List<String> onlineTools) {}
+
+    /** CR-017 K11. Gender is used only when explicitly set by the parent; never returned publicly. */
+    record TutorFilter(String teachingMode, String genderSelfDeclared, boolean criminalRecordRequired, int maxRateVnd60) {
+        public TutorFilter {
+            teachingMode=teachingMode==null?"ONLINE":teachingMode;
+            if (!List.of("ONLINE","IN_PERSON","BOTH").contains(teachingMode) || maxRateVnd60<1
+                    || genderSelfDeclared!=null && !List.of("FEMALE","MALE").contains(genderSelfDeclared)) {
+                throw new IllegalArgumentException("Invalid matching filter");
+            }
+        }
+    }
+    /** Private inter-module projection for classes; never serialize it as TutorPublic. */
+    record MatchableTutor(PublicTutor tutor,String baseWardCode,TeachingArea teachingArea,int travelBufferMinutes,
+            Integer maxActiveClasses,LocalDate availableUntil,List<String> learningGoalsTaught,List<String> curricula,
+            List<String> teachingStyles,double v) {}
+
+    List<MatchableTutor> matchableTutors(TutorFilter filter,UUID afterTutorId,int limit);
+
+    /** K14: no rate ceiling. Pages ordered by tutorId, next cursor is the last tutorId. Max 200. */
+    record EmbeddingProfile(UUID tutorId,UUID profileVersionId,String description,List<String> learningGoalsTaught,
+            List<String> curricula,List<String> teachingStyles) {}
+    List<EmbeddingProfile> embeddingProfiles(UUID afterTutorId,int limit);
+
+    /** K15: names of the owning parent and all their children; internal PII filtering only. */
+    List<String> familyDisplayNames(UUID studentId);
 
     /**
      * The first hard filters of BR01 for matching (TB-17): an ACTIVE tutor account with a display name and

@@ -29,6 +29,29 @@ class PartiesRepository implements Parties {
     }
 
     @Override
+    public List<MatchableTutor> matchableTutors(TutorFilter filter,UUID afterTutorId,int limit) {
+        return tutors.listMatchable(filter,afterTutorId,limit);
+    }
+    @Override
+    public List<EmbeddingProfile> embeddingProfiles(UUID afterTutorId,int limit) {
+        return tutors.embeddingProfiles(afterTutorId,limit);
+    }
+    @Override
+    public List<String> familyDisplayNames(UUID studentId) {
+        // At most ten children (CR-015) plus the parent. Unknown id yields no names.
+        var parent=parentOf(studentId);
+        if (parent.isEmpty()) return List.of();
+        var children=jdbc.sql("select display_name from students where parent_id=? order by id limit ?")
+                .params(parent.get(),MAX_OWN_STUDENTS+1).query(String.class).list();
+        if (children.size()>MAX_OWN_STUDENTS) throw new IllegalStateException("Too many students");
+        var names=new java.util.ArrayList<String>();
+        jdbc.sql("select display_name from accounts where id=? and display_name is not null")
+                .param(parent.get()).query(String.class).optional().ifPresent(names::add);
+        names.addAll(children);
+        return List.copyOf(names);
+    }
+
+    @Override
     public List<PublicTutor> publicTutorsByProfile(Collection<UUID> profileIds) {
         return tutors.listByProfile(profileIds);
     }

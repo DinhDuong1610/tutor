@@ -7,6 +7,11 @@ import com.tutorbridge.platform.api.CommandReceipts;
 import com.tutorbridge.platform.api.CommandReceipts.Receipt;
 import com.tutorbridge.platform.api.IdempotencyKey;
 import com.tutorbridge.platform.api.WritePrecondition;
+import java.time.LocalDate;
+import com.tutorbridge.identity.api.TeachingArea;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,7 +29,9 @@ import org.springframework.util.IdGenerator;
  *
  * <p>A profile is a series of versions. The newest one is what the tutor reads and edits. A DRAFT is
  * edited in place; a version that was approved, rejected or needs more information (OP-24) is never
- * changed (INV-54): saving creates the next version as a new DRAFT. A version waiting for its verifier
+ * changed (INV-54): saving creates the next version as a new DRAFT. FK-24 logistics-only changes
+ * to a current APPROVED version instead inherit approval and reference its original verification.
+ * A version waiting for its verifier
  * cannot be edited (OP-24). The owner always comes from the session (INV-03).
  *
  * <p>The revision runs on across versions, so an ETag taken from an older version can never match a
@@ -39,10 +46,23 @@ public class TutorProfiles {
 
     /** The {@code TutorProfileDraft} schema of the contract. */
     public record Profile(UUID id, int version, long revision, String status, String description,
-            int experienceMonths, int rateVnd60) {}
+            int experienceMonths, int rateVnd60, @JsonUnwrapped ProfileAttributes attributes) {}
 
     /** {@code TutorProfileInput}. */
-    public record Input(String description, int experienceMonths, int rateVnd60, String subject) {}
+    public record Input(@NotNull @Size(max = 6000) String description, @NotNull Integer experienceMonths, @NotNull Integer rateVnd60,
+            @NotNull @Size(max = 100) String subject, String teachingMode, String baseWardCode,
+            TeachingArea teachingArea, Integer travelBufferMinutes, String genderSelfDeclared,
+            List<String> learningGoalsTaught, List<String> curricula, List<String> teachingStyles,
+            List<String> onlineTools, LocalDate availableUntil, Integer maxActiveClasses, String occupation) {
+        public Input(String description,int experienceMonths,int rateVnd60,String subject) {
+            this(description,experienceMonths,rateVnd60,subject,null,null,null,null,null,null,null,null,null,null,null,null);
+        }
+        ProfileAttributes attributes() {
+            return new ProfileAttributes(teachingMode, baseWardCode, teachingArea, travelBufferMinutes,
+                    genderSelfDeclared, learningGoalsTaught, curricula, teachingStyles, onlineTools,
+                    availableUntil, maxActiveClasses, occupation);
+        }
+    }
 
     static final int DESCRIPTION_MIN = 50;
     static final int DESCRIPTION_MAX = 3000;
@@ -84,6 +104,10 @@ public class TutorProfiles {
         payload.put("experienceMonths", input.experienceMonths());
         payload.put("rateVnd60", input.rateVnd60());
         payload.put("subject", input.subject());
+        // Preserve pre-CR receipt fingerprints for requests with only legacy/default fields.
+        if (!input.attributes().equals(ProfileAttributes.defaults())) {
+            payload.put("attributes", input.attributes());
+        }
         try {
             return transactions.execute(status -> saveInTransaction(actor, key, precondition, input, payload));
         } catch (DuplicateKeyException e) {
@@ -110,6 +134,20 @@ public class TutorProfiles {
         Optional<TutorProfileRepository.Row> latest = profiles.lockLatest(actor.accountId());
         requireMatches(precondition, latest);
 
+        // FK-24: unchanged professional claims inherit the original verification reference, not a new decision.
+        if (latest.isPresent() && "APPROVED".equals(latest.get().status())
+                && profiles.isCurrent(latest.get().id())
+                && latest.get().description().equals(input.description())
+                && latest.get().experienceMonths()==input.experienceMonths()
+                && latest.get().rateVnd60()==input.rateVnd60()
+                && latest.get().attributes().sameProfessionalFields(input.attributes())
+                && !latest.get().attributes().equals(input.attributes())) {
+            input.attributes().validate(true);
+            UUID id=ids.generateId();
+            profiles.insertLogisticsVersion(id,actor.accountId(),latest.get(),input);
+            receipts.succeed(receipt.id(),RESULT_TYPE,id);
+            return profile(profiles.find(id,actor.accountId()).orElseThrow());
+        }
         Profile saved;
         if (latest.isEmpty()) {
             saved = insertDraft(actor, 1, 1, input);
@@ -120,8 +158,9 @@ public class TutorProfiles {
                 case "DRAFT" -> {
                     profiles.updateDraft(current.id(), revision, input.description(), input.experienceMonths(),
                             input.rateVnd60(), input.subject());
+                    profiles.saveAttributes(current.id(),input.attributes());
                     saved = new Profile(current.id(), current.version(), revision, "DRAFT", input.description(),
-                            input.experienceMonths(), input.rateVnd60());
+                            input.experienceMonths(), input.rateVnd60(), input.attributes());
                 }
                 case "PENDING" -> {
                     if (!profiles.needsInformation(current.id())) {
@@ -140,8 +179,9 @@ public class TutorProfiles {
         UUID id = ids.generateId();
         profiles.insertDraft(id, actor.accountId(), version, revision, input.description(), input.experienceMonths(),
                 input.rateVnd60(), input.subject());
+        profiles.saveAttributes(id,input.attributes());
         return new Profile(id, version, revision, "DRAFT", input.description(), input.experienceMonths(),
-                input.rateVnd60());
+                input.rateVnd60(), input.attributes());
     }
 
     private static void requireMatches(WritePrecondition precondition, Optional<TutorProfileRepository.Row> latest) {
@@ -161,6 +201,7 @@ public class TutorProfiles {
      * before the receipt, so a bad body leaves nothing.
      */
     static void validate(Input input) {
+        input.attributes().validate(false);
         List<FieldProblem> problems = new ArrayList<>();
         String description = input.description();
         int length = description.codePointCount(0, description.length());
@@ -184,7 +225,7 @@ public class TutorProfiles {
 
     private static Profile profile(TutorProfileRepository.Row row) {
         return new Profile(row.id(), row.version(), row.revision(), row.status(), row.description(),
-                row.experienceMonths(), row.rateVnd60());
+                row.experienceMonths(), row.rateVnd60(), row.attributes());
     }
 
     private static void requireTutorRole(Actor actor) {

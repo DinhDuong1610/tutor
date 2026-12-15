@@ -35,7 +35,7 @@ class AssignedVerificationController {
 
     /** {@code VerificationDecisionInput}; the service checks the limits in code points. */
     record DecisionInput(@NotNull UUID profileVersionId, @NotNull String result, @NotNull @Size(max = 400) String scope,
-            @NotNull @Size(max = 4000) String reason) {}
+            @NotNull @Size(max = 4000) String reason, java.util.List<String> verifiedKinds, java.time.LocalDate criminalRecordIssuedOn) {}
 
     private final AssignedVerifications verifications;
     private final VerificationDecisions decisions;
@@ -52,7 +52,7 @@ class AssignedVerificationController {
             @Valid @RequestBody DecisionInput input) {
         TutorProfileSubmissions.Verification record = decisions.decide(actor, verificationId, key, expected,
                 new VerificationDecisions.Decision(input.profileVersionId(), input.result(), input.scope(),
-                        input.reason()));
+                        input.reason(),input.verifiedKinds(),input.criminalRecordIssuedOn()));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Etag.of(record.revision())).body(record);
     }
 
