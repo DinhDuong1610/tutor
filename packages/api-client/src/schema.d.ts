@@ -107,9 +107,29 @@ export interface paths {
         put?: never;
         /**
          * Create explicitly selected S or B matching run
-         * @description S=.60s+.25e+.15a; B=.625e+.375a. Same hard filters and all-session availability. Round 6 decimals. Ties S: s,e,tutor id; B: e,tutor id. B requires explicit fallback flag; do not silently fall back. Up to 5 real candidates. Deadline/config are server-owned.
+         * @description S=.60s+.25e+.15a; B=.625e+.375a. Same hard filters and all-session availability. Round 6 decimals. Ties S: s,e,tutor id; B: e,tutor id. B requires explicit fallback flag; do not silently fall back. Up to 5 real candidates. Deadline/config are server-owned. CR-017: new runs use S-v2/B-v2 (adds m, v and, for IN_PERSON, d; see algorithmVersion and Candidate.scores), plus up to 3 pinnedPrevious candidates; tutors hidden for this need (hideTutorForNeed) or whose calendar was not confirmed in 30 days are not suggested.
          */
         post: operations["createMatchingRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/needs/{needId}/hidden-tutors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a tutor from the suggestions of one need
+         * @description The tutor is not suggested again for this need (CR-017 E1). Hiding the same tutor again is 204 with no change. Other needs are not affected.
+         */
+        post: operations["hideTutorForNeed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2364,6 +2384,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/tutor-calendar/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm that the tutor calendar is still right
+         * @description A tutor whose calendar was neither confirmed nor replaced in the last 30 days is not suggested (CR-017 D8). Replacing the calendar also counts as a confirmation. Confirming again only moves confirmedAt.
+         */
+        post: operations["confirmTutorAvailability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin-divisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List provinces, or the wards of one province
+         * @description Administrative units in force from 01/07/2025 (CR-017). Without provinceCode returns provinces; with it returns the wards and communes of that province, unknown province 404. Read only, the same for every caller.
+         */
+        get: operations["listAdminDivisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/students/{studentId}/calendar": {
         parameters: {
             query?: never;
@@ -2693,7 +2753,96 @@ export interface components {
             /** Format: date-time */
             end: string;
         };
+        /**
+         * @description How lessons are held (CR-017). ONLINE when absent.
+         * @enum {string}
+         */
+        TeachingMode: "ONLINE" | "IN_PERSON" | "BOTH";
+        /**
+         * @description Learning goal of a need, or goals a tutor teaches (CR-017 appendix A).
+         * @enum {string}
+         */
+        LearningGoal: "FOUNDATION" | "CONSOLIDATE" | "ADVANCED" | "GIFTED_EXAM" | "GRADE10_ENTRANCE";
+        /**
+         * @description Textbook series (CR-017 appendix A).
+         * @enum {string}
+         */
+        Curriculum: "KET_NOI_TRI_THUC" | "CHAN_TROI_SANG_TAO" | "CANH_DIEU" | "INTERNATIONAL";
+        /**
+         * @description Teaching style (CR-017 appendix A).
+         * @enum {string}
+         */
+        TeachingStyle: "PATIENT_EXPLAINING" | "PRACTICE_FOCUSED" | "ENCOURAGING" | "STRUCTURED_STRICT" | "INTERACTIVE";
+        /**
+         * @description Tool a tutor uses for online lessons; self-declared (CR-017).
+         * @enum {string}
+         */
+        OnlineTool: "DRAWING_TABLET" | "CAMERA" | "WHITEBOARD_APP" | "SCREEN_SHARING";
+        /**
+         * @description Self-declared occupation of a tutor (CR-017).
+         * @enum {string}
+         */
+        TutorOccupation: "UNIVERSITY_STUDENT" | "SCHOOL_TEACHER" | "RETIRED_TEACHER" | "OTHER";
+        /**
+         * @description Self-declared gender (CR-017). Only used as a hard filter the parent turned on; never shown publicly, never in scores or reasons.
+         * @enum {string}
+         */
+        TutorGender: "FEMALE" | "MALE";
+        /** @description Administrative unit code in force from 01/07/2025; 2 digits for a province, 5 digits for a ward or commune (CR-017). */
+        DivisionCode: string;
+        /** @description Where a tutor teaches in person (CR-017). RADIUS needs radiusKm around the base ward; LIST needs a non-empty divisionCodes (province or ward codes). Otherwise 422. */
+        TeachingArea: {
+            /** @enum {string} */
+            kind: "RADIUS" | "LIST";
+            radiusKm?: number | null;
+            divisionCodes?: components["schemas"]["DivisionCode"][];
+        };
+        /**
+         * @description What a verifier checked (CR-017). CRIMINAL_RECORD counts only while the record is less than 12 months old (FK-24).
+         * @enum {string}
+         */
+        VerificationKind: "DEGREE" | "EXPERIENCE" | "CRIMINAL_RECORD";
+        /** @description Score components and total, each 0..1, rounded to 6 decimals. Not a probability and not a measure of tutor quality (INV-37, CR-017). */
+        CandidateScores: {
+            /** @description Semantic fit; null in mode B. */
+            s: number | null;
+            e: number;
+            a: number;
+            m: number;
+            v: number;
+            /** @description Distance fit; null unless the need is IN_PERSON. */
+            d: number | null;
+            total: number;
+        };
+        /** @description Teaching mode and the student's ward of an offer or class (CR-017, FK-24). Seen only by the parent and the tutor of that offer or class. */
+        DivisionLocation: {
+            teachingMode: components["schemas"]["TeachingMode"];
+            wardCode: components["schemas"]["DivisionCode"] | null;
+            wardName: string | null;
+        };
+        AdminDivision: {
+            code: components["schemas"]["DivisionCode"];
+            name: string;
+            /** @enum {string} */
+            level: "PROVINCE" | "WARD";
+            /** @description Province of a ward; null for a province. */
+            provinceCode: components["schemas"]["DivisionCode"] | null;
+        };
+        AdminDivisionPage: {
+            catalogVersion: string;
+            items: components["schemas"]["AdminDivision"][];
+            nextCursor: string | null;
+        };
+        HideTutorInput: {
+            /** Format: uuid */
+            tutorId: string;
+        };
+        TutorAvailabilityConfirmation: {
+            /** Format: date-time */
+            confirmedAt: string;
+        };
         NeedDraftInput: {
+            /** @description Free text. Must not contain health information; it is filtered before embedding (CR-017 §3). */
             goal?: string;
             budgetVndSession?: number;
             /** @enum {integer} */
@@ -2712,6 +2861,16 @@ export interface components {
              * @description Not used. The schedule is the child's calendar (getStudentCalendar, replaceStudentCalendar); a non-empty array is 422 (#16 Q1). Never returned.
              */
             preferredWindows?: components["schemas"]["Window"][];
+            teachingMode?: components["schemas"]["TeachingMode"];
+            /** @description Student's ward. Required at confirm when teachingMode is IN_PERSON or BOTH, otherwise 422 (CR-017). */
+            wardCode?: components["schemas"]["DivisionCode"] | null;
+            learningGoals?: components["schemas"]["LearningGoal"][];
+            curriculum?: components["schemas"]["Curriculum"] | null;
+            teachingStyles?: components["schemas"]["TeachingStyle"][];
+            /** @description Hard filter on the tutor's self-declared gender; null (default) is off (CR-017). */
+            tutorGenderRequired?: components["schemas"]["TutorGender"] | null;
+            /** @description Only tutors with a criminal record check verified in the last 12 months (CR-017, FK-24). False when absent. */
+            criminalRecordRequired?: boolean;
         };
         Need: {
             /** Format: uuid */
@@ -2757,16 +2916,35 @@ export interface components {
             experienceMonths: number;
             /** @constant */
             experienceLabel: "SELF_DECLARED";
+            /** @description Free-text scopes of earlier verifications, kept for old data; new clients use verifiedKinds (CR-017). */
             verificationScopes: string[];
+            teachingMode?: components["schemas"]["TeachingMode"];
+            /** @description Verified by a verifier; CRIMINAL_RECORD only while valid, 12 months from issue (CR-017, FK-24). Everything else on the profile is self-declared. */
+            verifiedKinds?: components["schemas"]["VerificationKind"][];
+            occupation?: components["schemas"]["TutorOccupation"] | null;
+            onlineTools?: components["schemas"]["OnlineTool"][];
         };
         Candidate: {
             tutor: components["schemas"]["TutorPublic"];
+            /** @description 1..5 for the top candidates; 6..8 only for pinnedPrevious (CR-017 E5). */
             rank: number;
             priceVndSession: number;
             commonSchedule: components["schemas"]["Window"][];
             reasons: string[];
             /** Format: uuid */
             tutorCalendarVersionId: string;
+            scores?: components["schemas"]["CandidateScores"];
+            /** @description Estimated from ward centroids, one decimal; null for online (CR-017). */
+            distanceKm?: number | null;
+            /** @description True when this is a previous tutor of the student shown outside the top 5 (CR-017 E5). */
+            pinnedPrevious?: boolean;
+            /**
+             * @description Earlier classes of this tutor with this student or a sibling (CR-017).
+             * @enum {string}
+             */
+            history?: "NONE" | "THIS_STUDENT" | "SIBLING";
+            /** @description Typical time to answer an offer; null unless the tutor answered at least 5 offers (CR-017). */
+            responseTimeHours?: number | null;
         };
         MatchingRun: {
             /** Format: uuid */
@@ -2779,10 +2957,15 @@ export interface components {
             status: "RUNNING" | "COMPLETED" | "FAILED";
             /** Format: date-time */
             expiresAt: string;
+            /** @description Up to 5 ranked candidates plus up to 3 pinnedPrevious (CR-017 E5). */
             candidates: components["schemas"]["Candidate"][];
             failureCode: string | null;
             /** Format: uuid */
             studentCalendarVersionId: string;
+            /** @description Scoring formula of this run, e.g. S-v1, B-v1, S-v2, B-v2 (CR-017). Old runs keep their version. */
+            algorithmVersion?: string;
+            /** @description Tutors left out of an S run because their embedding was missing or stale (CR-017). */
+            excludedMissingVector?: number;
         };
         OfferInput: {
             /** Format: uuid */
@@ -2800,6 +2983,8 @@ export interface components {
             schedule: components["schemas"]["Window"][];
             /** @constant */
             acceptUnchangedTerms: true;
+            /** @description Mode of the class to be; must fit both the need and the tutor, otherwise 422. Default the need's mode, or ONLINE when the need is BOTH (CR-017). */
+            teachingMode?: components["schemas"]["TeachingMode"];
         };
         Offer: {
             /** Format: uuid */
@@ -2831,6 +3016,8 @@ export interface components {
             reasonCode: string | null;
             /** Format: uuid */
             classId: string | null;
+            /** @description Mode of the class to be and the student's ward; seen by the parent and the tutor who received the offer (CR-017, FK-24). */
+            location?: components["schemas"]["DivisionLocation"];
         };
         OfferPage: {
             items: components["schemas"]["Offer"][];
@@ -2863,6 +3050,8 @@ export interface components {
             /** Format: uuid */
             effectiveGoalVersionId: string;
             goal: string;
+            /** @description Snapshot from the accepted offer (CR-017). */
+            location?: components["schemas"]["DivisionLocation"];
         };
         ClassListItem: {
             class: components["schemas"]["Class"];
@@ -3697,12 +3886,34 @@ export interface components {
             state: "SUCCEEDED" | "PROCESSING" | "FAILED";
             traceId: string;
         };
+        /** @description Saving creates a new profile version per the existing flow. Changing teachingMode, baseWardCode, teachingArea or travelBufferMinutes needs no new verification (FK-24). */
         TutorProfileInput: {
             description: string;
             experienceMonths: number;
             rateVnd60: number;
             /** @constant */
             subject: "MATH8_ALGEBRA";
+            teachingMode?: components["schemas"]["TeachingMode"];
+            /** @description Tutor's base ward; required at submit when teachingMode is IN_PERSON or BOTH, otherwise 422. Never shown to parents (CR-017). */
+            baseWardCode?: components["schemas"]["DivisionCode"] | null;
+            /** @description Required at submit when teachingMode is IN_PERSON or BOTH, otherwise 422. */
+            teachingArea?: components["schemas"]["TeachingArea"] | null;
+            /** @description Gap kept between in-person lessons (CR-017); 30 when absent. */
+            travelBufferMinutes?: number;
+            /** @description Never in TutorPublic, scores or reasons; only for a parent's hard filter (CR-017). */
+            genderSelfDeclared?: components["schemas"]["TutorGender"] | null;
+            learningGoalsTaught?: components["schemas"]["LearningGoal"][];
+            curricula?: components["schemas"]["Curriculum"][];
+            teachingStyles?: components["schemas"]["TeachingStyle"][];
+            onlineTools?: components["schemas"]["OnlineTool"][];
+            /**
+             * Format: date
+             * @description Not suggested after this date (CR-017).
+             */
+            availableUntil?: string | null;
+            /** @description Not suggested while this many classes are active (CR-017). */
+            maxActiveClasses?: number | null;
+            occupation?: components["schemas"]["TutorOccupation"] | null;
         };
         TutorProfileDraft: {
             /** Format: uuid */
@@ -3715,6 +3926,21 @@ export interface components {
             description: string;
             experienceMonths: number;
             rateVnd60: number;
+            teachingMode?: components["schemas"]["TeachingMode"];
+            /** @description Seen only by the tutor (CR-017). */
+            baseWardCode?: components["schemas"]["DivisionCode"] | null;
+            teachingArea?: components["schemas"]["TeachingArea"] | null;
+            travelBufferMinutes?: number;
+            /** @description Seen only by the tutor (CR-017). */
+            genderSelfDeclared?: components["schemas"]["TutorGender"] | null;
+            learningGoalsTaught?: components["schemas"]["LearningGoal"][];
+            curricula?: components["schemas"]["Curriculum"][];
+            teachingStyles?: components["schemas"]["TeachingStyle"][];
+            onlineTools?: components["schemas"]["OnlineTool"][];
+            /** Format: date */
+            availableUntil?: string | null;
+            maxActiveClasses?: number | null;
+            occupation?: components["schemas"]["TutorOccupation"] | null;
         };
         SubmitTutorProfileInput: {
             /** Format: uuid */
@@ -3733,6 +3959,8 @@ export interface components {
             scope: string;
             /** Format: int64 */
             revision: number;
+            /** @description What the verifier checked (CR-017). */
+            verifiedKinds?: components["schemas"]["VerificationKind"][];
         };
         VerificationPage: {
             items: components["schemas"]["AssignedVerification"][];
@@ -3813,6 +4041,13 @@ export interface components {
             result: "VERIFIED" | "REJECTED" | "NEEDS_INFO";
             scope: string;
             reason: string;
+            /** @description What was checked when result is VERIFIED (CR-017). */
+            verifiedKinds?: components["schemas"]["VerificationKind"][];
+            /**
+             * Format: date
+             * @description Issue date of the criminal record check; required when verifiedKinds has CRIMINAL_RECORD, otherwise 422. Valid 12 months from this date. Only the flag and the date are stored, never the document (FK-24).
+             */
+            criminalRecordIssuedOn?: string | null;
         };
         LockAccountInput: {
             /**
@@ -4557,10 +4792,59 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            /** @description Conflict. EMBEDDING_PENDING: the need's embedding is not ready yet (CR-017); nothing is recorded and no receipt is kept, so retry with the same Idempotency-Key after Retry-After seconds. Other codes as before. */
+            409: {
+                headers: {
+                    /** @description Seconds to wait; sent with EMBEDDING_PENDING. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             412: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    hideTutorForNeed: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Random key, 16–128 characters; scoped to actor and command; keep receipts at least 7 days. Same key + different canonical payload -> 409. Missing -> 400 IDEMPOTENCY_KEY_REQUIRED; out of range -> 422 IDEMPOTENCY_KEY_INVALID (CR-014). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                needId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HideTutorInput"];
+            };
+        };
+        responses: {
+            /** @description Hidden */
+            204: {
+                headers: {
+                    /** @description Actor-scoped command receipt id */
+                    "X-Operation-Id"?: string;
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
@@ -12169,6 +12453,71 @@ export interface operations {
             412: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             428: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    confirmTutorAvailability: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Random key, 16–128 characters; scoped to actor and command; keep receipts at least 7 days. Same key + different canonical payload -> 409. Missing -> 400 IDEMPOTENCY_KEY_REQUIRED; out of range -> 422 IDEMPOTENCY_KEY_INVALID (CR-014). */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TutorAvailabilityConfirmation"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            500: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listAdminDivisions: {
+        parameters: {
+            query?: {
+                provinceCode?: string;
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDivisionPage"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
             503: components["responses"]["Problem"];

@@ -526,7 +526,10 @@ paths:
       description: 'S=.60s+.25e+.15a; B=.625e+.375a. Same hard filters and all-session
         availability. Round 6 decimals. Ties S: s,e,tutor id; B: e,tutor id. B requires
         explicit fallback flag; do not silently fall back. Up to 5 real candidates.
-        Deadline/config are server-owned.'
+        Deadline/config are server-owned. CR-017: new runs use S-v2/B-v2 (adds m, v
+        and, for IN_PERSON, d; see algorithmVersion and Candidate.scores), plus up to 3
+        pinnedPrevious candidates; tutors hidden for this need (hideTutorForNeed) or
+        whose calendar was not confirmed in 30 days are not suggested.'
       tags:
       - TX03
       x-authorization: PARENT owner
@@ -570,7 +573,19 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
         '409':
-          $ref: '#/components/responses/Problem'
+          description: 'Conflict. EMBEDDING_PENDING: the need''s embedding is not ready
+            yet (CR-017); nothing is recorded and no receipt is kept, so retry with the
+            same Idempotency-Key after Retry-After seconds. Other codes as before.'
+          headers:
+            Retry-After:
+              description: Seconds to wait; sent with EMBEDDING_PENDING.
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '412':
           $ref: '#/components/responses/Problem'
         '422':
@@ -589,6 +604,61 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MatchInput'
+  /needs/{needId}/hidden-tutors:
+    post:
+      operationId: hideTutorForNeed
+      summary: Hide a tutor from the suggestions of one need
+      description: The tutor is not suggested again for this need (CR-017 E1). Hiding the
+        same tutor again is 204 with no change. Other needs are not affected.
+      tags:
+      - TX03
+      x-authorization: PARENT owner
+      x-transaction: TX03
+      parameters:
+      - name: needId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Hidden
+          headers:
+            X-Operation-Id:
+              description: Actor-scoped command receipt id
+              schema:
+                type: string
+                format: uuid
+            Cache-Control:
+              schema:
+                const: private, no-store
+                type: string
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HideTutorInput'
   /matching-runs/{runId}:
     get:
       operationId: getMatchingRun
@@ -9678,6 +9748,98 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CalendarInput'
+  /me/tutor-calendar/confirmation:
+    post:
+      operationId: confirmTutorAvailability
+      summary: Confirm that the tutor calendar is still right
+      description: A tutor whose calendar was neither confirmed nor replaced in the last
+        30 days is not suggested (CR-017 D8). Replacing the calendar also counts as a
+        confirmation. Confirming again only moves confirmedAt.
+      tags:
+      - UC07
+      x-authorization: Verified TUTOR owns calendar
+      x-transaction: UC07
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Confirmed
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: private, no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorAvailabilityConfirmation'
+      security:
+      - bearerAuth: []
+      - cookieAuth: []
+  /admin-divisions:
+    get:
+      operationId: listAdminDivisions
+      summary: List provinces, or the wards of one province
+      description: Administrative units in force from 01/07/2025 (CR-017). Without provinceCode
+        returns provinces; with it returns the wards and communes of that province, unknown
+        province 404. Read only, the same for every caller.
+      tags:
+      - TX01
+      x-authorization: Any signed-in account
+      x-transaction: TX01
+      parameters:
+      - name: provinceCode
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[0-9]{2}$
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Successful response
+          headers:
+            Cache-Control:
+              schema:
+                const: private, no-store
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminDivisionPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
   /students/{studentId}/calendar:
     get:
       operationId: getStudentCalendar
@@ -10906,6 +11068,234 @@ components:
       required:
       - start
       - end
+    TeachingMode:
+      type: string
+      enum:
+      - ONLINE
+      - IN_PERSON
+      - BOTH
+      description: How lessons are held (CR-017). ONLINE when absent.
+    LearningGoal:
+      type: string
+      enum:
+      - FOUNDATION
+      - CONSOLIDATE
+      - ADVANCED
+      - GIFTED_EXAM
+      - GRADE10_ENTRANCE
+      description: Learning goal of a need, or goals a tutor teaches (CR-017 appendix A).
+    Curriculum:
+      type: string
+      enum:
+      - KET_NOI_TRI_THUC
+      - CHAN_TROI_SANG_TAO
+      - CANH_DIEU
+      - INTERNATIONAL
+      description: Textbook series (CR-017 appendix A).
+    TeachingStyle:
+      type: string
+      enum:
+      - PATIENT_EXPLAINING
+      - PRACTICE_FOCUSED
+      - ENCOURAGING
+      - STRUCTURED_STRICT
+      - INTERACTIVE
+      description: Teaching style (CR-017 appendix A).
+    OnlineTool:
+      type: string
+      enum:
+      - DRAWING_TABLET
+      - CAMERA
+      - WHITEBOARD_APP
+      - SCREEN_SHARING
+      description: Tool a tutor uses for online lessons; self-declared (CR-017).
+    TutorOccupation:
+      type: string
+      enum:
+      - UNIVERSITY_STUDENT
+      - SCHOOL_TEACHER
+      - RETIRED_TEACHER
+      - OTHER
+      description: Self-declared occupation of a tutor (CR-017).
+    TutorGender:
+      type: string
+      enum:
+      - FEMALE
+      - MALE
+      description: Self-declared gender (CR-017). Only used as a hard filter the parent turned on;
+        never shown publicly, never in scores or reasons.
+    DivisionCode:
+      type: string
+      pattern: ^[0-9]{2}$|^[0-9]{5}$
+      description: Administrative unit code in force from 01/07/2025; 2 digits for a province,
+        5 digits for a ward or commune (CR-017).
+    TeachingArea:
+      type: object
+      additionalProperties: false
+      description: Where a tutor teaches in person (CR-017). RADIUS needs radiusKm around the
+        base ward; LIST needs a non-empty divisionCodes (province or ward codes). Otherwise 422.
+      properties:
+        kind:
+          type: string
+          enum:
+          - RADIUS
+          - LIST
+        radiusKm:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 30
+        divisionCodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/DivisionCode'
+          maxItems: 50
+          uniqueItems: true
+      required:
+      - kind
+    VerificationKind:
+      type: string
+      enum:
+      - DEGREE
+      - EXPERIENCE
+      - CRIMINAL_RECORD
+      description: What a verifier checked (CR-017). CRIMINAL_RECORD counts only while the record
+        is less than 12 months old (FK-24).
+    CandidateScores:
+      type: object
+      additionalProperties: false
+      description: Score components and total, each 0..1, rounded to 6 decimals. Not a probability
+        and not a measure of tutor quality (INV-37, CR-017).
+      properties:
+        s:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+          description: Semantic fit; null in mode B.
+        e:
+          type: number
+          minimum: 0
+          maximum: 1
+        a:
+          type: number
+          minimum: 0
+          maximum: 1
+        m:
+          type: number
+          minimum: 0
+          maximum: 1
+        v:
+          type: number
+          minimum: 0
+          maximum: 1
+        d:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 1
+          description: Distance fit; null unless the need is IN_PERSON.
+        total:
+          type: number
+          minimum: 0
+          maximum: 1
+      required:
+      - s
+      - e
+      - a
+      - m
+      - v
+      - d
+      - total
+    DivisionLocation:
+      type: object
+      additionalProperties: false
+      description: Teaching mode and the student's ward of an offer or class (CR-017, FK-24). Seen
+        only by the parent and the tutor of that offer or class.
+      properties:
+        teachingMode:
+          $ref: '#/components/schemas/TeachingMode'
+        wardCode:
+          anyOf:
+          - $ref: '#/components/schemas/DivisionCode'
+          - type: 'null'
+        wardName:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+      required:
+      - teachingMode
+      - wardCode
+      - wardName
+    AdminDivision:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/DivisionCode'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        level:
+          type: string
+          enum:
+          - PROVINCE
+          - WARD
+        provinceCode:
+          anyOf:
+          - $ref: '#/components/schemas/DivisionCode'
+          - type: 'null'
+          description: Province of a ward; null for a province.
+      required:
+      - code
+      - name
+      - level
+      - provinceCode
+    AdminDivisionPage:
+      type: object
+      additionalProperties: false
+      properties:
+        catalogVersion:
+          type: string
+          minLength: 1
+          maxLength: 100
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminDivision'
+          maxItems: 50
+        nextCursor:
+          type:
+          - string
+          - 'null'
+          maxLength: 500
+      required:
+      - catalogVersion
+      - items
+      - nextCursor
+    HideTutorInput:
+      type: object
+      additionalProperties: false
+      properties:
+        tutorId:
+          type: string
+          format: uuid
+      required:
+      - tutorId
+    TutorAvailabilityConfirmation:
+      type: object
+      additionalProperties: false
+      properties:
+        confirmedAt:
+          type: string
+          format: date-time
+      required:
+      - confirmedAt
     NeedDraftInput:
       type: object
       additionalProperties: false
@@ -10913,6 +11303,8 @@ components:
         goal:
           type: string
           maxLength: 2000
+          description: Free text. Must not contain health information; it is filtered before
+            embedding (CR-017 §3).
         budgetVndSession:
           type: integer
           minimum: 1
@@ -10947,6 +11339,40 @@ components:
           deprecated: true
           description: Not used. The schedule is the child's calendar (getStudentCalendar,
             replaceStudentCalendar); a non-empty array is 422 (#16 Q1). Never returned.
+        teachingMode:
+          $ref: '#/components/schemas/TeachingMode'
+        wardCode:
+          anyOf:
+          - $ref: '#/components/schemas/DivisionCode'
+          - type: 'null'
+          description: Student's ward. Required at confirm when teachingMode is IN_PERSON or BOTH,
+            otherwise 422 (CR-017).
+        learningGoals:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningGoal'
+          maxItems: 3
+          uniqueItems: true
+        curriculum:
+          anyOf:
+          - $ref: '#/components/schemas/Curriculum'
+          - type: 'null'
+        teachingStyles:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeachingStyle'
+          maxItems: 3
+          uniqueItems: true
+        tutorGenderRequired:
+          anyOf:
+          - $ref: '#/components/schemas/TutorGender'
+          - type: 'null'
+          description: Hard filter on the tutor's self-declared gender; null (default) is off
+            (CR-017).
+        criminalRecordRequired:
+          type: boolean
+          description: Only tutors with a criminal record check verified in the last 12 months
+            (CR-017, FK-24). False when absent.
       required: []
     Need:
       type: object
@@ -11063,6 +11489,28 @@ components:
             type: string
             maxLength: 200
           maxItems: 20
+          description: Free-text scopes of earlier verifications, kept for old data; new clients
+            use verifiedKinds (CR-017).
+        teachingMode:
+          $ref: '#/components/schemas/TeachingMode'
+        verifiedKinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerificationKind'
+          maxItems: 3
+          uniqueItems: true
+          description: Verified by a verifier; CRIMINAL_RECORD only while valid, 12 months from
+            issue (CR-017, FK-24). Everything else on the profile is self-declared.
+        occupation:
+          anyOf:
+          - $ref: '#/components/schemas/TutorOccupation'
+          - type: 'null'
+        onlineTools:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnlineTool'
+          maxItems: 4
+          uniqueItems: true
       required:
       - tutorId
       - profileVersionId
@@ -11081,7 +11529,8 @@ components:
         rank:
           type: integer
           minimum: 1
-          maximum: 5
+          maximum: 8
+          description: 1..5 for the top candidates; 6..8 only for pinnedPrevious (CR-017 E5).
         priceVndSession:
           type: integer
           minimum: 1
@@ -11100,6 +11549,32 @@ components:
         tutorCalendarVersionId:
           type: string
           format: uuid
+        scores:
+          $ref: '#/components/schemas/CandidateScores'
+        distanceKm:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          description: Estimated from ward centroids, one decimal; null for online (CR-017).
+        pinnedPrevious:
+          type: boolean
+          description: True when this is a previous tutor of the student shown outside the top
+            5 (CR-017 E5).
+        history:
+          type: string
+          enum:
+          - NONE
+          - THIS_STUDENT
+          - SIBLING
+          description: Earlier classes of this tutor with this student or a sibling (CR-017).
+        responseTimeHours:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          description: Typical time to answer an offer; null unless the tutor answered at least
+            5 offers (CR-017).
       required:
       - tutor
       - rank
@@ -11135,7 +11610,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Candidate'
-          maxItems: 5
+          maxItems: 8
+          description: Up to 5 ranked candidates plus up to 3 pinnedPrevious (CR-017 E5).
         failureCode:
           type:
           - string
@@ -11144,6 +11620,16 @@ components:
         studentCalendarVersionId:
           type: string
           format: uuid
+        algorithmVersion:
+          type: string
+          maxLength: 100
+          description: Scoring formula of this run, e.g. S-v1, B-v1, S-v2, B-v2 (CR-017). Old
+            runs keep their version.
+        excludedMissingVector:
+          type: integer
+          minimum: 0
+          description: Tutors left out of an S run because their embedding was missing or stale
+            (CR-017).
       required:
       - id
       - needVersionId
@@ -11184,6 +11670,10 @@ components:
         acceptUnchangedTerms:
           type: boolean
           const: true
+        teachingMode:
+          $ref: '#/components/schemas/TeachingMode'
+          description: Mode of the class to be; must fit both the need and the tutor, otherwise
+            422. Default the need's mode, or ONLINE when the need is BOTH (CR-017).
       required:
       - needVersionId
       - matchingRunId
@@ -11268,6 +11758,10 @@ components:
           - string
           - 'null'
           format: uuid
+        location:
+          $ref: '#/components/schemas/DivisionLocation'
+          description: Mode of the class to be and the student's ward; seen by the parent and the
+            tutor who received the offer (CR-017, FK-24).
       required:
       - id
       - needId
@@ -11369,6 +11863,9 @@ components:
         goal:
           type: string
           maxLength: 2000
+        location:
+          $ref: '#/components/schemas/DivisionLocation'
+          description: Snapshot from the accepted offer (CR-017).
       required:
       - id
       - studentId
@@ -13777,11 +14274,79 @@ components:
         subject:
           type: string
           const: MATH8_ALGEBRA
+        teachingMode:
+          $ref: '#/components/schemas/TeachingMode'
+        baseWardCode:
+          anyOf:
+          - $ref: '#/components/schemas/DivisionCode'
+          - type: 'null'
+          description: Tutor's base ward; required at submit when teachingMode is IN_PERSON or
+            BOTH, otherwise 422. Never shown to parents (CR-017).
+        teachingArea:
+          anyOf:
+          - $ref: '#/components/schemas/TeachingArea'
+          - type: 'null'
+          description: Required at submit when teachingMode is IN_PERSON or BOTH, otherwise 422.
+        travelBufferMinutes:
+          type: integer
+          minimum: 0
+          maximum: 120
+          description: Gap kept between in-person lessons (CR-017); 30 when absent.
+        genderSelfDeclared:
+          anyOf:
+          - $ref: '#/components/schemas/TutorGender'
+          - type: 'null'
+          description: Never in TutorPublic, scores or reasons; only for a parent's hard filter
+            (CR-017).
+        learningGoalsTaught:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningGoal'
+          maxItems: 5
+          uniqueItems: true
+        curricula:
+          type: array
+          items:
+            $ref: '#/components/schemas/Curriculum'
+          maxItems: 4
+          uniqueItems: true
+        teachingStyles:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeachingStyle'
+          maxItems: 3
+          uniqueItems: true
+        onlineTools:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnlineTool'
+          maxItems: 4
+          uniqueItems: true
+        availableUntil:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Not suggested after this date (CR-017).
+        maxActiveClasses:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 20
+          description: Not suggested while this many classes are active (CR-017).
+        occupation:
+          anyOf:
+          - $ref: '#/components/schemas/TutorOccupation'
+          - type: 'null'
       required:
       - description
       - experienceMonths
       - rateVnd60
       - subject
+      description: Saving creates a new profile version per the existing flow. Changing
+        teachingMode, baseWardCode, teachingArea or travelBufferMinutes needs no new verification
+        (FK-24).
     TutorProfileDraft:
       type: object
       additionalProperties: false
@@ -13809,6 +14374,61 @@ components:
         rateVnd60:
           type: integer
           minimum: 1
+        teachingMode:
+          $ref: '#/components/schemas/TeachingMode'
+        baseWardCode:
+          anyOf:
+          - $ref: '#/components/schemas/DivisionCode'
+          - type: 'null'
+          description: Seen only by the tutor (CR-017).
+        teachingArea:
+          anyOf:
+          - $ref: '#/components/schemas/TeachingArea'
+          - type: 'null'
+        travelBufferMinutes:
+          type: integer
+          minimum: 0
+          maximum: 120
+        genderSelfDeclared:
+          anyOf:
+          - $ref: '#/components/schemas/TutorGender'
+          - type: 'null'
+          description: Seen only by the tutor (CR-017).
+        learningGoalsTaught:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningGoal'
+          maxItems: 5
+        curricula:
+          type: array
+          items:
+            $ref: '#/components/schemas/Curriculum'
+          maxItems: 4
+        teachingStyles:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeachingStyle'
+          maxItems: 3
+        onlineTools:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnlineTool'
+          maxItems: 4
+        availableUntil:
+          type:
+          - string
+          - 'null'
+          format: date
+        maxActiveClasses:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 20
+        occupation:
+          anyOf:
+          - $ref: '#/components/schemas/TutorOccupation'
+          - type: 'null'
       required:
       - id
       - version
@@ -13851,6 +14471,13 @@ components:
           type: string
           maxLength: 200
         revision: *id005
+        verifiedKinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerificationKind'
+          maxItems: 3
+          uniqueItems: true
+          description: What the verifier checked (CR-017).
       required:
       - id
       - profileVersionId
@@ -14159,6 +14786,21 @@ components:
           type: string
           maxLength: 2000
           minLength: 1
+        verifiedKinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerificationKind'
+          maxItems: 3
+          uniqueItems: true
+          description: What was checked when result is VERIFIED (CR-017).
+        criminalRecordIssuedOn:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Issue date of the criminal record check; required when verifiedKinds has
+            CRIMINAL_RECORD, otherwise 422. Valid 12 months from this date. Only the flag and the
+            date are stored, never the document (FK-24).
       required:
       - profileVersionId
       - result

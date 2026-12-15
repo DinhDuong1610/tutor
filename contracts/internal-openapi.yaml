@@ -13,6 +13,9 @@ info:
     is turned on; while ai_policies.enabled is false no PLAN_DRAFT task is ever handed out. PLAN_DRAFT uses
     getPlanDraftContext and submitPlanDraft (PLAN-R0 K6, 13/12/2026).
 
+    EMBEDDING (CR-017) turns a need version or a tutor profile into a vector; it uses
+    getEmbeddingInput and submitEmbedding with the same lease and fencing.
+
     Decided by Dinh on #327 (09/12/2026):
     1. EXTRACTION tasks live in a new table worker_tasks (lease, fencing, deadline), migration V25 after
        #352 (V24); PLAN_DRAFT keeps the lease of ai_jobs and worker_slots. claimTask reads both.
@@ -300,6 +303,61 @@ paths:
           $ref: '#/components/responses/Problem'
         '409':
           $ref: '#/components/responses/Problem'
+  /tasks/{taskId}/embedding-input:
+    get:
+      operationId: getEmbeddingInput
+      summary: Read the text of an EMBEDDING task
+      description: |
+        Text of one need version or tutor profile, already filtered by Spring (no names, contacts or
+        health information, CR-017 §3). The worker sends it to the embedding provider with the given
+        model and dimensions and returns the vector with the same contentSha256 and configVersion.
+      tags:
+      - TX11
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      - name: fencingToken
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/FencingToken'
+      responses:
+        '200':
+          description: Input of the task
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmbeddingInput'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /tasks/{taskId}/embedding:
+    post:
+      operationId: submitEmbedding
+      summary: Submit the vector of an EMBEDDING task
+      description: |
+        Spring stores the vector only when the token is current and contentSha256 and configVersion
+        still match the subject; otherwise 409 and nothing is stored, so a stale result never
+        overwrites a newer one (INV-44). Same token and body again is 204.
+      tags:
+      - TX11
+      parameters:
+      - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmbeddingResult'
+      responses:
+        '204':
+          description: Stored
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     serviceAuth:
@@ -517,11 +575,82 @@ components:
       - title
       - goal
       - activities
+    EmbeddingInput:
+      type: object
+      additionalProperties: false
+      description: Input of an EMBEDDING task (CR-017). The API key stays in the worker environment.
+      properties:
+        subject:
+          type: string
+          enum:
+          - NEED_VERSION
+          - TUTOR_PROFILE
+        subjectId:
+          type: string
+          format: uuid
+        text:
+          type: string
+          maxLength: 8000
+          description: Already filtered for personal and health information by Spring.
+        contentSha256:
+          $ref: '#/components/schemas/ContentSha256'
+        configVersion:
+          type: string
+          minLength: 1
+          maxLength: 100
+        model:
+          type: string
+          minLength: 1
+          maxLength: 100
+        dimensions:
+          type: integer
+          minimum: 64
+          maximum: 4096
+      required:
+      - subject
+      - subjectId
+      - text
+      - contentSha256
+      - configVersion
+      - model
+      - dimensions
+    EmbeddingResult:
+      type: object
+      additionalProperties: false
+      properties:
+        fencingToken:
+          $ref: '#/components/schemas/FencingToken'
+        contentSha256:
+          $ref: '#/components/schemas/ContentSha256'
+        configVersion:
+          type: string
+          minLength: 1
+          maxLength: 100
+        vector:
+          type: array
+          minItems: 64
+          maxItems: 4096
+          items:
+            type: number
+          description: Length must equal dimensions of getEmbeddingInput, otherwise 422.
+      required:
+      - fencingToken
+      - contentSha256
+      - configVersion
+      - vector
+    ContentSha256:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+      description: Lowercase hex SHA-256 of the UTF-8 text.
     TaskKind:
       type: string
       enum:
       - EXTRACTION
       - PLAN_DRAFT
+      - EMBEDDING
+      description: EMBEDDING (CR-017) carries no subject in the claim; the worker reads it with
+        getEmbeddingInput and answers with submitEmbedding. No failure operation yet, so a worker
+        that cannot embed lets the lease run out and the task is claimed again.
     FencingToken:
       type: integer
       format: int64
@@ -541,7 +670,7 @@ components:
         kinds:
           type: array
           minItems: 1
-          maxItems: 2
+          maxItems: 3
           uniqueItems: true
           items:
             $ref: '#/components/schemas/TaskKind'
