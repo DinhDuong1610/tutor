@@ -36,6 +36,16 @@ class PartiesRepository implements Parties {
     public List<EmbeddingProfile> embeddingProfiles(UUID afterTutorId,int limit) {
         return tutors.embeddingProfiles(afterTutorId,limit);
     }
+    @Override public Optional<EmbeddingProfile> embeddingProfile(UUID id) { return tutors.embeddingProfile(id); }
+    @Override public Map<UUID,Integer> travelBufferMinutes(Collection<UUID> ids) {
+        if (ids.size()>50) throw new IllegalArgumentException("At most 50 profiles");
+        if (ids.isEmpty()) return Map.of();
+        var result=new HashMap<UUID,Integer>();
+        jdbc.sql("select id,travel_buffer_minutes from tutor_profiles where id=any(?)")
+                .param(ids.toArray(UUID[]::new)).query((rs,n) -> result.put(rs.getObject(1,UUID.class),rs.getInt(2))).list();
+        return Map.copyOf(result);
+    }
+    @Override public boolean supportsTeachingMode(UUID id, String mode) { return tutors.supportsTeachingMode(id, mode); }
     @Override
     public List<String> familyDisplayNames(UUID studentId) {
         // At most ten children (CR-015) plus the parent. Unknown id yields no names.
@@ -43,10 +53,13 @@ class PartiesRepository implements Parties {
         if (parent.isEmpty()) return List.of();
         var children=jdbc.sql("select display_name from students where parent_id=? order by id limit ?")
                 .params(parent.get(),MAX_OWN_STUDENTS+1).query(String.class).list();
-        if (children.size()>MAX_OWN_STUDENTS) throw new IllegalStateException("Too many students");
+        if (children.size()>MAX_OWN_STUDENTS) throw new com.tutorbridge.platform.api.ApiException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"EMBEDDING_FAMILY_LIMIT",
+                "Không thể lọc đầy đủ tên gia đình cho embedding.");
         var names=new java.util.ArrayList<String>();
-        jdbc.sql("select display_name from accounts where id=? and display_name is not null")
+        jdbc.sql("select display_name from accounts where id=? and role='PARENT' and status='ACTIVE' and display_name is not null")
                 .param(parent.get()).query(String.class).optional().ifPresent(names::add);
+        if (names.isEmpty()) return List.of();
         names.addAll(children);
         return List.copyOf(names);
     }

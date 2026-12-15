@@ -49,7 +49,7 @@ public class OfferService {
     public record Offer(UUID id, UUID needId, UUID needVersionId, long revision, String state, UUID tutorId,
             String goalSnapshot, int durationMinutes, int frequencyPer7Days, LocalDate cycleStartDate, int rateVnd60,
             int priceVndSession, List<MatchingRunService.Window> schedule, Instant sentAt, Instant expiresAt,
-            String reasonCode, UUID classId, TeachingLocation location) {}
+            String reasonCode, UUID classId, TeachingLocation location, Integer travelBufferMinutes) {}
 
     /** {@code OfferInput}; {@code acceptUnchangedTerms} is checked by the controller. */
     public record Input(UUID needVersionId, UUID matchingRunId, UUID tutorId, UUID profileVersionId,
@@ -250,10 +250,9 @@ public class OfferService {
                 ? ("BOTH".equals(need.draft().teachingMode()) ? "ONLINE" : need.draft().teachingMode())
                 : input.teachingMode();
         var capabilities = modes.getIfAvailable();
-        if (!Set.of("ONLINE","IN_PERSON","BOTH").contains(teachingMode)
+        if (!Set.of("ONLINE","IN_PERSON").contains(teachingMode)
                 || (!"BOTH".equals(need.draft().teachingMode()) && !need.draft().teachingMode().equals(teachingMode))
-                || (capabilities == null ? !"ONLINE".equals(teachingMode)
-                        : !capabilities.supports(candidate.profileId(), teachingMode))) {
+                || (capabilities == null || !capabilities.supports(candidate.profileId(), teachingMode))) {
             throw invalid("teachingMode", "Hình thức học không phù hợp với nhu cầu hoặc gia sư.");
         }
         UUID offerId = ids.generateId();
@@ -262,7 +261,7 @@ public class OfferService {
         offers.insert(new OfferRepository.NewOffer(offerId, needId, need.versionId(), candidate.tutorId(),
                 candidate.profileId(), candidate.tutorCalendarId(), run.studentCalendarId(), run.id(),
                 need.draft().goal(), duration, need.draft().frequencyPer7Days(), need.draft().cycleStartDate(),
-                tutor.rateVnd60(), price, now, deadline, sessions, teachingMode, need.draft().wardCode()));
+                tutor.rateVnd60(), price, now, deadline, sessions, teachingMode, "ONLINE".equals(teachingMode) ? null : need.draft().wardCode()));
         // Read by the notifications of TB-21 after commit; ids only (INV-63).
         outbox.publish("OFFER", offerId, "OFFER_SENT", Map.of("offerId", offerId), "OFFER_SENT:" + offerId);
         evaluation.publish("offer.sent",actor.accountId(),needId,offerId,"1","PENDING");
@@ -374,7 +373,7 @@ public class OfferService {
         return new Offer(offer.id(), offer.needId(), offer.needVersionId(), 1, "PENDING", offer.tutorId(),
                 offer.goalSnapshot(), offer.durationMinutes(), offer.frequencyPer7Days(), offer.cycleStartDate(),
                 offer.rateVnd60(), offer.priceVndSession(), offer.schedule(), offer.sentAt(), offer.expiresAt(), null,
-                null, offer.location());
+                null, offer.location(), offer.travelBufferMinutes());
     }
 
     private boolean lockAccess(Actor actor, OfferRepository.Row offer) {
@@ -404,6 +403,8 @@ public class OfferService {
         List<UUID> offerIds = rows.stream().map(OfferRepository.Row::id).toList();
         Map<UUID, List<Interval>> sessions = offers.sessions(offerIds);
         Map<UUID, UUID> classes = offers.classes(offerIds);
+        var buffers=parties.travelBufferMinutes(rows.stream().filter(r -> "IN_PERSON".equals(r.teachingMode()))
+                .map(OfferRepository.Row::profileId).distinct().toList());
         Instant now = clock.instant();
         return rows.stream().map(row -> {
             // Q1: past its deadline a PENDING offer is EXPIRED to everyone, before the job writes it.
@@ -415,7 +416,8 @@ public class OfferService {
                             .map(s -> new MatchingRunService.Window(s.start(), s.end())).toList(),
                     row.sentAt(), row.expiresAt(), overdue ? EXPIRED_REASON : row.reasonCode(),
                     classes.get(row.id()), new TeachingLocation(
-                            row.teachingMode(), row.wardCode(), row.wardName()));
+                            row.teachingMode(), row.wardCode(), row.wardName()),
+                    "IN_PERSON".equals(row.teachingMode()) ? buffers.get(row.profileId()) : null);
         }).toList();
     }
 

@@ -31,7 +31,7 @@ class OfferRepository {
     /** One stored offer with the student of its need, so the caller can check the parent. */
     record Row(UUID id, UUID needId, UUID needVersionId, UUID studentId, UUID tutorId, long revision, String state,
             String goalSnapshot, int durationMinutes, int frequency, LocalDate cycleStartDate, int rateVnd60,
-            int priceVndSession, Instant sentAt, Instant expiresAt, String reasonCode, String teachingMode, String wardCode, String wardName) {}
+            int priceVndSession, Instant sentAt, Instant expiresAt, String reasonCode, String teachingMode, String wardCode, String wardName, UUID profileId) {}
 
     /** What sendOffer writes; the sessions are written in their order as ordinals 1..n. */
     record NewOffer(UUID id, UUID needId, UUID needVersionId, UUID tutorId, UUID profileId, UUID tutorCalendarId,
@@ -45,7 +45,7 @@ class OfferRepository {
     private static final String SELECT = """
             select o.id, o.need_id, o.need_version_id, n.student_id, o.tutor_id, o.revision, o.state,
                    o.goal_snapshot, o.duration_minutes, o.frequency, o.cycle_start_date, o.rate_vnd_60,
-                   o.price_vnd_session, o.sent_at, o.expires_at, o.reason_code, o.teaching_mode, o.ward_code, d.name as ward_name
+                   o.price_vnd_session, o.sent_at, o.expires_at, o.reason_code, o.teaching_mode, o.ward_code, d.name as ward_name, o.profile_id
             from class_offers o join learning_needs n on n.id = o.need_id
             left join admin_divisions d on d.code=o.ward_code
             """;
@@ -216,7 +216,7 @@ class OfferRepository {
                 rs.getString("goal_snapshot"), rs.getInt("duration_minutes"), rs.getInt("frequency"),
                 rs.getObject("cycle_start_date", LocalDate.class), rs.getInt("rate_vnd_60"),
                 rs.getInt("price_vnd_session"), rs.getObject("sent_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("expires_at", OffsetDateTime.class).toInstant(), rs.getString("reason_code"), rs.getString("teaching_mode"), rs.getString("ward_code"), rs.getString("ward_name"));
+                rs.getObject("expires_at", OffsetDateTime.class).toInstant(), rs.getString("reason_code"), rs.getString("teaching_mode"), rs.getString("ward_code"), rs.getString("ward_name"),rs.getObject("profile_id",UUID.class));
     }
 
     private static OffsetDateTime at(Instant instant) {

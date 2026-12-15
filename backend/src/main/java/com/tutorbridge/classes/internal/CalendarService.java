@@ -46,7 +46,7 @@ public class CalendarService {
     public record Window(Instant start, Instant end, String kind) {}
 
     /** The {@code EffectiveCalendar} schema of the contract. */
-    public record Calendar(UUID id, long version, String timezone, List<Window> windows) {}
+    public record Calendar(UUID id, long version, String timezone, List<Window> windows, Instant confirmedAt) {}
 
     static final String TIMEZONE = "Asia/Ho_Chi_Minh";
     static final ZoneId VIETNAM = ZoneId.of(TIMEZONE);
@@ -249,7 +249,7 @@ public class CalendarService {
 
     private Calendar calendar(CalendarRepository.Version version) {
         return new Calendar(version.id(), version.version(), TIMEZONE, calendars.windows(version.id()).stream()
-                .map(w -> new Window(w.start(), w.end(), w.kind())).toList());
+                .map(w -> new Window(w.start(), w.end(), w.kind())).toList(), calendars.confirmedAt(version.id()));
     }
 
     private static void requireTutorRole(Actor actor) {

@@ -33,18 +33,12 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** CR-017 M1. Real PostgreSQL, synthetic families; test adapters stand in for M2/M3 only. */
-@Import({TutorCalendarReplayHttpTest.MovableClockConfig.class, MatchingM1HttpTest.Ports.class})
+@Import(TutorCalendarReplayHttpTest.MovableClockConfig.class)
 class MatchingM1HttpTest extends HttpTest {
-    @TestConfiguration(proxyBeanMethods=false)
-    static class Ports {
-        @Bean NeedEmbeddingTasks testNeedEmbeddings() { return ENQUEUED::add; }
-        @Bean TutorTeachingModes testTutorModes() { return (profile, mode) -> true; }
-    }
-    private static final List<UUID> ENQUEUED = new CopyOnWriteArrayList<>();
     @Autowired TutorCalendarReplayHttpTest.MovableClock clock;
     @Autowired TransactionTemplate tx;
     @Autowired org.springframework.context.ApplicationContext context;
-    @AfterEach void reset() { clock.reset(); ENQUEUED.clear(); }
+    @AfterEach void reset() { clock.reset(); }
 
     @Test void CR017_catalog_pages_are_scoped_and_do_not_expose_coordinates() throws Exception {
         Actor parent = newActor(Actor.Role.PARENT);
@@ -129,7 +123,7 @@ class MatchingM1HttpTest extends HttpTest {
                             .content(draft(",\"teachingMode\":\"IN_PERSON\",\"wardCode\":\""+ward+"\"")))
                     .andExpect(status().isUnprocessableContent()).andExpect(Contract.matches());
         }
-        assertThat(ENQUEUED).isEmpty();
+        assertThat(jdbc.sql("select count(*) from embedding_tasks t join need_versions v on v.id=t.subject_id join learning_needs n on n.id=v.need_id where v.confirmed_at is null").query(Integer.class).single()).isZero();
     }
 
     @Test void CR017_new_fields_roundtrip_update_confirmation_and_embedding_are_versioned_and_private() throws Exception {
@@ -156,7 +150,7 @@ class MatchingM1HttpTest extends HttpTest {
         confirm(parent,need,key,"\"1\"").andExpect(status().isOk())
                 .andExpect(jsonPath("$.draft.wardCode").value("00001"));
         confirm(parent,need,key,"\"1\"").andExpect(status().isOk());
-        assertThat(ENQUEUED).containsExactly(version);
+        assertThat(jdbc.sql("select count(*) from embedding_tasks where subject_id=?").param(version).query(Integer.class).single()).isEqualTo(1);
         mvc.perform(get("/api/v1/needs/"+need).with(sessions().as(other)))
                 .andExpect(status().isNotFound()).andExpect(Contract.matches());
         mvc.perform(patch("/api/v1/needs/"+need).with(sessions().as(parent))
@@ -207,7 +201,11 @@ class MatchingM1HttpTest extends HttpTest {
         mvc.perform(put("/api/v1/me/tutor-calendar").with(sessions().as(tutor))
                         .header("Idempotency-Key",UUID.randomUUID()).header("If-Match","\"1\"")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"timezone\":\"Asia/Ho_Chi_Minh\",\"windows\":[]}"))
-                .andExpect(status().isOk()).andExpect(Contract.matches());
+                .andExpect(status().isOk()).andExpect(Contract.matches())
+                .andExpect(jsonPath("$.confirmedAt").value(first.plusSeconds(3600).toString()));
+        mvc.perform(get("/api/v1/me/tutor-calendar").with(sessions().as(tutor)))
+                .andExpect(status().isOk()).andExpect(Contract.matches())
+                .andExpect(jsonPath("$.confirmedAt").value(first.plusSeconds(3600).toString()));
         confirmCalendar(tutor,key).andExpect(status().isOk()).andExpect(jsonPath("$.confirmedAt").value(first.toString()));
         assertThat(jdbc.sql("select confirmed_at from calendars where owner_id=? and effective")
                 .param(tutor.accountId()).query(OffsetDateTime.class).single().toInstant()).isEqualTo(first.plusSeconds(3600));
@@ -277,7 +275,8 @@ class MatchingM1HttpTest extends HttpTest {
                 .andExpect(status().isUnprocessableContent());
         assertThat(jdbc.sql("select count(*) from class_offers where need_id=?").param(s.need().id()).query(Integer.class).single()).isZero();
         jdbc.sql("update need_versions set teaching_mode='BOTH',ward_code='00001' where id=?").param(s.need().versionId()).update();
-        fx.send(s).andExpect(status().isCreated()).andExpect(jsonPath("$.location.teachingMode").value("ONLINE"));
+        fx.send(s).andExpect(status().isCreated()).andExpect(jsonPath("$.location.teachingMode").value("ONLINE"))
+                .andExpect(jsonPath("$.location.wardCode").doesNotExist()).andExpect(jsonPath("$.travelBufferMinutes").doesNotExist());
     }
 
     @Test void CR017_offer_location_visible_to_parties_and_copied_to_class_including_replay() throws Exception {
@@ -286,12 +285,15 @@ class MatchingM1HttpTest extends HttpTest {
         // Synthetic existing need, before sending the first offer. No historical offer terms are changed.
         jdbc.sql("update need_versions set teaching_mode='BOTH',ward_code='00001' where id=?")
                 .param(scenario.need().versionId()).update();
+        jdbc.sql("update tutor_profiles set teaching_mode='BOTH',base_ward_code='00001',teaching_area_kind='RADIUS',radius_km=10,travel_buffer_minutes=45 where id=?")
+                .param(scenario.candidate().tutor().profileId()).update();
         String input=OfferHttpFixture.input(scenario.need(),scenario.candidate()).replace(
                 "\"acceptUnchangedTerms\":true","\"acceptUnchangedTerms\":true,\"teachingMode\":\"IN_PERSON\"");
         String sendKey=UUID.randomUUID().toString();
         var sent=fx.send(scenario.parent(),scenario.need().id(),sendKey,"\"2\"",input)
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.location.wardName").value("Phường Ba Đình"))
-                .andExpect(jsonPath("$.location.teachingMode").value("IN_PERSON"));
+                .andExpect(jsonPath("$.location.teachingMode").value("IN_PERSON"))
+                .andExpect(jsonPath("$.travelBufferMinutes").value(45));
         UUID offer=OfferHttpFixture.id(sent);
         for (Actor party:List.of(scenario.parent(),scenario.candidate().tutor().actor())) {
             fx.read(party,offer).andExpect(status().isOk()).andExpect(jsonPath("$.location.wardCode").value("00001"));
@@ -312,5 +314,34 @@ class MatchingM1HttpTest extends HttpTest {
                 .andExpect(jsonPath("$.location.wardName").value("Phường Ba Đình"));
         fx.send(scenario.parent(),scenario.need().id(),sendKey,"\"2\"",input.replace("IN_PERSON","ONLINE"))
                 .andExpect(status().isConflict());
+    }
+    @Test void M13_catalog_codes_returns_wards_and_provinces_with_scoped_pagination() throws Exception {
+        var actor=newActor(Actor.Role.PARENT);
+        var result=mvc.perform(get("/api/v1/admin-divisions?codes=00001,79&limit=1").with(sessions().as(actor)))
+                .andExpect(status().isOk()).andExpect(Contract.matches()).andExpect(jsonPath("$.items[0].code").value("00001"))
+                .andReturn().getResponse().getContentAsString();
+        String cursor=JsonPath.read(result,"$.nextCursor");
+        mvc.perform(get("/api/v1/admin-divisions?codes=79,00001&limit=1").param("cursor",cursor).with(sessions().as(actor)))
+                .andExpect(status().isOk()).andExpect(Contract.matches()).andExpect(jsonPath("$.items[0].code").value("79"));
+        mvc.perform(get("/api/v1/admin-divisions?codes=01,79").param("cursor",cursor).with(sessions().as(actor)))
+                .andExpect(status().isUnprocessableContent()).andExpect(Contract.matches());
+        mvc.perform(get("/api/v1/admin-divisions?provinceCode=01&codes=00001").with(sessions().as(actor)))
+                .andExpect(status().isUnprocessableContent()).andExpect(Contract.matches());
+        mvc.perform(get("/api/v1/admin-divisions?codes=01,01").with(sessions().as(actor)))
+                .andExpect(status().isUnprocessableContent()).andExpect(Contract.matches());
+        mvc.perform(get("/api/v1/admin-divisions?codes=00001,99999").with(sessions().as(actor)))
+                .andExpect(status().isOk()).andExpect(Contract.matches())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].code").value("00001"));
+        mvc.perform(get("/api/v1/admin-divisions?codes=bad").with(sessions().as(actor)))
+                .andExpect(status().isUnprocessableContent()).andExpect(Contract.matches());
+    }
+    @Test void M13_offer_both_is_rejected_without_writes() throws Exception {
+        var fx=new OfferHttpFixture(mvc,jdbc,tx,a->sessions().as(a),this::newActor);
+        var s=fx.scenario();
+        jdbc.sql("update need_versions set teaching_mode='BOTH',ward_code='00001' where id=?").param(s.need().versionId()).update();
+        String input=OfferHttpFixture.input(s.need(),s.candidate()).replace("\"acceptUnchangedTerms\":true","\"acceptUnchangedTerms\":true,\"teachingMode\":\"BOTH\"");
+        fx.send(s.parent(),s.need().id(),UUID.randomUUID().toString(),"\"2\"",input).andExpect(status().isUnprocessableContent());
+        assertThat(jdbc.sql("select count(*) from class_offers where need_id=?").param(s.need().id()).query(Integer.class).single()).isZero();
     }
 }

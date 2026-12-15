@@ -30,7 +30,7 @@ public class AssignedVerifications {
     /** The {@code AssignedVerification} schema of the contract. */
     public record Verification(UUID id, UUID profileVersionId, int profileVersion, String tutorDisplayName,
             UUID assignedTo, String status, String scope, String reason, Instant submittedAt, Instant decidedAt,
-            boolean superseded, long revision) {}
+            boolean superseded, long revision, List<String> verifiedKinds, java.time.LocalDate criminalRecordIssuedOn) {}
 
     /** {@code SubmittedTutorProfile}. */
     public record SubmittedProfile(UUID id, int version, String subject, String description, int experienceMonths,
@@ -114,6 +114,6 @@ public class AssignedVerifications {
         Instant decidedAt = row.reason() == null ? null : row.reviewedAt();
         return new Verification(row.id(), row.profileVersionId(), row.profileVersion(), row.tutorDisplayName(),
                 row.assignedTo(), row.status(), row.scope(), row.reason(), row.submittedAt(), decidedAt,
-                row.superseded(), row.revision());
+                row.superseded(), row.revision(), row.verifiedKinds(), row.criminalRecordIssuedOn());
     }
 }

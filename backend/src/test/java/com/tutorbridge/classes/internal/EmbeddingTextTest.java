@@ -50,4 +50,17 @@ class EmbeddingTextTest {
                 List.of("Nguyễn T. An", "Lê Thu Hà")).text())
                 .isEqualTo("query: học với , luyện đại số");
     }
+    @Test void M13_names_remove_each_syllable_and_unaccented_forms_without_removing_substrings_or_common_surnames() {
+        assertThat(EmbeddingText.build("NEED_VERSION","bé An học với NGOC HAN, ban an, bàn toán; nguyễn học đại số",
+                List.of("Nguyễn Minh An","Trần Ngọc Hân")).text())
+                .isEqualTo("query: bé học với , ban , bàn toán nguyễn học đại số");
+        assertThat(EmbeddingText.build("NEED_VERSION","MINH An; Minh-An; Nguyễn Minh An",List.of("Nguyễn Minh An")).text())
+                .isEqualTo("query: -");
+        assertThat(EmbeddingText.build("NEED_VERSION","bé An luyện đại số",List.of("Nguyễn Minh-An")).text())
+                .isEqualTo("query: bé luyện đại số");
+        var profile=new com.tutorbridge.classes.api.EmbeddingsIdentity.Profile(
+                java.util.UUID.randomUUID(),"Dạy đại số",List.of("An"),java.util.UUID.randomUUID(),
+                List.of("FOUNDATION"),List.of(),List.of("PATIENT_EXPLAINING"));
+        assertThat(EmbeddingText.build(profile).text()).isEqualTo("passage: Dạy đại số FOUNDATION PATIENT_EXPLAINING");
+    }
 }

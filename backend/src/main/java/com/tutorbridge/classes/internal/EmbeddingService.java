@@ -19,7 +19,8 @@ import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.util.IdGenerator;
 
 @Service
-public class EmbeddingService implements Embeddings {
+public class EmbeddingService implements Embeddings, com.tutorbridge.classes.api.NeedEmbeddingTasks {
+    private static final String PENDING_SHA = "0".repeat(64);
     private static final Logger LOG = LoggerFactory.getLogger(EmbeddingService.class);
     private record Config(String version, String model, int dimensions) {}
     private record Subject(String kind, UUID id, EmbeddingText.Content content) {}
@@ -37,61 +38,98 @@ public class EmbeddingService implements Embeddings {
     }
 
     @Override public void enqueueNeed(UUID id) {
-        // Missing optional AI infrastructure must not prevent confirming a need (INV-49).
-        if (identities.getIfAvailable() == null) return;
+        // No identity reads here: confirmation and its queue record must survive identity outages.
         tx.executeWithoutResult(s -> {
             var config = config();
             if (config == null) return;
-            var subject = subject("NEED_VERSION", id);
-            if (subject != null) enqueue(subject, config);
+            jdbc.sql("""
+                    insert into embedding_tasks(id,subject_kind,subject_id,config_version,content_sha256,created_at,updated_at)
+                    select ?,'NEED_VERSION',?,?,?,?,? where not exists (select 1 from embedding_tasks
+                        where subject_kind='NEED_VERSION' and subject_id=? and config_version=?)
+                    on conflict(subject_kind,subject_id,config_version,content_sha256) do nothing
+                    """).params(ids.generateId(),id,config.version(),PENDING_SHA,at(now()),at(now()),id,config.version()).update();
         });
     }
 
-    /** Advisory transaction lock serializes schedulers across API instances, not only JVM threads. */
+    private record ScanPage(int count, UUID after, boolean more) {}
+
+    /** Each page releases advisory/config/subject locks before the next page. */
     public int scan() {
         if (identities.getIfAvailable() == null) return 0;
-        return tx.execute(s -> {
-            if (!jdbc.sql("select pg_try_advisory_xact_lock(170062)").query(Boolean.class).single()) return 0;
-            var config = config();
-            if (config == null) return 0;
-            int count = 0;
-            UUID after = null;
+        int count=0;
+        for (String kind:List.of("NEED_VERSION","TUTOR_PROFILE")) {
+            UUID after=null;
             while (true) {
-                var query = jdbc.sql("""
-                        select v.id from need_versions v join learning_needs n on n.current_version_id=v.id
-                        where n.status='CONFIRMED' and v.confirmed_at is not null
-                        """ + (after == null ? "" : " and v.id > :after") + " order by v.id limit 100");
-                if (after != null) query = query.param("after", after);
-                var page = query.query(UUID.class).list();
-                for (UUID id : page) {
-                    var subject = subject("NEED_VERSION", id);
-                    if (subject != null) count += enqueue(subject, config);
-                }
-                if (page.size() < 100) break;
-                after = page.getLast();
+                UUID cursor=after;
+                var page=tx.execute(s -> scanPage(kind,cursor));
+                count+=page.count();
+                if (!page.more()) break;
+                if (page.after()==null || page.after().equals(after)) throw new IllegalStateException("Embedding cursor did not advance");
+                after=page.after();
             }
-            after = null;
-            while (true) {
-                var page = identity().profiles(after, 100);
-                for (var profile : page) {
-                    var subject = subject("TUTOR_PROFILE", profile.profileId());
-                    if (subject != null) count += enqueue(subject, config);
-                }
-                if (page.size() < 100) break;
-                UUID next = page.getLast().profileId();
-                if (after != null && next.compareTo(after) == 0) throw new IllegalStateException("Embedding profile cursor did not advance");
-                after = next;
+        }
+        return count;
+    }
+
+    private ScanPage scanPage(String kind, UUID after) {
+        jdbc.sql("set local lock_timeout='5s'").update();
+        if (!jdbc.sql("select pg_try_advisory_xact_lock(170062)").query(Boolean.class).single()) return new ScanPage(0,null,false);
+        var config=config();
+        if (config==null) return new ScanPage(0,null,false);
+        List<UUID> ids;
+        UUID next;
+        if (kind.equals("NEED_VERSION")) {
+            var query=jdbc.sql("""
+                    select v.id from need_versions v join learning_needs n on n.current_version_id=v.id
+                    where n.status='CONFIRMED' and v.confirmed_at is not null
+                    """+(after==null?"":" and v.id>:after")+" order by v.id limit 100 for share of n,v skip locked");
+            if (after!=null) query=query.param("after",after);
+            ids=query.query(UUID.class).list();
+            next=ids.isEmpty()?null:ids.getLast();
+        } else {
+            var profiles=identity().profiles(after,100);
+            ids=profiles.stream().map(EmbeddingsIdentity.Profile::profileId).toList();
+            next=profiles.isEmpty()?null:profiles.getLast().tutorId();
+        }
+        int count=0;
+        for (UUID id:ids) {
+            try {
+                var subject=subject(kind,id);
+                if (subject!=null) count+=enqueue(subject,config);
+            } catch (ApiException ex) {
+                if (!ex.code().equals("EMBEDDING_FAMILY_LIMIT")) throw ex;
+                jdbc.sql("update embedding_tasks set state='FAILED',lease_until=null,updated_at=? where subject_kind=? and subject_id=? and state in ('QUEUED','LEASED')")
+                        .params(at(now()),kind,id).update();
+                LOG.warn("Embedding subject {} failed: {}",id,ex.code());
             }
-            return count;
-        });
+        }
+        return new ScanPage(count,next,ids.size()==100);
     }
 
     private int enqueue(Subject subject, Config config) {
+        // A confirmation queues an unresolved fingerprint; resolve it only after name filtering is available.
         String table = subject.kind().equals("NEED_VERSION") ? "need_version_embeddings" : "tutor_profile_embeddings";
         String column = subject.kind().equals("NEED_VERSION") ? "need_version_id" : "profile_id";
         if (jdbc.sql("select exists(select 1 from " + table + " where " + column
                 + "=? and config_version=? and content_sha256=?)")
-                .params(subject.id(), config.version(), subject.content().sha()).query(Boolean.class).single()) return 0;
+                .params(subject.id(), config.version(), subject.content().sha()).query(Boolean.class).single()) {
+            jdbc.sql("delete from embedding_tasks where subject_kind=? and subject_id=? and config_version=? and content_sha256=? and state='QUEUED'")
+                    .params(subject.kind(), subject.id(), config.version(), PENDING_SHA).update();
+            return 0;
+        }
+        boolean existing=jdbc.sql("select exists(select 1 from embedding_tasks where subject_kind=? and subject_id=? and config_version=? and content_sha256=?)")
+                .params(subject.kind(),subject.id(),config.version(),subject.content().sha()).query(Boolean.class).single();
+        if (existing) {
+            jdbc.sql("delete from embedding_tasks where subject_kind=? and subject_id=? and config_version=? and content_sha256=? and state='QUEUED'")
+                    .params(subject.kind(),subject.id(),config.version(),PENDING_SHA).update();
+        } else {
+            int resolved=jdbc.sql("update embedding_tasks set content_sha256=?,updated_at=? where subject_kind=? and subject_id=? and config_version=? and content_sha256=? and state='QUEUED'")
+                    .params(subject.content().sha(),at(now()),subject.kind(),subject.id(),config.version(),PENDING_SHA).update();
+            if (resolved>0) return 0;
+            boolean pendingLeased=jdbc.sql("select exists(select 1 from embedding_tasks where subject_kind=? and subject_id=? and config_version=? and content_sha256=? and state='LEASED')")
+                    .params(subject.kind(),subject.id(),config.version(),PENDING_SHA).query(Boolean.class).single();
+            if (pendingLeased) return 0;
+        }
         return jdbc.sql("""
                 insert into embedding_tasks(id,subject_kind,subject_id,config_version,content_sha256,created_at,updated_at)
                 values (?,?,?,?,?,?,?) on conflict(subject_kind,subject_id,config_version,content_sha256)
@@ -140,16 +178,33 @@ public class EmbeddingService implements Embeddings {
     }
 
     @Override public Input input(UUID id, long token) {
-        return tx.execute(s -> {
+        try { return tx.execute(s -> {
             var config = config();
             var seen = find(id, false);
             var subject = subject(seen.kind(), seen.subjectId());
             var task = find(id, true);
+            if (subject!=null && task.sha().equals(PENDING_SHA) && task.token()==token && config!=null && task.config().equals(config.version())) {
+                leased(task);
+                boolean duplicate=jdbc.sql("select exists(select 1 from embedding_tasks where subject_kind=? and subject_id=? and config_version=? and content_sha256=? and id<>?)")
+                        .params(task.kind(),task.subjectId(),task.config(),subject.content().sha(),id).query(Boolean.class).single();
+                if (duplicate) throw stale();
+                jdbc.sql("update embedding_tasks set content_sha256=?,updated_at=? where id=?")
+                        .params(subject.content().sha(),at(now()),id).update();
+                task=find(id,true);
+            }
             fresh(task, subject, config, token);
             leased(task);
             return new Input(task.kind(), task.subjectId(), subject.content().text(), task.sha(),
                     config.version(), config.model(), config.dimensions());
         });
+        } catch (ApiException ex) {
+            if (ex.code().equals("EMBEDDING_FAMILY_LIMIT")) {
+                tx.executeWithoutResult(s -> jdbc.sql("update embedding_tasks set state='FAILED',lease_until=null,updated_at=? where id=? and lease_token=? and state='LEASED'")
+                        .params(at(now()),id,token).update());
+                LOG.warn("Embedding task {} failed: {}",id,ex.code());
+            }
+            throw ex;
+        }
     }
 
     @Override public void store(UUID id, long token, String sha, String version, List<Double> vector) {
@@ -206,7 +261,7 @@ public class EmbeddingService implements Embeddings {
     private Subject subject(String kind, UUID id) {
         if (kind.equals("TUTOR_PROFILE")) {
             return identity().profile(id).map(profile -> new Subject(kind, id,
-                    EmbeddingText.build(kind, profile.text(), profile.privateNames()))).orElse(null);
+                    EmbeddingText.build(profile))).orElse(null);
         }
         // Lock the need first. Read its version in a separate statement after any concurrent edit.
         var needId = jdbc.sql("select need_id from need_versions where id=?").param(id).query(UUID.class).optional();

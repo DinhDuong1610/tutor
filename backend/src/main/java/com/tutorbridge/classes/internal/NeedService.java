@@ -248,6 +248,7 @@ public class NeedService {
             requireEnoughSlots(calendarId, draft, clock.instant());
 
             long revision = current.revision() + 1;
+            divisions.bindActiveCatalog();
             needs.confirm(needId, current.versionId(), calendarId, clock.instant(), revision);
             // M3 integration seam: enqueue is transactional, identifiers only, no external I/O.
             embeddings.ifAvailable(tasks -> tasks.enqueueNeed(current.versionId()));
