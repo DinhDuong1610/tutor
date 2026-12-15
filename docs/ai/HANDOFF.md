@@ -2,6 +2,14 @@
 
 Cập nhật: 13/12/2026, Claude (S0).
 
+## 16/12/2026 rạng sáng: đủ 18 màn mobile P0 còn lại, cổng backend đạt (S0)
+- Cổng backend đầy đủ: **1435 test, 0 lỗi** (2 bỏ qua), sau thay đổi CORS.
+- 18 màn mobile P0 chưa từng chấm (AUTH01–06, PH07, PH09, PH10, GS03, GS07, CL03–06, COM02–04): vòng 1 11/18, U5 (S6) sửa 7 màn, vòng 2 **18/18** (`docs/ai/acceptance/report-2026-12-15-rest{,2}.md`). Mobile Jest 1016/1016.
+- Quyết định S0: COM04 giữ nút xóa tài khoản khi còn lớp, kèm cảnh báo hệ quả (UC16 ngoại lệ).
+- `shots.mjs` nhận `-` thay email để chụp màn chưa đăng nhập.
+- Khoảng hở nhỏ (không chặn): chưa chụp tab "Tất cả" của CL03, AUTH01 khi đã chọn vai, phần cuối COM04 chi tiết (đã grep: không còn "embedding").
+- Smoke không AI (`-NoWorker`, không `-AiMoneyCapVnd`) báo D04 AI hỏng "chưa có trần chi"; chạy đủ thì dùng `-AiMoneyCapVnd 50000` và bật worker.
+
 ## 15/12/2026 khuya: màn AI gia sư đạt 4/4 với AI thật (S0)
 - U4-AI (S6) đã gộp `dev`: khối hạn mức lấy từ API, Notice "Do AI tạo nháp", dòng nguồn từng hoạt động, chủ đề bắt buộc. Mobile Jest 1007/1007.
 - Nghiệm thu GS08, GS09, GS10 với AI thật: 2/4 → **4/4** (`docs/ai/acceptance/report-2026-12-15-ai{,2}.md`). Mỗi lượt smoke AI tốn ~410–460 VND.
