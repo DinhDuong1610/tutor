@@ -14,7 +14,17 @@ const TONES = {
  * A message block, as mobile `Notice` and the approved frames: a tone icon beside the text on a light
  * surface, no colored side edge and no separate label line (Đính on #95, 22/11/2026: lucide-react).
  */
-export function Notice({ tone, message, action }: { tone: keyof typeof TONES; message: string; action?: ReactNode }) {
+export function Notice({
+  tone,
+  title,
+  message,
+  action,
+}: {
+  tone: keyof typeof TONES;
+  title?: string;
+  message: string;
+  action?: ReactNode;
+}) {
   const { label, Icon, className, iconClassName } = TONES[tone];
   return (
     <div
@@ -23,6 +33,7 @@ export function Notice({ tone, message, action }: { tone: keyof typeof TONES; me
     >
       <Icon role="img" aria-label={label} aria-hidden={false} className={cn("mt-0.5 size-5 shrink-0", iconClassName)} />
       <div className="flex flex-col gap-2">
+        {title ? <p className={cn("font-semibold", iconClassName)}>{title}</p> : null}
         <p>{message}</p>
         {action}
       </div>
