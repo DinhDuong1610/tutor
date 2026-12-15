@@ -140,7 +140,7 @@ describe("CL06 PublishedLessonScreen", () => {
     assertMobileA11y();
     expect(screen.getByText("Mục tiêu buổi · Có hỗ trợ AI")).toBeOnTheScreen();
     expect(screen.getByText("90 phút")).toBeOnTheScreen();
-    expect(screen.getByText("Ôn lại")).toBeOnTheScreen();
+    expect(screen.getByText("Ôn tập")).toBeOnTheScreen();
     expect(screen.getByText("Ôn lại 3 hằng đẳng thức đáng nhớ.")).toBeOnTheScreen();
     expect(screen.getByText("30′")).toBeOnTheScreen();
     expect(screen.getByText("Luyện tập")).toBeOnTheScreen();

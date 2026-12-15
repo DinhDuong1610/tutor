@@ -19,7 +19,7 @@ export type PublishInput = components["schemas"]["PublishInput"];
 export type CancelReasonCode = components["schemas"]["ReasonInput"]["reasonCode"];
 
 export const ACTIVITY_KIND_LABELS: Record<ActivityKind, string> = {
-  REVIEW: "Ôn lại",
+  REVIEW: "Ôn tập",
   DISCOVERY: "Khám phá",
   PRACTICE: "Luyện tập",
   APPLICATION: "Vận dụng",

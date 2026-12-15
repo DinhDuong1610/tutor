@@ -79,6 +79,7 @@ describe("GS09 Chỉnh sửa bản nháp giáo án", () => {
   });
 
   it("renders draft overview, duration mismatch notice, private answer guard, removes citation, and saves title/goal", async () => {
+    jest.spyOn(PixelRatio, "getFontScale").mockReturnValue(1);
     let currentDraft = makeDraft();
     let revision = 2;
 
@@ -108,6 +109,12 @@ describe("GS09 Chỉnh sửa bản nháp giáo án", () => {
     expect(await screen.findByText(/Nguồn 'Đề cương đại số 8' đã bị thu hồi/)).toBeOnTheScreen();
     expect(screen.getByText(/Tổng thời lượng các hoạt động hiện là 70 phút, khác với thời lượng buổi học 90 phút/)).toBeOnTheScreen();
     expect(screen.getByText("Đáp án riêng tư (chỉ gia sư thấy)")).toBeOnTheScreen();
+    expect(screen.getByText("Do AI tạo nháp, cần rà soát và đối chiếu nguồn")).toBeOnTheScreen();
+    expect(screen.getByText("Hoạt động 1 · Ôn tập")).toBeOnTheScreen();
+    expect(screen.getByText("Nguồn: Đề cương đại số 8 · Trang 2 · Đoạn 1")).toBeOnTheScreen();
+    expect(screen.getByText("Tự biên soạn")).toBeOnTheScreen();
+    expect(screen.getByText("Nhắc lại quy tắc nhân đa thức.")).toHaveProp("numberOfLines", 3);
+    expect(screen.getAllByText("Sửa ›")).toHaveLength(2);
     expect(screen.getByText("Bài 4 chú ý dấu trừ ở (a - b)^2.")).toBeOnTheScreen();
 
     await press("Xem đoạn nguồn Trang 2 · Đoạn 1 ›");

@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { combine } from "@/features/classes/api";
 import { FormTextField } from "@/shared/form/FormTextField";
 import { lengthOf } from "@/shared/form/length";
@@ -18,8 +18,9 @@ import { PlanningQueryScreen as QueryScreen } from "../components/PlanningQueryS
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
-import { colors, spacing, typography } from "@/shared/ui/theme";
+import { colors, minTouchSize, spacing, typography } from "@/shared/ui/theme";
 import { usePlanDraft, usePlanningClass, useSavePlanDraft } from "../api";
+import { AiDraftNotice } from "../components/AiDraftNotice";
 import {
   ACTIVITY_KIND_LABELS,
   DRAFT_STATE_LABELS,
@@ -85,7 +86,7 @@ export function DraftEditorScreen({
     <QueryScreen
       title={draft?.title ?? "Biên tập bản soạn"}
       subtitle={draft ? `Bản ${draft.version} · ${ORIGIN_LABELS[draft.origin]}` : undefined}
-      headerRight={badge ? <StatusLabel {...badge} /> : undefined}
+      headerRight={badge ? <StatusLabel {...badge} label={draft?.state === "DRAFT" && draft.origin === "AI" ? "Do AI tạo nháp" : badge.label} /> : undefined}
       onBack={onBack}
       query={combine(parts, combinedData)}
       placesStaleNotice
@@ -249,6 +250,7 @@ function DraftEditorBody({
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.fill}>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {staleNotice}
+        <AiDraftNotice origin={draft.origin} />
 
         {classEnded ? (
           <Notice tone="info" message="Lớp học đã kết thúc. Bản giáo án chỉ xem lại." />
@@ -308,14 +310,30 @@ function DraftEditorBody({
                 </Text>
                 <Text style={styles.minutesPill}>{`${activity.minutes} phút`}</Text>
               </View>
-              <Text style={styles.bodyText}>{activity.content}</Text>
-              {!classEnded ? (
-                <LinkButton
-                  title={`Sửa hoạt động ${activity.ordinal} ›`}
-                  align="start"
-                  onPress={() => onEditActivity(activity.ordinal)}
-                />
-              ) : null}
+              <Text numberOfLines={PixelRatio.getFontScale() >= 2 ? undefined : 3} style={styles.bodyText}>{activity.content}</Text>
+              <View style={styles.activityFooter}>
+                <View style={styles.activitySources}>
+                  {draft.citations.some((citation) => citation.activityOrdinal === activity.ordinal) ? (
+                    draft.citations
+                      .filter((citation) => citation.activityOrdinal === activity.ordinal)
+                      .map((citation, index) => (
+                        <Text key={`${citation.segmentId}:${index}`} style={styles.rowSub}>
+                          {`Nguồn: ${citation.materialTitle} · ${citation.locator}`}
+                        </Text>
+                      ))
+                  ) : <Text style={styles.rowSub}>Tự biên soạn</Text>}
+                </View>
+                {!classEnded ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Sửa hoạt động ${activity.ordinal} ›`}
+                    style={styles.editActivity}
+                    onPress={() => onEditActivity(activity.ordinal)}
+                  >
+                    <Text style={styles.editActivityText}>Sửa ›</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </View>
           ))}
         </PaperCard>
@@ -461,6 +479,10 @@ const styles = StyleSheet.create({
   list: { gap: spacing.sm },
   activityList: { paddingVertical: 4, gap: 0 },
   activityRow: { paddingVertical: 11, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.rule },
+  activityFooter: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  activitySources: { flex: 1, gap: spacing.xs },
+  editActivity: { minWidth: minTouchSize, minHeight: minTouchSize, justifyContent: "center", alignItems: "flex-end" },
+  editActivityText: { ...typography.label, color: colors.primary },
   rowHeader: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
   rowTitle: { ...typography.rowTitle, color: colors.text, flexShrink: 1 },
   rowSub: { ...typography.meta, color: colors.textMuted },

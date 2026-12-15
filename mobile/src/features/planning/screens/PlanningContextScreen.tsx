@@ -493,7 +493,7 @@ function PlanningContextBody({
         ) : null}
 
         <SectionHeader title="Buổi học" />
-        <PaperCard style={styles.card}>
+        <PaperCard style={styles.sessionCard}>
           <View style={styles.rowHeader}>
             <Text style={styles.bodyStrong}>
               {`Buổi ${session.ordinal} · ${cls.durationMinutes} phút`}
@@ -585,7 +585,7 @@ function PlanningContextBody({
         <FormTextField
           control={form.control}
           name="topic"
-          label="Chủ đề buổi học"
+          label="Chủ đề buổi học *"
           hint={`Ví dụ: Hằng đẳng thức đáng nhớ và phân tích đa thức. Tối đa 500 ký tự. (${lengthOf(topicValue)}/${TOPIC_MAX})`}
           multiline
           maxLength={TOPIC_MAX}
@@ -622,8 +622,8 @@ function PlanningContextBody({
         )}
 
         <SectionHeader
-          title="Học liệu đính kèm"
-          meta={`${selectedSourceIds.size}/${MAX_CONTEXT_SOURCES}`}
+          title="Nguồn dùng cho bài"
+          meta={`${selectedSourceIds.size}/${MAX_CONTEXT_SOURCES} đã chọn`}
         />
         {readyMaterials.length === 0 ? (
           <Notice
@@ -676,9 +676,8 @@ function PlanningContextBody({
         <SectionHeader title="Trợ lý AI" />
         {aiQuotaAvailable ? (
           <PaperCard style={styles.card}>
-            <Text style={styles.bodyStrong}>AI sẵn sàng tạo bản nháp gợi ý</Text>
-            <Text style={styles.rowSub}>
-              {`Còn ${aiAvailability.classDayRemaining} lượt/ngày cho lớp · ${aiAvailability.tutorDayRemaining} lượt/ngày của bạn`}
+            <Text style={styles.bodyStrong}>
+              {`AI sẵn sàng · còn ${aiAvailability.classDayRemaining}/5 lượt của lớp · còn ${aiAvailability.tutorDayRemaining}/20 lượt của bạn`}
             </Text>
             {missingAiGrant ? (
               <Notice
@@ -821,6 +820,7 @@ const styles = StyleSheet.create({
   padded: { gap: spacing.section },
   scrollContent: { gap: spacing.section, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
   card: { gap: spacing.sm },
+  sessionCard: { gap: spacing.xs, paddingVertical: spacing.sm },
   mutedCard: { gap: spacing.xs, backgroundColor: colors.paperNote, boxShadow: "none" },
   sectionTitle: { ...typography.rowTitle, color: colors.text, flexShrink: 1 },
   rowBlock: { gap: spacing.xs },
