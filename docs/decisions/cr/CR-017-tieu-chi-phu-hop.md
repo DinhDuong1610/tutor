@@ -1,6 +1,6 @@
 # CR-017 phụ lục A: danh mục tiêu chí phù hợp gia sư
 
-**Trạng thái:** Đề xuất (16/12/2026), Claude (S0) soạn để Đính chốt. Cột "Đề xuất" là ý của agent; chỉ có hiệu lực khi Đính chọn.
+**Trạng thái:** Đính chốt theo đề xuất S0 ngày 16/12/2026 (FK-23), gồm các câu 1–7 ở mục H. Có hiệu lực cùng CR-017 khi CR được duyệt.
 
 Mục đích: liệt kê mọi tiêu chí có thể ảnh hưởng tới độ phù hợp giữa gia sư và học viên, rồi chốt tiêu chí nào dùng để **lọc cứng**, để **chấm điểm**, chỉ để **hiển thị**, hay **không dùng**. Kiến trúc AI (CR-017) chốt sau danh mục này.
 
