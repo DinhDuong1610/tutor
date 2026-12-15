@@ -31,6 +31,80 @@ class DemoSeedTest extends HttpTest {
     @Autowired PasswordHasher hasher;
     @Autowired com.tutorbridge.platform.api.OutboxQueue outboxQueue;
     @Autowired com.tutorbridge.learning.internal.LessonLogNotifications logNotifications;
+    @Autowired com.tutorbridge.materials.planning.internal.PlanVersions plans;
+    @Autowired com.tutorbridge.materials.planning.internal.PlanPublications publications;
+    @Autowired com.tutorbridge.platform.internal.NotificationService notificationService;
+    @Autowired @org.springframework.beans.factory.annotation.Qualifier("planningPublishedNotification")
+    com.tutorbridge.platform.api.OutboxHandler publicationNotifications;
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"2026-12-14T23:45:00Z","2026-12-15T19:20:00Z"})
+    void S4_8_future_manual_publication_and_mixed_read_inbox_are_repeatable(String instant) throws Exception {
+        var fixed=Clock.fixed(java.time.Instant.parse(instant),java.time.ZoneOffset.UTC);
+        byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
+        new IdentityDemoSeed(jdbc,secrets,hasher,fixed,UUID.randomUUID().toString(),
+                com.tutorbridge.identity.internal.Totp.base32(secret)).seed();
+        new ClassesDemoSeed(jdbc,fixed).seed();
+        new LearningDemoSeed(jdbc,fixed,classAccess).seed();
+        var planning=new com.tutorbridge.materials.planning.internal.PlanningDemoSeed(plans,publications);
+        var platform=new com.tutorbridge.platform.internal.PlatformDemoSeed(jdbc,notificationService);
+        planning.seed(); platform.seed();
+        // The worker can redeliver log events and deliver the publication without duplicating inbox rows.
+        for(var event:outboxQueue.claim(100,java.time.Duration.ofSeconds(30))) {
+            if(event.eventType().equals("LESSON_LOG_PUBLISHED")) logNotifications.deliver(event);
+            if(event.eventType().equals("PLAN_PUBLISHED")) publicationNotifications.handle(event);
+        }
+        jdbc.sql("set constraints all immediate").update();
+        var family=new Actor(IdentityDemoSeed.id("PH-A"),Actor.Role.PARENT,UUID.randomUUID());
+        var outsider=new Actor(IdentityDemoSeed.id("PH-B"),Actor.Role.PARENT,UUID.randomUUID());
+        var tutor=new Actor(IdentityDemoSeed.id("GS-1"),Actor.Role.TUTOR,UUID.randomUUID());
+        String url="/api/v1/classes/"+IdentityDemoSeed.id("L1")+"/sessions/"+IdentityDemoSeed.id("L1-session-7")+"/publication";
+        for(var actor:List.of(family,tutor)) mvc.perform(get(url).with(sessions().as(actor)))
+                .andExpect(status().isOk()).andExpect(Contract.matches())
+                .andExpect(jsonPath("$.origin").value("MANUAL"))
+                .andExpect(jsonPath("$.title").value("Vận dụng hằng đẳng thức đáng nhớ"))
+                .andExpect(jsonPath("$.privateDraftAnswer").doesNotExist());
+        mvc.perform(get(url).with(sessions().as(outsider))).andExpect(status().isNotFound()).andExpect(Contract.matches());
+        var version=IdentityDemoSeed.id("L1-session-7-manual-version");
+        mvc.perform(get("/api/v1/plan-versions/"+version).with(sessions().as(family)))
+                .andExpect(status().isNotFound()).andExpect(Contract.matches());
+        assertThat(jdbc.sql("select sum(minutes) from plan_activities where plan_version_id=?")
+                .param(version).query(Integer.class).single()).isEqualTo(90);
+        assertThat(jdbc.sql("select count(*) from lesson_sessions where class_id=? and lower(during)>?")
+                .params(IdentityDemoSeed.id("L1"),OffsetDateTime.parse(instant)).query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("select upper(during) from lesson_sessions where id=?")
+                .param(IdentityDemoSeed.id("L1-session-6")).query(OffsetDateTime.class).single().toInstant()).isBefore(fixed.instant());
+        assertThat(jdbc.sql("select count(*) from offer_sessions o join lesson_sessions s on s.class_id=? and o.during && s.during where o.offer_id=?")
+                .params(IdentityDemoSeed.id("L1"),IdentityDemoSeed.id("UI-pending-offer")).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from notifications where recipient_id=? and read_at is not null")
+                .param(family.accountId()).query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("select count(*) from notifications where recipient_id=? and read_at is null")
+                .param(family.accountId()).query(Integer.class).single()).isEqualTo(4);
+        mvc.perform(get("/api/v1/me/notifications").with(sessions().as(family)))
+                .andExpect(status().isOk()).andExpect(Contract.matches());
+        assertThat(jdbc.sql("select count(*) from notifications where recipient_id=?")
+                .param(outsider.accountId()).query(Integer.class).single()).isZero();
+        for(String query:List.of("select title||goal||homework from plan_versions", "select content from plan_activities",
+                "select template_code from notifications")) assertThat(jdbc.sql(query).query(String.class).list())
+                .isNotEmpty().allSatisfy(value->assertThat(value).doesNotContainPattern("(?i)demo|synthetic|test"));
+        assertThat(jdbc.sql("select count(*) from outbox_events where event_type like 'evaluation.%'").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single()).isZero();
+        var before=jdbc.sql("select * from plan_publications").query().listOfRows();
+        var inbox=jdbc.sql("select * from notifications order by id").query().listOfRows();
+        // A later user read must survive another seed, along with the original publication.
+        var unread=jdbc.sql("select id from notifications where read_at is null order by id limit 1").query(UUID.class).single();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/notifications/"+unread+"/read")
+                .with(sessions().as(outsider)).header("Idempotency-Key","s4-other-family-read:"+unread))
+                .andExpect(status().isNotFound()).andExpect(Contract.matches());
+        notificationService.markRead(family,unread,new com.tutorbridge.platform.api.IdempotencyKey("s4-user-read:"+unread));
+        var changed=jdbc.sql("select * from notifications order by id").query().listOfRows();
+        assertThat(changed).isNotEqualTo(inbox);
+        planning.seed(); platform.seed();
+        assertThat(jdbc.sql("select * from plan_publications").query().listOfRows()).isEqualTo(before);
+        assertThat(jdbc.sql("select * from notifications order by id").query().listOfRows()).isEqualTo(changed);
+        assertThat(jdbc.sql("select count(*) from outbox_events where event_type='PLAN_PUBLISHED'").query(Integer.class).single()).isEqualTo(1);
+    }
     @Test void S4_7_seed_ai_admin_with_only_configure_ai_and_preserves_existing_credentials() {
         String password=UUID.randomUUID().toString();
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
@@ -77,7 +151,7 @@ class DemoSeedTest extends HttpTest {
             var starts=jdbc.sql("select lower(during) from lesson_sessions where class_id=? order by ordinal")
                     .param(IdentityDemoSeed.id(key)).query(OffsetDateTime.class).list();
             assertThat(starts).hasSize(8);
-            var firstDate=today.minusDays(21).plusDays(key.equals("L-END") ? 1 : 0);
+            var firstDate=today.minusDays(21).plusDays(key.equals("L1") ? 3 : key.equals("L-END") ? 1 : 0);
             for (int i=0;i<8;i++) {
                 var local=starts.get(i).atZoneSameInstant(zone);
                 assertThat(local.toLocalTime()).isEqualTo(java.time.LocalTime.of(18,0));

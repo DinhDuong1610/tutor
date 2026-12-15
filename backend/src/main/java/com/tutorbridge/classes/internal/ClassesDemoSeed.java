@@ -43,9 +43,10 @@ public class ClassesDemoSeed implements LocalSeed {
             jdbc.sql("insert into availability_windows(id,calendar_id,during,kind) values (?,?,tstzrange(?,?,'[)'),'AVAILABLE') on conflict do nothing")
                     .params(id(key+"-window"),id(key+"-calendar"),now.minusDays(30),now.plusDays(60)).update();
         }
-        classroom("L1","A1","GS-1",evening(now));
+        // Two future slots at every hour of the seed day; session 6 stays on the previous day.
+        classroom("L1","A1","GS-1",evening(now).plusDays(3));
         classroom("L2","B1","GS-2",evening(now));
-        // Past bookings remain active: keep GS-1's ended series a day after L1.
+        // Past bookings remain active: the ended series uses a separate set of days from L1.
         classroom("L-END","A2","GS-1",evening(now).plusDays(1));
         // Adjacent slots preserve both the tutor's and B1's existing L2 bookings.
         classroom("L3","B1","GS-1",evening(now).plusMinutes(90));
