@@ -3976,6 +3976,13 @@ export interface components {
         };
         /** @description A verification record as its assigned verifier sees it (AD03, AD04, OP-28). Only for the verifier; the tutor reads TutorVerificationView. No email, no evidence key (AC-UC03-03). */
         AssignedVerification: {
+            /** @description Kinds recorded by the decision (CR-017); empty before a decision. */
+            verifiedKinds?: components["schemas"]["VerificationKind"][];
+            /**
+             * Format: date
+             * @description Issue date of the criminal record check when CRIMINAL_RECORD was verified; valid 12 months (FK-24). The document itself is never stored.
+             */
+            criminalRecordIssuedOn?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: uuid */

@@ -14552,6 +14552,20 @@ components:
         OP-28). Only for the verifier; the tutor reads TutorVerificationView. No email,
         no evidence key (AC-UC03-03).
       properties:
+        verifiedKinds:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/VerificationKind'
+          description: Kinds recorded by the decision (CR-017); empty before a decision.
+        criminalRecordIssuedOn:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: Issue date of the criminal record check when CRIMINAL_RECORD was verified;
+            valid 12 months (FK-24). The document itself is never stored.
         id:
           type: string
           format: uuid
