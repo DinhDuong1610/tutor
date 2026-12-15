@@ -11,7 +11,9 @@
 param(
     [switch]$NoExpo,
     [switch]$NoWeb,
-    [switch]$NoWorker
+    [switch]$NoWorker,
+    # Low-RAM machines can take over 10 minutes to start the backend.
+    [int]$BackendStartMinutes = 15
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -66,12 +68,12 @@ $backend = Join-Path $root 'backend'
 Start-Logged 'backend' (Join-Path $backend 'gradlew.bat') "-p `"$backend`" bootRun --console=plain" $backend
 
 Write-Host 'Waiting for the backend on :8080 ...'
-$deadline = (Get-Date).AddMinutes(5)
+$deadline = (Get-Date).AddMinutes($BackendStartMinutes)
 do {
     Start-Sleep -Seconds 3
     $up = Test-NetConnection -ComputerName 127.0.0.1 -Port 8080 -InformationLevel Quiet -WarningAction SilentlyContinue
 } until ($up -or (Get-Date) -gt $deadline)
-if (-not $up) { throw "Backend did not start in 5 minutes: see $logs\demo-backend.log" }
+if (-not $up) { throw "Backend did not start in $BackendStartMinutes minutes: see $logs\demo-backend.log" }
 
 Start-DemoWorker -Disabled:$NoWorker
 
