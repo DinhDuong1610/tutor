@@ -47,3 +47,6 @@ next-env.d.ts
 backend/var/
 hs_err_pid*.log
 replay_pid*.log
+
+# Local demo runtime data (erasure ledger written by the demo backend)
+tutor-runs/

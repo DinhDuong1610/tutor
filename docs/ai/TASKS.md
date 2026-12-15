@@ -10,12 +10,12 @@ Cập nhật 13/12/2026: **tạm dừng chờ hồi token** (Đính). Không lư
 |---|---|---|---|---|
 | S0 | Claude Manager | — | W0 xong | Xem "Việc của S0" |
 | PM | Claude PM | — | Đã gộp `dev` (FK-20). Nghiệm thu P0: smoke 17/17 có AI thật, web 9/9, mobile đủ màn P0 đạt, cổng backend 1435 | Xong; còn khoảng hở nhỏ ghi trong HANDOFF |
-| S1 | Codex | C | S1-1..S1-3, SourceOwners, `find`/`title`, `usable` | Rảnh |
+| S1 | Codex | C | S1-1..S1-3, SourceOwners; S1-AI/AI2/AI3 (adapter OpenRouter FK-18, quy đổi VND, worker trong demo, smoke D04 AI thật) | Xong |
 | S2 | Gemini | C | S2-1..S2-3 | S2-4 (danh sách bản soạn) bị dừng vì RAM, chờ chạy lại |
 | S3 | Codex | B | S3-1, S3-2, AccountClasses, ClassGoals.effective | Rảnh |
-| S4 | Codex | A | S4-1..S4-4 (tiến trình, chỉ số AUDIT), seed, smoke | Rảnh |
+| S4 | Codex | A | S4-1..S4-8 (tiến trình, chỉ số AUDIT, seed, QT-AI, dữ liệu demo như thật FK-22) | Xong |
 | S5 | Codex | B | S5-1..S5-7 (hỗ trợ, hold FK-15, retry, audit; STUDENT cắt theo FK-17) | Xong |
-| S6 | Codex | S6a/S6b | U1, U2a–U2f gộp; U3 mobile 15/15 | Đang làm U2g (đánh bóng) |
+| S6 | Codex | S6a/S6b | U1, U2a–U2g, U4-AI, U5; mobile đủ màn P0 đạt, Jest 1016/1016 | Xong |
 | S7 | Codex | 2 | Web admin R0, S7-6/7/8; nghiệm thu web 9/9 (AD02–AD10, 15/12), Vitest 297/297 | Xong; còn ca trạng thái phụ (AD04 chờ, AD08 sau lưu, độ rộng khác 1440) |
 
 ## Việc của S0 khi làm tiếp
@@ -23,4 +23,5 @@ Cập nhật 13/12/2026: **tạm dừng chờ hồi token** (Đính). Không lư
 - [ ] Hợp đồng: `listClassGoals` thêm `limit/cursor`; khi S4 phát lại kết quả cũ thì đưa `Session.resultState` thành bắt buộc.
 - [ ] W0-8: `notification-codes.md`.
 - [ ] Đọc câu hỏi còn lại trong `docs/ai/streams/S6.md`, `S7.md`, `S3.md`.
-- [ ] Đính: nhà cung cấp AI và khóa trong `.env` (trước giờ 64); điện thoại Android có Expo Go; cho phép push; cho gộp nhánh PM.
+- [x] Đính: nhà cung cấp AI (OpenRouter, FK-18) và khóa trong `.env`; cho phép push (FK-19); cho gộp nhánh PM (FK-20); đã chạy thử trên iPhone (Expo Go).
+- [ ] Đính: xác nhận nghiệm thu P0 (`docs/evidence/2026-12-15_P0_nghiem_thu.md`); tạo khóa OpenRouter mới sau đợt demo.
