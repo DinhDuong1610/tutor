@@ -122,7 +122,7 @@ class MaterialsDemoSeedTest {
         var pdfOwner=new Actor(id("GS-1"),Actor.Role.TUTOR,UUID.randomUUID());
         assertThat(reads.get(pdfOwner,id("L1-material-gs1-pdf:2")).capabilities().useAi()).isFalse();
         tx.executeWithoutResult(s->grantSeed.seed());
-        for (String sourceKey:List.of("gs1","gs2","gs1-pdf")) {
+        for (String sourceKey:List.of("gs1","gs2","gs1-pdf","gs1-identities")) {
             boolean pdf=sourceKey.endsWith("-pdf");
             int index=sourceKey.equals("gs2")?2:1;
             String classKey="L"+index;
@@ -134,13 +134,18 @@ class MaterialsDemoSeedTest {
             assertThat(view.state()).isEqualTo("READY");
             assertThat(view.segmentCount()).isEqualTo(1);
             assertThat(segments.list(tutor,version,null,20).page().items().getFirst().text())
-                    .startsWith("[DEMO] Original algebra exercise");
+                    .startsWith("Toán 8 – ");
             if (pdf) {
                 byte[] bytes=extraction.file(version);
                 assertThat(segments.list(tutor,version,null,20).page().items().getFirst().text()).isEqualTo("""
-                        [DEMO] Original algebra exercise: multiply x + 3 by x + 2.
-                        Multiply each term, then combine like terms.
-                        Explain why the coefficient of x is 5.""");
+                        Toán 8 – Nhân đa thức
+                        Quy tắc: nhân mỗi hạng tử với từng hạng tử của đa thức còn lại.
+                        Ví dụ: (x + 3)(x + 2) = x² + 2x + 3x + 6 = x² + 5x + 6.
+                        Hệ số của x bằng 5 vì 2x + 3x = 5x.
+                        Luyện tập 1: khai triển (x + 4)(x − 1).
+                        Luyện tập 2: khai triển (2x − 3)(x + 2).
+                        Gợi ý: viết đủ các tích, chú ý dấu âm rồi thu gọn.
+                        Vận dụng: viết diện tích hình chữ nhật có cạnh x + 3 và x + 2.""");
                 assertThat(new String(bytes,StandardCharsets.US_ASCII)).startsWith("%PDF-1.4").endsWith("%%EOF\n");
                 assertThat(jdbc.sql("select pdf_pages from material_versions where id=?")
                         .param(version).query(Integer.class).single()).isEqualTo(1);
@@ -195,6 +200,14 @@ class MaterialsDemoSeedTest {
         assertThat(jdbc.sql("select count(*) from plan_versions").query(Integer.class).single()).isZero();
         assertThat(jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single()).isZero();
         assertThat(jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from materials where owner_id=?")
+                .param(id("GS-1")).query(Integer.class).single()).isEqualTo(3);
+        assertThat(jdbc.sql("select count(*) from material_versions where state='READY'").query(Integer.class).single()).isEqualTo(4);
+        for(String query:List.of("select title from materials", "select filename from material_versions",
+                "select locator||text_content from source_segments")) {
+            assertThat(jdbc.sql(query).query(String.class).list()).isNotEmpty().allSatisfy(value->
+                    assertThat(value).doesNotContainPattern("(?i)\\[demo\\]|demo|synthetic|test"));
+        }
     }
 
     private String snapshot() {

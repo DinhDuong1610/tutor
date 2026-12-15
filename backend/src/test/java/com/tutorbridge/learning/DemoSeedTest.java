@@ -29,6 +29,8 @@ class DemoSeedTest extends HttpTest {
     @Autowired com.tutorbridge.classes.api.ClassAccess classAccess;
     @Autowired AccountSecrets secrets;
     @Autowired PasswordHasher hasher;
+    @Autowired com.tutorbridge.platform.api.OutboxQueue outboxQueue;
+    @Autowired com.tutorbridge.learning.internal.LessonLogNotifications logNotifications;
     @Test void S4_7_seed_ai_admin_with_only_configure_ai_and_preserves_existing_credentials() {
         String password=UUID.randomUUID().toString();
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
@@ -37,7 +39,7 @@ class DemoSeedTest extends HttpTest {
         identity.seed();
         UUID admin=IdentityDemoSeed.id("QT-AI");
         assertThat(jdbc.sql("select role from accounts where id=?").param(admin).query(String.class).single()).isEqualTo("ADMIN");
-        assertThat(jdbc.sql("select display_name from accounts where id=?").param(admin).query(String.class).single()).isEqualTo("[DEMO] QT-AI");
+        assertThat(jdbc.sql("select display_name from accounts where id=?").param(admin).query(String.class).single()).isEqualTo("Đinh Hải Nam");
         byte[] email=jdbc.sql("select email_ciphertext from accounts where id=?").param(admin).query(byte[].class).single();
         assertThat(secrets.decryptEmail(admin,email)).isEqualTo("qt-ai@demo.test");
         var assignments=jdbc.sql("select account_id,capability from admin_assignments order by account_id,capability").query().listOfRows();
@@ -215,7 +217,7 @@ class DemoSeedTest extends HttpTest {
         assertThat(jdbc.sql("select secret_handle from admin_mfa_enrollments where account_id=?").param(IdentityDemoSeed.id("QT-HT")).query(String.class).single()).isEqualTo(enrollment);
         assertThat(jdbc.sql("select count(*) from lesson_sessions where class_id=?").param(IdentityDemoSeed.id("L1")).query(Integer.class).single()).isEqualTo(8);
         assertThat(jdbc.sql("select result_state from lesson_log_heads where class_id=? order by result_state").param(IdentityDemoSeed.id("L1")).query(String.class).list())
-                .containsExactlyInAnyOrder("COMPLETED","ABSENT","DISPUTED","AWAITING_PARENT","AWAITING_TUTOR");
+                .containsExactlyInAnyOrder("COMPLETED","COMPLETED","ABSENT","DISPUTED","AWAITING_PARENT","AWAITING_TUTOR");
         for (String key:java.util.List.of("QT-HT","QT-HT2","QT-QL","QT-RT","QT-KT","QT-XM")) {
             assertThat(jdbc.sql("select count(*) from admin_assignments where account_id=?").param(IdentityDemoSeed.id(key)).query(Integer.class).single()).isEqualTo(1);
         }
@@ -224,5 +226,50 @@ class DemoSeedTest extends HttpTest {
             mvc.perform(get("/api/v1/classes/"+IdentityDemoSeed.id("L1")).with(sessions().as(actor)))
                     .andExpect(status().is(key.equals("PH-A") || key.equals("GS-1") ? 200 : 404)).andExpect(Contract.matches());
         }
+    }
+
+    @Test void S4_8_natural_content_two_grades_and_second_family_class_without_fabricated_ai() throws Exception {
+        byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
+        new IdentityDemoSeed(jdbc,secrets,hasher,clock,UUID.randomUUID().toString(),
+                com.tutorbridge.identity.internal.Totp.base32(secret)).seed();
+        var seed=new ClassesDemoSeed(jdbc,clock);
+        seed.seed(); new LearningDemoSeed(jdbc,clock,classAccess).seed();
+        jdbc.sql("set constraints all immediate").update();
+        assertThat(jdbc.sql("select grade from students where parent_id=? order by grade")
+                .param(IdentityDemoSeed.id("PH-A")).query(Integer.class).list()).containsExactly(8,9);
+        assertThat(jdbc.sql("select count(*) from classes where tutor_id=?")
+                .param(IdentityDemoSeed.id("GS-1")).query(Integer.class).single()).isEqualTo(3);
+        assertThat(jdbc.sql("select count(*) from classes where tutor_id=? and student_id=? and status='ACTIVE'")
+                .params(IdentityDemoSeed.id("GS-1"),IdentityDemoSeed.id("B1")).query(Integer.class).single()).isEqualTo(1);
+        for(String query:List.of("select display_name from accounts", "select display_name||short_goal from students",
+                "select description from tutor_profiles", "select goal from need_versions", "select goal_snapshot from class_offers",
+                "select goal from class_goal_versions", "select reason from class_end_records",
+                "select professional_feedback||taught_content||next_plan from lesson_log_versions", "select note from attendance_decisions")) {
+            assertThat(jdbc.sql(query).query(String.class).list()).isNotEmpty().allSatisfy(value->
+                    assertThat(value).doesNotContainPattern("(?i)\\[demo\\]|demo|synthetic|test"));
+        }
+        assertThat(jdbc.sql("select count(*) from lesson_log_heads where class_id=? and result_state='COMPLETED'")
+                .param(IdentityDemoSeed.id("L1")).query(Integer.class).single()).isEqualTo(2);
+        assertThat(jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single()).isZero();
+        for(var event:outboxQueue.claim(100,java.time.Duration.ofSeconds(30))) {
+            if(event.eventType().equals("LESSON_LOG_PUBLISHED")) logNotifications.deliver(event);
+        }
+        assertThat(jdbc.sql("select count(*) from notifications where recipient_id=? and read_at is null")
+                .param(IdentityDemoSeed.id("PH-A")).query(Integer.class).single()).isEqualTo(5);
+        assertThat(jdbc.sql("select count(*) from notifications where recipient_id=?")
+                .param(IdentityDemoSeed.id("PH-B")).query(Integer.class).single()).isZero();
+        var tutor=new Actor(IdentityDemoSeed.id("GS-1"),Actor.Role.TUTOR,UUID.randomUUID());
+        var family=new Actor(IdentityDemoSeed.id("PH-B"),Actor.Role.PARENT,UUID.randomUUID());
+        var other=new Actor(IdentityDemoSeed.id("PH-A"),Actor.Role.PARENT,UUID.randomUUID());
+        for(var actor:List.of(tutor,family,other)) mvc.perform(get("/api/v1/classes/"+IdentityDemoSeed.id("L3")).with(sessions().as(actor)))
+                .andExpect(status().is(actor==other?404:200)).andExpect(Contract.matches());
+        var before=jdbc.sql("select id,class_id,during from lesson_sessions order by id").query().listOfRows();
+        jdbc.sql("set constraints all deferred").update(); seed.seed();
+        jdbc.sql("set constraints all immediate").update();
+        assertThat(jdbc.sql("select id,class_id,during from lesson_sessions order by id").query().listOfRows()).isEqualTo(before);
+        new LearningDemoSeed(jdbc,clock,classAccess).seed();
+        assertThat(jdbc.sql("select count(*) from outbox_events where event_type='LESSON_LOG_PUBLISHED'")
+                .query(Integer.class).single()).isEqualTo(5);
     }
 }

@@ -35,6 +35,7 @@ public class MaterialGrantsDemoSeed implements LocalSeed {
             seedGrants("L1", "GS-1", "gs1");
             seedGrants("L2", "GS-2", "gs2");
             seedGrants("L1", "GS-1", "gs1-pdf");
+            seedGrants("L1", "GS-1", "gs1-identities");
         } finally {
             if (previous==null) org.slf4j.MDC.remove(TraceContext.MDC_KEY);
         }
@@ -52,9 +53,9 @@ public class MaterialGrantsDemoSeed implements LocalSeed {
         org.slf4j.LoggerFactory.getLogger(MaterialGrantsDemoSeed.class).info("Applying initial demo material grants");
         grants.grant(actor,version,new IdempotencyKey(prefix+"-ai-owner"),source.revision(),
                 new MaterialGrants.Input(MaterialGrants.Audience.OWNER,null,MaterialGrants.Capability.USE_AI,
-                        "[DEMO] Owner explicitly permits AI use of this authored demonstration source",null));
+                        "Tác giả cho phép dùng tài liệu tự biên soạn này để hỗ trợ chuẩn bị bài học trong lớp.",null));
         grants.grant(actor,version,new IdempotencyKey(prefix+"-derivative-members"),source.revision()+1,
                 new MaterialGrants.Input(MaterialGrants.Audience.CLASS_MEMBERS,null,MaterialGrants.Capability.READ_DERIVATIVE,
-                        "[DEMO] Class members may read derivatives; original access is separate",null));
+                        "Cho phép thành viên lớp đọc bài soạn từ tài liệu; quyền xem bản gốc được cấp riêng.",null));
     }
 }

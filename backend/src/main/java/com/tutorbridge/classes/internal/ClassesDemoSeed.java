@@ -47,6 +47,8 @@ public class ClassesDemoSeed implements LocalSeed {
         classroom("L2","B1","GS-2",evening(now));
         // Past bookings remain active: keep GS-1's ended series a day after L1.
         classroom("L-END","A2","GS-1",evening(now).plusDays(1));
+        // Adjacent slots preserve both the tutor's and B1's existing L2 bookings.
+        classroom("L3","B1","GS-1",evening(now).plusMinutes(90));
         pendingOffer(now);
     }
     private static OffsetDateTime evening(OffsetDateTime time) {
@@ -62,7 +64,7 @@ public class ClassesDemoSeed implements LocalSeed {
                 .params(id("UI-open-need"),id("A2")).update();
         jdbc.sql("""
                 insert into need_versions(id,need_id,version,goal,budget_vnd_session,duration_minutes,frequency,start_date,confirmed_at,student_calendar_id)
-                values (?,?,1,'[DEMO] Practice grade eight algebra',200000,90,2,?,?,?)
+                values (?,?,1,'Ôn đại số lớp 8: nhân đa thức, hằng đẳng thức và phân tích nhân tử',200000,90,2,?,?,?)
                 """).params(id("UI-open-need-version"),id("UI-open-need"),startDate,now,id("A2-calendar")).update();
         jdbc.sql("update learning_needs set current_version_id=? where id=?")
                 .params(id("UI-open-need-version"),id("UI-open-need")).update();
@@ -80,7 +82,7 @@ public class ClassesDemoSeed implements LocalSeed {
         jdbc.sql("""
                 insert into class_offers(id,need_id,need_version_id,tutor_id,profile_id,tutor_calendar_id,student_calendar_id,run_id,state,
                     goal_snapshot,duration_minutes,frequency,cycle_start_date,rate_vnd_60,price_vnd_session,sent_at,expires_at)
-                values (?,?,?,?,?,?,?,?,'PENDING','[DEMO] Practice grade eight algebra',90,2,?,100000,150000,?,?)
+                values (?,?,?,?,?,?,?,?,'PENDING','Ôn đại số lớp 8: nhân đa thức, hằng đẳng thức và phân tích nhân tử',90,2,?,100000,150000,?,?)
                 """).params(id("UI-pending-offer"),id("UI-open-need"),id("UI-open-need-version"),id("GS-1"),id("GS-1-profile"),
                         id("GS-1-calendar"),id("A2-calendar"),id("UI-open-run"),startDate,now,
                         first.isBefore(now.plusHours(48)) ? first : now.plusHours(48)).update();
@@ -94,13 +96,13 @@ public class ClassesDemoSeed implements LocalSeed {
     }
     private void classroom(String key,String student,String tutor,OffsetDateTime now) {
         if (jdbc.sql("select count(*) from classes where id=?").param(id(key)).query(Integer.class).single()>0) return;
-        OffsetDateTime first=now.minusDays(21).withMinute(0).withSecond(0);
+        OffsetDateTime first=now.minusDays(21).withSecond(0);
         // Each seven-day block has exactly two slots; use original accepted terms, not API clock shortcuts.
         jdbc.sql("insert into learning_needs(id,student_id,status) values (?,?,'CLOSED') on conflict do nothing")
                 .params(id(key+"-need"),id(student)).update();
         jdbc.sql("""
                 insert into need_versions(id,need_id,version,goal,budget_vnd_session,duration_minutes,frequency,start_date,confirmed_at,student_calendar_id)
-                values (?,?,1,'[DEMO] Practice grade eight algebra',200000,90,2,?,?,?) on conflict do nothing
+                values (?,?,1,'Củng cố phép nhân đa thức và vận dụng các hằng đẳng thức',200000,90,2,?,?,?) on conflict do nothing
                 """).params(id(key+"-need-version"),id(key+"-need"),first.atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate(),first.minusDays(1),id(student+"-calendar")).update();
         jdbc.sql("update learning_needs set current_version_id=? where id=? and current_version_id is null")
                 .params(id(key+"-need-version"),id(key+"-need")).update();
@@ -109,7 +111,7 @@ public class ClassesDemoSeed implements LocalSeed {
         jdbc.sql("""
                 insert into class_offers(id,need_id,need_version_id,tutor_id,profile_id,tutor_calendar_id,student_calendar_id,run_id,state,
                     goal_snapshot,duration_minutes,frequency,cycle_start_date,rate_vnd_60,price_vnd_session,sent_at,expires_at,concluded_at)
-                values (?,?,?,?,?,?,?,?,'ACCEPTED','[DEMO] Practice grade eight algebra',90,2,?,100000,150000,?,?,?) on conflict do nothing
+                values (?,?,?,?,?,?,?,?,'ACCEPTED','Củng cố phép nhân đa thức và vận dụng các hằng đẳng thức',90,2,?,100000,150000,?,?,?) on conflict do nothing
                 """).params(id(key+"-offer"),id(key+"-need"),id(key+"-need-version"),id(tutor),id(tutor+"-profile"),
                         id(tutor+"-calendar"),id(student+"-calendar"),id(key+"-run"),first.atZoneSameInstant(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate(),first.minusHours(24),first,first.minusHours(1)).update();
         for (int i=1;i<=8;i++) {
@@ -124,8 +126,10 @@ public class ClassesDemoSeed implements LocalSeed {
                 """).params(id(key),id(key+"-need"),id(key+"-offer"),id(student),id(tutor),ended ? "ENDED" : "ACTIVE",ended ? clock.instant().atOffset(ZoneOffset.UTC) : null).update();
         jdbc.sql("""
                 insert into class_goal_versions(id,class_id,version,goal,status,proposed_by,parent_approved_at,tutor_approved_at)
-                values (?,?,1,'[DEMO] Practice grade eight algebra','EFFECTIVE',?,?,?) on conflict do nothing
-                """).params(id(key+"-goal"),id(key),id(tutor),first.minusHours(1),first.minusHours(1)).update();
+                values (?,?,1,?,'EFFECTIVE',?,?,?) on conflict do nothing
+                """).params(id(key+"-goal"),id(key),"Toán 8 – Đại số ("+switch(student) {
+                    case "A1" -> "Minh Anh"; case "A2" -> "Gia Bảo"; default -> "Khánh Chi";
+                }+"): củng cố nhân đa thức và hằng đẳng thức",id(tutor),first.minusHours(1),first.minusHours(1)).update();
         for (int i=1;i<=8;i++) {
             OffsetDateTime start=first.plusDays(((i-1)/2)*7+((i-1)%2)*3);
             boolean cancelled=ended && start.toInstant().isAfter(clock.instant());
@@ -135,7 +139,7 @@ public class ClassesDemoSeed implements LocalSeed {
         }
         if (ended) jdbc.sql("""
                 insert into class_end_records(class_id,actor_id,reason,ended_at,ended_revision,command_id,cancelled_future_sessions)
-                values (?,?,'[DEMO] Synthetic ended class',?,1,?,
+                values (?,?,'Đã hoàn thành đợt ôn tập, gia đình tạm nghỉ để tự luyện thêm',?,1,?,
                     (select count(*) from lesson_sessions where class_id=? and state='CANCELLED')) on conflict do nothing
                 """).params(id(key),id(tutor),clock.instant().atOffset(ZoneOffset.UTC),id(key+"-end-command"),id(key)).update();
     }
