@@ -2940,7 +2940,7 @@ export interface components {
             /** Format: uuid */
             tutorCalendarVersionId: string;
             scores?: components["schemas"]["CandidateScores"];
-            /** @description Estimated from ward centroids, one decimal; null for online (CR-017). */
+            /** @description Estimated from ward centroids, one decimal; set when the need is IN_PERSON or BOTH, null for ONLINE needs (CR-017). */
             distanceKm?: number | null;
             /** @description True when this is a previous tutor of the student shown outside the top 5 (CR-017 E5). */
             pinnedPrevious?: boolean;

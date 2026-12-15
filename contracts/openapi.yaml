@@ -11591,7 +11591,8 @@ components:
           - number
           - 'null'
           minimum: 0
-          description: Estimated from ward centroids, one decimal; null for online (CR-017).
+          description: Estimated from ward centroids, one decimal; set when the need is IN_PERSON
+            or BOTH, null for ONLINE needs (CR-017).
         pinnedPrevious:
           type: boolean
           description: True when this is a previous tutor of the student shown outside the top
