@@ -2,6 +2,12 @@
 
 Cập nhật: 13/12/2026, Claude (S0).
 
+## 15/12/2026 khuya: màn AI gia sư đạt 4/4 với AI thật (S0)
+- U4-AI (S6) đã gộp `dev`: khối hạn mức lấy từ API, Notice "Do AI tạo nháp", dòng nguồn từng hoạt động, chủ đề bắt buộc. Mobile Jest 1007/1007.
+- Nghiệm thu GS08, GS09, GS10 với AI thật: 2/4 → **4/4** (`docs/ai/acceptance/report-2026-12-15-ai{,2}.md`). Mỗi lượt smoke AI tốn ~410–460 VND.
+- Chụp màn AI: `smoke.ps1 -AiMoneyCapVnd 50000 -LeaveAiEnabled` (bước D04 thủ công sẽ báo hỏng vì AI đang bật, đúng dự kiến), lấy `plan_versions` origin AI mới nhất, rồi `shots.mjs` các route `/tutor/classes/<L1>/plans/new`, `/tutor/plans/<id>/{draft,activities/1,review}`.
+- Nhỏ chưa sửa (không chặn): tiêu đề "Chỉnh sửa hoạt động 1" so với đặc tả "Hoạt động 1"; chip và Notice AI ở GS09 lặp ý; chưa chụp phần cuộn của GS08 và màn sửa hoạt động.
+
 ## 15/12/2026 đêm: quyết định FK-17..FK-21, AI thật, smoke 17/17 (S0)
 - Đính chốt: FK-17 cắt xóa phạm vi STUDENT; FK-18 OpenRouter, model `anthropic/claude-sonnet-5.5`; FK-19 push `dev` + `feature/S#`; FK-20 gộp nhánh PM; FK-21 trần chi AI 50.000 VND.
 - Gộp `dev`: S5-7 (chặn STUDENT, D10 xóa tài liệu riêng của smoke), S1-AI/AI2/AI3 (adapter OpenRouter, quy đổi VND theo `TB_AI_USD_VND_RATE`, `up.ps1` bật worker, smoke D04 AI thật).
