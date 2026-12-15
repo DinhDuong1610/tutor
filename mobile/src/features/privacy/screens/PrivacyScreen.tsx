@@ -64,7 +64,7 @@ type Props = {
 };
 
 type DeletionTarget = {
-  scope: PrivacyRequestScope;
+  scope: Exclude<PrivacyRequestScope, "STUDENT">;
   subjectId: string;
   subjectLabel: string;
   activeClassesCount: number;
@@ -304,20 +304,7 @@ function ParentDataSection({
                   ? `Có ${activeClassesCount} lớp đang hoạt động`
                   : "Chưa có lớp đang hoạt động"}
               </Text>
-              <Button
-                variant="secondary"
-                size="sm"
-                style={{ alignSelf: "flex-start" }}
-                title="Yêu cầu xóa hồ sơ con ›"
-                onPress={() =>
-                  onSelectTarget({
-                    scope: "STUDENT",
-                    subjectId: student.id,
-                    subjectLabel: `Hồ sơ ${student.displayName}`,
-                    activeClassesCount,
-                  })
-                }
-              />
+              <Notice tone="info" message="Để xóa hồ sơ con, vui lòng gửi yêu cầu hỗ trợ." />
             </PaperCard>
           );
         })
@@ -559,13 +546,6 @@ function DeletionRequestModal({
               <Notice
                 tone="warning"
                 message={`Tài khoản đang có ${target.activeClassesCount} lớp học hoạt động. Khi xác nhận xóa tài khoản, hệ thống sẽ kết thúc các lớp này, hủy lịch tương lai và thông báo cho phía còn lại.`}
-              />
-            ) : null}
-
-            {target.scope === "STUDENT" && target.activeClassesCount > 0 ? (
-              <Notice
-                tone="warning"
-                message={`Học sinh đang có ${target.activeClassesCount} lớp học hoạt động. Khi xác nhận xóa hồ sơ, hệ thống sẽ kết thúc các lớp liên quan, hủy lịch tương lai và thông báo cho gia sư.`}
               />
             ) : null}
 

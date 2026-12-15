@@ -40,6 +40,9 @@ public class PrivacyCreationService {
         this.classes=classes; this.receipts=receipts; this.audit=audit; this.requests=requests; this.gate=gate; this.clock=clock; this.ids=ids;
     }
     public Receipted<PrivacyRequestsRepository.Request> create(Actor actor, IdempotencyKey key, Input input) {
+        if (input!=null && "STUDENT".equals(input.scope()))
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,"VALIDATION_FAILED",
+                    "Để xóa hồ sơ con, vui lòng gửi yêu cầu hỗ trợ.");
         if (input==null || input.subjectId()==null || input.scope()==null
                 || !Set.of("ACCOUNT","MATERIAL_VERSION").contains(input.scope())
                 || input.reauthToken()==null || input.reauthToken().isBlank() || input.reauthToken().length()>256) throw invalid();

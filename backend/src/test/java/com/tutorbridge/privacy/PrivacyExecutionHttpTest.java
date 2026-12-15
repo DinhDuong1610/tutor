@@ -107,6 +107,23 @@ class PrivacyExecutionHttpTest extends HttpTest {
         create(owner,"MATERIAL_VERSION",source,expired,UUID.randomUUID().toString()).andExpect(status().isUnprocessableContent());
         assertThat(jdbc.sql("select state from material_versions where id=?").param(source).query(String.class).single()).isEqualTo("UPLOADING");
     }
+    @Test void AC_UC16_01_FK17_student_scope_guides_to_support_without_side_effects_or_consuming_reauth() throws Exception {
+        UUID student=jdbc.sql("select student_id from classes where id=?").param(classroom).query(UUID.class).single();
+        String reauth=token(parent), key=UUID.randomUUID().toString();
+        for (UUID subject : java.util.List.of(student,UUID.randomUUID())) {
+            create(parent,"STUDENT",subject,reauth,key).andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.detail").value("Để xóa hồ sơ con, vui lòng gửi yêu cầu hỗ trợ."));
+        }
+        for (String table : java.util.List.of("privacy_creation_intents","privacy_requests"))
+            assertThat(jdbc.sql("select count(*) from "+table+" where requester_id=?")
+                    .param(parent.accountId()).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from command_receipts where idempotency_key=?")
+                .param(key).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select state from material_versions where id=?").param(source).query(String.class).single()).isEqualTo("UPLOADING");
+        assertThat(jdbc.sql("select count(*) from auth_challenges where account_id=? and consumed_at is null")
+                .param(parent.accountId()).query(Integer.class).single()).isEqualTo(1);
+    }
     @Test void AC_UC16_01_create_blocks_source_and_replays_without_storing_reauth_secret() throws Exception {
         String token=token(owner), key=UUID.randomUUID().toString();
         var first=create(owner,"MATERIAL_VERSION",source,token,key).andExpect(status().isAccepted())

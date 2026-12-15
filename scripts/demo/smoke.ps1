@@ -39,6 +39,27 @@ function Get-Totp([string]$Secret, [long]$Seconds = [DateTimeOffset]::UtcNow.ToU
     $number = (($hash[$offset] -band 127) -shl 24) -bor ([int]$hash[$offset+1] -shl 16) -bor ([int]$hash[$offset+2] -shl 8) -bor $hash[$offset+3]
     return ($number % 1000000).ToString('D6')
 }
+function New-SmokePdf {
+    # Authored synthetic PDF: offsets and stream length are computed from actual ASCII bytes.
+    $content = "BT /F1 12 Tf 50 780 Td ([DEMO SMOKE] Solve x + 1 = 2.) Tj ET`n"
+    $objects = @(
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        ("<< /Length $($content.Length) >>`nstream`n" + $content + 'endstream')
+    )
+    $pdf = "%PDF-1.4`n"; $offsets = @()
+    for ($i = 0; $i -lt $objects.Count; $i++) {
+        $offsets += $pdf.Length
+        $pdf += "$($i + 1) 0 obj`n$($objects[$i])`nendobj`n"
+    }
+    $xref = $pdf.Length
+    $pdf += "xref`n0 6`n0000000000 65535 f `n"
+    foreach ($offset in $offsets) { $pdf += $offset.ToString('D10') + " 00000 n `n" }
+    $pdf += "trailer`n<< /Size 6 /Root 1 0 R >>`nstartxref`n$xref`n%%EOF`n"
+    return ,([Text.Encoding]::ASCII.GetBytes($pdf))
+}
 function Get-SafeReason($Failure) {
     # Never emit raw exceptions/response bodies: they may contain credentials or private content.
     $message = $Failure.Exception.Message
@@ -68,7 +89,7 @@ $tokens = @{}; $loginErrors = @{}; $results = New-Object Collections.Generic.Lis
 $state = @{}; $tag = '[DEMO SMOKE] ' + [Guid]::NewGuid().ToString('N').Substring(0,8)
 
 function Invoke-Api([string]$Role, [string]$Method, [string]$Path, $Body = $null,
-        [hashtable]$Headers = @{}, [int[]]$Expected = @(200), [string]$CommandKey = '') {
+        [hashtable]$Headers = @{}, [int[]]$Expected = @(200), [string]$CommandKey = '', [byte[]]$Bytes = $null) {
     if ($Role) {
         if (-not $tokens.ContainsKey($Role)) {
             if ($loginErrors.ContainsKey($Role)) { throw [InvalidOperationException]::new("SMOKE: $($loginErrors[$Role])") }
@@ -83,7 +104,11 @@ function Invoke-Api([string]$Role, [string]$Method, [string]$Path, $Body = $null
             $null = $request.Headers.TryAddWithoutValidation('Idempotency-Key',$CommandKey)
         }
         foreach ($name in $Headers.Keys) { $null = $request.Headers.TryAddWithoutValidation($name,[string]$Headers[$name]) }
-        if ($null -ne $Body) { $request.Content = [Net.Http.StringContent]::new(($Body | ConvertTo-Json -Depth 30 -Compress),[Text.Encoding]::UTF8,'application/json') }
+        if ($null -ne $Bytes) {
+            $request.Content = [Net.Http.ByteArrayContent]::new($Bytes)
+            $request.Content.Headers.ContentType = [Net.Http.Headers.MediaTypeHeaderValue]::new('application/pdf')
+        }
+        elseif ($null -ne $Body) { $request.Content = [Net.Http.StringContent]::new(($Body | ConvertTo-Json -Depth 30 -Compress),[Text.Encoding]::UTF8,'application/json') }
         try { $response = $client.SendAsync($request).GetAwaiter().GetResult() }
         catch { throw [InvalidOperationException]::new("SMOKE: $Method $Path khong ket noi duoc API trong 30 giay.") }
         try {
@@ -298,15 +323,30 @@ try {
         finally { $null = Invoke-Api GS-1 DELETE "/support/grants/$($g.Data.id)" @{reason="$tag revoke"} @{'If-Match'=$g.ETag} }
         $null = Invoke-Api QT-HT GET "/support/grants/$($g.Data.id)/original" -Expected @(403,404)
     }
-    Run-Step D10 'Yeu cau xoa hoc sinh synthetic moi va theo doi PRIVACY' {
-        # Never request deletion of a seeded account/student/material used by another demo.
-        $s = Get-SmokeStudent 'deletion'
+    Run-Step D10 'Tu choi STUDENT; xoa phien ban tai lieu rieng cua smoke va theo doi PRIVACY' {
+        # FK-17: legacy STUDENT requests remain readable, but new ones must be rejected.
         $reauth = Invoke-Api PH-A POST '/auth/reauth' @{password=$env:TB_DEMO_PASSWORD;purpose='PRIVACY'}
-        $r = Invoke-Api PH-A POST '/privacy/requests' @{scope='STUDENT';subjectId=$s.id;reauthToken=$reauth.Data.reauthToken} -Expected @(201,202)
-        $null = Invoke-Api PH-A GET "/privacy/requests/$($r.Data.id)"
+        $rejected = Invoke-Api PH-A POST '/privacy/requests' @{scope='STUDENT';subjectId=$a1;reauthToken=$reauth.Data.reauthToken} -Expected @(422)
+        Assert-Smoke ($rejected.Data.code -eq 'VALIDATION_FAILED') 'STUDENT thieu ma loi VALIDATION_FAILED.'
+        Assert-Smoke ($rejected.Data.detail -eq 'Để xóa hồ sơ con, vui lòng gửi yêu cầu hỗ trợ.') 'STUDENT thieu huong dan ho tro.'
+        # Never delete a seeded account/student/material or a source used by another demo.
+        $bytes = New-SmokePdf
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $digest = -join ($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') }) }
+        finally { $sha.Dispose() }
+        $ticket = Invoke-Api GS-1 POST "/classes/$l1/material-uploads" @{filename='smoke-erasure.pdf';mediaType='application/pdf';sizeBytes=$bytes.Length;sha256=$digest;title="$tag D10 erasure";permissionBasis="$tag authored synthetic document"} -Expected @(201)
+        $version = $ticket.Data.materialVersionId
+        Assert-Smoke ([bool]$version) 'Upload ticket thieu materialVersionId.'
+        $uploaded = Invoke-Api GS-1 PUT "/material-versions/$version/content" -Headers @{'x-content-sha256'=$digest} -Bytes $bytes
+        $null = Invoke-Api GS-1 POST "/material-versions/$version/complete-upload" @{sha256=$digest} @{'If-Match'=$uploaded.ETag} @(202)
+        $reauth = Invoke-Api GS-1 POST '/auth/reauth' @{password=$env:TB_DEMO_PASSWORD;purpose='PRIVACY'}
+        $r = Invoke-Api GS-1 POST '/privacy/requests' @{scope='MATERIAL_VERSION';subjectId=$version;reauthToken=$reauth.Data.reauthToken} -Expected @(202)
+        $null = Invoke-Api GS-1 GET "/privacy/requests/$($r.Data.id)"
         $null = Invoke-Api PH-B GET "/privacy/requests/$($r.Data.id)" -Expected @(403,404)
-        $null = Invoke-Api QT-RT GET "/privacy/requests/$($r.Data.id)"
-        Assert-Smoke (@($r.Data.stores).Count -gt 0) 'Yeu cau xoa thieu trang thai tung kho.'
+        $report = Invoke-Api QT-RT GET "/privacy/requests/$($r.Data.id)"
+        Assert-Smoke ($r.Data.scope -eq 'MATERIAL_VERSION' -and $r.Data.subjectId -eq $version) 'Sai pham vi hoac doi tuong xoa.'
+        Assert-Smoke (@($report.Data.stores).Count -eq 6) 'Yeu cau xoa thieu trang thai sau kho.'
+        $null = Invoke-Api GS-1 GET "/material-versions/$version/original?disposition=attachment" -Expected @(403,404,409)
     }
     Run-Step D12 'Hop thong bao, danh dau da doc va chan gia dinh khac' {
         $n = Invoke-Api PH-A GET '/me/notifications?limit=50'
