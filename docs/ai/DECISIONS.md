@@ -24,6 +24,7 @@
 | FK-18 | Nhà cung cấp AI: **OpenRouter** (API tương thích OpenAI), model **Claude Sonnet 5.5**. Tên model để trong cấu hình `OPENROUTER_MODEL`, khóa `OPENROUTER_API_KEY` do Đính tự đặt vào `.env`; agent không đọc, không in khóa. Giữ quy tắc FK-04: thiếu khóa thì AI báo tạm không dùng được, không giả kết quả. | Đính | 15/12/2026 |
 | FK-19 | Cho phép push lên `origin` (`DinhDuong1610/tutor`) nhánh `dev` và các nhánh `feature/S#-...`. Không push `main`; repo nhóm cũ vẫn chặn. | Đính | 15/12/2026 |
 | FK-20 | Gộp nhánh phiên PM (`claude/pm-acceptance-50f51e`, tiêu chí D01–D12, bản rà kế hoạch, bằng chứng D01–D02) vào `dev`. | Đính | 15/12/2026 |
+| FK-21 | Trần chi phí AI của chính sách demo: **50.000 VND** (khoảng 2 USD theo `TB_AI_USD_VND_RATE=26000`); mỗi lượt soạn vẫn giữ trần 3.000 VND. Đính nên đặt thêm giới hạn chi tiêu cho khóa trên OpenRouter. | Đính | 15/12/2026 |
 
 ## Manager chọn (Đính xem lại sau)
 Ghi mỗi quyết định một dòng: ngày, luồng, nội dung, căn cứ tài liệu.
