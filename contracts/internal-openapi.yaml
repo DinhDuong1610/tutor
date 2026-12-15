@@ -309,8 +309,8 @@ paths:
       summary: Read the text of an EMBEDDING task
       description: |
         Text of one need version or tutor profile, already filtered by Spring (no names, contacts or
-        health information, CR-017 §3). The worker sends it to the embedding provider with the given
-        model and dimensions and returns the vector with the same contentSha256 and configVersion.
+        health information, CR-017 §3). The worker embeds it with the local model (ADR-0013) of the given
+        model name and dimensions and returns the vector with the same contentSha256 and configVersion.
       tags:
       - TX11
       parameters:
@@ -327,6 +327,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmbeddingInput'
+        '401':
+          $ref: '#/components/responses/Problem'
         '404':
           $ref: '#/components/responses/Problem'
         '409':
@@ -352,6 +354,8 @@ paths:
       responses:
         '204':
           description: Stored
+        '401':
+          $ref: '#/components/responses/Problem'
         '404':
           $ref: '#/components/responses/Problem'
         '409':
