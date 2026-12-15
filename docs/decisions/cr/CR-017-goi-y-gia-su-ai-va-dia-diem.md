@@ -1,6 +1,6 @@
 # CR-017 Gợi ý gia sư bằng AI và tiêu chí địa điểm
 
-**Trạng thái:** Đề xuất (16/12/2026), Claude (S0) soạn. **Chưa có hiệu lực**; có hiệu lực khi Đính duyệt. Trọng số, ngưỡng và lựa chọn kỹ thuật là đề xuất của agent (bảng "Agent chọn" ở mục 8), không phải quyết định đã xác nhận.
+**Trạng thái:** Hiệu lực (16/12/2026). Claude (S0) soạn; Đính duyệt cùng kế hoạch `docs/ai/PLAN-MATCHING-AI.md` và các câu ở mục 5 theo đề xuất S0 (FK-23, FK-24). Trọng số là giả thuyết v2, kiểm bằng bộ đánh giá (mục 4).
 
 Đầu vào: yêu cầu của Đính trong phiên S0 ngày 16/12/2026 (gợi ý gia sư bằng AI theo nhiều tiêu chí thay bộ luật cứng, giống tìm CV; địa điểm, tỉnh thành, phạm vi của gia sư và học viên là tiêu chí quan trọng; gộp hai phần vào một CR). Hai bản rà chuyên gia cùng ngày (xếp hạng ML; kiến trúc hệ thống và quyền riêng tư) và một bản rà CR. Đối chiếu BR01, BR03, D01, INV-35..38, INV-40..44, INV-48, INV-49, V1, V6, V25, `contracts/internal-openapi.yaml`.
 

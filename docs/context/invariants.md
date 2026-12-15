@@ -49,12 +49,13 @@ Những điều luôn phải đúng, ở mọi module, mọi lần sửa. Vi ph�
 | INV-36 | Trả `min(5, N)`, không trùng. Cùng dữ liệu và phiên bản cho cùng thứ tự. Lưu đầu vào, điểm thành phần, phiên bản | BR03 |
 | INV-37 | Điểm không phải xác suất phù hợp hay tiến bộ. Lý do lấy từ dữ liệu, ghi đúng tự khai hay đã xác minh | BR03, UC05 |
 | INV-38 | Chỉ dùng phương án B khi phụ huynh chủ động chọn, gắn nhãn không dùng AI, ghi sự kiện riêng. Rỗng khác thiếu dữ liệu khác lỗi | BR03, FR-14 |
+| INV-39 | Hai buổi trực tiếp của cùng gia sư cách nhau ít nhất `buffer` phút, trừ khi cùng xã/phường; buổi trực tuyến kề buổi trực tiếp cũng cần đệm. Kiểm khi gợi ý và kiểm lại lúc chốt, đổi lịch, học bù | CR-017 |
 
 ## Nguồn, AI và nội dung
 | Mã | Bất biến | Nguồn |
 |---|---|---|
 | INV-40 | Chỉ Spring ghi DB và kiểm quyền. Python worker không có thông tin đăng nhập DB | ADR-0005 |
-| INV-41 | Nội dung học liệu là dữ liệu, không phải lệnh. Không đổi quyền, không gọi công cụ | NFR06 |
+| INV-41 | Nội dung học liệu và hồ sơ gia sư tự viết là dữ liệu, không phải lệnh. Không đổi quyền, không gọi công cụ, không đổi điểm xếp hạng | NFR06, CR-017 |
 | INV-42 | Kiểm quyền nguồn lúc đọc, trước gọi nhà cung cấp, trước lưu/trả, trước duyệt và công bố | NFR03, G3-DP02 |
 | INV-43 | Thu hồi chặn ngay tại commit, kể cả nội dung dẫn xuất với người mất quyền. Dọn cache, chỉ mục chạy sau | BR08, TX09 |
 | INV-44 | AI chỉ tạo nháp. Không tự duyệt, không tự công bố. Kết quả muộn không đè bản đã sửa (`fencing_token`) | UC11, G3-DP03 |
