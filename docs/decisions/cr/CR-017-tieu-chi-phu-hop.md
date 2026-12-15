@@ -52,7 +52,7 @@ Ký hiệu:
 |---|---|---|---|---|---|---|
 | C1 | Phong cách dạy (giảng kỹ, nhiều bài tập, khích lệ, nghiêm khắc) | Cả hai | Không | TK | Mềm: chọn từ danh sách, khớp với mong muốn phụ huynh | G2 |
 | C2 | Đặc điểm học tập của học viên (mất tập trung, rụt rè…) | Nhu cầu | Trong chữ tự do | TK | Mềm qua `s`, **chỉ khi** PH04 nhắc không nhập thông tin sức khỏe và bộ lọc loại từ khóa sức khỏe trước khi gửi ra ngoài; không làm được thì không đưa vào `s` | G1 |
-| C3 | Giới tính gia sư phụ huynh mong muốn | Nhu cầu | Không | TK (gia sư tự khai) | **Cần Đính quyết** (mục G) | ? |
+| C3 | Giới tính gia sư phụ huynh mong muốn | Nhu cầu | Không | TK (gia sư tự khai) | Cứng do phụ huynh tự bật, mặc định tắt, không vào điểm hay lý do (FK-23) | G2 |
 | C4 | Tuổi, quê quán, dân tộc, tôn giáo, ngoại hình, ảnh | Hồ sơ | Không | — | Không: dễ phân biệt đối xử, không liên quan năng lực | — |
 
 ## D. Tin cậy và chất lượng
@@ -67,7 +67,7 @@ Ký hiệu:
 | D6 | Đánh giá, nhận xét của phụ huynh | Hệ thống | Không (đánh giá công khai là R2) | TK | Không ở R0 | — |
 | D7 | Tiến bộ của học viên cũ | Hệ thống | Một phần (nhật ký, kết quả) | HT | Không: không quy được nhân quả cho gia sư (INV-37) | — |
 | D8 | Lịch còn được gia sư xác nhận gần đây | Hệ thống | Có (lịch) | HT | Cứng: loại gia sư không xác nhận/cập nhật lịch quá N ngày. Không dùng lần đăng nhập (theo dõi hành vi, thưởng người online nhiều) | G2 |
-| D9 | Phiếu lý lịch tư pháp đã xác minh | Hồ sơ | Không | XM | Phụ huynh tự bật làm điều kiện cứng khi học trực tiếp; chỉ lưu cờ đã xác minh và ngày, không lưu bản giấy | G2 |
+| D9 | Phiếu lý lịch tư pháp đã xác minh | Hồ sơ | Không | XM | Phụ huynh tự bật làm điều kiện cứng khi học trực tiếp; chỉ lưu cờ đã xác minh và ngày, không lưu bản giấy (FK-23) | G2 |
 
 ## E. Tương tác và lịch sử
 

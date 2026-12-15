@@ -13,8 +13,8 @@
 ### 2.1 Pipeline
 ```
 Nhu cầu đã xác nhận
-  → [1] Lọc cứng SQL: BR01 + hình thức dạy + vùng dạy             INV-35
-  → [2] Điểm thành phần: s (embedding, cosine chính xác), e, a, d
+  → [1] Lọc cứng: identity (hình thức, giới tính, lý lịch) rồi classes (vùng dạy, lịch, E1/E2) INV-35
+  → [2] Điểm thành phần: s (embedding, cosine chính xác), e, a, d, m, v
   → [3] Điểm S theo công thức có phiên bản, phá hòa xác định        INV-36
   → [4] Lý do theo mẫu câu từ dữ kiện, nhãn đã xác minh/tự khai     INV-37
   → Top min(5, N); lưu đầu vào, điểm thành phần, phiên bản cấu hình và danh mục, thứ hạng hiển thị
@@ -40,11 +40,9 @@ Nhu cầu đã xác nhận
 - Gia sư `IN_PERSON`/`BOTH` thiếu xã/phường gốc hoặc vùng dạy: không đạt mọi ô cần trực tiếp (thiếu dữ liệu là không đạt); `BOTH` vẫn đạt các ô trực tuyến.
 
 ### 2.3 Công thức (sửa BR03; giả thuyết v2, phải kiểm theo mục 4)
-- Trực tuyến: giữ nguyên BR03, `S = 0,60s + 0,25e + 0,15a`; `B = 0,625e + 0,375a`.
-- Trực tiếp: `d = 1 − min(km, R')/R'`, với `R' = R` khi khai bán kính, `R' = 10` km khi khai bằng danh sách.
-  `S = 0,50s + 0,20e + 0,15a + 0,15d`; `B = 0,50e + 0,30a + 0,20d`.
-- Phá hòa: S theo `s`, `e`, `d`, mã gia sư; B theo `e`, `d`, mã gia sư. Làm tròn 6 chữ số như BR03.
-- Không dùng giới tính, tuổi, quê quán. Chưa dùng tín hiệu chất lượng (tỉ lệ buổi xác nhận, giữ chân 28 ngày): thiếu dữ liệu và dễ thiên vị gia sư cũ; khi dùng phải co về trung bình và cần CR mới.
+- Thêm thành phần `d` (độ gần, chỉ nhu cầu trực tiếp), `m` (khớp mục tiêu, bộ sách, phong cách) và `v` (mức xác minh) theo phụ lục A mục I; thay **cả** công thức trực tuyến của BR03 v1.
+- Công thức, định nghĩa thành phần và phá hòa: [PLAN-MATCHING-AI.md](../../ai/PLAN-MATCHING-AI.md) mục 2.2 (`S-v2`, `B-v2`). Lượt cũ giữ `S-v1`/`B-v1`.
+- Không dùng giới tính, tuổi, quê quán. Chưa dùng tín hiệu chất lượng (tỉ lệ buổi xác nhận, giữ chân 28 ngày); khi dùng phải co về trung bình và cần CR mới.
 
 ### 2.4 Khoảng đệm di chuyển
 - Buổi trực tiếp của gia sư chiếm thêm `buffer` phút trước và sau, **trừ** khi buổi kề cũng là trực tiếp cùng xã/phường. Áp cả khi buổi kề là trực tuyến.
@@ -55,8 +53,9 @@ Nhu cầu đã xác nhận
 ### 2.5 Embedding (đề xuất cho OP-11)
 - Đầu vào: mục tiêu tự do của nhu cầu đã lọc thông tin cá nhân (mục 3), và các trường chuyên môn của phiên bản hồ sơ đang được duyệt.
 - Dùng bảng có sẵn ở V6: `embedding_configs` (một cấu hình active), `tutor_profile_embeddings` (`profile_id` trỏ đúng một phiên bản), `need_version_embeddings`, đều có `content_sha256`, `config_version`.
-- Lúc xếp hạng, Spring so `content_sha256` với nội dung đang duyệt; lệch hoặc thiếu thì `s` là "thiếu" và đi đúng nhánh BR03 (lượt S thất bại có mã, phụ huynh chọn B), không âm thầm dùng B.
-- Hồ sơ bị khóa/thu hồi: vector bị vô hiệu trong cùng giao dịch (INV-43). Kết quả nộp muộn bị fencing từ chối (INV-44).
+- Luật thiếu vector (chi tiết PLAN-MATCHING-AI K4, K10): AI tắt hoặc không có cấu hình active → lượt FAILED như nay (INV-38); vector nhu cầu chưa có → 409 `EMBEDDING_PENDING`, rollback, không ghi receipt; gia sư thiếu hoặc lệch `content_sha256` → loại khỏi lượt S và được đếm, không tính điểm thiếu như đã có embedding (BR03).
+- Văn bản và hash dựng bằng một hàm chuẩn trong Spring; lọc thông tin cá nhân làm trong Spring trước khi gửi worker (K14, K15).
+- Hồ sơ bị khóa hoặc thay phiên bản: vector gắn `profile_id` từng phiên bản, còn `matchableTutors` chỉ lấy hồ sơ current APPROVED, nên vector cũ tự rơi khỏi lượt (INV-43). Kết quả nộp muộn bị từ chối theo token, hash và cấu hình (INV-44).
 - Đổi model: tạo cấu hình mới, tính lại nền, đổi active một lần; trong lúc chuyển `s` là "thiếu".
 - Cosine tính chính xác trên tập đã lọc cứng (vài chục ứng viên), không dùng chỉ mục ANN, không gộp RRF, để giữ đúng định nghĩa `s` của BR03.
 - Nơi chạy model: chờ Đính (mục 5).
@@ -69,11 +68,11 @@ Nhu cầu đã xác nhận
 ## 4. Đánh giá (không tuyên bố hiệu quả ngoài phạm vi đo)
 - Bộ đánh giá có phiên bản: 30–50 nhu cầu, ghi nguồn từng nhu cầu (nhu cầu tổng hợp được gắn nhãn là tổng hợp). Nhãn phù hợp 0–3 do Đính gán; có người gán thứ hai thì báo độ đồng thuận, không có thì ghi rõ chỉ một người gán.
 - So B với A (và A có `d` cho nhu cầu trực tiếp): nDCG@5, khoảng tin cậy bootstrap, chi phí và độ trễ mỗi lượt.
-- Nhật ký mỗi lượt: đầu vào, s/e/a/d, cấu hình, phiên bản danh mục, chi phí, độ trễ, thứ hạng hiển thị.
+- Nhật ký mỗi lượt: đầu vào, s/e/a/d/m/v, cấu hình, phiên bản danh mục, số gia sư bị loại vì thiếu vector, chi phí, độ trễ; `matching_events` ghi hiển thị, xem hồ sơ, gửi đề nghị.
 - Không viết "AI tăng X%" khi chưa có dữ liệu thật; chỉ số online chỉ báo mô tả.
 
 ## 5. Câu hỏi cho Đính
-1. **Chạy embedding ở đâu.** (a) Trên máy, model đa ngữ như bge-m3 (~2 GB): không gửi dữ liệu trẻ ra ngoài, vector tái lập được; cần ADR-0013 mở `ALLOWED` cho `torch`/`sentence-transformers` (đang cấm trong `ai-worker/tests/test_dependencies.py`), máy 16 GB sẽ nặng. (b) API embedding sau khi lọc thông tin cá nhân: nhẹ máy; vẫn gửi dữ liệu ra nước ngoài; chưa kiểm OpenRouter có hỗ trợ embedding. S0 nghiêng về (a).
+1. **Chạy embedding ở đâu.** (a) Trên máy, model đa ngữ nhẹ (S0 đề xuất `multilingual-e5-small`, 384 chiều; `bge-m3` ~2 GB là ứng viên phụ): không gửi dữ liệu trẻ ra ngoài, vector tái lập được; cần ADR-0013 mở `ALLOWED` cho `torch`/`sentence-transformers` (đang cấm trong `ai-worker/tests/test_dependencies.py`), máy 16 GB sẽ nặng. (b) API embedding sau khi lọc thông tin cá nhân: nhẹ máy; vẫn gửi dữ liệu ra nước ngoài; chưa kiểm OpenRouter có hỗ trợ embedding. S0 nghiêng về (a).
 2. **Phạm vi địa điểm:** đủ (có khoảng đệm, G3) hay tối thiểu (bỏ G3, ghi rõ chưa tính thời gian di chuyển khi xếp lịch).
 3. **Quyền xem vị trí (quyền dữ liệu):** S0 đề xuất gia sư nhận đề nghị thấy tên xã/phường của học viên; phụ huynh chỉ thấy khoảng cách làm tròn km, không thấy xã/phường gốc của gia sư.
 4. **Sửa vùng dạy, `buffer`, hình thức:** S0 đề xuất không cần xác minh lại (không phải năng lực) nhưng vẫn tạo phiên bản hồ sơ mới theo luồng GS02.
@@ -83,11 +82,11 @@ Nhu cầu đã xác nhận
 ## 6. Tác động
 | Phần | Thay đổi |
 |---|---|
-| Baseline | BR01 (thay câu "Thí điểm chỉ trực tuyến…" bằng mục 2.2, 2.4), BR03 (thêm `d`, công thức trực tiếp), D01 (học trực tiếp Toán 8 chuyển P2 → R0) |
+| Baseline | BR01 (thay câu "Thí điểm chỉ trực tuyến…" bằng mục 2.2, 2.4), BR03 (công thức v2: thêm `d`, `m`, `v`), BR07 (hiện thêm A11, B4, B13, D5, E3, E5 của phụ lục A), D01 (học trực tiếp Toán 8 chuyển P2 → R0) |
 | Invariants | INV-41 mở rộng sang hồ sơ gia sư; thêm bất biến khoảng đệm di chuyển |
 | Hợp đồng công khai | Nhu cầu: `teachingMode`, `wardCode`; hồ sơ: `teachingMode`, xã/phường gốc, vùng dạy, `buffer`; ứng viên: `d`, `distanceKm` (làm tròn); đề nghị/lớp: `teachingMode`, `wardCode`; API đọc danh mục địa giới |
 | Hợp đồng nội bộ | Loại việc `EMBEDDING`: claim có lease và fencing, `getEmbeddingInput`, `submitEmbedding` (hiện chỉ có EXTRACTION, PLAN_DRAFT) |
-| Migration | Số V46+ do S0 cấp (FK-09; dải `identity` V40–V44 đã dùng hết, `classes` còn V32–V34). (1) Bảng danh mục địa giới, chủ module `classes`, thêm vào `module-map.md`. (2) Cột trên `need_versions`, `tutor_profiles`, `class_offers`, `classes`. (3) `matching_candidates` thêm `d`, `distance_km`, `catalog_version`; bảng mới `matching_impressions` (run, gia sư, thứ hạng hiển thị, thời điểm). (4) `worker_tasks` (V25): nới `CHECK(kind='EXTRACTION')` và cho `source_epoch` rỗng với `EMBEDDING`, hoặc bảng việc riêng |
+| Migration | Số từ V56 do S0 cấp (repo đã tới V55, chỉ profile local bật `out-of-order`; dải cụ thể ở PLAN-MATCHING-AI mục 5). (1) Bảng danh mục địa giới, chủ module `classes`, thêm vào `module-map.md`. (2) Cột trên `need_versions`, `tutor_profiles`, `class_offers`, `classes`. (3) `matching_candidates` thêm `d`, `distance_km`, `catalog_version`; bảng mới `matching_events` (run, gia sư, thứ hạng hiển thị, thời điểm). (4) bảng `embedding_tasks` của `classes`, không đụng `worker_tasks` (V25) |
 | Dữ liệu hiện có | `need_versions`, `tutor_profiles` cũ mặc định `ONLINE`. Lượt matching, đề nghị, lớp cũ không có `d`/vị trí được đọc là trực tuyến. Ràng buộc bắt buộc `wardCode` chỉ áp cho bản nhu cầu xác nhận sau migration (trigger hoặc CHECK `NOT VALID`), không sửa dòng cũ |
 | Worker | Bộ lọc thông tin cá nhân, việc `EMBEDDING`; ADR-0013 nếu chọn 5.1(a) |
 | Mobile | PH04, PH05 (nhập và xác nhận nhu cầu), GS02 (hồ sơ), PH06/PH07 (thẻ và chi tiết gợi ý), màn đề nghị PH08/GS05 (hình thức của lớp) |
@@ -119,6 +118,7 @@ Chỉ làm sau, qua CR riêng, khi thắng trên bộ đánh giá: cross-encoder
 - Cùng dữ liệu, cấu hình và phiên bản danh mục cho cùng thứ tự (test lặp).
 - Mỗi ô của bảng ghép hình thức có test; ứng viên ngoài vùng hoặc thiếu vị trí không xuất hiện với nhu cầu trực tiếp; nhu cầu trực tuyến không bị ảnh hưởng bởi vị trí.
 - Hồ sơ sửa hoặc khóa thì vector cũ không được dùng.
+- Nhu cầu chưa có vector: 409 `EMBEDDING_PENDING`, không ghi receipt hay lượt; thử lại cùng khóa thành công khi vector có.
 - Payload gửi ra ngoài không chứa tên hay liên hệ (test).
 - Buổi vi phạm khoảng đệm bị từ chối lúc chốt, đổi lịch, học bù (nếu làm G3).
 - Dữ liệu cũ đọc đúng là trực tuyến sau migration.
