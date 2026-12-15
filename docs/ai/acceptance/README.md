@@ -6,18 +6,18 @@ PM chỉ ghi tiêu chí và biên bản. PM không sửa code sản phẩm, khô
 
 ## Danh mục
 
-| File | Luồng | UC | AT chính | Luồng việc | Trạng thái code (13/12/2026) |
+| File | Luồng | UC | AT chính | Luồng việc | Trạng thái (15/12/2026, [bằng chứng](../../evidence/2026-12-15_P0_nghiem_thu.md)) |
 |---|---|---|---|---|---|
-| [D01](D01.md) | Đăng ký, hồ sơ con, hồ sơ gia sư, xác minh | UC01–UC03 | AT11 (phần UC01) | đã có | Có backend, mobile, web AD01/AD03/AD04 |
-| [D02](D02.md) | Nhu cầu, gợi ý B (không AI), đề nghị, chốt lớp | UC04–UC07 | AT01–AT04, AT13 | đã có | Có. Đổi mục tiêu lớp nghiệm thu ở D05 (Q2) |
-| [D03](D03.md) | Học liệu, đoạn nguồn, cấp và thu hồi quyền | UC10 | AT05–AT07, AT12 | S1, S6 | Chưa |
-| [D04](D04.md) | Soạn bài AI có nguồn, sửa, duyệt, công bố; AD08 cấu hình AI (Q1) | UC11 | AT05–AT08, AT12, AT17, AT18 | S2, S6 | Chưa |
-| [D05](D05.md) | Đổi lịch, hủy buổi, học bù, kết thúc lớp | UC08 (và UC04 bước 5) | AT09, AT13 | S3, S6 | Chưa |
-| [D06](D06.md) | Nhật ký buổi, phụ huynh xác nhận | UC09 | AT18 | S4, S6 | Chưa |
-| [D08](D08.md) | Tiến trình học (phần buổi học), số đo đánh giá | UC13 P0 | AT20 | S4, S6, S7 | Chưa |
-| [D09](D09.md) | Hỗ trợ, quyền tạm 24 giờ, khóa tài khoản, kiểm toán | UC14 | AT11, AT15 | S5, S6, S7 | Chưa |
-| [D10](D10.md) | Yêu cầu xóa dữ liệu và xử lý (phạm vi tài khoản, phiên bản tài liệu; STUDENT cắt theo FK-17) | UC16 | AT07, AT19 | S5, S6, S7 | Chưa |
-| [D12](D12.md) | Hộp thông báo | UC15 | AT13, AT16 (độ trễ) | mọi luồng, S0 | Có hộp thư và thông báo đề nghị |
+| [D01](D01.md) | Đăng ký, hồ sơ con, hồ sơ gia sư, xác minh | UC01–UC03 | AT11 (phần UC01) | đã có | PM: đạt smoke và giao diện, chờ Đính xác nhận |
+| [D02](D02.md) | Nhu cầu, gợi ý B (không AI), đề nghị, chốt lớp | UC04–UC07 | AT01–AT04, AT13 | đã có | PM: đạt smoke và giao diện, chờ Đính xác nhận |
+| [D03](D03.md) | Học liệu, đoạn nguồn, cấp và thu hồi quyền | UC10 | AT05–AT07, AT12 | S1, S6 | PM: đạt smoke và giao diện, chờ Đính xác nhận |
+| [D04](D04.md) | Soạn bài AI có nguồn, sửa, duyệt, công bố; AD08 cấu hình AI (Q1) | UC11 | AT05–AT08, AT12, AT17, AT18 | S2, S6 | PM: đạt smoke và giao diện, chờ Đính xác nhận |
+| [D05](D05.md) | Đổi lịch, hủy buổi, học bù, kết thúc lớp | UC08 (và UC04 bước 5) | AT09, AT13 | S3, S6 | PM: đạt smoke và giao diện, chờ Đính xác nhận |
+| [D06](D06.md) | Nhật ký buổi, phụ huynh xác nhận | UC09 | AT18 | S4, S6 | PM: đạt smoke và giao diện, chờ Đính xác nhận |
+| [D08](D08.md) | Tiến trình học (phần buổi học), số đo đánh giá | UC13 P0 | AT20 | S4, S6, S7 | PM: đạt smoke và giao diện, chờ Đính xác nhận |
+| [D09](D09.md) | Hỗ trợ, quyền tạm 24 giờ, khóa tài khoản, kiểm toán | UC14 | AT11, AT15 | S5, S6, S7 | PM: đạt smoke và giao diện, chờ Đính xác nhận |
+| [D10](D10.md) | Yêu cầu xóa dữ liệu và xử lý (phạm vi tài khoản, phiên bản tài liệu; STUDENT cắt theo FK-17) | UC16 | AT07, AT19 | S5, S6, S7 | PM: đạt smoke và giao diện, chờ Đính xác nhận |
+| [D12](D12.md) | Hộp thông báo | UC15 | AT13, AT16 (độ trễ) | mọi luồng, S0 | PM: đạt smoke và giao diện, chờ Đính xác nhận |
 
 ### Phạm vi lần này (FK-14, 13/12/2026)
 
