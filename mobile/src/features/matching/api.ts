@@ -209,13 +209,15 @@ export function useCreateMatchingRun(options: CreateMatchingRunOptions = {}) {
 export function useHideTutorForNeed() {
   const queryClient = useQueryClient();
   const command = useCommand(
-    ({ needId, tutorId }: HideTutorInput, key: string): Promise<void> =>
-      call(
+    async ({ needId, tutorId }: HideTutorInput, key: string): Promise<boolean> => {
+      await call(
         api.POST("/needs/{needId}/hidden-tutors", {
           params: { path: { needId }, header: { "Idempotency-Key": key } },
           body: { tutorId },
         }),
-      ),
+      );
+      return true;
+    },
     { commandType: "HIDE_TUTOR_FOR_NEED" },
   );
 

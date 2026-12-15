@@ -76,8 +76,9 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     expect(screen.getByRole("header", { name: "Xem lại nhu cầu" })).toBeTruthy();
     for (const text of [
       "Lớp 8",
-      "Toán 8, đại số, học trực tuyến",
+      "Toán 8, đại số · Học trực tuyến",
       GOAL,
+      "Không lọc theo giới tính gia sư · Không yêu cầu lý lịch tư pháp",
       "90 phút",
       "2 buổi/tuần",
       "400.000 ₫",
@@ -307,5 +308,61 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
 
     expect(await screen.findByText("Bạn không còn quyền xem nội dung này.")).toBeTruthy();
     expect(screen.queryByText("Cho con")).toBeNull();
+  });
+
+  it("CR-017 displays location, learning goals, curriculum, teaching styles, and extra filters", async () => {
+    const crDraft: Need["draft"] = {
+      ...COMPLETE,
+      teachingMode: "IN_PERSON",
+      wardCode: "20195",
+      learningGoals: ["CONSOLIDATE", "GIFTED_EXAM"],
+      curriculum: "KET_NOI_TRI_THUC",
+      teachingStyles: ["PATIENT_EXPLAINING", "PRACTICE_FOCUSED"],
+      tutorGenderRequired: "FEMALE",
+      criminalRecordRequired: true,
+    };
+    server = mockApi({
+      "GET /needs/{needId}": () => withEtag(need(2, "DRAFT", crDraft)),
+      "GET /students": students,
+      "GET /students/{studentId}/calendar": calendar,
+      "GET /admin-divisions": (request) => {
+        const codes = new URL(request.url).searchParams.get("codes") ?? "";
+        const items = codes.includes("48")
+          ? [{ code: "48", name: "Đà Nẵng", level: "PROVINCE", provinceCode: null }]
+          : [{ code: "20195", name: "Phường Hải Châu", level: "WARD", provinceCode: "48" }];
+        return json(200, { catalogVersion: "2025-07-v1", items, nextCursor: null });
+      },
+    });
+    const { onEdit } = await renderReview();
+
+    expect(await screen.findByText("Toán 8, đại số · Học trực tiếp")).toBeOnTheScreen();
+    expect(await screen.findByText("Phường Hải Châu, Đà Nẵng · Chỉ cấp xã/phường, chưa cần số nhà")).toBeOnTheScreen();
+    expect(screen.getByText("Mục tiêu: Củng cố bài trên lớp · Ôn thi học sinh giỏi")).toBeOnTheScreen();
+    expect(screen.getByText("Bộ sách: Kết nối tri thức với cuộc sống")).toBeOnTheScreen();
+    expect(screen.getByText("Cách dạy: Giảng chậm, kỹ · Luyện nhiều bài tập")).toBeOnTheScreen();
+    expect(screen.getByText("Chỉ gia sư nữ · Cần lý lịch tư pháp đã xác minh")).toBeOnTheScreen();
+
+    await press("Sửa lại");
+    expect(onEdit).toHaveBeenCalledWith(NEED_ID);
+  });
+
+  it("CR-017 BOTH mode shows combined title and disables confirm when wardCode is missing", async () => {
+    const bothMissingWard: Need["draft"] = {
+      ...COMPLETE,
+      teachingMode: "BOTH",
+      wardCode: null,
+    };
+    server = mockApi({
+      "GET /needs/{needId}": () => withEtag(need(2, "DRAFT", bothMissingWard)),
+      "GET /students": students,
+      "GET /students/{studentId}/calendar": calendar,
+    });
+    await renderReview();
+
+    expect(await screen.findByText("Toán 8, đại số · Học trực tuyến hoặc trực tiếp")).toBeOnTheScreen();
+    expect(
+      screen.getByText("Đã lưu nháp. Cần thêm: xã/phường nơi con học. Chưa thể tìm gia sư từ bản nháp."),
+    ).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Xác nhận & Tìm gia sư" })).toBeDisabled();
   });
 });

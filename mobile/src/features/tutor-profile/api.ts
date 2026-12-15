@@ -7,7 +7,7 @@ import { ApiError, call, callWithEtag } from "@/shared/api/errors";
 import { isSessionEnd } from "@/shared/api/queryClient";
 import type { QueryState } from "@/shared/ui/QueryScreen";
 import { TUTOR_HOME_KEY } from "../tutor-home/api";
-import { SUBJECT, type TutorProfileForm } from "./schemas";
+import { SUBJECT, type TutorProfileInput } from "./schemas";
 
 export type TutorProfile = components["schemas"]["TutorProfileDraft"];
 export type OwnVerification = components["schemas"]["TutorVerificationView"];
@@ -70,7 +70,7 @@ export function useTutorProfile(): TutorProfileQuery {
 }
 
 /** The revision a save starts from: none before the first save (If-None-Match: *), else its ETag. */
-export type ProfileSave = { etag: string | null; values: TutorProfileForm };
+export type ProfileSave = { etag: string | null; values: Omit<TutorProfileInput, "subject"> & { subject?: typeof SUBJECT } };
 
 /**
  * saveTutorProfile. The first save sends If-None-Match: *, every later one If-Match with the ETag the

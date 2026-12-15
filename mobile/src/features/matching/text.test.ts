@@ -1,4 +1,13 @@
-import { commonScheduleText, detailScheduleText, sessionTime, shownReasons, verifiedLabels, verifiedText } from "./text";
+import {
+  commonScheduleText,
+  detailScheduleText,
+  formatDistanceKm,
+  reasonSourceTag,
+  sessionTime,
+  shownReasons,
+  verifiedLabels,
+  verifiedText,
+} from "./text";
 
 /** A session on a Vietnam day and time, as the server sends it in UTC. */
 const at = (day: string, from: string, to: string) => ({
@@ -81,5 +90,15 @@ describe("PH06 card text", () => {
   it("lists three reasons, then how many more", () => {
     expect(shownReasons(["a", "b"])).toEqual({ lines: ["a", "b"], more: null });
     expect(shownReasons(["a", "b", "c", "d", "e"])).toEqual({ lines: ["a", "b", "c"], more: "và 2 lý do khác" });
+  });
+
+  it("CR-017 formats ward distance and classifies verified vs self-declared reasons accurately", () => {
+    expect(formatDistanceKm(2.4)).toBe("2,4");
+    expect(formatDistanceKm(3)).toBe("3,0");
+    expect(reasonSourceTag("Kinh nghiệm 24 tháng (tự khai).", ["EXPERIENCE"])).toBe("self");
+    expect(reasonSourceTag("Bằng sư phạm Toán", ["DEGREE"])).toBe("verified");
+    expect(reasonSourceTag("Đã xác minh: Toán 8 đại số.")).toBe("verified");
+    expect(reasonSourceTag("Có dạy mục tiêu củng cố bài trên lớp")).toBe("self");
+    expect(reasonSourceTag("Khớp 2/2 khung giờ ưu tiên.")).toBeNull();
   });
 });

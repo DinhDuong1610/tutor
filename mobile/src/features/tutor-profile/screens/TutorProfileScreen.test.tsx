@@ -107,7 +107,13 @@ describe("GS02 Hồ sơ chuyên môn và học phí", () => {
     expect(first.headers.get("If-Match")).toBeNull();
     expect(first.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f]{32}$/);
     // 0 months is valid; the price is sent as a whole number; the subject is the only one of the pilot.
-    expect(await first.json()).toEqual({ description: DESCRIPTION, experienceMonths: 0, rateVnd60: 250000, subject: "MATH8_ALGEBRA" });
+    expect(await first.json()).toEqual({
+      description: DESCRIPTION,
+      experienceMonths: 0,
+      rateVnd60: 250000,
+      subject: "MATH8_ALGEBRA",
+      teachingMode: "ONLINE",
+    });
 
     await type("Học phí cho 60 phút (VND)", "300000");
     await press("Lưu nháp");
@@ -174,7 +180,13 @@ describe("GS02 Hồ sơ chuyên môn và học phí", () => {
     expect(await screen.findByText("Đã lưu nháp hồ sơ.")).toBeOnTheScreen();
     const [request] = puts(server);
     expect(request.headers.get("If-Match")).toBe('"5"');
-    expect(await request.json()).toEqual({ description: DESCRIPTION, experienceMonths: 30, rateVnd60: 250000, subject: "MATH8_ALGEBRA" });
+    expect(await request.json()).toEqual({
+      description: DESCRIPTION,
+      experienceMonths: 30,
+      rateVnd60: 250000,
+      subject: "MATH8_ALGEBRA",
+      teachingMode: "ONLINE",
+    });
   });
 
   it("OP-24 shows a version waiting for its verifier read-only, with no way to save", async () => {

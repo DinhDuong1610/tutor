@@ -2,6 +2,21 @@ import type { components } from "@tutorbridge/api-client";
 import { z } from "zod";
 import { DAY_NAMES, addDays, weekdayOf } from "@/features/calendar/weekly";
 import { formatThousands, priceNumber } from "@/features/tutor-profile/schemas";
+import {
+  CURRICULUM_ORDER,
+  LEARNING_GOAL_ORDER,
+  MAX_PARENT_LEARNING_GOALS,
+  MAX_TEACHING_STYLES,
+  TEACHING_MODE_ORDER,
+  TEACHING_STYLE_ORDER,
+  TUTOR_GENDER_ORDER,
+  type Curriculum,
+  type DivisionCode,
+  type LearningGoal,
+  type TeachingMode,
+  type TeachingStyle,
+  type TutorGender,
+} from "@/shared/cr017Labels";
 import { lengthOf } from "@/shared/form/length";
 
 export type NeedDraftInput = components["schemas"]["NeedDraftInput"];
@@ -13,7 +28,7 @@ const START_WINDOW_DAYS = 28;
 export const DURATIONS = ["60", "90", "120"] as const;
 export const FREQUENCIES = ["1", "2", "3"] as const;
 
-/** What the form holds: text, as typed, so a half-typed value stays as typed. Empty is a valid draft. */
+/** What the form holds: text and controlled CR-017 selections so half-typed values stay as typed. */
 export type DraftFormValues = {
   goal: string;
   durationMinutes: string;
@@ -21,10 +36,30 @@ export type DraftFormValues = {
   budgetVndSession: string;
   /** dd/mm/yyyy, typed (Đính, #70 Q5 on #264, 28/11/2026). */
   cycleStartDate: string;
+  teachingMode: TeachingMode | "";
+  wardCode: DivisionCode | null;
+  learningGoals: LearningGoal[];
+  curriculum: Curriculum | null;
+  teachingStyles: TeachingStyle[];
+  tutorGenderRequired: TutorGender | null;
+  criminalRecordRequired: boolean;
 };
 
 export function emptyForm(): DraftFormValues {
-  return { goal: "", durationMinutes: "", frequencyPer7Days: "", budgetVndSession: "", cycleStartDate: "" };
+  return {
+    goal: "",
+    durationMinutes: "",
+    frequencyPer7Days: "",
+    budgetVndSession: "",
+    cycleStartDate: "",
+    teachingMode: "",
+    wardCode: null,
+    learningGoals: [],
+    curriculum: null,
+    teachingStyles: [],
+    tutorGenderRequired: null,
+    criminalRecordRequired: false,
+  };
 }
 
 /** "18/11/2026" from "2026-11-18". */
@@ -102,19 +137,63 @@ export function draftFormSchema(today: string) {
       }
       return date;
     }),
+    teachingMode: z
+      .enum(["", ...TEACHING_MODE_ORDER])
+      .transform((value) => (value === "" ? undefined : value)),
+    wardCode: z
+      .string()
+      .nullable()
+      .transform((value) => (value && value.trim() ? value.trim() : null)),
+    learningGoals: z.array(z.enum(LEARNING_GOAL_ORDER)).max(MAX_PARENT_LEARNING_GOALS),
+    curriculum: z.enum(CURRICULUM_ORDER).nullable(),
+    teachingStyles: z.array(z.enum(TEACHING_STYLE_ORDER)).max(MAX_TEACHING_STYLES),
+    tutorGenderRequired: z.enum(TUTOR_GENDER_ORDER).nullable(),
+    criminalRecordRequired: z.boolean(),
   });
 }
 
 export type DraftForm = z.output<ReturnType<typeof draftFormSchema>>;
 
-/** The body of createNeedDraft or updateNeedDraft: the whole draft, without the fields left empty (#16 Q3). */
-export function toDraftInput(form: DraftForm): NeedDraftInput {
+/**
+ * The body of createNeedDraft or updateNeedDraft: the whole draft (#16 Q3).
+ * When `previous` is given (PATCH), explicitly sends `null`/`[]`/`false` for cleared optional CR-017 fields;
+ * when `teachingMode === "ONLINE"`, hides and omits `wardCode` unless clearing a previously stored one.
+ */
+export function toDraftInput(form: DraftForm, previous?: NeedDraftInput | null): NeedDraftInput {
   const input: NeedDraftInput = {};
   if (form.goal !== undefined) input.goal = form.goal;
   if (form.durationMinutes !== undefined) input.durationMinutes = form.durationMinutes as 60 | 90 | 120;
   if (form.frequencyPer7Days !== undefined) input.frequencyPer7Days = form.frequencyPer7Days as 1 | 2 | 3;
   if (form.budgetVndSession !== undefined) input.budgetVndSession = form.budgetVndSession;
   if (form.cycleStartDate !== undefined) input.cycleStartDate = form.cycleStartDate;
+  if (form.teachingMode !== undefined) input.teachingMode = form.teachingMode;
+
+  const effectiveMode = form.teachingMode ?? previous?.teachingMode ?? "ONLINE";
+  if (effectiveMode === "IN_PERSON" || effectiveMode === "BOTH") {
+    if (form.wardCode !== null) {
+      input.wardCode = form.wardCode;
+    } else if (previous?.wardCode) {
+      input.wardCode = null;
+    }
+  } else if (previous?.wardCode) {
+    input.wardCode = null;
+  }
+
+  if (form.learningGoals.length > 0 || (previous?.learningGoals?.length ?? 0) > 0) {
+    input.learningGoals = form.learningGoals;
+  }
+  if (form.curriculum !== null || (previous?.curriculum ?? null) !== null) {
+    input.curriculum = form.curriculum;
+  }
+  if (form.teachingStyles.length > 0 || (previous?.teachingStyles?.length ?? 0) > 0) {
+    input.teachingStyles = form.teachingStyles;
+  }
+  if (form.tutorGenderRequired !== null || (previous?.tutorGenderRequired ?? null) !== null) {
+    input.tutorGenderRequired = form.tutorGenderRequired;
+  }
+  if (form.criminalRecordRequired || previous?.criminalRecordRequired) {
+    input.criminalRecordRequired = form.criminalRecordRequired;
+  }
   return input;
 }
 
@@ -126,5 +205,12 @@ export function toFormValues(draft: NeedDraftInput): DraftFormValues {
     frequencyPer7Days: draft.frequencyPer7Days ? String(draft.frequencyPer7Days) : "",
     budgetVndSession: draft.budgetVndSession ? formatThousands(draft.budgetVndSession) : "",
     cycleStartDate: draft.cycleStartDate ? dateLabel(draft.cycleStartDate) : "",
+    teachingMode: draft.teachingMode ?? "",
+    wardCode: draft.wardCode ?? null,
+    learningGoals: draft.learningGoals ? [...draft.learningGoals] : [],
+    curriculum: draft.curriculum ?? null,
+    teachingStyles: draft.teachingStyles ? [...draft.teachingStyles] : [],
+    tutorGenderRequired: draft.tutorGenderRequired ?? null,
+    criminalRecordRequired: draft.criminalRecordRequired ?? false,
   };
 }

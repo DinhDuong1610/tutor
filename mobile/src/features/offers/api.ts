@@ -19,6 +19,8 @@ export type SendInput = {
   runId: string;
   studentCalendarVersionId: string;
   candidate: Candidate;
+  /** CR-017: explicit class mode sent in createOffer when defined on the need/screen. */
+  teachingMode?: "ONLINE" | "IN_PERSON" | "BOTH";
 };
 
 /**
@@ -42,6 +44,7 @@ export function useSendOffer() {
           studentCalendarVersionId: input.studentCalendarVersionId,
           schedule: input.candidate.commonSchedule,
           acceptUnchangedTerms: true,
+          ...(input.teachingMode ? { teachingMode: input.teachingMode } : {}),
         },
       }),
     ),

@@ -104,3 +104,27 @@ export function shownReasons(reasons: readonly string[]): { lines: string[]; mor
   const rest = reasons.length - lines.length;
   return { lines, more: rest > 0 ? `và ${rest} lý do khác` : null };
 }
+
+/** Formats ward-centroid distance in km with one Vietnamese decimal (`2,4`). */
+export function formatDistanceKm(distanceKm: number): string {
+  return (Math.round(distanceKm * 10) / 10).toFixed(1).replace(".", ",");
+}
+
+/**
+ * Classifies a candidate matching reason as verified vs self-declared (INV-37, PH06.md).
+ * Explicit "tự khai" always wins over verified keywords so self-declared experience is never
+ * mislabeled as verified.
+ */
+export function reasonSourceTag(
+  reason: string,
+  verifiedKinds?: readonly ("DEGREE" | "EXPERIENCE" | "CRIMINAL_RECORD")[],
+): "verified" | "self" | null {
+  if (/tự khai/i.test(reason)) return "self";
+  if (/đã xác minh|đã kiểm/i.test(reason)) return "verified";
+  if (verifiedKinds?.includes("DEGREE") && /\bbằng\b/i.test(reason)) return "verified";
+  if (verifiedKinds?.includes("EXPERIENCE") && /kinh nghiệm/i.test(reason)) return "verified";
+  if (/mục tiêu|bộ sách|cách dạy|phong cách|phương pháp|công cụ|nghề nghiệp|\bdạy bộ\b/i.test(reason)) {
+    return "self";
+  }
+  return null;
+}
