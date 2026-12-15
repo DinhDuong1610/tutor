@@ -1,9 +1,8 @@
 """INV-40, OP-07 and the Lat 2 scope, checked on the locked dependencies.
 
 The worker reaches data only through Spring's /internal/v1, so no database driver may be locked
-(INV-40). AI stays off in Lat 2 (OP-07, INV-48): no AI provider SDK, and no local model or
-embedding stack while OP-11 is open. Adding one is a decision, not a dependency bump: change this
-list in the same PR that records the decision.
+(INV-40). No AI provider SDK. ADR-0013 permits local ONNX CPU embeddings only.
+Adding a dependency requires updating this list alongside the lock.
 
 A list of forbidden names is never complete: a new direct dependency (a PDF or DOCX library in #331)
 can pull in a driver, a vector store client or a model runtime under a name nobody listed. So every
@@ -50,7 +49,7 @@ FORBIDDEN = {
     "openai",
     "together",
     "vertexai",
-    # Lat 2 scope: no local model or embedding (OP-11 open).
+    # ADR-0013: ONNX only.
     "sentence-transformers",
     "torch",
     "transformers",
@@ -60,6 +59,26 @@ FORBIDDEN_PREFIXES = ("langchain", "llama-index")
 # Every package in uv.lock, by PEP 503 name. Add a package here only in the PR that locks it, and say
 # in that PR why it is needed and what it pulls in.
 ALLOWED = {
+    # ADR-0013: CPU runtime, tokenizer and numerical pooling; transitive dependencies.
+    "onnxruntime",
+    "tokenizers",
+    "numpy",
+    "flatbuffers",
+    "protobuf",
+    "huggingface-hub",
+    "filelock",
+    "fsspec",
+    "hf-xet",
+    "pyyaml",
+    "tqdm",
+    "anyio",
+    "click",
+    "h11",
+    "httpcore2",
+    "httpx2",
+    "httpx2-jsfetch",  # platform-conditional dependency of httpx2 (locked, not installed on Windows)
+    "idna",
+    "truststore",
     # ADR-0012: PDF structure validation and PDFium text extraction; no transitive packages.
     "pypdf",
     "pypdfium2",
@@ -127,7 +146,9 @@ def test_INV_40_allowed_list_has_no_forbidden_name() -> None:
         ("openai", "OP-07"),
         ("langchain-openai", "OP-07, prefix"),
         ("llama_index.core", "OP-07, prefix with dots"),
-        ("sentence-transformers", "Lat 2 scope"),
+        ("sentence-transformers", "ADR-0013: ONNX only"),
+        ("torch", "ADR-0013: ONNX only"),
+        ("transformers", "ADR-0013: ONNX only"),
     ],
 )
 def test_INV_40_checker_rejects(name: str, reason: str) -> None:
@@ -138,7 +159,7 @@ def test_INV_40_checker_rejects(name: str, reason: str) -> None:
     "name",
     [
         "redis",  # a data store client nobody listed in FORBIDDEN (INV-40)
-        "onnxruntime",  # a model runtime nobody listed in FORBIDDEN (Lat 2 scope)
+        "onnx",  # model building is unnecessary: encoder/session interfaces cover tests
         "Qdrant_Client",  # not normalized
     ],
 )

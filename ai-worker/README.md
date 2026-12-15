@@ -13,7 +13,8 @@ Worker Python theo [ADR-0005](../docs/decisions/adr/0005-ai-worker-keo-viec.md):
 | `settings.py` | Đọc cấu hình từ biến môi trường |
 | `extractor.py` | Kiểm cấu trúc và trích PDF/DOCX trong tiến trình con, tối đa 60 giây/tệp |
 | `ai/openrouter.py` | Gọi OpenRouter đúng một lần bằng HTTP thư viện chuẩn, không retry hoặc theo redirect |
-| `__main__.py` | Khởi động EXTRACTION/PLAN_DRAFT, đăng ký provider khi có khóa và SIGTERM/SIGINT |
+| `embedding.py` | ADR-0013: kiểm SHA tệp, lọc lớp hai, ONNX CPU, pooling/L2 và handler EMBEDDING |
+| `__main__.py` | Khởi động EXTRACTION/PLAN_DRAFT; chỉ thêm EMBEDDING khi model đã kiểm SHA nạp được; SIGTERM/SIGINT |
 
 - **Mất tác vụ thì dừng hẳn.** Mọi lệnh của tác vụ nhận 404 hoặc 409 (`STALE_FENCING`, `TASK_CLOSED`) thì worker ngừng, không gửi gì thêm. Tác vụ mà worker bỏ dở sẽ được worker khác nhận lại khi hết lease, và fencing của Spring chặn kết quả muộn.
 - **Heartbeat** chạy trên luồng riêng, mỗi lần cách một phần ba thời gian lease còn lại (1–30 giây). Bộ xử lý gọi `context.should_stop()` thường xuyên.
@@ -51,7 +52,13 @@ uv run python -m tutorbridge_worker   # worker thật, cần Spring và cấu h�
 ```
 
 - **Thêm hoặc nâng phụ thuộc:** `uv add <gói>` hoặc `uv lock --upgrade-package <gói>`. `exclude-newer = "14 days"` trong `pyproject.toml` chỉ cho chọn bản đã phát hành ít nhất hai tuần.
-- **Không thêm driver DB, SDK nhà cung cấp AI hay thư viện embedding.** `tests/test_dependencies.py` chặn các gói này. Muốn thêm thì cần một quyết định trước (INV-40, OP-07, OP-11).
+- **Không thêm driver DB hoặc SDK nhà cung cấp AI.** ADR-0013 cho phép `onnxruntime`, `tokenizers`, `numpy` và phụ thuộc đã rà trong `ALLOWED`; vẫn cấm torch/transformers/sentence-transformers. Gói được ghim trong `uv.lock`, giữ khoảng chờ phát hành 14 ngày.
+
+Embedding CR-017 chạy hoàn toàn trên CPU, chỉ gọi HTTP Spring nội bộ. Thiếu tệp hoặc
+SHA thì worker không claim EMBEDDING. Xem [models/README.md](models/README.md) cho ba
+biến `TB_EMBEDDING_MODEL_DIR`, `TB_EMBEDDING_MODEL_SHA256`, `TB_EMBEDDING_TOKENIZER_SHA256`
+và cách bố trí model sau khi S0 xin duyệt tải. Lỗi xử lý EMBEDDING để lease hết hạn;
+không gọi failTask. Chưa có model thật trong gói M4, test thật skip có lý do.
 - **Mọi gói trong `uv.lock` phải nằm trong `ALLOWED`** của `tests/test_dependencies.py`, kể cả gói kéo theo. Thêm gói mới thì thêm vào `ALLOWED` trong cùng PR và ghi lý do, để người rà thấy những gì được đưa vào.
 - **Windows, khi gặp lỗi `invalid peer certificate: UnknownIssuer`:** thêm `--system-certs` vào `uv lock` hoặc `uv sync`, hoặc đặt biến `UV_SYSTEM_CERTS=1`.
 

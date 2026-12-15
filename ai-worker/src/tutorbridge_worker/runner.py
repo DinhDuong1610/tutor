@@ -30,9 +30,10 @@ from tutorbridge_worker.client import (
     Unauthorized,
     Unavailable,
 )
+from tutorbridge_worker.embedding import EmbeddingResult
 from tutorbridge_worker.model import ClaimedTask, Extraction, Failure, FailureCode, TaskKind
 
-Outcome = Extraction | Failure | Draft | PlanFailure
+Outcome = Extraction | Failure | Draft | PlanFailure | EmbeddingResult
 
 log = logging.getLogger(__name__)
 
@@ -182,7 +183,7 @@ class Worker:
         handler = self._handlers.get(task.kind)
         if handler is None:
             log.error("task %s: no handler for %s", task.task_id, task.kind)
-            return Failure(FailureCode.EXTRACTOR_ERROR)
+            return None if task.kind is TaskKind.EMBEDDING else Failure(FailureCode.EXTRACTOR_ERROR)
         file: IO[bytes] | None = None
         try:
             if task.extraction is not None:
@@ -205,6 +206,8 @@ class Worker:
             except Exception as e:
                 # Only the type: the message of a parser error may quote file content (INV-41).
                 log.error("task %s: handler raised %s", task.task_id, type(e).__name__)
+                if task.kind is TaskKind.EMBEDDING:
+                    return None
                 return (
                     PlanFailure("PROVIDER_ERROR")
                     if task.kind is TaskKind.PLAN_DRAFT
@@ -235,6 +238,18 @@ class Worker:
         )
 
     def _deliver(self, task: ClaimedTask, outcome: Outcome, context: TaskContext) -> None:
+        if isinstance(outcome, EmbeddingResult):
+            embedding = outcome
+            try:
+                self._retry(
+                    task,
+                    context,
+                    "submit embedding",
+                    lambda: self._client.submit_embedding(task.task_id, task.fencing_token, embedding),
+                )
+            except Rejected:
+                log.warning("task %s: embedding result refused; letting lease expire", task.task_id)
+            return
         if isinstance(outcome, (Draft, PlanFailure)):
             try:
                 if isinstance(outcome, Draft):

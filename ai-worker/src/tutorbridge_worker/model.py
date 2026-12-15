@@ -18,6 +18,7 @@ class ProtocolError(Exception):
 class TaskKind(StrEnum):
     EXTRACTION = "EXTRACTION"
     PLAN_DRAFT = "PLAN_DRAFT"
+    EMBEDDING = "EMBEDDING"
 
 
 class FailureCode(StrEnum):
