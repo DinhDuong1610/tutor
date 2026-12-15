@@ -1,6 +1,6 @@
 // AUTH01 Đăng ký và chọn vai trò (UC01, FR-01)
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { StyleSheet, Text } from "react-native";
 import { useServerErrors } from "@/shared/form/serverErrors";
 import { Button } from "@/shared/ui/Button";
@@ -30,8 +30,8 @@ type Props = {
 };
 
 const ROLES = [
-  { value: "PARENT", label: "Phụ huynh", description: "Tìm gia sư" },
-  { value: "TUTOR", label: "Gia sư", description: "Nhận lớp dạy" },
+  { value: "PARENT", label: "Phụ huynh", description: "Tìm gia sư", icon: "person" },
+  { value: "TUTOR", label: "Gia sư", description: "Nhận lớp dạy", icon: "description_fill" },
 ] as const;
 
 export function RegisterScreen({ termsVersion, onGoToSignIn, onResendVerification }: Props) {
@@ -40,6 +40,7 @@ export function RegisterScreen({ termsVersion, onGoToSignIn, onResendVerificatio
     defaultValues: { email: "", displayName: "", password: "", role: undefined, termsAccepted: false as true },
   });
   const register = useRegister(termsVersion ?? "");
+  const role = useWatch({ control: form.control, name: "role" });
   const otherErrors = useServerErrors(register.error, form.setError, ["email", "displayName", "password", "role"]);
 
   if (register.state === "confirmed" && register.result) {
@@ -68,6 +69,7 @@ export function RegisterScreen({ termsVersion, onGoToSignIn, onResendVerificatio
         options={ROLES}
         layout="tiles"
       />
+      {!role ? <Text style={styles.body}>Bạn chưa chọn vai trò.</Text> : null}
       <PaperCard>
         <AccountTextField
           control={form.control}

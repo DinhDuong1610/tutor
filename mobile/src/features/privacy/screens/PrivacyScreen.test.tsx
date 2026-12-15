@@ -148,6 +148,24 @@ describe("COM04 PrivacyScreen (PARENT)", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
+  it("U5 shows one student deletion notice and support actions without offering STUDENT deletion", async () => {
+    const onSupport = jest.fn();
+    server = mockApi({
+      "GET /students": () => json(200, { items: [STUDENT, { ...STUDENT, id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", displayName: "Lan Chi" }], nextCursor: null }),
+      "GET /me/classes": () => json(200, { items: [ACTIVE_CLASS_ITEM], nextCursor: null }),
+      "GET /privacy/requests": () => json(200, { items: [], nextCursor: null }),
+    });
+    await renderScreen(<PrivacyScreen role="PARENT" onBack={jest.fn()} onSupport={onSupport} />, { session: fakeSession("PARENT") });
+    expect(await screen.findByText("Minh An, lớp 8")).toBeOnTheScreen();
+    expect(screen.getAllByText("Để xóa hồ sơ con, vui lòng gửi yêu cầu hỗ trợ.")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Yêu cầu xóa hồ sơ con ›" })).toBeNull();
+    const supportButtons = screen.getAllByRole("button", { name: "Gửi yêu cầu hỗ trợ" });
+    expect(supportButtons).toHaveLength(2);
+    await fireEvent.press(supportButtons[1]);
+    expect(onSupport).toHaveBeenCalledTimes(1);
+    expect(server.requests.some((r) => r.method === "POST")).toBe(false);
+  });
+
   it("shows active class warning, preserves password on 422 reauth error, and reuses token & Idempotency-Key across 503 retry", async () => {
     const onOpenRequest = jest.fn();
     let reauthCount = 0;
@@ -191,6 +209,7 @@ describe("COM04 PrivacyScreen (PARENT)", () => {
     expect(screen.getByText("Có 1 lớp đang hoạt động")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Yêu cầu xóa hồ sơ con ›" })).toBeNull();
     expect(screen.getByText("Để xóa hồ sơ con, vui lòng gửi yêu cầu hỗ trợ.")).toBeOnTheScreen();
+    expect(screen.getByText("Khi xác nhận xóa tài khoản, hệ thống sẽ kết thúc các lớp đang hoạt động, hủy lịch tương lai và thông báo cho phía còn lại.")).toBeOnTheScreen();
     expect(server.requests.some((r) => r.method === "POST")).toBe(false);
     expect(screen.getByText("Tiến độ kho: 1/6 kho đã xóa")).toBeOnTheScreen();
 
@@ -412,7 +431,8 @@ describe("COM04 PrivacyRequestDetailScreen (6 stores, PARTIAL_FAILURE & HELD_MIN
     expect(screen.getByText("Cơ sở dữ liệu nội dung")).toBeOnTheScreen();
     expect(screen.getByText("Kho tệp gốc và phiên bản")).toBeOnTheScreen();
     expect(screen.getByText("Đoạn văn bản đã trích xuất")).toBeOnTheScreen();
-    expect(screen.getByText("Chỉ mục tìm kiếm và embedding")).toBeOnTheScreen();
+    expect(screen.getByText("Chỉ mục tìm kiếm AI")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Theo dõi yêu cầu xóa" })).not.toHaveProp("numberOfLines", 1);
     expect(screen.getByText("Bộ nhớ đệm")).toBeOnTheScreen();
     expect(screen.getByText("Nội dung dẫn xuất và bài soạn")).toBeOnTheScreen();
     expect(screen.getByText("Mã lỗi: S3_TIMEOUT")).toBeOnTheScreen();

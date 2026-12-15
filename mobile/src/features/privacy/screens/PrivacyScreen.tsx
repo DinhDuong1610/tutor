@@ -61,6 +61,7 @@ type Props = {
   onOpenRequest?: (requestId: string) => void;
   /** Tutor only: shortcut to GS07 material detail / grant screen for quick revocation. */
   onOpenMaterial?: (classId: string, materialVersionId: string) => void;
+  onSupport?: () => void;
 };
 
 type DeletionTarget = {
@@ -78,7 +79,7 @@ export function PrivacyScreen(props: Props) {
   return props.role === "PARENT" ? <ParentPrivacy {...props} /> : <TutorPrivacy {...props} />;
 }
 
-function ParentPrivacy({ onBack, onOpenRequest }: Props) {
+function ParentPrivacy({ onBack, onOpenRequest, onSupport }: Props) {
   const session = useSession();
   const accountId = session.status === "signedIn" ? session.session.accountId : "";
   const studentsQuery = useStudents();
@@ -125,6 +126,7 @@ function ParentPrivacy({ onBack, onOpenRequest }: Props) {
               accountId={accountId}
               totalActiveClasses={totalActiveClasses}
               onSelectTarget={setTarget}
+              onSupport={onSupport}
             />
           </PrivacyBody>
         );
@@ -280,15 +282,18 @@ function ParentDataSection({
   accountId,
   totalActiveClasses,
   onSelectTarget,
+  onSupport,
 }: {
   students: readonly Student[];
   classes: readonly Class[];
   accountId: string;
   totalActiveClasses: number;
   onSelectTarget: (target: DeletionTarget) => void;
+  onSupport?: () => void;
 }) {
   return (
     <View style={styles.list}>
+      {students.length > 0 ? <Notice tone="info" message="Để xóa hồ sơ con, vui lòng gửi yêu cầu hỗ trợ." /> : null}
       {students.length === 0 ? (
         <Notice tone="info" message="Chưa có hồ sơ con nào." />
       ) : (
@@ -304,7 +309,7 @@ function ParentDataSection({
                   ? `Có ${activeClassesCount} lớp đang hoạt động`
                   : "Chưa có lớp đang hoạt động"}
               </Text>
-              <Notice tone="info" message="Để xóa hồ sơ con, vui lòng gửi yêu cầu hỗ trợ." />
+              {onSupport ? <Button variant="secondary" title="Gửi yêu cầu hỗ trợ" onPress={onSupport} /> : null}
             </PaperCard>
           );
         })
@@ -450,9 +455,11 @@ function AccountDeletionCard({
           ? `Tài khoản đang có ${activeClassesCount} lớp học hoạt động.`
           : "Không có lớp học nào đang hoạt động."}
       </Text>
+      {activeClassesCount > 0 ? (
+        <Notice tone="warning" message="Khi xác nhận xóa tài khoản, hệ thống sẽ kết thúc các lớp đang hoạt động, hủy lịch tương lai và thông báo cho phía còn lại." />
+      ) : null}
       <Button
         variant="secondary"
-        size="sm"
         style={{ alignSelf: "flex-start" }}
         title="Yêu cầu xóa tài khoản của tôi ›"
         disabled={disabled}

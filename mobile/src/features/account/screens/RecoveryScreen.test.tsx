@@ -20,11 +20,12 @@ describe("AUTH04 RecoveryScreen", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
-  it("returns to sign-in from the header without submitting recovery", async () => {
+  it("keeps one sign-in link without submitting recovery", async () => {
     server = mockApi({});
     const onGoToSignIn = jest.fn();
     await renderScreen(<RecoveryScreen onGoToSignIn={onGoToSignIn} />);
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại đăng nhập" })));
     expect(onGoToSignIn).toHaveBeenCalledTimes(1);
     expect(server.requests).toHaveLength(0);
   });

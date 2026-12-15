@@ -335,6 +335,8 @@ describe("CL03, CL01 goals/end and CL04 routes", () => {
     await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Tiến độ" })));
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Đổi, hủy và học bù" })));
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/schedule-changes`);
+    expect(await screen.findByText("Hiện không có đề nghị nào đang chờ phản hồi.")).toBeOnTheScreen();
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Xem tất cả" })));
     expect(await screen.findByText("Lớp chưa có đề nghị đổi lịch hoặc học bù nào.")).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));

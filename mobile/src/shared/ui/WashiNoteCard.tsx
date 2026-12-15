@@ -33,6 +33,8 @@ type Props = {
   /** Optional small pill tags below a quote (PH07). */
   tags?: readonly string[];
   style?: ViewStyle;
+  /** CL05 uses a plain notebook card without decorative tape over its edge. */
+  showTape?: boolean;
 };
 
 /**
@@ -51,6 +53,7 @@ export function WashiNoteCard({
   footer,
   tags,
   style,
+  showTape = true,
 }: Props) {
   const [lineBottoms, setLineBottoms] = useState<number[]>([]);
 
@@ -150,17 +153,19 @@ export function WashiNoteCard({
         ) : null}
       </View>
 
-      <View
-        testID="washi-tape"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={styles.washiTape}
-      >
-        <Svg width={68} height={16} viewBox="0 0 68 16" {...svgAccessibilityProps()}>
-          <Path d="M0 0 H68 V16 H0 Z" fill={colors.accent} fillOpacity={0.38} />
-          <Path d="M10 0 L4 16 M22 0 L16 16 M34 0 L28 16 M46 0 L40 16 M58 0 L52 16" stroke={colors.card} strokeOpacity={0.45} strokeWidth={2.2} />
-        </Svg>
-      </View>
+      {showTape ? (
+        <View
+          testID="washi-tape"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={styles.washiTape}
+        >
+          <Svg width={68} height={16} viewBox="0 0 68 16" {...svgAccessibilityProps()}>
+            <Path d="M0 0 H68 V16 H0 Z" fill={colors.accent} fillOpacity={0.38} />
+            <Path d="M10 0 L4 16 M22 0 L16 16 M34 0 L28 16 M46 0 L40 16 M58 0 L52 16" stroke={colors.card} strokeOpacity={0.45} strokeWidth={2.2} />
+          </Svg>
+        </View>
+      ) : null}
     </View>
   );
 }

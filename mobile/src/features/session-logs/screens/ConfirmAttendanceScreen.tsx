@@ -22,6 +22,7 @@ import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
+import { TopAppBar } from "@/shared/ui/TopAppBar";
 import { WashiNoteCard, type WashiNoteSection } from "@/shared/ui/WashiNoteCard";
 import { colors, radius, spacing, typography } from "@/shared/ui/theme";
 import {
@@ -130,7 +131,12 @@ export function ConfirmAttendanceScreen({
     <QueryScreen
       title="Xác nhận tham gia buổi"
       subtitle={subtitle}
-      headerRight={headerBadge ? <StatusLabel {...headerBadge} /> : undefined}
+      header={
+        <View style={{ gap: spacing.sm }}>
+          <TopAppBar title="Xác nhận tham gia buổi" subtitle={subtitle} onBack={onBack} />
+          {headerBadge ? <StatusLabel {...headerBadge} /> : null}
+        </View>
+      }
       onBack={onBack}
       query={combine(parts, combinedData)}
       placesStaleNotice
@@ -402,6 +408,7 @@ function ConfirmAttendanceBody({
           </PaperCard>
 
           <WashiNoteCard
+            showTape={false}
             title="Nhật ký chuyên môn"
             sections={sections}
             emptyMessage="Gia sư chỉ ghi điểm danh cho buổi học này."

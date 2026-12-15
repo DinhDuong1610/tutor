@@ -34,7 +34,7 @@ export const PRIVACY_STORE_LABELS: Record<PrivacyStore, string> = {
   DB_CONTENT: "Cơ sở dữ liệu nội dung",
   OBJECTS_AND_VERSIONS: "Kho tệp gốc và phiên bản",
   SEGMENTS: "Đoạn văn bản đã trích xuất",
-  RETRIEVAL_INDEX: "Chỉ mục tìm kiếm và embedding",
+  RETRIEVAL_INDEX: "Chỉ mục tìm kiếm AI",
   CACHE: "Bộ nhớ đệm",
   DERIVATIVES: "Nội dung dẫn xuất và bài soạn",
 };

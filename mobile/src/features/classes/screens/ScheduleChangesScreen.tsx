@@ -79,7 +79,7 @@ export function ScheduleChangesScreen({
             <QueryBody
               query={changes}
               empty={{
-                when: () => changes.data !== undefined && items.length === 0,
+                when: () => tab === "all" && changes.data !== undefined && items.length === 0 && !changes.hasNextPage,
                 message: "Lớp chưa có đề nghị đổi lịch hoặc học bù nào.",
                 action:
                   cls.state !== "ENDED" && onOpenSessions ? (
@@ -87,37 +87,39 @@ export function ScheduleChangesScreen({
                   ) : undefined,
               }}
             >
-              {() =>
-                visible.length === 0 ? (
-                  <Notice
-                    tone="info"
-                    message="Hiện không có đề nghị nào đang chờ phản hồi."
-                    action={
-                      <Button singleLine variant="secondary" title="Xem tất cả" onPress={() => setTab("all")} />
-                    }
-                  />
-                ) : (
-                  <View style={styles.list}>
-                    {visible.map((item) => (
-                      <ChangeRequestCard
-                        key={item.id}
-                        item={item}
-                        origin={sessionById.get(item.originalSessionId)}
-                        now={now()}
-                        onOpen={() => onOpenRequest(item.id)}
-                      />
-                    ))}
-                    {changes.hasNextPage ? (
-                      <Button singleLine
-                        variant="secondary"
-                        title="Xem thêm"
-                        busy={changes.isFetchingNextPage}
-                        onPress={() => void changes.fetchNextPage()}
-                      />
-                    ) : null}
-                  </View>
-                )
-              }
+              {() => (
+                <View style={styles.list}>
+                  {visible.length === 0 ? (
+                    <Notice
+                      tone="info"
+                      message={tab === "pending" ? "Hiện không có đề nghị nào đang chờ phản hồi." : "Chưa có đề nghị trong các trang đã tải."}
+                      action={tab === "pending" ? (
+                        <Button singleLine variant="secondary" title="Xem tất cả" onPress={() => setTab("all")} />
+                      ) : undefined}
+                    />
+                  ) : (
+                    <View style={styles.list}>
+                      {visible.map((item) => (
+                        <ChangeRequestCard
+                          key={item.id}
+                          item={item}
+                          origin={sessionById.get(item.originalSessionId)}
+                          now={now()}
+                          onOpen={() => onOpenRequest(item.id)}
+                        />
+                      ))}
+                    </View>
+                  )}
+                  {changes.hasNextPage ? (
+                    <Button singleLine
+                      variant="secondary"
+                      title="Xem thêm"
+                      busy={changes.isFetchingNextPage}
+                      onPress={() => void changes.fetchNextPage()}
+                    />
+                  ) : null}
+                </View>
+              )}
             </QueryBody>
           </View>
         );

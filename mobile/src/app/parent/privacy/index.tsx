@@ -7,6 +7,7 @@ export default function ParentPrivacyRoute() {
   return (
     <PrivacyScreen
       role="PARENT"
+      onSupport={() => router.push({ pathname: "/parent/support/new", params: { category: "PRIVACY" } })}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/parent/account"))}
       onOpenRequest={(requestId) =>
         router.push({ pathname: "/parent/privacy/[requestId]", params: { requestId } })

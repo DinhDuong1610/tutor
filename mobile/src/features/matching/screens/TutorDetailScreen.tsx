@@ -21,8 +21,8 @@ type Child = { id: string; displayName: string; grade: number };
 type TutorPublic = Candidate["tutor"];
 type Props = {
   tutorId: string;
-  runId: string;
-  needId: string;
+  runId?: string;
+  needId?: string;
   onBack: () => void;
   /** "Gửi đề nghị": PH08 for this candidate of this run (#72). */
   onSendOffer: () => void;
@@ -39,7 +39,32 @@ type Props = {
  * contact or evidence (BR07). The current public profile is read too, so a profile hidden or changed since the
  * run shows "Không còn khả dụng" instead of terms that no longer hold.
  */
-export function TutorDetailScreen({
+export function TutorDetailScreen(props: Props) {
+  return props.runId && props.needId
+    ? <MatchingTutorDetail {...props} runId={props.runId} needId={props.needId} />
+    : <PublicTutorDetail tutorId={props.tutorId} onBack={props.onBack} />;
+}
+
+/** Direct links have no matching terms: read only the approved public profile (BR07). */
+function PublicTutorDetail({ tutorId, onBack }: Pick<Props, "tutorId" | "onBack">) {
+  const current = useTutorPublic(tutorId);
+  return (
+    <QueryScreen title="Hồ sơ gia sư" onBack={onBack} query={current}>
+      {(tutor) => (
+        <ScrollView contentContainerStyle={styles.content}>
+          <ProfileSummary tutor={tutor} />
+          <View style={styles.section}>
+            <Text style={styles.heading}>Học phí (tự khai)</Text>
+            <Text style={styles.body}>{`${tutor.rateVnd60.toLocaleString("vi-VN")} ₫ / 60 phút`}</Text>
+          </View>
+          <WashiNoteCard title="Cách dạy (tự giới thiệu)" meta="Tự khai" quote={tutor.description} emptyMessage="Gia sư chưa giới thiệu phương pháp dạy." />
+        </ScrollView>
+      )}
+    </QueryScreen>
+  );
+}
+
+function MatchingTutorDetail({
   tutorId,
   runId,
   needId,
@@ -48,7 +73,7 @@ export function TutorDetailScreen({
   onOtherChild,
   onManageStudents,
   now = () => new Date(),
-}: Props) {
+}: Props & { runId: string; needId: string }) {
   const run = useMatchingRun(runId);
   const current = useTutorPublic(tutorId);
   const need = useNeed(needId);
@@ -74,7 +99,7 @@ export function TutorDetailScreen({
     refetch: () => Promise.all([run.refetch(), current.refetch(), need.refetch(), students.refetch()]),
   };
   return (
-    <QueryScreen title="Hồ sơ gia sư" headerTone="hero" onBack={onBack} query={query}>
+    <QueryScreen title="Hồ sơ gia sư" onBack={onBack} query={query}>
       {(loaded) => {
         const candidate = loaded.run.candidates.find((c) => c.tutor.tutorId === tutorId);
         const child = loaded.students.find((s) => s.id === loaded.need.data.studentId);
@@ -136,27 +161,13 @@ function Detail({
   durationMinutes: number;
 }) {
   const { tutor } = candidate;
-  const verified = verifiedLabels(tutor.verificationScopes);
   return (
     <ScrollView contentContainerStyle={styles.content}>
       {/* The run is past expiresAt: kept for reference, as PH06 shows it (Huy, #275). */}
       {expired ? (
         <Notice tone="warning" message="Kết quả này đã cũ. Tìm lại để có danh sách theo giá và lịch hiện tại." />
       ) : null}
-      <View style={{backgroundColor: colors.brandBar, borderRadius: 26, padding: 15, gap: 12}}>
-      <AvatarBadge name={tutor.displayName} size={62} tone="info" />
-      <Text accessibilityRole="header" style={styles.name}>
-        {tutor.displayName}
-      </Text>
-      <View style={styles.labels}>
-        {verified.labels.map((label) => (
-          <VerificationLabel key={label} kind="verified" text={label} />
-        ))}
-        {verified.more ? <VerificationLabel kind="verified" text={verified.more} /> : null}
-        <VerificationLabel kind="self" text={`Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`} />
-      </View>
-      </View>
-      <Text style={styles.caption}>Nhãn xác minh chỉ nói phạm vi đã kiểm minh chứng, không bảo đảm chất lượng giảng dạy.</Text>
+      <ProfileSummary tutor={tutor} />
       <View style={styles.section}>
         <Text style={styles.heading}>{childName ? `Học phí cho nhu cầu của ${childName}` : "Học phí cho nhu cầu"}</Text>
         <PriceBlock priceVndSession={candidate.priceVndSession} durationMinutes={durationMinutes} rateVnd60={tutor.rateVnd60} />
@@ -172,8 +183,31 @@ function Detail({
   );
 }
 
+function ProfileSummary({ tutor }: { tutor: TutorPublic }) {
+  const verified = verifiedLabels(tutor.verificationScopes);
+  return (
+    <>
+      <View style={styles.profile}>
+        <AvatarBadge name={tutor.displayName} size={62} tone="info" />
+        <Text accessibilityRole="header" style={styles.name}>
+          {tutor.displayName}
+        </Text>
+        <View style={styles.labels}>
+          {verified.labels.map((label) => (
+            <VerificationLabel key={label} kind="verified" text={label} />
+          ))}
+          {verified.more ? <VerificationLabel kind="verified" text={verified.more} /> : null}
+          <VerificationLabel kind="self" text={`Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`} />
+        </View>
+      </View>
+      <Text style={styles.caption}>Nhãn xác minh chỉ nói phạm vi đã kiểm minh chứng, không bảo đảm chất lượng giảng dạy.</Text>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  profile: { backgroundColor: colors.brandBar, borderRadius: 26, padding: spacing.md, gap: spacing.sm },
   content: { gap: spacing.lg, padding: spacing.md },
   name: { ...typography.title, color: colors.text },
   labels: { gap: spacing.xs },

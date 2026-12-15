@@ -929,6 +929,19 @@ describe("SegmentTabs and Checkbox (GS06, GS07)", () => {
 });
 
 describe("WashiNoteCard (#4, CL05)", () => {
+  it("U5 hides optional tape without removing the professional note", async () => {
+    await render(
+      <WashiNoteCard
+        showTape={false}
+        title="Nhật ký chuyên môn"
+        sections={[{ label: "Nhận xét chuyên môn", value: "Con trình bày rõ từng bước." }]}
+      />,
+    );
+    expect(screen.queryByTestId("washi-tape", { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByRole("header", { name: "Nhật ký chuyên môn" })).toBeOnTheScreen();
+    expect(screen.getByText("Con trình bày rõ từng bước.")).toBeOnTheScreen();
+  });
+
   it("renders title, ruled note sections, and signature without clipping text at 200%", async () => {
     await render(
       <WashiNoteCard

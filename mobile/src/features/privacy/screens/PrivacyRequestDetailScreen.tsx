@@ -7,6 +7,7 @@ import { PaperCard } from "@/shared/ui/PaperCard";
 import { QueryScreen } from "@/shared/ui/QueryScreen";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
+import { TopAppBar } from "@/shared/ui/TopAppBar";
 import { colors, spacing, typography } from "@/shared/ui/theme";
 import { usePrivacyRequest } from "../api";
 import {
@@ -31,7 +32,12 @@ export function PrivacyRequestDetailScreen({ requestId, onBack }: Props) {
   return (
     <QueryScreen
       title="Theo dõi yêu cầu xóa"
-      headerRight={badge ? <StatusLabel {...badge} /> : undefined}
+      header={
+        <View style={styles.list}>
+          <TopAppBar title="Theo dõi yêu cầu xóa" onBack={onBack} />
+          {badge ? <StatusLabel {...badge} /> : null}
+        </View>
+      }
       onBack={onBack}
       query={query}
       placesStaleNotice

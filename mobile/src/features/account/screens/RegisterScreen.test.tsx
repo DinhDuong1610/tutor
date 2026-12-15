@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { RegisterScreen } from "./RegisterScreen";
@@ -35,6 +35,26 @@ describe("AUTH01 RegisterScreen", () => {
       "Phụ huynh. Tìm gia sư",
       "Gia sư. Nhận lớp dạy",
     ]);
+  });
+
+  it("U5 shows distinct role icons, an explicit unselected state, and one selected card after each choice", async () => {
+    server = mockApi({});
+    await show();
+    expect(screen.getByText("Bạn chưa chọn vai trò.")).toBeOnTheScreen();
+    const parent = screen.getByRole("radio", { name: "Phụ huynh. Tìm gia sư" });
+    const tutor = screen.getByRole("radio", { name: "Gia sư. Nhận lớp dạy" });
+    expect(within(parent).getByTestId("icon-person", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(tutor).getByTestId("icon-description_fill", { includeHiddenElements: true })).toBeTruthy();
+    expect(parent).toHaveProp("accessibilityState", { selected: false, checked: false });
+    expect(tutor).toHaveProp("accessibilityState", { selected: false, checked: false });
+    await fireEvent.press(parent);
+    expect(parent).toHaveProp("accessibilityState", { selected: true, checked: true });
+    expect(tutor).toHaveProp("accessibilityState", { selected: false, checked: false });
+    expect(screen.queryByText("Bạn chưa chọn vai trò.")).toBeNull();
+    await fireEvent.press(tutor);
+    expect(parent).toHaveProp("accessibilityState", { selected: false, checked: false });
+    expect(tutor).toHaveProp("accessibilityState", { selected: true, checked: true });
+    expect(server.requests).toHaveLength(0);
   });
 
   it("sends the trimmed form with the chosen role and terms version, then asks to check email", async () => {
