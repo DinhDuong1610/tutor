@@ -1,5 +1,6 @@
 package com.tutorbridge.classes.internal;
 
+import com.tutorbridge.classes.api.TeachingLocation;
 import com.tutorbridge.classes.api.AcceptOffer;
 import com.tutorbridge.identity.api.Parties;
 import com.tutorbridge.platform.api.Actor;
@@ -37,7 +38,7 @@ public class AcceptOfferService implements AcceptOffer {
     private record Offer(
             UUID id, UUID needId, UUID needVersionId, UUID tutorId, UUID profileId, long revision, String state,
             String goalSnapshot, int durationMinutes, int rateVnd60, int priceVndSession, Instant sentAt,
-            Instant expiresAt) {}
+            Instant expiresAt, String teachingMode, String wardCode) {}
 
     private record Need(UUID studentId, String status, UUID currentVersionId) {}
 
@@ -123,7 +124,7 @@ public class AcceptOfferService implements AcceptOffer {
                 .param(ref.needId()).query(Need.class).single();
         Offer offer = jdbc.sql("""
                 select id, need_id, need_version_id, tutor_id, profile_id, revision, state, goal_snapshot,
-                       duration_minutes, rate_vnd_60 as rate_vnd60, price_vnd_session, sent_at, expires_at
+                       duration_minutes, rate_vnd_60 as rate_vnd60, price_vnd_session, sent_at, expires_at, teaching_mode, ward_code
                 from class_offers where id = ? for update
                 """).param(offerId).query(Offer.class).single();
         // Need, offer, then the account, under FOR SHARE (INV-16; TX06 takes offer then account too): locked
@@ -154,7 +155,7 @@ public class AcceptOfferService implements AcceptOffer {
         requireSessionsAvailable(offerId, "TUTOR", offer.tutorId());
 
         UUID classId = createClass(offer, need.studentId());
-        UUID goalId = createGoal(classId, offer, parentId);
+        createGoal(classId, offer, parentId);
         jdbc.sql("""
                 insert into lesson_sessions(id, class_id, ordinal, during, state)
                 select gen_random_uuid(), ?, ordinal, during, 'SCHEDULED'
@@ -189,8 +190,7 @@ public class AcceptOfferService implements AcceptOffer {
         evaluation.publish("class.created",actorId,offer.needId(),classId,"1","CREATED");
         receipts.succeed(receipt.id(), RESULT_TYPE, classId);
 
-        return new AcceptedClass(classId, need.studentId(), studentName(need.studentId()), offer.tutorId(), 1,
-                "WAITING", offer.priceVndSession(), offer.durationMinutes(), goalId, offer.goalSnapshot(), receipt.id());
+        return load(classId, receipt.id());
     }
 
     /** ADR-0007: shared with calendar replacement, ascending hash order, 5 second lock_timeout. */
@@ -223,10 +223,10 @@ public class AcceptOfferService implements AcceptOffer {
         UUID classId = UUID.randomUUID();
         jdbc.sql("""
                 insert into classes(id, originating_need_id, accepted_offer_id, student_id, tutor_id, status,
-                                    duration_minutes, price_vnd_session)
-                values (?, ?, ?, ?, ?, 'WAITING', ?, ?)
+                                    duration_minutes, price_vnd_session, teaching_mode, ward_code)
+                values (?, ?, ?, ?, ?, 'WAITING', ?, ?, ?, ?)
                 """).params(classId, offer.needId(), offer.id(), studentId, offer.tutorId(),
-                        offer.durationMinutes(), offer.priceVndSession()).update();
+                        offer.durationMinutes(), offer.priceVndSession(), offer.teachingMode(), offer.wardCode()).update();
         return classId;
     }
 
@@ -245,16 +245,19 @@ public class AcceptOfferService implements AcceptOffer {
     private AcceptedClass load(UUID classId, UUID operationId) {
         return jdbc.sql("""
                 select c.id, c.student_id, c.tutor_id, c.revision, c.status as state, c.price_vnd_session,
-                       c.duration_minutes, g.id as effective_goal_version_id, g.goal
+                       c.duration_minutes, g.id as effective_goal_version_id, g.goal, c.teaching_mode, c.ward_code, d.name as ward_name
                 from classes c
                 join class_goal_versions g on g.class_id = c.id and g.status = 'EFFECTIVE'
+                left join admin_divisions d on d.code=c.ward_code
                 where c.id = ?
                 """).param(classId).query((rs, n) -> {
                     UUID student = rs.getObject("student_id", UUID.class);
                     return new AcceptedClass(rs.getObject("id", UUID.class), student, studentName(student),
                             rs.getObject("tutor_id", UUID.class), rs.getLong("revision"), rs.getString("state"),
                             rs.getInt("price_vnd_session"), rs.getInt("duration_minutes"),
-                            rs.getObject("effective_goal_version_id", UUID.class), rs.getString("goal"), operationId);
+                            rs.getObject("effective_goal_version_id", UUID.class), rs.getString("goal"), operationId,
+                            new TeachingLocation(rs.getString("teaching_mode"),
+                                    rs.getString("ward_code"), rs.getString("ward_name")));
                 }).single();
     }
 

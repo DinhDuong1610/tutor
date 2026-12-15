@@ -21,13 +21,14 @@ class ClassRepository {
      * and the service can tell that broken invariant apart from a class the caller may not read.
      */
     record Row(UUID id, UUID studentId, UUID tutorId, long revision, String state, int priceVndSession,
-            int durationMinutes, UUID effectiveGoalVersionId, String goal, Instant createdAt) {}
+            int durationMinutes, UUID effectiveGoalVersionId, String goal, Instant createdAt, String teachingMode, String wardCode, String wardName) {}
 
     private static final String SELECT = """
             select c.id, c.student_id, c.tutor_id, c.revision, c.status as state, c.price_vnd_session,
-                   c.duration_minutes, g.id as effective_goal_version_id, g.goal, c.created_at
+                   c.duration_minutes, g.id as effective_goal_version_id, g.goal, c.created_at, c.teaching_mode, c.ward_code, d.name as ward_name
             from classes c
             left join class_goal_versions g on g.class_id = c.id and g.status = 'EFFECTIVE'
+            left join admin_divisions d on d.code=c.ward_code
             """;
 
     record SessionRow(UUID id, UUID classId, int ordinal, long revision, String state, Instant start, Instant end,

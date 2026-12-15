@@ -54,7 +54,9 @@ class AcceptOfferConcurrencyTest extends IntegrationTest {
     OfferFixture fixture;
 
     @BeforeAll
-    static void startSecondInstance() {
+    static void startSecondInstance(@Autowired AcceptOffer migratedFirstInstance) {
+        // Bootstrap the migrating instance before the second instance's catalog runner reads the DB.
+        assertThat(migratedFirstInstance).isNotNull();
         secondInstance = new SpringApplicationBuilder(TutorBridgeApplication.class)
                 .web(WebApplicationType.NONE)
                 .run(java.util.stream.Stream.concat(

@@ -1,0 +1,4 @@
+code,name,level,province_code,latitude,longitude
+01,Thành phố Hà Nội,PROVINCE,,,
+79,Thành phố Hồ Chí Minh,PROVINCE,,,
+00001,Phường Ba Đình,WARD,01,,

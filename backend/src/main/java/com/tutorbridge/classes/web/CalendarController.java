@@ -1,5 +1,6 @@
 package com.tutorbridge.classes.web;
 
+import org.springframework.web.bind.annotation.PostMapping;
 import com.tutorbridge.classes.internal.CalendarService;
 import com.tutorbridge.platform.api.Actor;
 import com.tutorbridge.platform.api.Etag;
@@ -48,6 +49,11 @@ class CalendarController {
     ResponseEntity<CalendarService.Calendar> replaceTutorCalendar(@AuthenticationPrincipal Actor actor,
             IdempotencyKey key, WritePrecondition precondition, @Valid @RequestBody CalendarInput input) {
         return withEtag(calendars.replaceTutorCalendar(actor, key, precondition, input.timezone(), windows(input)));
+    }
+
+    @PostMapping("/api/v1/me/tutor-calendar/confirmation")
+    CalendarService.Confirmation confirmTutorAvailability(@AuthenticationPrincipal Actor actor, IdempotencyKey key) {
+        return calendars.confirmTutorAvailability(actor, key);
     }
 
     @GetMapping("/api/v1/students/{studentId}/calendar")
