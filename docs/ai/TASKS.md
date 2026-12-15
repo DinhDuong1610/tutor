@@ -4,7 +4,7 @@ Chỉ Claude (S0) sửa file này khi tích hợp. Agent của luồng ghi trạ
 
 Trạng thái: `chờ` · `đang làm` · `chờ gộp` · `đã gộp` · `vướng`.
 
-Cập nhật 16/12/2026: P0 đã nghiệm thu nội bộ, chờ Đính xác nhận. **CR-017** (gợi ý gia sư bằng AI và địa điểm, FK-23, FK-24) đang triển khai theo [PLAN-MATCHING-AI.md](PLAN-MATCHING-AI.md), brief ở `docs/ai/streams/matching/`. M0 (CR, hợp đồng `a8a993c`, ADR-0013, dải migration) xong. Đang chạy: M1 (S3 Codex), M2 (S5 Codex), M3 (S1 Codex), M7a (S6 Gemini), M0-UI (S0, Figma).
+Cập nhật 16/12/2026: P0 đã nghiệm thu nội bộ, chờ Đính xác nhận. **CR-017** (gợi ý gia sư bằng AI và địa điểm, FK-23..FK-26) theo [PLAN-MATCHING-AI.md](PLAN-MATCHING-AI.md), brief `docs/ai/streams/matching/`. Đã gộp vào `dev`: M0, M0-UI (FK-25), M1, M2, M3, M4 (model thật chạy, 46 test), M7a, M7, M8. Đang chạy: M13 (S3 Codex: nối M1–M3, sửa 6 test lỗi và treo của cổng backend), M5 (S4 Codex: matching v2). Chờ: M12 (sau M13), M6, M9, M10, M11. **Cổng backend `dev` đang đỏ** cho tới khi M13 xong.
 
 | Luồng | Agent | Khe | Đã gộp | Lát tiếp theo |
 |---|---|---|---|---|
