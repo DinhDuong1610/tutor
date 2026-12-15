@@ -2,6 +2,13 @@
 
 Cập nhật: 13/12/2026, Claude (S0).
 
+## 16/12/2026 sáng: CR-017 gợi ý gia sư bằng AI và địa điểm (S0)
+- Đính chốt danh mục tiêu chí (FK-23) và duyệt kế hoạch [PLAN-MATCHING-AI.md](PLAN-MATCHING-AI.md) cùng 10 điểm theo đề xuất S0 (FK-24). CR-017 hiệu lực; INV-39 (khoảng đệm), INV-41 mở rộng; ADR-0013 (embedding `multilingual-e5-small` chạy bằng ONNX trên máy).
+- M0 xong: hợp đồng công khai 151→154 thao tác, nội bộ 8→10 (`a8a993c`; trường phản hồi mới để không bắt buộc tới khi các gói điền); `ContractTest`, `InternalContractTest` đạt; typecheck đạt. Dải migration V56–V66 ở DECISIONS "Manager chọn"; gộp theo số tăng dần.
+- Đợt 2 đang chạy (dispatch nền): M1 S3, M2 S5, M3 S1 (Codex); M7a S6 (Gemini, chỉ component và hook, chưa nối màn); M0-UI (frame Figma, chờ Đính duyệt). Phụ lục B danh sách chọn chờ Đính duyệt câu chữ.
+- Docker Desktop đã được S0 bật lại để chạy Testcontainers.
+- Tiếp theo: rà và gộp M1→M2→M3 theo số migration, chạy cổng; đợt 3 M4 (S2), M5 (S4), M8 (S7), M12 (S5); M7 khi frame được duyệt.
+
 ## 16/12/2026: dữ liệu demo như thật, chạy trên iPhone (S0)
 - FK-22: S4-8 đã gộp `dev` (`61157ba`): nội dung seed tiếng Việt tự nhiên, bỏ `[DEMO]`; PH-A 2 con, GS-1 3 lớp, L1 luôn ≥2 buổi tương lai, bài soạn MANUAL đã công bố, thông báo đã/chưa đọc. Email giữ `*@demo.test`. Test seed 12/12; smoke trên DB sạch **17/17**.
 - `TB_DEMO_PASSWORD` phải 15–128 ký tự (quy tắc UC01, `PasswordHasher`); Đính đã đổi mật khẩu mới trong `.env`.
