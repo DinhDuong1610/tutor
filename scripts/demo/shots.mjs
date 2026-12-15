@@ -1,6 +1,7 @@
 // Progress screenshots of the Expo web build (S0). Needs the stack from up.ps1, seed.ps1 data and
 // TB_DEMO_PASSWORD in the environment (never printed). Usage:
 //   node scripts/demo/shots.mjs <outDir> <role-email> <name>=<path> ...
+// Pass "-" as <role-email> to capture signed-out screens (no sign-in).
 // A path may contain {class}: the first class link found on the role's home screen.
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -9,7 +10,8 @@ import { tmpdir } from "node:os";
 
 const [outDir, email, ...shots] = process.argv.slice(2);
 const password = process.env.TB_DEMO_PASSWORD;
-if (!outDir || !email || !password) throw new Error("usage: shots.mjs <outDir> <email> name=path ... (TB_DEMO_PASSWORD set)");
+const signedOut = email === "-";
+if (!outDir || !email || (!password && !signedOut)) throw new Error("usage: shots.mjs <outDir> <email> name=path ... (TB_DEMO_PASSWORD set)");
 const base = process.env.TB_EXPO_URL ?? "http://localhost:8081";
 const edge = process.env.EDGE ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const port = 9300 + Math.floor(Math.random() * 500);
@@ -57,6 +59,7 @@ try {
   await connect();
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  if (!signedOut) {
   await go("/sign-in");
   // React Native Web inputs: set through the native setter so React sees the change.
   let ok = false;
@@ -82,6 +85,7 @@ try {
     throw new Error(`sign-in form not found: ${seen}`);
   }
   await sleep(5000);
+  }
   let classPath = null;
   for (const spec of shots) {
     const [name, rawPath] = spec.split("=");
