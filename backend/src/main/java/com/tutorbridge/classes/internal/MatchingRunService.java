@@ -7,6 +7,9 @@ import com.tutorbridge.classes.internal.MatchingRepository.TutorFree;
 import com.tutorbridge.classes.internal.MatchingSchedule.Interval;
 import com.tutorbridge.identity.api.Parties;
 import com.tutorbridge.identity.api.Parties.PublicTutor;
+import com.tutorbridge.identity.api.Parties.MatchableTutor;
+import com.tutorbridge.classes.api.EmbeddingsIdentity;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.tutorbridge.platform.api.Actor;
 import com.tutorbridge.platform.api.ApiException;
 import com.tutorbridge.platform.api.ApiException.FieldProblem;
@@ -31,6 +34,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataAccessException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
@@ -56,8 +60,8 @@ public class MatchingRunService {
     /** Q5: a run can be used for 24 hours; afterwards PH06 says it is old and no offer is sent from it. */
     static final Duration RUN_LIFETIME = Duration.ofHours(24);
     static final String COMMAND = "CREATE_MATCHING_RUN";
-    static final String ALGORITHM_B = "B-v1";
-    static final String ALGORITHM_S = "S-v1";
+    static final String ALGORITHM_B = "B-v2";
+    static final String ALGORITHM_S = "S-v2";
     static final String AI_RANKING_UNAVAILABLE = "AI_RANKING_UNAVAILABLE";
     /** The separate event of a B run (BR03, INV-38). The name is the agent's choice, see #215. */
     static final String FALLBACK_USED = "MATCHING_FALLBACK_USED";
@@ -75,19 +79,29 @@ public class MatchingRunService {
 
     /** {@code TutorPublic}: no contact, no evidence (BR07, INV-60). */
     public record TutorView(UUID tutorId, UUID profileVersionId, String displayName, String description,
-            int rateVnd60, int experienceMonths, String experienceLabel, List<String> verificationScopes) {}
+            int rateVnd60, int experienceMonths, String experienceLabel, List<String> verificationScopes,
+            String teachingMode, List<String> verifiedKinds, String occupation, List<String> onlineTools) {}
+
+    public record Scores(BigDecimal s, BigDecimal e, BigDecimal a, BigDecimal m, BigDecimal v, BigDecimal d,
+            BigDecimal total) {}
+    public record ReasonItem(String text, String source) {}
 
     /** {@code Candidate}. */
     public record Candidate(TutorView tutor, int rank, int priceVndSession, List<Window> commonSchedule,
-            List<String> reasons, UUID tutorCalendarVersionId) {}
+            List<String> reasons, UUID tutorCalendarVersionId, List<ReasonItem> reasonItems,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Scores scores, Double distanceKm,
+            boolean pinnedPrevious, String history, BigDecimal responseTimeHours) {}
 
     /** {@code MatchingRun}. */
     public record MatchingRun(UUID id, UUID needVersionId, String mode, String status, Instant expiresAt,
-            List<Candidate> candidates, String failureCode, UUID studentCalendarVersionId) {}
+            List<Candidate> candidates, String failureCode, UUID studentCalendarVersionId, String algorithmVersion,
+            int excludedMissingVector) {}
 
     /** A tutor that passed every hard filter, with what is stored for it. */
     private record Passed(PublicTutor tutor, UUID calendarId, int price, List<Interval> sessions, BigDecimal e,
-            BigDecimal a, BigDecimal score) {}
+            BigDecimal a, BigDecimal score, Scores scores, Double distanceKm, String history,
+            BigDecimal responseHours, List<ReasonItem> reasonItems) {}
+    private record Ranked(List<Passed> candidates, int excluded) {}
 
     private final MatchingRepository runs;
     private final ResourceLocks locks;
@@ -98,9 +112,12 @@ public class MatchingRunService {
     private final Clock clock;
     private final IdGenerator ids;
     private final FunnelEvents evaluation;
+    private final MatchingV2Repository v2;
+    private final ObjectProvider<EmbeddingsIdentity> embeddingIdentity;
 
     MatchingRunService(MatchingRepository runs, ResourceLocks locks, Parties parties, CommandReceipts receipts,
-            AuditEvents audit, TransactionOperations transactions, Clock clock, IdGenerator ids, FunnelEvents evaluation) {
+            AuditEvents audit, TransactionOperations transactions, Clock clock, IdGenerator ids, FunnelEvents evaluation,
+            MatchingV2Repository v2, ObjectProvider<EmbeddingsIdentity> embeddingIdentity) {
         this.runs = runs;
         this.locks = locks;
         this.parties = parties;
@@ -110,6 +127,8 @@ public class MatchingRunService {
         this.clock = clock;
         this.ids = ids;
         this.evaluation=evaluation;
+        this.v2=v2;
+        this.embeddingIdentity=embeddingIdentity;
     }
 
     public Receipted<MatchingRun> create(Actor actor, UUID needId, IdempotencyKey key,
@@ -155,27 +174,36 @@ public class MatchingRunService {
         }
         Instant now = clock.instant();
         UUID runId = ids.generateId();
-        if ("S".equals(input.mode())) {
-            // Q1: OP-11 is open, so S cannot rank; a FAILED run, not an empty one (AC-UC05-04).
-            runs.insertRun(runId, need.versionId(), "S", ALGORITHM_S, "FAILED", AI_RANKING_UNAVAILABLE, now,
+        boolean semantic = "S".equals(input.mode());
+        String config = semantic ? v2.activeConfig() : null;
+        String algorithm = semantic ? ALGORITHM_S : ALGORITHM_B;
+        if (semantic && config == null) {
+            runs.insertRun(runId, need.versionId(), "S", algorithm, "FAILED", AI_RANKING_UNAVAILABLE, now,
                     now.plus(RUN_LIFETIME));
-            audit.record(actor.accountId(), receipt.id(), "MATCHING_AI_UNAVAILABLE", "MATCHING_RUN", runId,
-                    "FAILED");
+            audit.record(actor.accountId(), receipt.id(), "MATCHING_AI_UNAVAILABLE", "MATCHING_RUN", runId, "FAILED");
         } else {
-            runs.insertRun(runId, need.versionId(), "B", ALGORITHM_B, "COMPLETED", null, now,
-                    now.plus(RUN_LIFETIME));
-            List<Passed> ranked = rank(need, now);
-            for (int i = 0; i < ranked.size(); i++) {
-                Passed p = ranked.get(i);
-                runs.insertCandidate(runId, new CandidateRow(p.tutor().tutorId(), p.tutor().profileVersionId(),
-                        p.calendarId(), i + 1, p.e(), p.a(), p.score(), p.price()), p.sessions());
+            var criteria = v2.criteria(need.versionId());
+            if (semantic) {
+                String sha = EmbeddingText.build("NEED_VERSION", criteria.goal(),
+                        parties.familyDisplayNames(need.studentId())).sha();
+                if (!v2.needVector(need.versionId(), config, sha)) throw new EmbeddingPending();
             }
-            // BR03, INV-38: B is used only on the parent's choice, and that use is its own event, empty
-            // or not. A replay returns above, so it never records a second one.
-            audit.record(actor.accountId(), receipt.id(), FALLBACK_USED, "MATCHING_RUN", runId, "COMPLETED");
+            Ranked ranked = rank(need, criteria, semantic, config, actor.accountId(), now);
+            runs.insertRun(runId, need.versionId(), input.mode(), algorithm, "COMPLETED", null, now,
+                    now.plus(RUN_LIFETIME));
+            v2.metadata(runId, config, ranked.excluded());
+            for (int i=0; i<ranked.candidates().size(); i++) {
+                Passed p = ranked.candidates().get(i);
+                boolean pinned = i>=TOP;
+                runs.insertCandidate(runId, new CandidateRow(p.tutor().tutorId(), p.tutor().profileVersionId(),
+                        p.calendarId(), pinned ? 6+i-TOP : i+1, p.e(), p.a(), p.score(), p.price()), p.sessions());
+                v2.snapshot(runId, p.tutor().tutorId(), new MatchingV2Repository.Snapshot(p.scores(),p.distanceKm(),
+                        pinned,p.history(),p.responseHours(),p.reasonItems()));
+            }
+            if (!semantic) audit.record(actor.accountId(), receipt.id(), FALLBACK_USED, "MATCHING_RUN", runId, "COMPLETED");
         }
         var saved=runs.findRun(runId).orElseThrow();
-        evaluation.publish("matching.completed",actor.accountId(),needId,runId,input.mode()+"-v1",saved.status());
+        evaluation.publish("matching.completed",actor.accountId(),needId,runId,algorithm,saved.status());
         receipts.succeed(receipt.id(), RESULT_TYPE, runId);
         // The answer is read back as getMatchingRun reads it, so both always say the same.
         return new Receipted<>(read(runs.findRun(runId).orElseThrow()), receipt.id());
@@ -192,76 +220,185 @@ public class MatchingRunService {
         });
     }
 
+    /** The exception escapes TransactionOperations, rolling back the provisional receipt as well. */
+    public static final class EmbeddingPending extends ApiException {
+        EmbeddingPending() {
+            super(HttpStatus.CONFLICT,"EMBEDDING_PENDING","Đang chuẩn bị dữ liệu gợi ý. Vui lòng thử lại sau.");
+        }
+    }
+
+    public UUID hide(Actor actor, UUID needId, UUID tutorId, IdempotencyKey key) {
+        requireParentRole(actor);
+        try {
+            return transactions.execute(status -> {
+                locks.limitWait();
+                var receipt=receipts.begin(actor.accountId(),"HIDE_TUTOR_FOR_NEED",key.value(),
+                        Map.of("needId",needId,"tutorId",tutorId));
+                var need=runs.lockNeedShared(needId).orElseThrow(MatchingRunService::needNotFound);
+                if (!parties.isOwnStudent(actor.accountId(),need.studentId())) throw needNotFound();
+                if (receipt.replay()) return receipt.id();
+                if (parties.currentPublicTutor(tutorId).isEmpty() && !v2.wasSuggested(needId,tutorId)) {
+                    throw new ApiException(HttpStatus.NOT_FOUND,"TUTOR_NOT_FOUND","Không tìm thấy gia sư.");
+                }
+                v2.hide(needId,tutorId,clock.instant());
+                receipts.succeed(receipt.id(),"LEARNING_NEED",needId);
+                return receipt.id();
+            });
+        } catch (DataAccessException e) {
+            if (ResourceLocks.timedOut(e)) throw ResourceLocks.busy();
+            throw e;
+        }
+    }
+
     /**
      * BR01–BR04 and the B score: every hard filter before any score, up to 5 real candidates, nothing
      * relaxed (TX03). Tutors are read a page at a time and only the best 5 so far are kept (INV-81).
      */
-    private List<Passed> rank(NeedVersion need, Instant now) {
-        int duration = need.durationMinutes();
-        int budget = need.budgetVndSession();
-        Interval cycle = MatchingSchedule.cycle(need.cycleStartDate());
-        Instant from = cycle.start().isAfter(now) ? cycle.start() : now;
-        List<Interval> preferred = runs.preferredWindows(need.studentCalendarId(), cycle);
-        // ceil(rate × D / 60) <= budget exactly when rate <= floor(budget × 60 / D), so the price filter goes to SQL.
-        int maxRate = (int) Math.min(Integer.MAX_VALUE, (long) budget * 60 / duration);
-        Comparator<Passed> order = Comparator.comparing(Passed::score).reversed()
-                .thenComparing(Comparator.comparing(Passed::e).reversed())
-                // PostgreSQL orders uuid by its bytes, which is the order of the lowercase text form.
-                .thenComparing(p -> p.tutor().tutorId().toString());
-        List<Passed> best = new ArrayList<>();
-        UUID after = null;
+    private Ranked rank(NeedVersion need, MatchingV2Repository.Criteria criteria, boolean semantic,
+            String config, UUID parent, Instant now) {
+        int duration=need.durationMinutes();
+        Interval cycle=MatchingSchedule.cycle(need.cycleStartDate());
+        Instant from=cycle.start().isAfter(now)?cycle.start():now;
+        List<Interval> preferred=runs.preferredWindows(need.studentCalendarId(),cycle);
+        int maxRate=(int)Math.min(Integer.MAX_VALUE,(long)need.budgetVndSession()*60/duration);
+        Comparator<Passed> order=Comparator.comparing(Passed::score).reversed();
+        if (semantic) order=order.thenComparing(p->p.scores().s(),Comparator.reverseOrder());
+        order=order.thenComparing(p->p.scores().m(),Comparator.reverseOrder())
+                .thenComparing(Passed::e,Comparator.reverseOrder())
+                .thenComparing(p->p.scores().d()==null?BigDecimal.ZERO:p.scores().d(),Comparator.reverseOrder())
+                .thenComparing(p->p.tutor().tutorId().toString());
+        List<Passed> best=new ArrayList<>(), previous=new ArrayList<>();
+        List<UUID> siblings=parties.ownStudentIds(parent);
+        int excluded=0;
+        UUID after=null;
         while (true) {
-            List<PublicTutor> page = parties.matchableTutors(maxRate, after, PAGE);
-            Map<UUID, TutorFree> free = runs.commonFree(need.studentId(), need.studentCalendarId(),
-                    page.stream().map(PublicTutor::tutorId).toList(), from, cycle.end());
-            for (PublicTutor tutor : page) {
-                int price = MatchingSchedule.sessionPrice(tutor.rateVnd60(), duration);
-                TutorFree common = free.get(tutor.tutorId());
-                if (price > budget || common == null) {
-                    continue;
+            var page=parties.matchableTutors(new Parties.TutorFilter(criteria.mode(),criteria.gender(),
+                    criteria.criminal(),maxRate),after,PAGE);
+            var free=runs.commonFree(need.studentId(),need.studentCalendarId(),
+                    page.stream().map(t->t.tutor().tutorId()).toList(),from,cycle.end());
+            for (var match:page) {
+                var tutor=match.tutor();
+                TutorFree common=free.get(tutor.tutorId());
+                if (common==null || !v2.eligible(need.needId(),tutor.tutorId(),common.calendarId(),now,
+                        match.maxActiveClasses(),match.availableUntil(),need.cycleStartDate().plusDays(27))) continue;
+                var location=location(criteria,match);
+                if (!location.allowed()) continue;
+                var sessions=MatchingSchedule.sessions(need.cycleStartDate(),duration,need.frequency(),now,common.free(),preferred);
+                if (sessions.isEmpty()) continue;
+                BigDecimal s=null;
+                if (semantic) {
+                    var identity=embeddingIdentity.getIfAvailable();
+                    var profile=identity==null?Optional.<EmbeddingsIdentity.Profile>empty():identity.profile(tutor.profileVersionId());
+                    var cosine=profile.flatMap(p->v2.cosine(need.versionId(),tutor.profileVersionId(),config,
+                            EmbeddingText.build("TUTOR_PROFILE",p.text(),p.privateNames()).sha()));
+                    if (cosine.isEmpty()) { excluded++; continue; }
+                    s=MatchingScore.semantic(cosine.get());
                 }
-                Optional<List<Interval>> sessions = MatchingSchedule.sessions(need.cycleStartDate(), duration,
-                        need.frequency(), now, common.free(), preferred);
-                if (sessions.isEmpty()) {
-                    continue;
-                }
-                BigDecimal e = MatchingSchedule.e(tutor.experienceMonths());
-                BigDecimal a = MatchingSchedule.a(MatchingSchedule.fittingWindows(preferred, common.free(), duration),
-                        preferred.size());
-                best.add(new Passed(tutor, common.calendarId(), price, sessions.get(), e, a, MatchingSchedule.b(e, a)));
+                BigDecimal e=MatchingSchedule.e(tutor.experienceMonths());
+                BigDecimal a=MatchingSchedule.a(MatchingSchedule.fittingWindows(preferred,common.free(),duration),preferred.size());
+                BigDecimal m=MatchingScore.preferences(criteria.goals(),criteria.curriculum(),criteria.styles(),
+                        match.learningGoalsTaught(),match.curricula(),match.teachingStyles());
+                BigDecimal v=MatchingScore.rounded(match.v());
+                boolean inPerson="IN_PERSON".equals(criteria.mode());
+                BigDecimal d=inPerson?MatchingScore.distance(location.km(),location.radius()):null;
+                BigDecimal total=MatchingScore.total(semantic,inPerson,s,e,a,d,m,v);
+                String history=v2.history(tutor.tutorId(),need.studentId(),siblings);
+                int price=MatchingSchedule.sessionPrice(tutor.rateVnd60(),duration);
+                Double km=location.km()==null?null:BigDecimal.valueOf(location.km()).setScale(1,java.math.RoundingMode.HALF_UP).doubleValue();
+                BigDecimal hours=v2.responseHours(tutor.tutorId());
+                var reasons=reasonItems(need,tutor,price,a,preferred.size(),km,history,hours);
+                Passed passed=new Passed(tutor,common.calendarId(),price,sessions.get(),e,a,total,
+                        new Scores(s,e,a,m,v,d,total),km,history,hours,reasons);
+                best.add(passed);
+                if ("THIS_STUDENT".equals(history)) previous.add(passed);
             }
-            best.sort(order);
-            if (best.size() > TOP) {
-                best = new ArrayList<>(best.subList(0, TOP));
-            }
-            if (page.size() < PAGE) {
-                return best;
-            }
-            after = page.getLast().tutorId();
+            best.sort(order); previous.sort(order);
+            if (best.size()>TOP) best=new ArrayList<>(best.subList(0,TOP));
+            // Keep at most eight historic tutors: at most five can also be in the main top five.
+            if (previous.size()>TOP+3) previous=new ArrayList<>(previous.subList(0,TOP+3));
+            if (page.size()<PAGE) break;
+            after=page.getLast().tutor().tutorId();
         }
+        var selected=best.stream().map(p->p.tutor().tutorId()).collect(Collectors.toSet());
+        best.addAll(previous.stream().filter(p->!selected.contains(p.tutor().tutorId())).limit(3).toList());
+        return new Ranked(List.copyOf(best),excluded);
+    }
+
+    private record Location(boolean allowed, Double km, double radius) {}
+    private Location location(MatchingV2Repository.Criteria need, MatchableTutor tutor) {
+        boolean required="IN_PERSON".equals(need.mode())
+                || "BOTH".equals(need.mode()) && "IN_PERSON".equals(tutor.tutor().teachingMode());
+        if ("ONLINE".equals(need.mode()) || "ONLINE".equals(tutor.tutor().teachingMode())) return new Location(true,null,10);
+        var child=v2.place(need.ward()).orElse(null);
+        var base=v2.place(tutor.baseWardCode()).orElse(null);
+        if (child==null || base==null || child.latitude()==null || base.latitude()==null || tutor.teachingArea()==null) {
+            org.slf4j.LoggerFactory.getLogger(MatchingRunService.class).info("Matching excluded tutor: MISSING_WARD_COORDINATES");
+            return new Location(!required,null,10);
+        }
+        double km=MatchingScore.haversine(child.latitude(),child.longitude(),base.latitude(),base.longitude());
+        var area=tutor.teachingArea();
+        if ("RADIUS".equals(area.kind())) return new Location(!required || area.radiusKm()!=null && km<=area.radiusKm(),km,
+                area.radiusKm()==null?10:area.radiusKm());
+        return new Location(!required || "LIST".equals(area.kind()) && (area.divisionCodes().contains(need.ward())
+                || area.divisionCodes().contains(child.province())),km,10);
     }
 
     /** A stored run as the contract shows it; the profile is the version of the run (Q7). */
     private MatchingRun read(RunRow run) {
         List<CandidateRow> rows = runs.candidates(run.id());
+        var metadata=v2.metadata(run.id());
+        var snapshots=v2.snapshots(run.id());
         List<Candidate> candidates = List.of();
         if (!rows.isEmpty()) {
-            Map<UUID, PublicTutor> tutors = parties.publicTutorsByProfile(
-                    rows.stream().map(CandidateRow::profileId).toList()).stream()
-                    .collect(Collectors.toMap(PublicTutor::profileVersionId, Function.identity()));
+            // Parties v1 accepts at most five profile IDs per call; pinned candidates are a second page.
+            Map<UUID, PublicTutor> tutors = new LinkedHashMap<>();
+            for (int i=0;i<rows.size();i+=TOP) {
+                parties.publicTutorsByProfile(rows.subList(i,Math.min(i+TOP,rows.size())).stream()
+                        .map(CandidateRow::profileId).toList()).forEach(t->tutors.put(t.profileVersionId(),t));
+            }
             Map<UUID, List<Interval>> sessions = runs.sessions(run.id());
             int windows = runs.preferredWindows(run.studentCalendarId(), MatchingSchedule.cycle(run.cycleStartDate()))
                     .size();
             candidates = rows.stream().map(row -> {
                 PublicTutor tutor = tutors.get(row.profileId());
+                var snapshot=snapshots.get(row.tutorId());
+                List<ReasonItem> items=snapshot==null?reasons(run,row,tutor,windows).stream()
+                        .map(t->new ReasonItem(t,t.startsWith("Kinh nghiệm")?"SELF_DECLARED":
+                                t.startsWith("Đã xác minh")?"VERIFIED":"SYSTEM")).toList():snapshot.reasonItems();
                 return new Candidate(view(tutor), row.rank(), row.quotedPrice(),
                         sessions.getOrDefault(row.tutorId(), List.of()).stream()
                                 .map(s -> new Window(s.start(), s.end())).toList(),
-                        reasons(run, row, tutor, windows), row.tutorCalendarId());
+                        items.stream().map(ReasonItem::text).toList(), row.tutorCalendarId(),items,
+                        snapshot==null?null:snapshot.scores(),snapshot==null?null:snapshot.distanceKm(),
+                        snapshot!=null && snapshot.pinnedPrevious(),snapshot==null?"NONE":snapshot.history(),
+                        snapshot==null?null:snapshot.responseTimeHours());
             }).toList();
         }
         return new MatchingRun(run.id(), run.needVersionId(), run.mode(), run.status(), run.expiresAt(), candidates,
-                run.failureCode(), run.studentCalendarId());
+                run.failureCode(), run.studentCalendarId(),metadata.algorithmVersion(),metadata.excludedMissingVector());
+    }
+
+    private static List<ReasonItem> reasonItems(NeedVersion need, PublicTutor tutor, int price, BigDecimal a,
+            int windows, Double km, String history, BigDecimal responseHours) {
+        List<ReasonItem> items=new ArrayList<>();
+        items.add(new ReasonItem("Giá %s một buổi %d phút (%s/60 phút), trong ngân sách %s/buổi.".formatted(
+                vnd(price),need.durationMinutes(),vnd(tutor.rateVnd60()),vnd(need.budgetVndSession())),"SYSTEM"));
+        items.add(new ReasonItem("Kinh nghiệm %d tháng (tự khai).".formatted(tutor.experienceMonths()),"SELF_DECLARED"));
+        for (String scope:tutor.verificationScopes()) {
+            if (SCOPE_NAMES.containsKey(scope)) items.add(new ReasonItem("Đã xác minh: %s.".formatted(SCOPE_NAMES.get(scope)),"VERIFIED"));
+        }
+        for (String kind:tutor.verifiedKinds()) {
+            String name=switch(kind) { case "DEGREE" -> "bằng cấp"; case "EXPERIENCE" -> "kinh nghiệm";
+                default -> null; };
+            if (name!=null) items.add(new ReasonItem("Đã xác minh: "+name+".","VERIFIED"));
+        }
+        if (windows>0) items.add(new ReasonItem("Khớp %d/%d khung giờ ưu tiên.".formatted(
+                MatchingSchedule.fittingFrom(a,windows),windows),"SYSTEM"));
+        if (km!=null) items.add(new ReasonItem(String.format(Locale.ROOT,"khoảng %.1f km (ước lượng)",km),"SYSTEM"));
+        if ("THIS_STUDENT".equals(history)) items.add(new ReasonItem("Đã dạy học viên này","SYSTEM"));
+        if ("SIBLING".equals(history)) items.add(new ReasonItem("Đã dạy con khác của bạn","SYSTEM"));
+        if (responseHours!=null) items.add(new ReasonItem("Thường trả lời trong %s giờ".formatted(responseHours),"SYSTEM"));
+        return List.copyOf(items);
     }
 
     /**
@@ -296,7 +433,8 @@ public class MatchingRunService {
             throw new IllegalStateException("A stored candidate's profile version is missing");
         }
         return new TutorView(tutor.tutorId(), tutor.profileVersionId(), tutor.displayName(), tutor.description(),
-                tutor.rateVnd60(), tutor.experienceMonths(), "SELF_DECLARED", tutor.verificationScopes());
+                tutor.rateVnd60(), tutor.experienceMonths(), "SELF_DECLARED", tutor.verificationScopes(),
+                tutor.teachingMode(),tutor.verifiedKinds(),tutor.occupation(),tutor.onlineTools());
     }
 
     /** The body alone, before the receipt, so a bad body leaves nothing (Q2, INV-38). */

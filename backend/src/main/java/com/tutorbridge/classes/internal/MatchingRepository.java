@@ -162,10 +162,10 @@ class MatchingRepository {
     void insertCandidate(UUID runId, CandidateRow candidate, List<Interval> sessions) {
         jdbc.sql("""
                 insert into matching_candidates(run_id, tutor_id, profile_id, tutor_calendar_id, rank, s, e, a, score,
-                                                quoted_price, hard_filters_passed)
-                values (?, ?, ?, ?, ?, null, ?, ?, ?, ?, true)
+                                                quoted_price, hard_filters_passed, pinned_previous)
+                values (?, ?, ?, ?, ?, null, ?, ?, ?, ?, true, ?)
                 """).params(runId, candidate.tutorId(), candidate.profileId(), candidate.tutorCalendarId(),
-                        candidate.rank(), candidate.e(), candidate.a(), candidate.score(), candidate.quotedPrice())
+                        candidate.rank(), candidate.e(), candidate.a(), candidate.score(), candidate.quotedPrice(),candidate.rank()>5)
                 .update();
         for (int i = 0; i < sessions.size(); i++) {
             jdbc.sql("""
