@@ -5,6 +5,7 @@
 [CmdletBinding()]
 param(
     [string]$BaseUrl = 'http://localhost:8080/api/v1',
+    [ValidateRange(0, [long]::MaxValue)][long]$AiMoneyCapVnd = 0,
     [switch]$SelfTest
 )
 $ErrorActionPreference = 'Stop'
@@ -66,6 +67,72 @@ function Get-SafeReason($Failure) {
     if ($message.StartsWith('SMOKE: ')) { return $message.Substring(7) }
     return 'Loi noi bo script; khong in exception de tranh lo du lieu.'
 }
+function Get-AiSkipReason([string]$Key, [string]$Rate) {
+    if ([string]::IsNullOrWhiteSpace($Key)) { return 'thieu OPENROUTER_API_KEY trong moi truong' }
+    if ([string]::IsNullOrWhiteSpace($Rate)) { return 'thieu TB_AI_USD_VND_RATE trong moi truong' }
+    return ''
+}
+function Invoke-AiSmoke([string]$ClassId, [string]$SourceId, [string]$Model,
+        [int]$TimeoutSeconds = 120, [int]$PollSeconds = 2, [long]$MoneyCapVnd = 0) {
+    # The API exposes accounting per policy version, not per job. Use a new, idle version.
+    $policy = Invoke-Api QT-AI GET '/admin/ai-policy'
+    Assert-Smoke (-not $policy.Data.enabled -and $policy.Data.queuedJobs -eq 0 -and $policy.Data.runningJobs -eq 0) 'Can tat AI va het tac vu truoc smoke AI.'
+    if ($MoneyCapVnd -eq 0) { $MoneyCapVnd = $policy.Data.moneyCapVnd }
+    Assert-Smoke ($MoneyCapVnd -gt 0) 'Chua co tran chi AI; cau hinh AD08 hoac truyen -AiMoneyCapVnd.'
+    $body = @{enabled=$true;provider='openrouter';model=$Model;moneyCapVnd=$MoneyCapVnd;reason='[DEMO SMOKE] D04 real provider check'}
+    $job = $null
+    try {
+        # finally also runs when the enable response is lost after the server commits.
+        $enabled = Invoke-Api QT-AI PUT '/admin/ai-policy' $body @{'If-Match'=$policy.ETag}
+        Assert-Smoke ($enabled.Data.enabled -and $enabled.Data.spentVnd -eq 0) 'Phien chinh sach AI moi khong rong.'
+        $availability = Invoke-Api GS-1 GET "/classes/$ClassId/ai-availability"
+        Assert-Smoke $availability.Data.enabled 'AI khong san sang (han muc/nguon/cau hinh).'
+        $class = Read-Class $ClassId
+        $sessions = Invoke-Api GS-1 GET "/classes/$ClassId/sessions?limit=50"
+        $future = @($sessions.Data.items | Where-Object {[DateTimeOffset]$_.during.start -gt [DateTimeOffset]::UtcNow -and $_.state -ne 'CANCELLED'})
+        Assert-Smoke ($future.Count -gt 0) 'Khong con buoi tuong lai trong L1.'
+        $sessionId = $future[0].id
+        $publicationPath = "/classes/$ClassId/sessions/$sessionId/publication"
+        $before = Invoke-Api PH-A GET $publicationPath -Expected @(200,404)
+        $source = Invoke-Api GS-1 GET "/material-versions/$SourceId"
+        Assert-Smoke ($source.Data.classId -eq $ClassId -and $source.Data.state -eq 'READY') 'Nguon AI khong READY hoac sai lop.'
+        $context = Invoke-Api GS-1 POST "/classes/$ClassId/preparation-contexts" @{sessionId=$sessionId;goalVersionId=$class.Data.effectiveGoalVersionId;topic='[DEMO SMOKE] Algebra practice';sources=@(@{materialVersionId=$SourceId;accessEpoch=$source.Data.accessEpoch});eligibleLogVersionIds=@();configVersion=$availability.Data.policyVersion} -Expected @(201)
+        $job = Invoke-Api GS-1 POST "/classes/$ClassId/ai-jobs" @{contextId=$context.Data.id} -Expected @(202)
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($job.Data.state -in @('QUEUED','RUNNING') -and $timer.Elapsed.TotalSeconds -lt $TimeoutSeconds) {
+            if ($PollSeconds -gt 0) { Start-Sleep -Seconds $PollSeconds }
+            $job = Invoke-Api GS-1 GET "/ai-jobs/$($job.Data.id)"
+        }
+        Assert-Smoke ($job.Data.state -eq 'COMPLETED' -and [bool]$job.Data.resultPlanVersionId) 'AI khong COMPLETED trong thoi han; kiem worker/cau hinh/trang thai job.'
+        $draftId = $job.Data.resultPlanVersionId
+        $draft = Invoke-Api GS-1 GET "/plan-versions/$draftId"
+        Assert-Smoke ($draft.Data.state -eq 'DRAFT' -and $draft.Data.origin -eq 'AI' -and $draft.Data.classId -eq $ClassId -and $draft.Data.contextId -eq $context.Data.id) 'Ket qua AI khong phai nhap rieng dung boi canh/lop.'
+        Assert-Smoke (@($draft.Data.citations).Count -gt 0) 'Nhap AI khong co trich dan.'
+        foreach ($citation in $draft.Data.citations) {
+            Assert-Smoke ($citation.materialVersionId -eq $SourceId) 'Trich dan AI ngoai tap nguon da chon.'
+            $segment = Invoke-Api GS-1 GET "/source-segments/$($citation.segmentId)"
+            Assert-Smoke ($segment.Data.id -eq $citation.segmentId -and $segment.Data.materialVersionId -eq $SourceId) 'Trich dan AI khong co doan nguon hop le.'
+        }
+        $null = Invoke-Api PH-A GET "/plan-versions/$draftId" -Expected @(403,404)
+        $after = Invoke-Api PH-A GET $publicationPath -Expected @(200,404)
+        Assert-Smoke ($after.Status -eq $before.Status -and ($after.Status -eq 404 -or $after.Data.planVersionId -eq $before.Data.planVersionId)) 'AI da tu thay doi ban cong bo.'
+        $cost = Invoke-Api QT-AI GET '/admin/ai-policy'
+        Assert-Smoke ($cost.Data.version -eq $enabled.Data.version -and $cost.Data.queuedJobs -eq 0 -and $cost.Data.runningJobs -eq 0) 'Chinh sach/tac vu thay doi khi do chi phi.'
+        Assert-Smoke ($null -ne $cost.Data.spentVnd -and $cost.Data.spentVnd -is [ValueType] -and [decimal]$cost.Data.spentVnd -ge 0 -and [decimal]$cost.Data.spentVnd -eq [Math]::Floor([decimal]$cost.Data.spentVnd)) 'Thieu chi phi VND nguyen khong am.'
+        Write-Host "D04 AI: nhap rieng co trich dan hop le; chi phi phien chinh sach $($cost.Data.spentVnd) VND."
+    } finally {
+        try {
+            if ($job -and $job.Data.state -in @('QUEUED','RUNNING')) {
+                $null = Invoke-Api GS-1 POST "/ai-jobs/$($job.Data.id)/cancel" @{reason='[DEMO SMOKE] bounded wait ended'}
+            }
+        } finally {
+            $current = Invoke-Api QT-AI GET '/admin/ai-policy'
+            $body.enabled = $false
+            $null = Invoke-Api QT-AI PUT '/admin/ai-policy' $body @{'If-Match'=$current.ETag}
+            Assert-Smoke (-not (Invoke-Api QT-AI GET '/admin/ai-policy').Data.enabled) 'Khong tat duoc chinh sach AI sau smoke.'
+        }
+    }
+}
 if ($SelfTest) {
     # RFC 6238 SHA1 vectors, truncated to the six digits used by the real admin login.
     $secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
@@ -74,7 +141,10 @@ if ($SelfTest) {
     }
     Assert-Smoke ((Get-SeedId 'L1') -match '^[a-f0-9]{8}-[a-f0-9]{4}-3[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$') 'UUID v3 format failed.'
     try { throw 'secret-that-must-not-be-printed' } catch { Assert-Smoke ((Get-SafeReason $_) -notmatch 'secret-that') 'Error redaction failed.' }
-    Write-Host 'SelfTest: 6 RFC TOTP vectors, UUID v3, exception redaction: PASS'
+    Assert-Smoke ((Get-AiSkipReason '' '25000') -match 'OPENROUTER_API_KEY') 'Missing AI key skip failed.'
+    Assert-Smoke ((Get-AiSkipReason 'synthetic' '') -match 'TB_AI_USD_VND_RATE') 'Missing AI rate skip failed.'
+    Assert-Smoke (-not (Get-AiSkipReason 'synthetic' '25000')) 'Configured AI was skipped.'
+    Write-Host 'SelfTest: 6 RFC TOTP vectors, UUID v3, exception redaction, AI skip reasons: PASS'
     exit 0
 }
 $uri = [Uri]$BaseUrl
@@ -158,7 +228,7 @@ function Get-SmokeStudent([string]$Purpose) {
 }
 
 try {
-    foreach ($role in @('PH-A','PH-B','GS-1','GS-2','QT-XM','QT-HT','QT-QL','QT-RT','QT-KT')) {
+    foreach ($role in @('PH-A','PH-B','GS-1','GS-2','QT-XM','QT-HT','QT-QL','QT-RT','QT-KT','QT-AI')) {
         try { Login-Seed $role; Write-Host "AUTH ĐẠT: $role" }
         catch { $loginErrors[$role] = Get-SafeReason $_; Write-Host "AUTH HỎNG: $role — $($loginErrors[$role])" }
     }
@@ -227,7 +297,16 @@ try {
         }
         $null = Invoke-Api PH-A GET "/material-versions/$($state.source)/original?disposition=attachment" -Expected @(403,404)
     }
-    Write-Host 'D04 BỎ QUA: chưa có nhà cung cấp AI'
+    $aiSkip = Get-AiSkipReason $env:OPENROUTER_API_KEY $env:TB_AI_USD_VND_RATE
+    $aiRan = -not [bool]$aiSkip
+    if ($aiSkip) { Write-Host "D04 BỎ QUA AI: $aiSkip" }
+    else {
+        Run-Step D04 'AI that: nhap rieng, trich dan va chi phi VND' {
+            Require-State source
+            $model = if ($env:OPENROUTER_MODEL) { $env:OPENROUTER_MODEL } else { 'anthropic/claude-sonnet-5.5' }
+            Invoke-AiSmoke $l1 $state.source $model -MoneyCapVnd $AiMoneyCapVnd
+        }
+    }
     Run-Step D04 'Trang thai AI va duong soan thu cong, duyet, cong bo' {
         Require-State source
         $availability = Invoke-Api GS-1 GET "/classes/$l1/ai-availability"
@@ -362,7 +441,7 @@ try {
         $steps = @($results | Where-Object {$_.Flow -eq $flow})
         $failed = @($steps | Where-Object {-not $_.Passed}).Count
         $label = if ($failed) { 'HỎNG' } else { 'ĐẠT' }
-        if ($flow -eq 'D04' -and -not $failed) { $label = 'ĐẠT phần thủ công; BỎ QUA AI' }
+        if ($flow -eq 'D04' -and -not $failed -and -not $aiRan) { $label = 'ĐẠT phần thủ công; BỎ QUA AI' }
         Write-Host "$flow $label — $($steps.Count - $failed)/$($steps.Count) buoc kiem dat."
     }
     $failedCount = @($results | Where-Object {-not $_.Passed}).Count

@@ -10,7 +10,8 @@
 # Secrets come from .env (gitignored) and are never printed.
 param(
     [switch]$NoExpo,
-    [switch]$NoWeb
+    [switch]$NoWeb,
+    [switch]$NoWorker
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -45,11 +46,22 @@ function Start-Logged([string]$name, [string]$file, [string]$arguments, [string]
     $err = Join-Path $logs "demo-$name.err.log"
     $p = Start-Process -FilePath $file -ArgumentList $arguments -WorkingDirectory $dir -WindowStyle Hidden `
         -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
-    Add-Content -Path (Join-Path $logs 'demo.pids') -Value "$name $($p.Id)"
+    Add-Content -Path (Join-Path $logs 'demo.pids') -Value "$name $($p.Id) $($p.StartTime.ToUniversalTime().Ticks)"
     Write-Host "$name started (pid $($p.Id)), log $out"
 }
 
-Remove-Item (Join-Path $logs 'demo.pids') -ErrorAction SilentlyContinue
+function Start-DemoWorker([switch]$Disabled) {
+    if ($Disabled) { Write-Host 'ai-worker skipped (-NoWorker).'; return }
+    if (-not $env:TB_INTERNAL_URL) { $env:TB_INTERNAL_URL = 'http://localhost:8080/internal/v1' }
+    if (-not $env:TB_INTERNAL_TOKEN -or $env:TB_INTERNAL_TOKEN.Length -lt 32) {
+        throw 'TB_INTERNAL_TOKEN is missing or too short for ai-worker (see settings.py).'
+    }
+    Start-Logged 'ai-worker' 'python' '-m uv run --locked python -m tutorbridge_worker' (Join-Path $root 'ai-worker')
+}
+
+# Do not overwrite the only record of an earlier demo process tree.
+$pidFile = Join-Path $logs 'demo.pids'
+if (Test-Path $pidFile) { throw 'demo.pids already exists: run scripts/demo/down.ps1 before starting again.' }
 $backend = Join-Path $root 'backend'
 Start-Logged 'backend' (Join-Path $backend 'gradlew.bat') "-p `"$backend`" bootRun --console=plain" $backend
 
@@ -60,6 +72,8 @@ do {
     $up = Test-NetConnection -ComputerName 127.0.0.1 -Port 8080 -InformationLevel Quiet -WarningAction SilentlyContinue
 } until ($up -or (Get-Date) -gt $deadline)
 if (-not $up) { throw "Backend did not start in 5 minutes: see $logs\demo-backend.log" }
+
+Start-DemoWorker -Disabled:$NoWorker
 
 if (-not $NoWeb) {
     Start-Logged 'web' 'cmd.exe' '/d /c npm run dev --workspace @tutorbridge/web' $root
