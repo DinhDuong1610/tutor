@@ -2931,6 +2931,12 @@ export interface components {
             priceVndSession: number;
             commonSchedule: components["schemas"]["Window"][];
             reasons: string[];
+            /** @description Same reasons as `reasons` with their source, so the app can label verified and self-declared facts (CR-017, BR07). Never names another child. */
+            reasonItems?: {
+                text: string;
+                /** @enum {string} */
+                source: "VERIFIED" | "SELF_DECLARED" | "SYSTEM";
+            }[];
             /** Format: uuid */
             tutorCalendarVersionId: string;
             scores?: components["schemas"]["CandidateScores"];
@@ -3018,6 +3024,8 @@ export interface components {
             classId: string | null;
             /** @description Mode of the class to be and the student's ward; seen by the parent and the tutor who received the offer (CR-017, FK-24). */
             location?: components["schemas"]["DivisionLocation"];
+            /** @description The receiving tutor's travel buffer used when checking this in-person offer (INV-39); null for online offers. */
+            travelBufferMinutes?: number | null;
         };
         OfferPage: {
             items: components["schemas"]["Offer"][];
@@ -4332,6 +4340,11 @@ export interface components {
             /** @constant */
             timezone: "Asia/Ho_Chi_Minh";
             windows: components["schemas"]["CalendarWindowInput"][];
+            /**
+             * Format: date-time
+             * @description Last time the tutor confirmed or replaced this calendar; null when never confirmed. Tutors not confirmed in 30 days are not suggested (CR-017 D8).
+             */
+            confirmedAt?: string | null;
         };
         GoalProposalInput: {
             goal: string;

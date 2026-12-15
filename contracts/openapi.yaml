@@ -11560,6 +11560,27 @@ components:
             type: string
             maxLength: 300
           maxItems: 10
+        reasonItems:
+          type: array
+          maxItems: 10
+          description: Same reasons as `reasons` with their source, so the app can label verified
+            and self-declared facts (CR-017, BR07). Never names another child.
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              text:
+                type: string
+                maxLength: 300
+              source:
+                type: string
+                enum:
+                - VERIFIED
+                - SELF_DECLARED
+                - SYSTEM
+            required:
+            - text
+            - source
         tutorCalendarVersionId:
           type: string
           format: uuid
@@ -11776,6 +11797,14 @@ components:
           $ref: '#/components/schemas/DivisionLocation'
           description: Mode of the class to be and the student's ward; seen by the parent and the
             tutor who received the offer (CR-017, FK-24).
+        travelBufferMinutes:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 120
+          description: The receiving tutor's travel buffer used when checking this in-person offer
+            (INV-39); null for online offers.
       required:
       - id
       - needId
@@ -15488,6 +15517,13 @@ components:
           items:
             $ref: '#/components/schemas/CalendarWindowInput'
           maxItems: 200
+        confirmedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Last time the tutor confirmed or replaced this calendar; null when never
+            confirmed. Tutors not confirmed in 30 days are not suggested (CR-017 D8).
       required:
       - id
       - version
