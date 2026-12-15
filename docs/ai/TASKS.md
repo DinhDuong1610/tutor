@@ -9,12 +9,12 @@ Cập nhật 13/12/2026: **tạm dừng chờ hồi token** (Đính). Không lư
 | Luồng | Agent | Khe | Đã gộp | Lát tiếp theo |
 |---|---|---|---|---|
 | S0 | Claude Manager | — | W0 xong | Xem "Việc của S0" |
-| PM | Claude PM | — | chưa (nhánh `claude/pm-acceptance-50f51e`, D01–D12 theo FK-14, `eb4084d`) | Chờ Đính cho gộp |
+| PM | Claude PM | — | Đã gộp `dev` (FK-20). Nghiệm thu P0: smoke 17/17 có AI thật, web 9/9, mobile đủ màn P0 đạt, cổng backend 1435 | Xong; còn khoảng hở nhỏ ghi trong HANDOFF |
 | S1 | Codex | C | S1-1..S1-3, SourceOwners, `find`/`title`, `usable` | Rảnh |
 | S2 | Gemini | C | S2-1..S2-3 | S2-4 (danh sách bản soạn) bị dừng vì RAM, chờ chạy lại |
 | S3 | Codex | B | S3-1, S3-2, AccountClasses, ClassGoals.effective | Rảnh |
 | S4 | Codex | A | S4-1..S4-4 (tiến trình, chỉ số AUDIT), seed, smoke | Rảnh |
-| S5 | Codex | B | S5-1..S5-6 (hỗ trợ, hold FK-15, retry, audit) | Chờ Đính về scope STUDENT |
+| S5 | Codex | B | S5-1..S5-7 (hỗ trợ, hold FK-15, retry, audit; STUDENT cắt theo FK-17) | Xong |
 | S6 | Codex | S6a/S6b | U1, U2a–U2f gộp; U3 mobile 15/15 | Đang làm U2g (đánh bóng) |
 | S7 | Codex | 2 | Web admin R0, S7-6/7/8; nghiệm thu web 9/9 (AD02–AD10, 15/12), Vitest 297/297 | Xong; còn ca trạng thái phụ (AD04 chờ, AD08 sau lưu, độ rộng khác 1440) |
 
