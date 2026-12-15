@@ -187,7 +187,7 @@ def test_tx11_lost_lease_before_call_or_late_result_is_not_submitted() -> None:
     assert len(provider.calls) == 1
 
 
-@pytest.mark.parametrize("cost", [True, -1, "12", None])
+@pytest.mark.parametrize("cost", [True, -1, "12"])
 def test_tx11_invalid_billing_metadata_remains_unknown(cost: Any) -> None:
     provider = FakeProvider()
     provider.reply = Reply(output(), "synthetic-request", cost)
@@ -239,3 +239,9 @@ def test_tx11_duplicate_segments_or_extra_identity_fields_are_refused() -> None:
     body["studentName"] = "Synthetic name"
     with pytest.raises(ProtocolError):
         Context.parse(body)
+
+
+def test_tx11_unknown_cost_preserves_request_id_without_inventing_a_draft() -> None:
+    provider = FakeProvider()
+    provider.reply = Reply(output(), "synthetic-request", None)
+    assert run(provider) == Failure("INVALID_OUTPUT", "synthetic-request", None)

@@ -9,6 +9,7 @@ import pytest
 
 from tutorbridge_worker.ai.drafting import Context, Draft, Failure, Reply, TaskStopped
 from tutorbridge_worker.ai.handler import PlanHandler
+from tutorbridge_worker.ai.openrouter import OpenRouterProvider
 from tutorbridge_worker.client import InternalClient, Rejected, TaskGone, Unavailable
 from tutorbridge_worker.model import ClaimedTask, PlanDraftSubject, TaskKind
 from tutorbridge_worker.runner import TaskContext, Worker
@@ -76,6 +77,51 @@ def test_missing_provider_reports_known_zero_cost_and_never_reads_source() -> No
     result = PlanHandler(client)(task, None, TaskContext(task.deadline_at))
     assert result == Failure("PROVIDER_ERROR", cost_vnd=0)
     client.plan_context.assert_not_called()
+
+
+def test_fk18_main_registers_only_configured_openrouter(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tutorbridge_worker import __main__
+
+    monkeypatch.setenv("TB_INTERNAL_URL", "http://localhost:8080/internal/v1")
+    monkeypatch.setenv("TB_INTERNAL_TOKEN", "synthetic-internal-token-for-tests-only")
+    monkeypatch.setenv("TB_AI_PROVIDER", "stale-provider")
+    monkeypatch.setenv("TB_AI_MODEL", "stale-model")
+    monkeypatch.setattr(__main__, "install_signal_handlers", Mock())
+    worker = Mock()
+    monkeypatch.setattr(__main__, "Worker", worker)
+    for configured in [False, True]:
+        if configured:
+            monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic-key")
+            monkeypatch.setenv("TB_AI_USD_VND_RATE", "25000")
+            monkeypatch.setenv("OPENROUTER_MODEL", "configured-model")
+            monkeypatch.setenv("OPENROUTER_BASE_URL", "https://example.test/v1")
+        else:
+            monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+        __main__.main()
+        handler = worker.call_args.args[2][TaskKind.PLAN_DRAFT]
+        assert isinstance(handler, PlanHandler)
+        client = Mock(spec=InternalClient)
+        client.plan_context.return_value = evidence()
+        task = claimed()
+        task = ClaimedTask(
+            task.task_id,
+            task.kind,
+            task.fencing_token,
+            task.lease_until,
+            task.deadline_at,
+            None,
+            PlanDraftSubject(task.task_id, "openrouter", "configured-model", 3000),
+        )
+        if configured:
+            fake = provider()
+            monkeypatch.setattr(OpenRouterProvider, "generate", fake.generate)
+            handler._client = client
+            result = handler(task, None, TaskContext(task.deadline_at))
+            assert isinstance(result, Draft)
+            fake.generate.assert_called_once()
+        else:
+            assert handler(task, None, TaskContext(task.deadline_at)) == Failure("PROVIDER_ERROR", cost_vnd=0)
+        worker.return_value.run.assert_called()
 
 
 def test_calls_authorized_context_before_one_provider_request(monkeypatch: pytest.MonkeyPatch) -> None:

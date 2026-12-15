@@ -1,4 +1,4 @@
-"""PLAN_DRAFT handler. No vendor is registered until the Manager's provider decision."""
+"""PLAN_DRAFT handler. Provider and model must match the freshly claimed Spring policy."""
 
 import os
 from typing import IO, TYPE_CHECKING
@@ -12,16 +12,27 @@ if TYPE_CHECKING:
 
 
 class PlanHandler:
-    def __init__(self, client: InternalClient, provider: Provider | None = None) -> None:
+    def __init__(
+        self,
+        client: InternalClient,
+        provider: Provider | None = None,
+        *,
+        provider_name: str | None = None,
+        model: str | None = None,
+    ) -> None:
         self._client = client
         self._provider = provider
+        self._provider_name = provider_name
+        self._model = model
 
     def __call__(self, task: ClaimedTask, file: IO[bytes] | None, context: TaskContext) -> Draft | Failure:
         subject = task.plan_draft
         if subject is None or context.should_stop():
             raise TaskStopped
-        configured_provider = os.environ.get("TB_AI_PROVIDER", "")
-        configured_model = os.environ.get("TB_AI_MODEL", "")
+        configured_provider = (
+            self._provider_name if self._provider_name is not None else os.environ.get("TB_AI_PROVIDER", "")
+        )
+        configured_model = self._model if self._model is not None else os.environ.get("TB_AI_MODEL", "")
         if (
             self._provider is None
             or configured_provider != subject.provider

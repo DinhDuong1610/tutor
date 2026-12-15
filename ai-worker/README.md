@@ -1,6 +1,6 @@
 # ai-worker
 
-Worker Python theo [ADR-0005](../docs/decisions/adr/0005-ai-worker-keo-viec.md): kéo tác vụ từ Spring qua `/internal/v1`, không có thông tin đăng nhập DB (INV-40). Ở Lát 2 chỉ trích xuất văn bản từ tệp, không giữ khóa AI, không gọi nhà cung cấp AI (OP-07).
+Worker Python theo [ADR-0005](../docs/decisions/adr/0005-ai-worker-keo-viec.md): kéo tác vụ từ Spring qua `/internal/v1`, không có thông tin đăng nhập DB (INV-40). FK-18 bổ sung adapter OpenRouter cho tác vụ soạn nháp; Spring vẫn kiểm quyền, fencing và duyệt/công bố.
 
 Đã có client, vòng claim và bộ trích xuất PDF/DOCX theo ADR-0012. Chạy bằng `uv run python -m tutorbridge_worker` sau khi đặt các biến môi trường dưới đây.
 
@@ -12,7 +12,8 @@ Worker Python theo [ADR-0005](../docs/decisions/adr/0005-ai-worker-keo-viec.md):
 | `runner.py` | Vòng claim, heartbeat, nộp kết quả, dừng an toàn |
 | `settings.py` | Đọc cấu hình từ biến môi trường |
 | `extractor.py` | Kiểm cấu trúc và trích PDF/DOCX trong tiến trình con, tối đa 60 giây/tệp |
-| `__main__.py` | Khởi động worker EXTRACTION, đăng ký SIGTERM/SIGINT |
+| `ai/openrouter.py` | Gọi OpenRouter đúng một lần bằng HTTP thư viện chuẩn, không retry hoặc theo redirect |
+| `__main__.py` | Khởi động EXTRACTION/PLAN_DRAFT, đăng ký provider khi có khóa và SIGTERM/SIGINT |
 
 - **Mất tác vụ thì dừng hẳn.** Mọi lệnh của tác vụ nhận 404 hoặc 409 (`STALE_FENCING`, `TASK_CLOSED`) thì worker ngừng, không gửi gì thêm. Tác vụ mà worker bỏ dở sẽ được worker khác nhận lại khi hết lease, và fencing của Spring chặn kết quả muộn.
 - **Heartbeat** chạy trên luồng riêng, mỗi lần cách một phần ba thời gian lease còn lại (1–30 giây). Bộ xử lý gọi `context.should_stop()` thường xuyên.
@@ -26,6 +27,16 @@ Worker Python theo [ADR-0005](../docs/decisions/adr/0005-ai-worker-keo-viec.md):
 | `TB_INTERNAL_TOKEN` | Token dịch vụ (xem `serviceAuth` trong hợp đồng). Không commit |
 | `TB_WORKER_ID` | Tên worker trong log, mặc định là tên máy và số tiến trình |
 | `TB_WORKER_POLL_SECONDS` | Thời gian chờ khi hàng đợi trống, mặc định 5 giây |
+| `OPENROUTER_API_KEY` | Khóa chỉ từ môi trường; thiếu/rỗng thì không đăng ký provider, AI báo tạm không dùng được |
+| `OPENROUTER_MODEL` | Mặc định `anthropic/claude-sonnet-5.5`; phải trùng model trong policy Spring |
+| `OPENROUTER_BASE_URL` | Mặc định `https://openrouter.ai/api/v1`; bắt buộc HTTPS, không user/password/query/fragment |
+| `TB_AI_USD_VND_RATE` | Tỷ giá USD → VND hữu hạn dương, bắt buộc; thiếu/sai thì không đăng ký provider |
+
+Policy Spring phải có provider `openrouter`. Main dùng cấu hình OpenRouter trên để kiểm model/provider trước khi đọc bối cảnh và gọi nhà cung cấp. Không cần `TB_AI_PROVIDER`/`TB_AI_MODEL` cho adapter này. Worker không tự đọc `.env`; tiến trình khởi động phải cấp biến môi trường.
+
+Worker gửi `usage: {"include": true}`, đọc `usage.cost` USD và tính `cost_vnd = ceil(usd * TB_AI_USD_VND_RATE)` bằng Decimal. Không đặt tỷ giá mặc định hoặc đoán phí từ token count. Theo quyết định Manager S1-AI2, phản hồi thành công thiếu chi phí dùng toàn bộ mức giữ chỗ `maxCostVnd`; lỗi sau khi gọi mà chưa rõ phí giữ `None` để Spring đối soát. Chi phí biết được (kể cả 0 hoặc vượt ngân sách) được giữ nguyên; vượt ngân sách không tạo nháp. Không retry.
+
+Test live chỉ chạy khi `TB_OPENROUTER_LIVE=1`, có khóa trong môi trường và không có `CI`: `uv run pytest tests/test_openrouter.py -k live`. Lệnh này gọi API thật, có thể phát sinh phí; test mặc định không gọi mạng. Không log prompt, tài liệu, khóa hoặc nội dung lỗi nhà cung cấp.
 
 ## Lệnh
 Cần Python 3.14 và [uv](https://docs.astral.sh/uv/) 0.13.9 trở lên. Chạy từ `ai-worker/`:
