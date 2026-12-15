@@ -146,7 +146,7 @@ class At02EmptyMatchingHttpTest extends HttpTest {
                 values (?, ?, 1, 'APPROVED', ?, 24, ?, true)
                 """).params(UUID.randomUUID(), tutor.accountId(), DESCRIPTION, rate).update();
         UUID calendar = UUID.randomUUID();
-        jdbc.sql("insert into calendars(id, owner_kind, owner_id, version, effective) values (?, 'TUTOR', ?, 1, true)")
+        jdbc.sql("insert into calendars(id, owner_kind, owner_id, version, effective, confirmed_at) values (?, 'TUTOR', ?, 1, true, now())")
                 .params(calendar, tutor.accountId()).update();
         IntStream.range(0, 28).forEach(i -> jdbc.sql("""
                 insert into availability_windows(id, calendar_id, during, kind) values (?, ?, tstzrange(?, ?), 'AVAILABLE')

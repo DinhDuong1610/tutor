@@ -33,7 +33,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * AT03 (`08-nghiem-thu-backlog.md`; UC03, UC05): N = 0..6 tutors who pass every hard filter, next to one who
  * fails a hard condition and among them one with 0 months of experience. The run must answer exactly
  * min(5, N) candidates, each once; the failing tutor never; and an order that can be computed again from
- * the parts stored in {@code matching_candidates}: B = 0.625e + 0.375a, ties by e, then by tutor id (BR03,
+ * the parts stored in {@code matching_candidates}: B-v2 online = 0.40e + 0.25a + 0.25m + 0.10v (m = 0.5 with no preference, v = 0 unverified), ties by m, e, d, then by tutor id (BR03,
  * INV-36). The response carries no score, so the score is read back from the stored row.
  *
  * <p>Over HTTP, real PostgreSQL, every answer checked against the contract. Fake accounts only. The
@@ -52,11 +52,11 @@ class At03MatchingHttpTest extends HttpTest {
      * The pool, taken in this order for N = 0..6. Months give e = min(m, 60)/60; {@code fitsPreferred} gives
      * a = 1 (free in all 4 preferred windows) or a = 0 (free in none):
      * <ul>
-     * <li>0: 0 months, a = 1 → e = 0, B = 0.375, the newcomer;
-     * <li>1: 36 months, a = 0 → e = 0.6, B = 0.375, ties 0 on B and wins on e;
-     * <li>2: 60 months, a = 1 → B = 1;
-     * <li>3 and 4: 24 months, a = 1 → B = 0.625, a full tie broken by tutor id;
-     * <li>5: 12 months, a = 0 → B = 0.125, the one left out at N = 6.
+     * <li>0: 0 months, a = 1 → e = 0, B-v2 = 0.375, the newcomer;
+     * <li>1: 36 months, a = 0 → e = 0.6, B-v2 = 0.365;
+     * <li>2: 60 months, a = 1 → B-v2 = 0.775;
+     * <li>3 and 4: 24 months, a = 1 → B-v2 = 0.475, a full tie broken by tutor id;
+     * <li>5: 12 months, a = 0 → B-v2 = 0.245, the one left out at N = 6.
      * </ul>
      */
     private static final int[] MONTHS = {0, 36, 60, 24, 24, 12};
@@ -162,7 +162,7 @@ class At03MatchingHttpTest extends HttpTest {
     // ---------------------------------------------------------------- fixtures
 
     private static BigDecimal score(BigDecimal e, BigDecimal a) {
-        return new BigDecimal("0.625").multiply(e).add(new BigDecimal("0.375").multiply(a))
+        return new BigDecimal("0.40").multiply(e).add(new BigDecimal("0.25").multiply(a)).add(new BigDecimal("0.125"))
                 .setScale(6, RoundingMode.HALF_UP);
     }
 
@@ -193,7 +193,7 @@ class At03MatchingHttpTest extends HttpTest {
 
     private UUID calendar(String ownerKind, UUID ownerId, List<Window> windows) {
         UUID id = UUID.randomUUID();
-        jdbc.sql("insert into calendars(id, owner_kind, owner_id, version, effective) values (?, ?, ?, 1, true)")
+        jdbc.sql("insert into calendars(id, owner_kind, owner_id, version, effective, confirmed_at) values (?, ?, ?, 1, true, now())")
                 .params(id, ownerKind, ownerId).update();
         for (Window w : windows) {
             jdbc.sql("insert into availability_windows(id, calendar_id, during, kind) values (?, ?, tstzrange(?, ?), ?)")

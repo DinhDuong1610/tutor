@@ -96,7 +96,7 @@ class MatchingRunsHttpTest extends HttpTest {
         int version = jdbc.sql("select coalesce(max(version), 0) + 1 from calendars where owner_kind = ? and owner_id = ?")
                 .params(ownerKind, ownerId).query(Integer.class).single();
         UUID id = UUID.randomUUID();
-        jdbc.sql("insert into calendars(id, owner_kind, owner_id, version, effective) values (?, ?, ?, ?, true)")
+        jdbc.sql("insert into calendars(id, owner_kind, owner_id, version, effective, confirmed_at) values (?, ?, ?, ?, true, now())")
                 .params(id, ownerKind, ownerId, version).update();
         for (Window w : windows) {
             jdbc.sql("insert into availability_windows(id, calendar_id, during, kind) values (?, ?, tstzrange(?, ?), ?)")
@@ -291,6 +291,7 @@ class MatchingRunsHttpTest extends HttpTest {
         // A real class through acceptOffer: its bookings cover Monday 18:00–19:30 of each week (OfferFixture).
         OfferFixture fixture = new OfferFixture(jdbc, tx);
         OfferFixture.Tutor booked = fixture.tutor();
+        jdbc.sql("update calendars set confirmed_at=now() where owner_id=?").param(booked.id()).update();
         jdbc.sql("update accounts set display_name = 'Cô Đã Có Lớp Thử' where id = ?").param(booked.id()).update();
         OfferFixture.Need other = fixture.need(fixture.student());
         UUID offer = fixture.offer(other, booked, fixture.sessionStart(18, 0));
@@ -375,7 +376,7 @@ class MatchingRunsHttpTest extends HttpTest {
 
         assertThat(first).containsExactlyElementsOf(expected);
         assertThat(second).containsExactlyElementsOf(first);
-        // The stored parts give the stored score again: B = 0.625e + 0.375a, 6 decimals (BR03).
+        // The stored parts give the stored score again: B-v2 = 0.40e + 0.25a + 0.25m + 0.10v, 6 decimals (BR03).
         List<Map<String, Object>> rows = jdbc.sql("""
                 select c.e, c.a, c.score, c.s from matching_candidates c join matching_runs r on r.id = c.run_id
                 where r.need_version_id = ?
@@ -386,12 +387,12 @@ class MatchingRunsHttpTest extends HttpTest {
             assertThat(e).isEqualByComparingTo("0.4");
             assertThat(a).isEqualByComparingTo("0.5");
             assertThat((BigDecimal) row.get("score")).isEqualByComparingTo(
-                    new BigDecimal("0.625").multiply(e).add(new BigDecimal("0.375").multiply(a))
+                    new BigDecimal("0.40").multiply(e).add(new BigDecimal("0.25").multiply(a)).add(new BigDecimal("0.125"))
                             .setScale(6, java.math.RoundingMode.HALF_UP));
             assertThat(row.get("s")).isNull();
         });
         assertThat(jdbc.sql("select distinct algorithm_version || '/' || config_version from matching_runs where need_version_id = ?")
-                .param(need.versionId()).query(String.class).list()).containsExactly("B-v1/none");
+                .param(need.versionId()).query(String.class).list()).containsExactly("B-v2/none");
     }
 
     // ---------------------------------------------------------------- AC-UC05-04: reasons, empty vs failed
@@ -465,12 +466,15 @@ class MatchingRunsHttpTest extends HttpTest {
     }
 
     @Test
-    void Q1_mode_S_while_OP_11_is_open_is_a_failed_run_with_its_own_code_and_event() throws Exception {
+    void CR017_mode_S_without_active_config_is_a_failed_run_with_its_own_code_and_event() throws Exception {
         Actor parent = newActor(Actor.Role.PARENT);
         LocalDate start = farCycle();
         Need need = need(parent, start, 200000, 60, 1, daily(start, 18, 22, "AVAILABLE"));
         tutor("Cô Lan Thử", 150000, 60, daily(start, 18, 22, "AVAILABLE"));
 
+        List<String> active=jdbc.sql("select version from embedding_configs where active").query(String.class).list();
+        jdbc.sql("update embedding_configs set active=false where active").update();
+        try {
         String body = body(run(parent, need.id(), UUID.randomUUID().toString(), "\"2\"",
                 "{\"mode\":\"S\",\"needVersionId\":\"%s\"}".formatted(need.versionId()))
                 .andExpect(status().isAccepted())
@@ -483,6 +487,9 @@ class MatchingRunsHttpTest extends HttpTest {
         assertThat(jdbc.sql("select event_type || '/' || outcome from audit_events where object_id = ?").param(runId)
                 .query(String.class).list()).containsExactly("MATCHING_AI_UNAVAILABLE/FAILED");
         read(parent, runId).andExpect(status().isOk()).andExpect(jsonPath("$.failureCode").value("AI_RANKING_UNAVAILABLE"));
+        } finally {
+            for (String version:active) jdbc.sql("update embedding_configs set active=true where version=?").param(version).update();
+        }
     }
 
     @Test

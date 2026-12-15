@@ -36,6 +36,15 @@ class MatchingRunController {
         }
     }
 
+    record HideInput(@NotNull UUID tutorId) {}
+
+    @PostMapping("/api/v1/needs/{needId}/hidden-tutors")
+    ResponseEntity<Void> hide(@AuthenticationPrincipal Actor actor, @PathVariable UUID needId,
+            IdempotencyKey key, @Valid @RequestBody HideInput input) {
+        return ResponseEntity.noContent().header(Receipted.HEADER,
+                runs.hide(actor,needId,input.tutorId(),key).toString()).build();
+    }
+
     private static final String RUN_ETAG = Etag.of(1);
 
     private final MatchingRunService runs;
@@ -48,8 +57,14 @@ class MatchingRunController {
     @PostMapping("/api/v1/needs/{needId}/matching-runs")
     ResponseEntity<MatchingRunService.MatchingRun> create(@AuthenticationPrincipal Actor actor,
             @PathVariable UUID needId, IdempotencyKey key, WritePrecondition.Expected expected,
-            @Valid @RequestBody MatchInput input) {
-        Receipted<MatchingRunService.MatchingRun> created = runs.create(actor, needId, key, expected, input.input());
+            @Valid @RequestBody MatchInput input, jakarta.servlet.http.HttpServletResponse response) {
+        Receipted<MatchingRunService.MatchingRun> created;
+        try {
+            created = runs.create(actor, needId, key, expected, input.input());
+        } catch (MatchingRunService.EmbeddingPending e) {
+            response.setHeader(HttpHeaders.RETRY_AFTER,"5");
+            throw e;
+        }
         return ResponseEntity.status(HttpStatus.ACCEPTED).header(HttpHeaders.ETAG, RUN_ETAG)
                 .header(Receipted.HEADER, created.operationId().toString()).body(created.value());
     }
