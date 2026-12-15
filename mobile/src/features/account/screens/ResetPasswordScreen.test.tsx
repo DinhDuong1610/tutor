@@ -24,11 +24,12 @@ describe("AUTH05 ResetPasswordScreen", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
-  it("returns to sign-in from the header without spending the reset link", async () => {
+  it("keeps one sign-in link without spending the reset link", async () => {
     server = mockApi({});
     const onGoToSignIn = jest.fn();
     await renderScreen(<ResetPasswordScreen token={TOKEN} onGoToSignIn={onGoToSignIn} onRequestNewLink={jest.fn()} />);
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại" })));
+    expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại đăng nhập" })));
     expect(onGoToSignIn).toHaveBeenCalledTimes(1);
     expect(server.requests).toHaveLength(0);
   });
@@ -106,6 +107,8 @@ describe("AUTH05 ResetPasswordScreen", () => {
     await show("short");
 
     expect(screen.getByText(/Liên kết đặt lại mật khẩu không hợp lệ/)).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Quay lại" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Quay lại đăng nhập" })).toHaveLength(1);
     expect(screen.queryByLabelText("Mật khẩu mới")).toBeNull();
     expect(screen.getByRole("button", { name: "Yêu cầu liên kết mới" })).toBeOnTheScreen();
     expect(server.requests).toHaveLength(0);

@@ -162,7 +162,7 @@ describe("CL04 Nhật ký chuyên môn của gia sư (SessionLogScreen)", () => 
       "Ôn hằng đẳng thức.",
     );
     await press("Lưu nháp");
-    expect(await screen.findByText("Đã lưu bản nháp nhật ký.", {}, { timeout: 5000 })).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByText("Đã lưu bản nháp nhật ký.")).toBeOnTheScreen(), { timeout: 5000 });
     expect(createIfNoneMatch).toBe("*");
 
     // Edit draft -> PATCH with draft ETag "1"
@@ -186,7 +186,7 @@ describe("CL04 Nhật ký chuyên môn của gia sư (SessionLogScreen)", () => 
       ),
     );
     await press("Công bố nhật ký ›");
-    expect(await screen.findByText("Đã công bố nhật ký buổi 1 cho phụ huynh.", {}, { timeout: 5000 })).toBeOnTheScreen();
+    await waitFor(() => expect(screen.getByText("Đã công bố nhật ký buổi 1 cho phụ huynh.")).toBeOnTheScreen(), { timeout: 5000 });
     expect(publishIfMatch).toBe('"1"');
   });
 

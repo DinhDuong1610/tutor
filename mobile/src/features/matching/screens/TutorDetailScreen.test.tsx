@@ -99,6 +99,36 @@ describe("PH07 Chi tiết gia sư công khai", () => {
   let api: ReturnType<typeof mockApi>;
   afterEach(() => api.restore());
 
+  it.each([{ runId: undefined, needId: undefined }, { runId: RUN_ID, needId: undefined }, { runId: undefined, needId: NEED_ID }])(
+    "U5 opens a public profile without complete matching context: %s",
+    async (context) => {
+      api = mockApi({ "GET /tutors/{tutorId}/public-profile": () => json(200, tutor()) });
+      await renderScreen(
+        <TutorDetailScreen tutorId={TUTOR_ID} {...context} onBack={jest.fn()} onSendOffer={jest.fn()} onOtherChild={jest.fn()} onManageStudents={jest.fn()} />,
+        { session: fakeSession("PARENT") },
+      );
+      expect(await screen.findByRole("header", { name: "Nguyễn Thị Lan" })).toBeOnTheScreen();
+      expect(screen.getByText("Đã xác minh: Toán 8, đại số")).toBeOnTheScreen();
+      expect(screen.getByText("Học phí (tự khai)")).toBeOnTheScreen();
+      expect(screen.getByText("250.000 ₫ / 60 phút")).toBeOnTheScreen();
+      expect(screen.getByText(DESCRIPTION)).toBeOnTheScreen();
+      expect(screen.queryByRole("button", { name: "Gửi đề nghị" })).toBeNull();
+      expect(screen.queryByText("Giờ chung trong chu kỳ")).toBeNull();
+      expect(api.requests.map((r) => new URL(r.url).pathname)).toEqual([`/api/v1/tutors/${TUTOR_ID}/public-profile`]);
+      expect(api.unexpected).toEqual([]);
+    },
+  );
+
+  it("U5 a direct profile link preserves lost-access handling", async () => {
+    api = mockApi({ "GET /tutors/{tutorId}/public-profile": () => problem(403, "FORBIDDEN", "Không có quyền.") });
+    await renderScreen(
+      <TutorDetailScreen tutorId={TUTOR_ID} onBack={jest.fn()} onSendOffer={jest.fn()} onOtherChild={jest.fn()} onManageStudents={jest.fn()} />,
+      { session: fakeSession("PARENT") },
+    );
+    expect(await screen.findByText("Bạn không còn quyền xem nội dung này.")).toBeOnTheScreen();
+    expect(screen.queryByText(DESCRIPTION)).toBeNull();
+  });
+
   it("FR-12 shows the candidate as compared on PH06: labels, price for this need, teaching and common sessions", async () => {
     api = server();
     const { onSendOffer } = await renderDetail();

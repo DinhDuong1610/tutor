@@ -1,7 +1,7 @@
 import { Controller, type Control, type FieldValues, type Path } from "react-hook-form";
 import { Pressable, StyleSheet, Text, View, type TextInputProps } from "react-native";
 import { FormTextField } from "@/shared/form/FormTextField";
-import { Icon } from "@/shared/ui/Icon";
+import { Icon, type IconName } from "@/shared/ui/Icon";
 import { colors, fonts, minTouchSize, radius, spacing, typography } from "@/shared/ui/theme";
 
 type InputProps = Pick<TextInputProps, "secureTextEntry" | "autoComplete" | "autoCapitalize" | "keyboardType" | "inputMode">;
@@ -35,7 +35,7 @@ export function AccountTextField<T extends FieldValues>({
 }
 
 /** `description` is a second line under the label, read out with it (AUTH01 role cards). */
-type Option<V extends string> = { value: V; label: string; description?: string };
+type Option<V extends string> = { value: V; label: string; description?: string; icon?: IconName };
 
 /** One choice from a short list. Selection is shown by a mark and announced, not only by color. */
 export function RadioField<T extends FieldValues, V extends string>({
@@ -58,7 +58,7 @@ export function RadioField<T extends FieldValues, V extends string>({
       name={name}
       render={({ field, fieldState }) => (
         <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.group}>
-          {layout === "list" ? <Text style={styles.label}>{label}</Text> : null}
+          <Text style={styles.label}>{label}</Text>
           <View style={layout === "tiles" ? styles.tiles : styles.group}>
             {options.map((option) => (
               <Choice
@@ -66,6 +66,7 @@ export function RadioField<T extends FieldValues, V extends string>({
                 role="radio"
                 label={option.label}
                 description={option.description}
+                icon={option.icon}
                 selected={field.value === option.value}
                 onPress={() => field.onChange(option.value)}
                 tile={layout === "tiles"}
@@ -106,16 +107,17 @@ function Choice({
   selected,
   onPress,
   tile = false,
-}: { role: "radio" | "checkbox"; label: string; description?: string; selected: boolean; onPress: () => void; tile?: boolean }) {
+  icon = "person",
+}: { role: "radio" | "checkbox"; label: string; description?: string; selected: boolean; onPress: () => void; tile?: boolean; icon?: IconName }) {
   return (
     <Pressable
       accessibilityRole={role}
       accessibilityLabel={description ? `${label}. ${description}` : label}
-      accessibilityState={{ checked: selected }}
+      accessibilityState={{ checked: selected, ...(role === "radio" ? { selected } : {}) }}
       onPress={onPress}
       style={[styles.choice, tile && styles.tile, tile && selected && styles.tileSelected]}
     >
-      {tile ? <View style={styles.avatar}><Icon name="person" size={24} color={colors.primary} /></View> : <Mark role={role} selected={selected} />}
+      {tile ? <View style={styles.avatar}><Icon name={icon} size={24} color={colors.primary} /></View> : <Mark role={role} selected={selected} />}
       <View style={styles.choiceBody}>
         <View style={styles.choiceTitle}>
           <Text style={[styles.choiceText, tile && styles.tileText, tile && selected && styles.tileTextSelected]}>{label}</Text>

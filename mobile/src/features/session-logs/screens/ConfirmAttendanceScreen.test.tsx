@@ -135,11 +135,15 @@ describe("CL05 Xác nhận tham gia buổi học", () => {
     expect(screen.getByText("Có mặt")).toBeOnTheScreen();
     expect(screen.getByText("Con tính toán cẩn thận, giải đủ 4 bài.")).toBeOnTheScreen();
     expect(screen.getByText("Luyện hiệu hai bình phương.")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Xác nhận tham gia buổi" })).not.toHaveProp("numberOfLines", 1);
+    expect(screen.getByText("Buổi 1 · Thứ 4, 18/11/2026, 18:00–19:30")).not.toHaveProp("numberOfLines", 1);
+    expect(screen.queryByTestId("washi-tape", { includeHiddenElements: true })).toBeNull();
 
     await press("Xác nhận tham gia");
 
     expect(await screen.findByText("Đã xác nhận tham gia buổi học")).toBeOnTheScreen();
     expect(screen.getByText("Phụ huynh đã xác nhận")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "Xác nhận tham gia buổi" })).not.toHaveProp("numberOfLines", 1);
     expect(screen.queryByRole("button", { name: "Xác nhận tham gia" })).toBeNull();
   });
 

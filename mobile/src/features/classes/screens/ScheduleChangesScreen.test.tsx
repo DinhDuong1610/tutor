@@ -130,10 +130,36 @@ describe("CL03 Danh sách đề nghị đổi, hủy và học bù", () => {
     });
     const { onOpenSessions } = await renderParent();
 
+    expect(await screen.findByText("Hiện không có đề nghị nào đang chờ phản hồi.")).toBeOnTheScreen();
+    await press("Xem tất cả");
     expect(await screen.findByText("Lớp chưa có đề nghị đổi lịch hoặc học bù nào.")).toBeOnTheScreen();
     assertMobileA11y();
     await press("Mở lịch lớp");
     expect(onOpenSessions).toHaveBeenCalledWith(CLASS_ID);
+  });
+
+  it("U5 keeps APPLIED requests in All and pagination reachable when the pending tab has no matches", async () => {
+    server = mockApi({
+      "GET /classes/{classId}": () => json(200, CLASS),
+      "GET /classes/{classId}/sessions": () => page([SESSION_1]),
+      "GET /students": () => page([MINH]),
+      "GET /tutors/{tutorId}/public-profile": () => json(404, {}),
+      "GET /classes/{classId}/schedule-change-requests": (req) =>
+        new URL(req.url).searchParams.get("cursor") === "c1"
+          ? page([{ ...APPLIED_REQ, id: REQ_PENDING_ID, reason: "Đề nghị đã áp dụng thứ hai." }])
+          : page([APPLIED_REQ], "c1"),
+    });
+    await renderParent();
+    expect(await screen.findByText("Hiện không có đề nghị nào đang chờ phản hồi.")).toBeOnTheScreen();
+    expect(screen.queryByText("Lớp chưa có đề nghị đổi lịch hoặc học bù nào.")).toBeNull();
+    await press("Xem thêm");
+    await press("Xem tất cả");
+    expect(await screen.findByText("Đề nghị đã áp dụng thứ hai.")).toBeOnTheScreen();
+    expect(screen.getAllByText("Đã áp dụng")).toHaveLength(2);
+    expect(screen.getAllByText("Đề xuất mới: Thứ 6, 27/11/2026, 18:00–19:30")).toHaveLength(2);
+    await act(async () => fireEvent.press(screen.getByRole("tab", { name: "Chờ phản hồi" })));
+    expect(screen.queryByText("Đã áp dụng")).toBeNull();
+    expect(screen.getByText("Hiện không có đề nghị nào đang chờ phản hồi.")).toBeOnTheScreen();
   });
 
   it("FK-16 has no student switcher and handles 403 lost access", async () => {
