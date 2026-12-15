@@ -2,7 +2,7 @@
 
 The caller must obtain a freshly authorized /plan-context immediately before calling generate,
 and submit through Spring afterwards. Spring remains responsible for final epoch/revision checks.
-No vendor implementation is registered until the provider/data-processing decision is approved.
+OpenRouter registration follows FK-18; Spring still authorizes each task.
 """
 
 import json
@@ -102,7 +102,7 @@ class Request:
 class Reply:
     output: Any
     provider_request_id: str
-    cost_vnd: int
+    cost_vnd: int | None
 
 
 class Provider(Protocol):
@@ -124,6 +124,14 @@ class Failure:
             "providerRequestId": self.provider_request_id,
             "costVnd": self.cost_vnd,
         }
+
+
+class ProviderFailure(Exception):
+    """Sanitized adapter failure, with only reconciliation metadata."""
+
+    def __init__(self, code: str, request_id: str | None = None, cost_vnd: int | None = None) -> None:
+        super().__init__(code)
+        self.failure = Failure(code, request_id, cost_vnd)
 
 
 @dataclass(frozen=True)
@@ -188,6 +196,8 @@ def generate(
     failure: Failure | None = None
     try:
         reply = provider.generate(request, timeout_seconds=left)
+    except ProviderFailure as error:
+        failure = error.failure
     except TimeoutError:
         failure = Failure("PROVIDER_TIMEOUT")
     except Exception:
@@ -202,6 +212,9 @@ def generate(
         return Failure("INVALID_OUTPUT")
     try:
         request_id = _text(reply.provider_request_id, 200)
+        if reply.cost_vnd is None:
+            # Successful result schema requires known VND billing. Preserve unknown for reconciliation.
+            return Failure("INVALID_OUTPUT", request_id, None)
         cost = _integer(reply.cost_vnd, 0)
     except ProtocolError:
         return Failure("INVALID_OUTPUT")
