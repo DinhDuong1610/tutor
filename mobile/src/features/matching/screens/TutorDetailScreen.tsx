@@ -1,21 +1,29 @@
-// PH07 Chi tiết gia sư công khai (UC03, UC05; FR-05–FR-07, FR-12; BR07). Thiết kế: docs/design/ui/screens/PH07.md
+// PH07 Chi tiết gia sư công khai (UC03, UC05; FR-05–FR-07, FR-12; BR07, CR-017). Thiết kế: docs/design/ui/screens/PH07.md
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { AvatarBadge, SectionHeading } from "@/features/home/components/v2Primitives";
 import { useNeed, type NeedRevision } from "@/features/needs/api";
 import { useStudents } from "@/features/students/api";
-import { AvatarBadge, SectionHeading } from "@/features/home/components/v2Primitives";
-import { WashiNoteCard } from "@/shared/ui/WashiNoteCard";
 import { ApiError } from "@/shared/api/errors";
+import {
+  labelForOnlineTool,
+  labelForTeachingMode,
+  labelForTutorOccupation,
+  type TeachingMode,
+  type VerificationKind,
+} from "@/shared/cr017Labels";
 import { Button } from "@/shared/ui/Button";
+import { Icon } from "@/shared/ui/Icon";
 import { Notice } from "@/shared/ui/Notice";
 import { paperCardStyle } from "@/shared/ui/PaperCard";
 import { PriceBlock } from "@/shared/ui/PriceBlock";
 import { QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { VerificationLabel } from "@/shared/ui/VerificationLabel";
-import { colors, spacing, typography } from "@/shared/ui/theme";
+import { WashiNoteCard } from "@/shared/ui/WashiNoteCard";
+import { colors, fonts, radius, spacing, typography } from "@/shared/ui/theme";
 import { useMatchingRun, useTutorPublic, type Candidate, type MatchingRun } from "../api";
 import { ChildOfNeed } from "../components/ChildOfNeed";
-import { detailScheduleText, verifiedLabels } from "../text";
+import { detailScheduleText, formatDistanceKm, verifiedLabels } from "../text";
 
 type Child = { id: string; displayName: string; grade: number };
 type TutorPublic = Candidate["tutor"];
@@ -33,11 +41,16 @@ type Props = {
   now?: () => Date;
 };
 
+const VERIFIED_KIND_BADGE_LABELS: Record<VerificationKind, string> = {
+  DEGREE: "✓ Bằng cấp",
+  EXPERIENCE: "✓ Kinh nghiệm",
+  CRIMINAL_RECORD: "✓ Lý lịch tư pháp",
+};
+
 /**
  * One candidate of a run as the parent compared it on PH06: the tutor's public profile at the version the run
  * found, the server's price for this need and the common sessions. Nothing private is read or shown: no photo,
- * contact or evidence (BR07). The current public profile is read too, so a profile hidden or changed since the
- * run shows "Không còn khả dụng" instead of terms that no longer hold.
+ * contact, gender, base ward, or evidence (BR07, CR-017).
  */
 export function TutorDetailScreen(props: Props) {
   return props.runId && props.needId
@@ -57,7 +70,13 @@ function PublicTutorDetail({ tutorId, onBack }: Pick<Props, "tutorId" | "onBack"
             <Text style={styles.heading}>Học phí (tự khai)</Text>
             <Text style={styles.body}>{`${tutor.rateVnd60.toLocaleString("vi-VN")} ₫ / 60 phút`}</Text>
           </View>
-          <WashiNoteCard title="Cách dạy (tự giới thiệu)" meta="Tự khai" quote={tutor.description} emptyMessage="Gia sư chưa giới thiệu phương pháp dạy." />
+          <WashiNoteCard
+            title="Cách dạy (tự giới thiệu)"
+            meta="Tự khai"
+            quote={tutor.description}
+            emptyMessage="Gia sư chưa giới thiệu phương pháp dạy."
+          />
+          <ExtraInfoSection tutor={tutor} />
         </ScrollView>
       )}
     </QueryScreen>
@@ -111,6 +130,7 @@ function MatchingTutorDetail({
           loaded.run.needVersionId === loaded.need.data.versionId &&
           loaded.current !== null &&
           loaded.current.profileVersionId === candidate.tutor.profileVersionId;
+        const needMode = loaded.need.data.draft.teachingMode ?? "ONLINE";
         return (
           <View style={styles.fill}>
             <ChildOfNeed
@@ -126,8 +146,14 @@ function MatchingTutorDetail({
                   expired={new Date(loaded.run.expiresAt).getTime() <= now().getTime()}
                   childName={child?.displayName ?? null}
                   durationMinutes={loaded.need.data.draft.durationMinutes ?? 0}
+                  needMode={needMode}
                 />
-                <StickyActionBar price={{value: `${candidate.priceVndSession.toLocaleString("vi-VN")} ₫`, unit: `/ buổi ${loaded.need.data.draft.durationMinutes ?? 0}p`}}>
+                <StickyActionBar
+                  price={{
+                    value: `${candidate.priceVndSession.toLocaleString("vi-VN")} ₫`,
+                    unit: `/ buổi ${loaded.need.data.draft.durationMinutes ?? 0}p`,
+                  }}
+                >
                   <Button title="Gửi đề nghị" onPress={onSendOffer} />
                 </StickyActionBar>
               </>
@@ -154,37 +180,170 @@ function Detail({
   expired,
   childName,
   durationMinutes,
+  needMode,
 }: {
   candidate: Candidate;
   expired: boolean;
   childName: string | null;
   durationMinutes: number;
+  needMode: TeachingMode;
 }) {
   const { tutor } = candidate;
+  const showDistance = (needMode === "IN_PERSON" || needMode === "BOTH") && candidate.distanceKm != null;
   return (
     <ScrollView contentContainerStyle={styles.content}>
       {/* The run is past expiresAt: kept for reference, as PH06 shows it (Huy, #275). */}
       {expired ? (
         <Notice tone="warning" message="Kết quả này đã cũ. Tìm lại để có danh sách theo giá và lịch hiện tại." />
       ) : null}
-      <ProfileSummary tutor={tutor} />
+      <ProfileSummary tutor={tutor} distanceKm={showDistance ? candidate.distanceKm : null} />
       <View style={styles.section}>
         <Text style={styles.heading}>{childName ? `Học phí cho nhu cầu của ${childName}` : "Học phí cho nhu cầu"}</Text>
         <PriceBlock priceVndSession={candidate.priceVndSession} durationMinutes={durationMinutes} rateVnd60={tutor.rateVnd60} />
       </View>
-      <SectionHeading number="01" label="LỊCH RẢNH KHỚP CON" right={{kind: "note", text: "Giờ VN"}} />
+      <SectionHeading number="01" label="LỊCH RẢNH KHỚP CON" right={{ kind: "note", text: "Giờ VN" }} />
       <View style={styles.section}>
         <Text style={styles.heading}>Giờ chung trong chu kỳ</Text>
         <Text style={styles.body}>{detailScheduleText(candidate.commonSchedule)}</Text>
       </View>
       <SectionHeading number="02" label="PHƯƠNG PHÁP GIẢNG DẠY" />
-      <WashiNoteCard title="Cách dạy (tự giới thiệu)" meta="Tự khai" quote={tutor.description} emptyMessage="Gia sư chưa giới thiệu phương pháp dạy." />
+      <WashiNoteCard
+        title="Cách dạy (tự giới thiệu)"
+        meta="Tự khai"
+        quote={tutor.description}
+        emptyMessage="Gia sư chưa giới thiệu phương pháp dạy."
+      />
+      <ExtraInfoSection
+        tutor={tutor}
+        distanceKm={showDistance ? candidate.distanceKm : null}
+        responseTimeHours={candidate.responseTimeHours}
+      />
     </ScrollView>
   );
 }
 
-function ProfileSummary({ tutor }: { tutor: TutorPublic }) {
+function ExtraInfoSection({
+  tutor,
+  distanceKm = null,
+  responseTimeHours = null,
+}: {
+  tutor: TutorPublic;
+  distanceKm?: number | null;
+  responseTimeHours?: number | null;
+}) {
+  const verifiedKinds = tutor.verifiedKinds ?? [];
+  const onlineTools = tutor.onlineTools ?? [];
+  const hasAny =
+    verifiedKinds.length > 0 ||
+    tutor.occupation != null ||
+    onlineTools.length > 0 ||
+    distanceKm != null ||
+    responseTimeHours != null;
+  const captionParts = [
+    distanceKm != null ? "Khoảng cách ước lượng theo tâm xã/phường, không phải địa chỉ thật." : null,
+    "Thời gian trả lời chỉ hiện khi gia sư đã trả lời từ 5 đề nghị.",
+  ].filter(Boolean);
+
+  return (
+    <>
+      {hasAny ? (
+        <>
+          <SectionHeading
+            number="03"
+            label="THÔNG TIN THÊM"
+            right={{ kind: "note", text: "Tự khai trừ khi ghi đã xác minh" }}
+          />
+          <View style={styles.section}>
+            {verifiedKinds.length > 0 ? (
+              <View style={styles.verifiedGroup}>
+                <Text style={styles.verifiedHeading}>Đã xác minh bởi quản trị</Text>
+                <View style={styles.badgeWrap}>
+                  {verifiedKinds.map((kind) => (
+                    <View key={kind} style={styles.verifiedKindBadge}>
+                      <Text style={styles.verifiedKindText}>{VERIFIED_KIND_BADGE_LABELS[kind]}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {tutor.occupation ? (
+              <InfoRow
+                label="Nghề nghiệp"
+                value={labelForTutorOccupation(tutor.occupation)}
+                selfDeclared
+              />
+            ) : null}
+
+            {onlineTools.length > 0 ? (
+              <InfoRow
+                label="Công cụ dạy trực tuyến"
+                value={onlineTools.map(labelForOnlineTool).join(", ")}
+                selfDeclared
+              />
+            ) : null}
+
+            {distanceKm != null ? (
+              <InfoRow
+                label="Khoảng cách"
+                value={`khoảng ${formatDistanceKm(distanceKm)} km (ước lượng)`}
+              />
+            ) : null}
+
+            {responseTimeHours !== null && responseTimeHours !== undefined ? (
+              <InfoRow
+                label="Phản hồi đề nghị"
+                value={`thường trả lời trong ${responseTimeHours} giờ`}
+              />
+            ) : null}
+
+            <Text style={styles.caption}>{captionParts.join(" ")}</Text>
+          </View>
+        </>
+      ) : null}
+
+      <View style={styles.privacyRow}>
+        <Icon name="info" size={14} color={colors.textMuted} />
+        <Text style={styles.privacyText}>
+          Hồ sơ đã kiểm tra chứng chỉ theo phạm vi Toán 8, đại số. Minh chứng gốc, nơi ở của gia sư và liên hệ riêng không công khai.
+        </Text>
+      </View>
+    </>
+  );
+}
+
+function InfoRow({
+  label,
+  value,
+  selfDeclared = false,
+}: {
+  label: string;
+  value: string;
+  selfDeclared?: boolean;
+}) {
+  return (
+    <View style={styles.infoRow}>
+      <Text style={styles.infoLabel}>{label}</Text>
+      <View style={styles.infoRight}>
+        <Text style={styles.infoValue}>{value}</Text>
+        {selfDeclared ? (
+          <View style={styles.selfTag}>
+            <Text style={styles.selfTagText}>tự khai</Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function ProfileSummary({ tutor, distanceKm = null }: { tutor: TutorPublic; distanceKm?: number | null }) {
   const verified = verifiedLabels(tutor.verificationScopes);
+  const modeText = tutor.teachingMode ? labelForTeachingMode(tutor.teachingMode) : null;
+  const subParts = [
+    modeText,
+    distanceKm != null ? `khoảng ${formatDistanceKm(distanceKm)} km (ước lượng)` : null,
+  ].filter(Boolean);
+
   return (
     <>
       <View style={styles.profile}>
@@ -192,9 +351,10 @@ function ProfileSummary({ tutor }: { tutor: TutorPublic }) {
         <Text accessibilityRole="header" style={styles.name}>
           {tutor.displayName}
         </Text>
+        {subParts.length > 0 ? <Text style={styles.subLine}>{subParts.join(" · ")}</Text> : null}
         <View style={styles.labels}>
-          {verified.labels.map((label) => (
-            <VerificationLabel key={label} kind="verified" text={label} />
+          {verified.labels.map((label, index) => (
+            <VerificationLabel key={`${label}-${index}`} kind="verified" text={label} />
           ))}
           {verified.more ? <VerificationLabel kind="verified" text={verified.more} /> : null}
           <VerificationLabel kind="self" text={`Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`} />
@@ -210,11 +370,40 @@ const styles = StyleSheet.create({
   profile: { backgroundColor: colors.brandBar, borderRadius: 26, padding: spacing.md, gap: spacing.sm },
   content: { gap: spacing.lg, padding: spacing.md },
   name: { ...typography.title, color: colors.text },
+  subLine: { ...typography.caption, color: colors.textMuted },
   labels: { gap: spacing.xs },
   // v2 (Figma 88:589, #278): each part of the profile on a paper card.
-  section: { gap: spacing.xs, padding: spacing.md, ...paperCardStyle },
+  section: { gap: spacing.sm, padding: spacing.md, ...paperCardStyle },
   heading: { ...typography.heading, color: colors.text },
   body: { ...typography.body, color: colors.text },
   bodyMuted: { ...typography.body, color: colors.textMuted },
   caption: { ...typography.caption, color: colors.textMuted },
+  verifiedGroup: { gap: spacing.xs, paddingBottom: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
+  verifiedHeading: { ...typography.label, color: colors.text },
+  badgeWrap: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  verifiedKindBadge: {
+    backgroundColor: colors.successSoft,
+    borderWidth: 1,
+    borderColor: colors.successBorder,
+    borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  verifiedKindText: { fontFamily: fonts.bold, fontSize: 11.5, lineHeight: 16, color: colors.successStrong },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.divider,
+  },
+  infoLabel: { ...typography.caption, color: colors.textMuted, flexShrink: 1 },
+  infoRight: { flexDirection: "row", alignItems: "center", gap: spacing.xs, flex: 1, justifyContent: "flex-end", flexWrap: "wrap" },
+  infoValue: { ...typography.bodyStrong, color: colors.text, textAlign: "right", flexShrink: 1 },
+  selfTag: { backgroundColor: "#F2ECE1", borderRadius: radius.full, paddingHorizontal: 7, paddingVertical: 2 },
+  selfTagText: { fontFamily: fonts.semiBold, fontSize: 10, lineHeight: 14, color: colors.textMuted },
+  privacyRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.xs, paddingHorizontal: 4 },
+  privacyText: { ...typography.caption, color: colors.textMuted, flex: 1 },
 });

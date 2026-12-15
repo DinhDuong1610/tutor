@@ -1,24 +1,37 @@
-// PH06 Kết quả và so sánh gia sư (UC05, FR-09–FR-14, BR01, BR03). Thiết kế: docs/design/ui/screens/PH06.md
+// PH06 Kết quả và so sánh gia sư (UC05, FR-09–FR-14, BR01, BR03, CR-017). Thiết kế: docs/design/ui/screens/PH06.md
 import { formatVnd } from "@tutorbridge/shared";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AvatarBadge, FilterChips, PaperSheet, SectionHeading } from "@/features/home/components/v2Primitives";
 import { useNeed, type Need, type NeedRevision } from "@/features/needs/api";
 import { useStudents } from "@/features/students/api";
-import { AvatarBadge, FilterChips, PaperSheet } from "@/features/home/components/v2Primitives";
+import {
+  CANDIDATE_HISTORY_LABELS,
+  labelForTeachingMode,
+  type TeachingMode,
+} from "@/shared/cr017Labels";
 import { BrandHeader } from "@/shared/ui/BrandHeader";
-import { DayChipRow } from "@/shared/ui/DayChipRow";
 import { Button } from "@/shared/ui/Button";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
+import { DayChipRow } from "@/shared/ui/DayChipRow";
 import { Notice } from "@/shared/ui/Notice";
 import { paperCardStyle } from "@/shared/ui/PaperCard";
 import { QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
-import { VerificationLabel } from "@/shared/ui/VerificationLabel";
-import { colors, minTouchSize, spacing, typography } from "@/shared/ui/theme";
-import { useCreateMatchingRun, type Candidate } from "../api";
-import { ChildOfNeed } from "../components/ChildOfNeed";
-import { commonScheduleText, sessionDate, sessionTime, shownReasons, verifiedText } from "../text";
 import { TimeSlotChip } from "@/shared/ui/TimeSlotChip";
+import { VerificationLabel } from "@/shared/ui/VerificationLabel";
+import { colors, fonts, minTouchSize, radius, spacing, typography } from "@/shared/ui/theme";
+import { useCreateMatchingRun, useHideTutorForNeed, type Candidate } from "../api";
+import { ChildOfNeed } from "../components/ChildOfNeed";
+import {
+  commonScheduleText,
+  formatDistanceKm,
+  reasonSourceTag,
+  sessionDate,
+  sessionTime,
+  shownReasons,
+  verifiedText,
+} from "../text";
 
 type Child = { id: string; displayName: string; grade: number };
 type Props = {
@@ -33,16 +46,25 @@ type Props = {
   onManageStudents: () => void;
   /** The clock, so a test can pass a run's expiry. */
   now?: () => Date;
-  /** The parent already chose "Tìm gia sư" to enter this route (R0 uses B only, FK-14). */
+  /** The parent already chose "Tìm gia sư" to enter this route; CR-017 defaults to AI mode "S". */
   startOnOpen?: boolean;
 };
 
 /**
- * Runs matching B for the confirmed version on screen (BR03: the parent's tap is the explicit choice) and
- * shows the run as the server answered it. Nothing is ranked or scored here: the order and the reasons are
- * the server's (INV-37), and a result is no reservation (BR01).
+ * Runs matching S (AI) by default for the confirmed need on screen, polling 409 EMBEDDING_PENDING
+ * with the same Idempotency-Key and offering explicit fallback B if AI is unavailable or timed out
+ * (INV-38). Never shows percentages or numeric scores (INV-37, PH06.md).
  */
-export function MatchesScreen({ needId, onBack, onEdit, onOpenTutor, onOtherChild, onManageStudents, startOnOpen = false, now = () => new Date() }: Props) {
+export function MatchesScreen({
+  needId,
+  onBack,
+  onEdit,
+  onOpenTutor,
+  onOtherChild,
+  onManageStudents,
+  startOnOpen = false,
+  now = () => new Date(),
+}: Props) {
   const need = useNeed(needId);
   const students = useStudents();
   const errors = [need.error, students.error].filter((error) => error !== null);
@@ -93,33 +115,80 @@ function Matches({
   onReload: () => Promise<void>;
 } & Omit<Props, "needId" | "now"> & { now: () => Date }) {
   const run = useCreateMatchingRun();
+  const hideTutor = useHideTutorForNeed();
   const [sort, setSort] = useState<"all" | "price" | "experience">("all");
+  const [lastMode, setLastMode] = useState<"S" | "B">("S");
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [hidingTutorId, setHidingTutorId] = useState<string | null>(null);
   const need = revision.data;
+  const child = students.find((student) => student.id === need.studentId) ?? null;
   // The terms of the version searched, kept with its run: a later version of the need (read again on focus)
   // must not change the duration or the conditions shown next to the old run's prices (Codex, #274).
   const [searched, setSearched] = useState<Need["draft"] | null>(null);
   const result = run.state === "confirmed" ? run.result : undefined;
   const expired = useExpired(result?.expiresAt, now);
-  const search = () => {
+
+  const searchS = () => {
+    setLastMode("S");
     run.reset();
     setSearched(need.draft);
-    void run.submit({ needId: need.id, needVersionId: need.versionId, etag: revision.etag });
+    setHiddenIds([]);
+    void run.submit({ needId: need.id, needVersionId: need.versionId, etag: revision.etag, mode: "S" });
   };
+  const searchB = () => {
+    setLastMode("B");
+    run.reset();
+    setSearched(need.draft);
+    setHiddenIds([]);
+    void run.submit({
+      needId: need.id,
+      needVersionId: need.versionId,
+      etag: revision.etag,
+      mode: "B",
+      fallbackExplicitlyChosen: true,
+    });
+  };
+  const retryCurrentSearch = () => (lastMode === "B" ? searchB() : searchS());
+
+  const handleHideTutor = async (tutorId: string) => {
+    setHidingTutorId(tutorId);
+    try {
+      const done = await hideTutor.submit({ needId: need.id, tutorId });
+      if (done === true) {
+        setHiddenIds((prev) => (prev.includes(tutorId) ? prev : [...prev, tutorId]));
+      }
+    } finally {
+      setHidingTutorId(null);
+    }
+  };
+
   const started = useRef(false);
   useEffect(() => {
     if (!startOnOpen || started.current || need.status !== "CONFIRMED") return;
     started.current = true;
-    search();
+    searchS();
   });
+
   // 412 (another revision) or 409 NEED_VERSION_CHANGED: the need changed since it loaded (INV-23).
-  const stale = run.state === "failed" && (run.error?.kind === "stale" || run.error?.code === "NEED_VERSION_CHANGED");
+  const stale =
+    run.state === "failed" && (run.error?.kind === "stale" || run.error?.code === "NEED_VERSION_CHANGED");
   const reload = async () => {
     await onReload();
     run.reset();
   };
 
   const header = (
-    <BrandHeader variant="bar" right={<ChildOfNeed students={students} childId={need.studentId} onOtherChild={onOtherChild} onManageStudents={onManageStudents} />} />
+    <BrandHeader
+      variant="bar"
+      right={
+        <ChildOfNeed
+          students={students}
+          childId={need.studentId}
+          onOtherChild={onOtherChild}
+          onManageStudents={onManageStudents}
+        />
+      }
+    />
   );
 
   if (need.status !== "CONFIRMED") {
@@ -129,7 +198,24 @@ function Matches({
       </Body>
     );
   }
+
   if (run.state === "sending") {
+    if (run.embeddingState === "waiting") {
+      return (
+        <Body header={header}>
+          <View style={styles.stateCard} accessibilityLiveRegion="polite">
+            <ActivityIndicator accessibilityLabel="Đang chuẩn bị gợi ý" size="large" color={colors.primary} />
+            <Text style={styles.stateTitle}>Đang chuẩn bị gợi ý</Text>
+            <Text style={styles.stateBody}>
+              Hệ thống đang đọc nhu cầu của con để gợi ý gia sư. Màn này tự thử lại, bạn không cần làm gì.
+            </Text>
+            <Text style={styles.stateHint}>
+              {`Thử lại sau ${run.retryAfterSeconds ?? 3} giây`}
+            </Text>
+          </View>
+        </Body>
+      );
+    }
     return (
       <Body header={header}>
         <View style={styles.loading} accessibilityLiveRegion="polite">
@@ -139,20 +225,68 @@ function Matches({
       </Body>
     );
   }
-  // A run the server could not rank, or a refusal other than a changed need: one sentence for all (#71, Đính).
+
+  const aiUnavailable =
+    run.embeddingTimedOut ||
+    (result?.status === "FAILED" && result.mode === "S") ||
+    (run.state === "failed" && !stale && lastMode === "S" && run.error?.code === "AI_RANKING_UNAVAILABLE");
+
+  if (aiUnavailable) {
+    return (
+      <Body header={header}>
+        <View style={styles.stateCard}>
+          <Text style={styles.stateTitleLeft}>Chưa gợi ý bằng AI được</Text>
+          <Text style={styles.stateBodyLeft}>
+            Bạn có thể xem danh sách xếp theo kinh nghiệm và lịch khớp. Danh sách này không dùng AI.
+          </Text>
+          <Button
+            variant="secondary"
+            fullWidth
+            title="Xem danh sách không dùng AI ›"
+            onPress={searchB}
+          />
+          <Text style={styles.stateHintLeft}>Gợi ý bằng AI vẫn có thể thử lại sau.</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Thử lại gợi ý bằng AI"
+            onPress={searchS}
+            style={styles.link}
+          >
+            <Text style={styles.linkText}>Thử lại gợi ý AI</Text>
+          </Pressable>
+        </View>
+      </Body>
+    );
+  }
+
+  // A run the server could not rank in mode B, or a refusal other than a changed need or AI unavailable.
   if ((run.state === "failed" && !stale) || result?.status === "FAILED") {
     return (
       <Body header={header}>
         <Notice
           tone="danger"
           message="Không tìm được lúc này. Nhu cầu của bạn vẫn được giữ."
-          action={<Button variant="secondary" title="Thử lại" onPress={search} />}
+          action={<Button variant="secondary" title="Thử lại" onPress={retryCurrentSearch} />}
         />
       </Body>
     );
   }
+
   if (result) {
     const terms = searched ?? need.draft;
+    const needMode: TeachingMode = terms.teachingMode ?? "ONLINE";
+    const isDirectOrBoth = needMode === "IN_PERSON" || needMode === "BOTH";
+    const visibleCandidates = result.candidates.filter((c) => !hiddenIds.includes(c.tutor.tutorId));
+    const pinned = visibleCandidates.filter((c) => c.pinnedPrevious === true);
+    const ranked = visibleCandidates.filter((c) => !c.pinnedPrevious);
+    const sortedRanked = [...ranked].sort((a, b) =>
+      sort === "price"
+        ? a.priceVndSession - b.priceVndSession
+        : sort === "experience"
+          ? b.tutor.experienceMonths - a.tutor.experienceMonths
+          : a.rank - b.rank,
+    );
+
     // The need moved on (edited and confirmed again) after this run, or the run expired: its results are kept
     // for reference only, with or without tutors, and the one action is a new search (Codex, #274).
     const oldVersion = result.needVersionId !== need.versionId;
@@ -167,10 +301,12 @@ function Matches({
     ) : null;
     const searchAgain = muted ? (
       <StickyActionBar>
-        <Button title={oldVersion ? "Tìm từ bản mới" : "Tìm lại"} onPress={search} />
+        <Button title={oldVersion ? "Tìm từ bản mới" : "Tìm lại"} onPress={retryCurrentSearch} />
       </StickyActionBar>
     ) : null;
-    if (result.candidates.length === 0) {
+
+    if (visibleCandidates.length === 0) {
+      const allHidden = result.candidates.length > 0;
       return (
         <Body
           header={header}
@@ -178,14 +314,18 @@ function Matches({
             searchAgain ?? (
               <StickyActionBar>
                 <Button title="Sửa nhu cầu" onPress={() => onEdit(need.id)} />
-                <Button variant="secondary" title="Tìm lại sau" onPress={onBack} />
+                <Button variant="secondary" title={allHidden ? "Tìm lại" : "Tìm lại sau"} onPress={allHidden ? retryCurrentSearch : onBack} />
               </StickyActionBar>
             )
           }
         >
-          {mutedNotice ?? <Text style={styles.heading}>Chưa có gia sư đáp ứng đủ điều kiện.</Text>}
+          {mutedNotice ?? (
+            <Text style={styles.heading}>
+              {allHidden ? "Bạn đã ẩn hết gia sư trong lượt này." : "Chưa có gia sư đáp ứng đủ điều kiện."}
+            </Text>
+          )}
           <Text style={styles.body}>Đã kiểm các điều kiện sau với mọi gia sư đang nhận lớp:</Text>
-          <Text style={styles.bodyMuted}>• Phạm vi Toán 8, đại số, học trực tuyến</Text>
+          <Text style={styles.bodyMuted}>{`• Phạm vi Toán 8, đại số, ${labelForTeachingMode(needMode).toLowerCase()}`}</Text>
           <Text style={styles.bodyMuted}>{`• Giá một buổi ${terms.durationMinutes} phút không vượt ${vnd(terms.budgetVndSession)}`}</Text>
           <Text style={styles.bodyMuted}>{`• Rảnh đủ ${terms.frequencyPer7Days} buổi mỗi tuần trong cả 28 ngày, trùng giờ rảnh của con`}</Text>
           <Text style={styles.bodyMuted}>• Hồ sơ đã được xác minh</Text>
@@ -195,24 +335,85 @@ function Matches({
         </Body>
       );
     }
+
     return (
       <Body header={header} bar={searchAgain}>
-        <FilterChips options={[{key: "all", label: `Tất cả (${result.candidates.length})`}, {key: "price", label: "Giá thấp → cao"}, {key: "experience", label: "Có kinh nghiệm"}]} value={sort} onChange={setSort} />
-        <Notice tone="success" message={`Học phí khớp: ${vnd(Math.min(...result.candidates.map((candidate) => candidate.priceVndSession)))} – ${vnd(Math.max(...result.candidates.map((candidate) => candidate.priceVndSession)))} / buổi · Đều ≤ ${vnd(terms.budgetVndSession)}\nDanh sách lọc không dùng AI · Chưa giữ chỗ`} />
-        {mutedNotice}
-        {[...result.candidates].sort((a, b) => sort === "price" ? a.priceVndSession - b.priceVndSession : sort === "experience" ? b.tutor.experienceMonths - a.tutor.experienceMonths : a.rank - b.rank).map((candidate) => (
-          <TutorCard
-            key={candidate.tutor.tutorId}
-            candidate={candidate}
-            durationMinutes={terms.durationMinutes ?? 0}
-            budgetVndSession={terms.budgetVndSession}
-            muted={muted}
-            onOpen={() => onOpenTutor(candidate.tutor.tutorId, result.id)}
+        {ranked.length > 0 ? (
+          <FilterChips
+            options={[
+              { key: "all", label: `Tất cả (${ranked.length})` },
+              { key: "price", label: "Giá thấp → cao" },
+              { key: "experience", label: "Có kinh nghiệm" },
+            ]}
+            value={sort}
+            onChange={setSort}
           />
-        ))}
+        ) : null}
+
+        {result.mode === "S" ? (
+          <View style={styles.modeBannerS}>
+            <Text style={styles.modeBannerTextS}>Gợi ý bằng AI theo nhu cầu đã xác nhận</Text>
+            <Text style={styles.modeBannerRightS}>{labelForTeachingMode(needMode)}</Text>
+          </View>
+        ) : (
+          <View style={styles.modeBannerB}>
+            <Text style={styles.modeBannerTextB}>Không dùng AI · Xếp theo kinh nghiệm và lịch khớp</Text>
+          </View>
+        )}
+
+        {hideTutor.state === "failed" || hideTutor.state === "unknown" ? (
+          <CommandStatus command={hideTutor} confirmedMessage="" />
+        ) : null}
+        {mutedNotice}
+
+        {pinned.length > 0 ? (
+          <>
+            <SectionHeading label="HỌC TIẾP VỚI GIA SƯ CŨ" right={{ kind: "note", text: "Không xếp hạng" }} />
+            {pinned.map((candidate) => (
+              <TutorCard
+                key={candidate.tutor.tutorId}
+                candidate={candidate}
+                childName={child?.displayName ?? null}
+                durationMinutes={terms.durationMinutes ?? 0}
+                budgetVndSession={terms.budgetVndSession}
+                showDistance={isDirectOrBoth}
+                muted={muted}
+                pinned
+                hiding={hidingTutorId === candidate.tutor.tutorId}
+                onHide={() => void handleHideTutor(candidate.tutor.tutorId)}
+                onOpen={() => onOpenTutor(candidate.tutor.tutorId, result.id)}
+              />
+            ))}
+          </>
+        ) : null}
+
+        {sortedRanked.length > 0 ? (
+          <>
+            <SectionHeading
+              label={child ? `GỢI Ý CHO ${child.displayName.toLocaleUpperCase("vi")}` : "GỢI Ý GIA SƯ"}
+              right={{ kind: "note", text: `${sortedRanked.length} gia sư` }}
+            />
+            {sortedRanked.map((candidate) => (
+              <TutorCard
+                key={candidate.tutor.tutorId}
+                candidate={candidate}
+                childName={child?.displayName ?? null}
+                durationMinutes={terms.durationMinutes ?? 0}
+                budgetVndSession={terms.budgetVndSession}
+                showDistance={isDirectOrBoth}
+                muted={muted}
+                pinned={false}
+                hiding={hidingTutorId === candidate.tutor.tutorId}
+                onHide={() => void handleHideTutor(candidate.tutor.tutorId)}
+                onOpen={() => onOpenTutor(candidate.tutor.tutorId, result.id)}
+              />
+            ))}
+          </>
+        ) : null}
       </Body>
     );
   }
+
   return (
     <Body
       header={header}
@@ -228,19 +429,25 @@ function Matches({
             <CommandStatus command={run} confirmedMessage="" />
           )}
           <Button
-            title="Xem danh sách lọc theo điều kiện"
+            title="Tìm gia sư bằng AI"
             disabled={stale || run.state === "unknown"}
-            onPress={search}
+            onPress={searchS}
+          />
+          <Button
+            variant="secondary"
+            title="Xem danh sách không dùng AI ›"
+            disabled={stale || run.state === "unknown"}
+            onPress={searchB}
           />
         </StickyActionBar>
       }
     >
       <Text style={styles.heading}>{`Tìm gia sư cho nhu cầu "${need.draft.goal ?? ""}"`}</Text>
       <Text style={styles.body}>
-        Hiện chưa dùng xếp hạng AI. Bạn sẽ thấy tối đa 5 gia sư đáp ứng đủ điều kiện: đúng phạm vi, giá một buổi trong ngân sách, rảnh đủ cả chu kỳ 28 ngày và hồ sơ đã được xác minh.
+        Hệ thống gợi ý tối đa 5 gia sư đáp ứng đủ điều kiện: đúng phạm vi, hình thức và vùng dạy, giá một buổi trong ngân sách, rảnh đủ cả chu kỳ 28 ngày và hồ sơ đã được xác minh.
       </Text>
       <Text style={styles.bodyMuted}>
-        Danh sách xếp theo kinh nghiệm tự khai và mức khớp giờ ưu tiên. Thứ tự không phải là đánh giá chất lượng giảng dạy.
+        Gợi ý chưa giữ chỗ. Lớp chỉ được chốt khi gia sư chấp nhận đề nghị.
       </Text>
     </Body>
   );
@@ -251,68 +458,168 @@ function Body({ header, bar, children }: { header: ReactNode; bar?: ReactNode; c
   return (
     <View style={styles.fill}>
       {header}
-      <ScrollView style={styles.fill} contentContainerStyle={styles.content}><Text accessibilityRole="header" style={styles.heading}>Tìm gia sư phù hợp</Text>{children}</ScrollView>
+      <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
+        <Text accessibilityRole="header" style={styles.heading}>
+          Tìm gia sư phù hợp
+        </Text>
+        {children}
+      </ScrollView>
       {bar}
     </View>
   );
 }
 
-/** Figma "TutorCard": rank, name, labels, price, common time, reasons, "Xem chi tiết". Never a score. */
+/** Figma "TutorCard" (CR-017 242:511): never shows percentages or numeric scores (INV-37). */
 function TutorCard({
   candidate,
+  childName,
   durationMinutes,
   budgetVndSession,
+  showDistance,
   muted,
+  pinned,
+  hiding,
+  onHide,
   onOpen,
 }: {
   candidate: Candidate;
+  childName: string | null;
   durationMinutes: number;
   budgetVndSession?: number;
+  showDistance: boolean;
   muted: boolean;
+  pinned: boolean;
+  hiding: boolean;
+  onHide: () => void;
   onOpen: () => void;
 }) {
   const { tutor } = candidate;
   const verified = verifiedText(tutor.verificationScopes);
   const reasons = shownReasons(candidate.reasons);
-  const [expanded, setExpanded] = useState(false);
+  const [showAllReasons, setShowAllReasons] = useState(false);
+  const distanceLabel =
+    showDistance && candidate.distanceKm !== null && candidate.distanceKm !== undefined
+      ? `⌖ khoảng ${formatDistanceKm(candidate.distanceKm)} km (ước lượng)`
+      : null;
+
   return (
-    <View style={[styles.card, muted ? styles.cardMuted : null]}>
+    <View style={[styles.card, pinned && styles.cardPinned, muted ? styles.cardMuted : null]}>
       <View style={styles.cardHeader}>
         <AvatarBadge name={tutor.displayName} size={44} tone="info" />
-        <View style={{ flex: 1, gap: spacing.xs }}><Text style={styles.name} numberOfLines={2}>
-          {tutor.displayName}
-        </Text>
-        <Text style={styles.match} accessibilityLabel={`${verified ?? "Chưa có thông tin xác minh"}. Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`}>{`${verified ? "✓ " : ""}Toán 8 · ${tutor.experienceMonths} thg (tự khai)`}</Text></View>
-        <View style={{ alignItems: "flex-end" }}><Text style={styles.price}>{vnd(candidate.priceVndSession)}</Text><Text style={styles.caption}>{`/ buổi ${durationMinutes}p`}</Text></View>
+        <View style={{ flex: 1, gap: spacing.xs }}>
+          <Text style={styles.name} numberOfLines={2}>
+            {tutor.displayName}
+          </Text>
+          <Text
+            style={styles.match}
+            accessibilityLabel={`${verified ?? "Chưa có thông tin xác minh"}. Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`}
+          >
+            {`${verified ? "✓ " : ""}Toán 8 · ${tutor.experienceMonths} thg (tự khai)`}
+          </Text>
+          {distanceLabel ? <Text style={styles.distanceText}>{distanceLabel}</Text> : null}
+          {!pinned && candidate.history === "SIBLING" ? (
+            <View style={styles.siblingBadge}>
+              <Text style={styles.siblingBadgeText}>{CANDIDATE_HISTORY_LABELS.SIBLING}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={{ alignItems: "flex-end" }}>
+          <Text style={styles.price}>{vnd(candidate.priceVndSession)}</Text>
+          <Text style={styles.caption}>{`/ buổi ${durationMinutes}p`}</Text>
+        </View>
       </View>
-      {budgetVndSession !== undefined && candidate.priceVndSession < budgetVndSession ? <Text style={styles.match}>Tiết kiệm</Text> : null}
-      <PaperSheet style={{backgroundColor: colors.paperNote, padding: 10}}>
-        <View style={styles.methodHeader}><Text style={styles.match}>Phương pháp dạy</Text><Pressable style={styles.reasonToggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Lý do phù hợp ${tutor.displayName}`} accessibilityState={{expanded}} onPress={() => setExpanded(!expanded)}><Text style={styles.match}>Lý do khớp ›</Text></Pressable></View>
-        <Text style={styles.cardBody}>{tutor.description || "Gia sư chưa giới thiệu phương pháp dạy."}</Text>
-      </PaperSheet>
+
+      {pinned ? (
+        <View style={styles.pinnedBox}>
+          <Text style={styles.pinnedText}>
+            {candidate.reasons[0] ?? (childName ? `Đã dạy ${childName} trước đây` : "Gia sư cũ của con")}
+          </Text>
+        </View>
+      ) : (
+        <PaperSheet style={styles.whyBox}>
+          <Text style={styles.whyTitle}>Vì sao gợi ý</Text>
+          {candidate.reasons.length === 0 ? (
+            <Text style={styles.cardBody}>{tutor.description || "Đáp ứng đủ điều kiện nhu cầu."}</Text>
+          ) : (
+            <>
+              {(showAllReasons ? candidate.reasons : reasons.lines).map((line, index) => {
+                const source = reasonSourceTag(line, tutor.verifiedKinds);
+                return (
+                  <View key={index} style={styles.reasonRow}>
+                    <Text style={styles.reasonText}>{`• ${line}`}</Text>
+                    {source === "verified" ? (
+                      <View style={styles.badgeVerified}>
+                        <Text style={styles.badgeVerifiedText}>đã xác minh</Text>
+                      </View>
+                    ) : source === "self" ? (
+                      <View style={styles.badgeSelf}>
+                        <Text style={styles.badgeSelfText}>tự khai</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+              {reasons.more && !showAllReasons ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Xem thêm lý do gợi ý ${tutor.displayName}`}
+                  hitSlop={10}
+                  onPress={() => setShowAllReasons(true)}
+                  style={styles.moreBtn}
+                >
+                  <Text style={styles.moreText}>{reasons.more}</Text>
+                </Pressable>
+              ) : null}
+            </>
+          )}
+          {showAllReasons && verified ? <VerificationLabel kind="verified" text={verified} /> : null}
+        </PaperSheet>
+      )}
+
       <View style={styles.scheduleRow}>
-        <View style={styles.timeChips}>{[...new Set(candidate.commonSchedule.map(sessionTime))].map((time) => <TimeSlotChip key={time} variant="tag" label={time} />)}<Text style={styles.match}>{`Khớp đủ ${candidate.commonSchedule.length} buổi`}</Text></View>
-        <DayChipRow size="xs" readOnlyTone="muted" days={(["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const).map((key) => ({ key, state: candidate.commonSchedule.some((window) => sessionDate(window.start).weekday === key) ? "selected" : "idle" }))} />
+        <View style={styles.timeChips}>
+          {[...new Set(candidate.commonSchedule.map(sessionTime))].map((time) => (
+            <TimeSlotChip key={time} variant="tag" label={time} />
+          ))}
+          <Text style={styles.match}>{`Khớp đủ ${candidate.commonSchedule.length} buổi`}</Text>
+        </View>
+        <DayChipRow
+          size="xs"
+          readOnlyTone="muted"
+          days={(["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const).map((key) => ({
+            key,
+            state: candidate.commonSchedule.some((window) => sessionDate(window.start).weekday === key)
+              ? "selected"
+              : "idle",
+          }))}
+        />
       </View>
-      {expanded ? <View style={styles.reasons}>
-        {verified ? <VerificationLabel kind="verified" text={verified} /> : null}
-        <VerificationLabel kind="self" text={`Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`} />
-        <Text style={styles.caption}>{commonScheduleText(candidate.commonSchedule)}</Text>
-        {reasons.lines.map((line, index) => (
-          <Text key={index} style={styles.caption}>{`• ${line}`}</Text>
-        ))}
-        {reasons.more ? <Text style={styles.caption}>{reasons.more}</Text> : null}
-      </View> : null}
+
+      <Text style={styles.caption}>
+        {`${commonScheduleText(candidate.commonSchedule)} · ${vnd(tutor.rateVnd60)}/60p · Trong trần ${vnd(budgetVndSession)}`}
+      </Text>
+
       <View style={styles.footer}>
-      <Text style={[styles.caption, { flex: 1 }]}>{`${vnd(tutor.rateVnd60)}/60p · Trong trần ${vnd(budgetVndSession)}`}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Xem chi tiết ${tutor.displayName}`}
-        onPress={onOpen}
-        style={styles.link}
-      >
-        <Text style={styles.linkText}>Xem hồ sơ →</Text>
-      </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Ẩn gia sư ${tutor.displayName}`}
+          accessibilityState={{ disabled: hiding }}
+          disabled={hiding}
+          onPress={onHide}
+          style={styles.hideLink}
+        >
+          <Text style={[styles.hideLinkText, hiding && styles.hideLinkDisabled]}>
+            {hiding ? "Đang ẩn…" : "Ẩn gia sư này"}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Xem chi tiết ${tutor.displayName}`}
+          onPress={onOpen}
+          style={styles.profilePill}
+        >
+          <Text style={styles.profilePillText}>Xem hồ sơ →</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -335,16 +642,99 @@ const vnd = (amount: number | undefined) => (amount === undefined ? "" : formatV
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minHeight: 0 },
-  content: { gap: spacing.lg, padding: spacing.md },
+  content: { gap: spacing.section, padding: spacing.md },
   loading: { alignItems: "center", gap: spacing.md, paddingVertical: spacing.xl },
   loadingText: { ...typography.body, color: colors.textMuted, textAlign: "center" },
+  stateCard: {
+    ...paperCardStyle,
+    padding: spacing.md,
+    gap: spacing.sm,
+    alignItems: "center",
+  },
+  stateTitle: { ...typography.heading, color: colors.text, textAlign: "center" },
+  stateBody: { ...typography.body, color: colors.textMuted, textAlign: "center" },
+  stateHint: { ...typography.caption, color: colors.textMuted, textAlign: "center" },
+  stateTitleLeft: { ...typography.heading, color: colors.text, alignSelf: "flex-start" },
+  stateBodyLeft: { ...typography.body, color: colors.textMuted, alignSelf: "flex-start" },
+  stateHintLeft: { ...typography.caption, color: colors.textMuted, alignSelf: "flex-start" },
   heading: { ...typography.heading, fontSize: 22, color: colors.text },
+  modeBannerS: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+    backgroundColor: colors.successSoft,
+    borderWidth: 1,
+    borderColor: colors.successBorder,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 12,
+  },
+  modeBannerTextS: { ...typography.caption, fontFamily: fonts.semiBold, color: colors.successStrong, flex: 1 },
+  modeBannerRightS: { ...typography.caption, fontFamily: fonts.bold, color: colors.successStrong },
+  modeBannerB: {
+    backgroundColor: "#F2ECE1",
+    borderWidth: 1,
+    borderColor: colors.rule,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 12,
+  },
+  modeBannerTextB: { ...typography.caption, fontFamily: fonts.semiBold, color: colors.textMuted },
   price: { ...typography.heading, fontSize: 17.5, color: colors.primary },
   match: { ...typography.meta, color: colors.successStrong },
+  distanceText: { ...typography.caption, color: colors.textMuted },
+  siblingBadge: {
+    alignSelf: "flex-start",
+    backgroundColor: colors.infoSurface,
+    borderWidth: 1,
+    borderColor: colors.infoBorder,
+    borderRadius: radius.xs,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  siblingBadgeText: { ...typography.micro, color: colors.secondaryText },
+  pinnedBox: {
+    backgroundColor: colors.infoSurface,
+    borderWidth: 1,
+    borderColor: colors.infoBorder,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 10,
+  },
+  pinnedText: { ...typography.caption, fontFamily: fonts.semiBold, color: colors.secondaryText },
+  whyBox: {
+    backgroundColor: colors.paperNote,
+    borderColor: colors.paperNoteBorder,
+    padding: 10,
+    gap: 6,
+  },
+  whyTitle: { ...typography.caption, fontFamily: fonts.bold, color: colors.primary },
+  reasonRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
+  reasonText: { ...typography.caption, color: colors.text, flex: 1 },
+  badgeVerified: {
+    backgroundColor: "#E8F5EC",
+    borderRadius: radius.full,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  badgeVerifiedText: { fontFamily: fonts.semiBold, fontSize: 10, lineHeight: 14, color: "#2B7A4B" },
+  badgeSelf: {
+    backgroundColor: "#F2ECE1",
+    borderRadius: radius.full,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  badgeSelfText: { fontFamily: fonts.semiBold, fontSize: 10, lineHeight: 14, color: colors.textMuted },
+  moreBtn: { minHeight: 28, justifyContent: "center", alignSelf: "flex-start" },
+  moreText: { ...typography.caption, color: colors.primary },
   cardBody: { ...typography.buttonSm, fontSize: 11.5, color: colors.text },
-  methodHeader: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
-  reasonToggle: { minHeight: 24, justifyContent: "center" },
-  footer: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   scheduleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.sm },
   timeChips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: spacing.xs },
   body: { ...typography.body, color: colors.text },
@@ -355,15 +745,30 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.xs,
-    // v2 tutor card on paper (Figma 88:338, #278).
     ...paperCardStyle,
+  },
+  cardPinned: {
+    borderColor: "#CFDDEC",
+    borderWidth: 1.5,
   },
   cardMuted: { backgroundColor: colors.surface, boxShadow: "none" },
   cardHeader: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
-  rank: { ...typography.label, color: colors.textMuted },
   name: { ...typography.bodyStrong, color: colors.text, flex: 1 },
-  labels: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.sm + spacing.xs, rowGap: spacing.xs },
-  reasons: { gap: spacing.xs },
-  link: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center", alignSelf: "flex-start" },
+  hideLink: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center" },
+  hideLinkText: { ...typography.caption, color: colors.textMuted },
+  hideLinkDisabled: { opacity: 0.6 },
+  profilePill: {
+    minHeight: minTouchSize,
+    minWidth: minTouchSize,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.infoSurface,
+    borderWidth: 1,
+    borderColor: colors.infoBorder,
+  },
+  profilePillText: { ...typography.label, color: colors.secondaryText },
+  link: { minHeight: minTouchSize, minWidth: minTouchSize, justifyContent: "center" },
   linkText: { ...typography.label, color: colors.primary },
 });

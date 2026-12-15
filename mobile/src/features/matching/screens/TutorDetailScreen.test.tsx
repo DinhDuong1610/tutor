@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import type { Need } from "@/features/needs/api";
 import { SelectedStudentProvider } from "@/features/students/selection";
+import { assertMobileA11y } from "@/shared/test/a11y";
 import { json, mockApi, problem } from "@/shared/test/mockApi";
 import { renderScreen } from "@/shared/test/renderScreen";
 import { fakeSession } from "@/shared/test/session";
@@ -253,5 +254,78 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     expect(screen.getByText("Minh An · Lớp 8")).toBeOnTheScreen();
     expect(screen.queryByRole("button", {name: /Đổi con/})).toBeNull();
     expect(onOtherChild).not.toHaveBeenCalled();
+  });
+
+  it("CR-017 displays verifiedKinds, occupation, onlineTools, distance for IN_PERSON, responseTimeHours, and never leaks gender or baseWard", async () => {
+    const inPersonNeed: Need = { ...need, draft: { ...need.draft, teachingMode: "IN_PERSON", wardCode: "20195" } };
+    const enrichedTutor = {
+      ...tutor({
+        teachingMode: "BOTH",
+        verifiedKinds: ["DEGREE", "EXPERIENCE", "CRIMINAL_RECORD"] as const,
+        occupation: "SCHOOL_TEACHER" as const,
+        onlineTools: ["DRAWING_TABLET", "CAMERA"] as const,
+      }),
+      // Extra fields that must never appear even if accidentally present
+      genderSelfDeclared: "FEMALE",
+      baseWardCode: "20198",
+      baseWardName: "Phường Hòa Khánh",
+    };
+    const enrichedRun: MatchingRun = {
+      ...run(enrichedTutor as Candidate["tutor"]),
+      candidates: [
+        {
+          ...run().candidates[0],
+          tutor: enrichedTutor as Candidate["tutor"],
+          distanceKm: 2.4,
+          responseTimeHours: 6,
+        },
+      ],
+    };
+    api = mockApi({
+      "GET /matching-runs/{runId}": () => json(200, enrichedRun),
+      "GET /tutors/{tutorId}/public-profile": () => json(200, enrichedTutor),
+      "GET /needs/{needId}": () =>
+        new Response(JSON.stringify(inPersonNeed), { status: 200, headers: { "Content-Type": "application/json", ETag: '"2"' } }),
+      "GET /students": students,
+    });
+    await renderDetail();
+
+    expect(await screen.findByText("Cả hai · khoảng 2,4 km (ước lượng)")).toBeOnTheScreen();
+    expect(screen.getByText("THÔNG TIN THÊM")).toBeOnTheScreen();
+    expect(screen.getByText("Đã xác minh bởi quản trị")).toBeOnTheScreen();
+    expect(screen.getByText("✓ Bằng cấp")).toBeOnTheScreen();
+    expect(screen.getByText("✓ Kinh nghiệm")).toBeOnTheScreen();
+    expect(screen.getByText("✓ Lý lịch tư pháp")).toBeOnTheScreen();
+    expect(screen.getByText("Giáo viên đang dạy")).toBeOnTheScreen();
+    expect(screen.getByText("Bảng vẽ điện tử, Camera")).toBeOnTheScreen();
+    expect(screen.getByText("khoảng 2,4 km (ước lượng)")).toBeOnTheScreen();
+    expect(screen.getByText("thường trả lời trong 6 giờ")).toBeOnTheScreen();
+    expect(screen.queryByText(/Nữ|Nam|Hòa Khánh|20198/)).toBeNull();
+    assertMobileA11y();
+  });
+
+  it("CR-017 hides distance for ONLINE needs and omits responseTimeHours when null", async () => {
+    const onlineRun: MatchingRun = {
+      ...run(tutor({ teachingMode: "ONLINE", occupation: "UNIVERSITY_STUDENT" })),
+      candidates: [
+        {
+          ...run().candidates[0],
+          tutor: tutor({ teachingMode: "ONLINE", occupation: "UNIVERSITY_STUDENT" }),
+          distanceKm: null,
+          responseTimeHours: null,
+        },
+      ],
+    };
+    api = mockApi({
+      "GET /matching-runs/{runId}": () => json(200, onlineRun),
+      "GET /tutors/{tutorId}/public-profile": () => json(200, tutor({ teachingMode: "ONLINE", occupation: "UNIVERSITY_STUDENT" })),
+      "GET /needs/{needId}": needAnswer,
+      "GET /students": students,
+    });
+    await renderDetail();
+
+    expect(await screen.findByText("Sinh viên")).toBeOnTheScreen();
+    expect(screen.queryByText(/ước lượng/)).toBeNull();
+    expect(screen.queryByText(/Phản hồi đề nghị/)).toBeNull();
   });
 });
