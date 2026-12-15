@@ -173,7 +173,12 @@ describe("COM04 PrivacyScreen (PARENT)", () => {
         if (createCount === 1) {
           return problem(503, "SERVICE_UNAVAILABLE", "Hệ thống đang bận.");
         }
-        return json(202, { ...CREATED_REQUEST, id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" });
+        return json(202, {
+          ...CREATED_REQUEST,
+          scope: "ACCOUNT",
+          subjectId: PARENT_ACCOUNT,
+          id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+        });
       },
     });
 
@@ -184,13 +189,16 @@ describe("COM04 PrivacyScreen (PARENT)", () => {
 
     expect(await screen.findByText("Minh An, lớp 8")).toBeOnTheScreen();
     expect(screen.getByText("Có 1 lớp đang hoạt động")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Yêu cầu xóa hồ sơ con ›" })).toBeNull();
+    expect(screen.getByText("Để xóa hồ sơ con, vui lòng gửi yêu cầu hỗ trợ.")).toBeOnTheScreen();
+    expect(server.requests.some((r) => r.method === "POST")).toBe(false);
     expect(screen.getByText("Tiến độ kho: 1/6 kho đã xóa")).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Yêu cầu xóa hồ sơ con ›" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Yêu cầu xóa tài khoản của tôi ›" }));
 
     expect(
       await screen.findByText(
-        "Học sinh đang có 1 lớp học hoạt động. Khi xác nhận xóa hồ sơ, hệ thống sẽ kết thúc các lớp liên quan, hủy lịch tương lai và thông báo cho gia sư.",
+        "Tài khoản đang có 1 lớp học hoạt động. Khi xác nhận xóa tài khoản, hệ thống sẽ kết thúc các lớp này, hủy lịch tương lai và thông báo cho phía còn lại.",
       ),
     ).toBeOnTheScreen();
 
@@ -238,8 +246,8 @@ describe("COM04 PrivacyScreen (PARENT)", () => {
       privacyPosts[0].headers.get("Idempotency-Key"),
     );
     expect(await privacyPosts[1].json()).toEqual({
-      scope: "STUDENT",
-      subjectId: STUDENT_ID,
+      scope: "ACCOUNT",
+      subjectId: PARENT_ACCOUNT,
       reauthToken: "reauth-token-1",
     });
   });
@@ -262,7 +270,7 @@ describe("COM04 PrivacyScreen (PARENT)", () => {
       expect(screen.getByText("Bạn chưa gửi yêu cầu xóa dữ liệu nào.")).toBeOnTheScreen();
       assertMobileA11y();
 
-      await fireEvent.press(screen.getByRole("button", { name: "Yêu cầu xóa hồ sơ con ›" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Yêu cầu xóa tài khoản của tôi ›" }));
       expect(await screen.findByLabelText("Mật khẩu hiện tại để xác thực lại")).toBeOnTheScreen();
       assertMobileA11y();
       await fireEvent.press(screen.getByRole("button", { name: "Hiện mật khẩu hiện tại để xác thực lại" }));
