@@ -92,6 +92,7 @@ def test_fk18_main_registers_only_configured_openrouter(monkeypatch: pytest.Monk
     for configured in [False, True]:
         if configured:
             monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic-key")
+            monkeypatch.setenv("TB_AI_USD_VND_RATE", "25000")
             monkeypatch.setenv("OPENROUTER_MODEL", "configured-model")
             monkeypatch.setenv("OPENROUTER_BASE_URL", "https://example.test/v1")
         else:

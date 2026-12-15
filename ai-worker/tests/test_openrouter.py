@@ -43,13 +43,13 @@ def run(transport: Transport) -> Any:
     )
 
 
-def test_ac_uc11_openrouter_success_request_and_unknown_cost() -> None:
+def test_ac_uc11_openrouter_success_reserves_max_cost_when_unknown() -> None:
     transport = Transport(response())
     provider = OpenRouterProvider("synthetic-key", transport=transport)
     reply = provider.generate(Request(provider.model, "v1", "system", "data", 3000), timeout_seconds=2.5)
     assert reply.output == output()
     assert reply.provider_request_id == "gen-synthetic"
-    assert reply.cost_vnd is None
+    assert reply.cost_vnd == 3000
     assert len(transport.calls) == 1
     request, timeout = transport.calls[0]
     assert timeout == 2.5
@@ -60,9 +60,10 @@ def test_ac_uc11_openrouter_success_request_and_unknown_cost() -> None:
     assert body["model"] == provider.model
     assert body["messages"] == [{"role": "system", "content": "system"}, {"role": "user", "content": "data"}]
     assert body["stream"] is False
+    assert body["usage"] == {"include": True}
     assert "tools" not in body
     assert "synthetic-key" not in repr(provider)
-    assert run(Transport(response())) == Failure("INVALID_OUTPUT", "gen-synthetic", None)
+    assert isinstance(run(Transport(response())), Draft)
 
 
 @pytest.mark.parametrize("status", [400, 401, 429, 500, 503])
@@ -108,13 +109,16 @@ def test_fk18_missing_key_does_not_register(env: dict[str, str]) -> None:
 
 
 def test_fk18_configuration_defaults_and_overrides() -> None:
-    provider = OpenRouterProvider.from_env({"OPENROUTER_API_KEY": "synthetic-key"})
+    provider = OpenRouterProvider.from_env(
+        {"OPENROUTER_API_KEY": "synthetic-key", "TB_AI_USD_VND_RATE": "25000"}
+    )
     assert provider is not None
     assert provider.model == "anthropic/claude-sonnet-5.5"
     provider = OpenRouterProvider.from_env(
         {
             "OPENROUTER_API_KEY": "synthetic-key",
             "OPENROUTER_MODEL": "custom",
+            "TB_AI_USD_VND_RATE": "25000",
             "OPENROUTER_BASE_URL": "https://example.test/v1/",
         }
     )
@@ -135,11 +139,12 @@ def test_fk18_configuration_defaults_and_overrides() -> None:
         {"prompt_tokens": 100, "completion_tokens": 50},
     ],
 )
-def test_tx11_no_invented_vnd_cost(usage: Any) -> None:
+def test_tx11_unknown_cost_settles_at_reservation(usage: Any) -> None:
     data = response()
     data["usage"] = usage
     result = run(Transport(data))
-    assert result == Failure("INVALID_OUTPUT", "gen-synthetic", None)
+    assert isinstance(result, Draft)
+    assert result.cost_vnd == 3000
 
 
 def test_ac_uc11_zero_reported_usage_cost_can_produce_a_valid_draft() -> None:
@@ -237,3 +242,41 @@ def test_fk18_live_openrouter() -> None:
     )
     assert reply.provider_request_id
     assert reply.output == {"ok": True}
+
+
+@pytest.mark.parametrize(
+    "rate", [None, "", " ", "invalid", "0", "-1", "NaN", "sNaN", "Infinity", "-Infinity"]
+)
+def test_s1_ai2_missing_or_invalid_rate_does_not_register(rate: str | None) -> None:
+    env = {"OPENROUTER_API_KEY": "synthetic-key"}
+    if rate is not None:
+        env["TB_AI_USD_VND_RATE"] = rate
+    assert OpenRouterProvider.from_env(env) is None
+
+
+@pytest.mark.parametrize(("usd", "expected"), [("0.000001", 1), ("0.1", 2500), ("0.100001", 2501), ("0", 0)])
+def test_s1_ai2_environment_rate_converts_usd_with_ceiling(usd: str, expected: int) -> None:
+    provider = OpenRouterProvider.from_env(
+        {"OPENROUTER_API_KEY": "synthetic-key", "TB_AI_USD_VND_RATE": "25000"}
+    )
+    assert provider is not None
+    data = response()
+    transport = Transport(json.dumps(data)[:-1].encode() + b', "usage": {"cost": ' + usd.encode() + b"}}")
+    provider._transport = transport
+    result = generate(
+        provider,
+        Context.parse(context_body()),
+        provider.model,
+        3000,
+        seconds_left=lambda: 10.0,
+        should_stop=lambda: False,
+    )
+    assert isinstance(result, Draft)
+    assert result.cost_vnd == expected
+    assert len(transport.calls) == 1
+
+
+def test_s1_ai2_invalid_response_without_cost_keeps_unknown() -> None:
+    data = response()
+    data["choices"] = [{"message": {"content": "broken secret"}}]
+    assert run(Transport(data)) == Failure("INVALID_OUTPUT", "gen-synthetic", None)
