@@ -7,14 +7,17 @@ export class ApiError extends Error {
   /** Field messages keyed by path, for showing next to the input while keeping what was typed. */
   readonly fields: Record<string, string>;
   readonly operationId?: string;
+  /** Positive integer seconds from `Retry-After` (409 EMBEDDING_PENDING, 429 RATE_LIMITED). */
+  readonly retryAfterSeconds?: number;
 
-  constructor(problem: Problem, operationId?: string) {
+  constructor(problem: Problem, operationId?: string, retryAfterSeconds?: number) {
     super(problem.title);
     this.name = "ApiError";
     this.problem = problem;
     this.kind = problemKind(problem);
     this.fields = fieldErrors(problem);
     this.operationId = operationId;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 
   get code() {
@@ -68,6 +71,14 @@ export async function callWithEtag<T>(request: Promise<FetchResult<T>>): Promise
   return { data, etag };
 }
 
+function parseRetryAfterSeconds(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const trimmed = header.trim();
+  if (!/^\d+$/.test(trimmed)) return undefined;
+  const seconds = Number(trimmed);
+  return Number.isSafeInteger(seconds) && seconds >= 1 ? seconds : undefined;
+}
+
 async function answer<T>(request: Promise<FetchResult<T>>): Promise<{ data: T; response: Response }> {
   let result: FetchResult<T>;
   try {
@@ -77,11 +88,12 @@ async function answer<T>(request: Promise<FetchResult<T>>): Promise<{ data: T; r
   }
   const { data, error, response } = result;
   const operationId = response.headers.get("X-Operation-Id") ?? undefined;
+  const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("Retry-After"));
   if (response.ok) {
     return { data: data as T, response };
   }
   if (isProblem(error)) {
-    throw new ApiError(error, operationId);
+    throw new ApiError(error, operationId, retryAfterSeconds);
   }
   if (response.status >= 500) {
     // A proxy or gateway page, not our API: the request may still have been processed.
@@ -97,5 +109,6 @@ async function answer<T>(request: Promise<FetchResult<T>>): Promise<{ data: T; r
       traceId: "",
     },
     operationId,
+    retryAfterSeconds,
   );
 }

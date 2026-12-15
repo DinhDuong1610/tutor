@@ -1,12 +1,16 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { LEARNING_GOAL_OPTIONS } from "@/shared/cr017Labels";
 import { BrandMark } from "./BrandMark";
 import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
 import { CycleStrip } from "./CycleStrip";
+import { DivisionPicker } from "./DivisionPicker";
 import { FileRow } from "./FileRow";
 import { Icon } from "./Icon";
 import { LinkButton } from "./LinkButton";
+import { MultiChoiceChips } from "./MultiChoiceChips";
 import { NavigationBar } from "./NavigationBar";
 import { Notice } from "./Notice";
 import { QueryScreen } from "./QueryScreen";
@@ -16,6 +20,8 @@ import { SessionCard } from "./SessionCard";
 import { StatusLabel } from "./StatusLabel";
 import { StickyActionBar } from "./StickyActionBar";
 import { StudentChip, StudentPill, StudentSwitcher } from "./StudentSwitcher";
+import { TeachingAreaInput } from "./TeachingAreaInput";
+import { TeachingModeSelector } from "./TeachingModeSelector";
 import { TextField } from "./TextField";
 import { TimeChip } from "./TimeChip";
 import { TopAppBar } from "./TopAppBar";
@@ -35,6 +41,7 @@ jest.mock("react-native-safe-area-context", () => {
     SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
     SafeAreaView: ({ children, ...rest }: Record<string, unknown> & { children?: React.ReactNode }) =>
       mockReact.createElement(View, rest, children),
+    SafeAreaInsetsContext: mockReact.createContext({ top: 0, left: 0, right: 0, bottom: 0 }),
     useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }),
   };
 });
@@ -65,9 +72,10 @@ describe("Web DOM accessibility props", () => {
     });
 
     let html = "";
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     try {
       html = renderToString(
-        <>
+        <QueryClientProvider client={queryClient}>
           <BrandMark />
           <ProgressRing size={76} progress={0.5} label="2/4" tone="success" accessibilityLabel="2 trên 4 buổi đã xác nhận" />
           <Icon name="info" />
@@ -96,6 +104,10 @@ describe("Web DOM accessibility props", () => {
           <TextField label="Mật khẩu" variant="form" value="" onChangeText={() => undefined} secureTextEntry passwordToggle />
           <SegmentTabs tabs={[{ key: "a", label: "A" }]} selectedKey="a" onSelect={() => undefined} />
           <SegmentTabs variant="tile" tabs={[{ key: "a", label: "A" }, { key: "b", label: "B" }]} selectedKey="a" onSelect={() => undefined} />
+          <MultiChoiceChips label="Mục tiêu" options={LEARNING_GOAL_OPTIONS} value={["FOUNDATION"]} maxSelected={3} onChange={() => undefined} />
+          <TeachingModeSelector value="BOTH" onChange={() => undefined} />
+          <DivisionPicker label="Xã/Phường" value="26734" selectedName="Phường Bến Nghé" onSelect={() => undefined} />
+          <TeachingAreaInput value={{ kind: "RADIUS", radiusKm: 10 }} onChange={() => undefined} />
           <SessionCard
             variant="scheduled"
             date={{ weekday: "T2", day: "1", month: "Th1" }}
@@ -147,9 +159,10 @@ describe("Web DOM accessibility props", () => {
             tags={["Toán 8"]}
             footer={{ signature: "Gia sư", tag: { label: "Đã duyệt" } }}
           />
-        </>,
+        </QueryClientProvider>,
       );
     } finally {
+      queryClient.clear();
       errorSpy.mockRestore();
       warnSpy.mockRestore();
     }
