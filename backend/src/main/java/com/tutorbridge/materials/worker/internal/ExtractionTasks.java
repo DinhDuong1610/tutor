@@ -18,7 +18,7 @@ import org.springframework.util.IdGenerator;
 @Service
 public class ExtractionTasks {
     public record Claim(@NotNull @Size(min=1,max=100) @Pattern(regexp="[A-Za-z0-9._-]+") String workerId,
-            @NotNull @Size(min=1,max=2) List<@Pattern(regexp="EXTRACTION|PLAN_DRAFT") String> kinds) {}
+            @NotNull @Size(min=1,max=3) List<@Pattern(regexp="EXTRACTION|PLAN_DRAFT|EMBEDDING") String> kinds) {}
     public record Fence(@NotNull @Min(1) Long fencingToken) {}
     public record Text(@Min(1) int ordinal,@NotNull @Size(min=1,max=600) String locator,
             @NotNull String text) {}
