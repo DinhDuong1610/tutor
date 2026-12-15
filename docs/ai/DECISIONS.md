@@ -25,6 +25,7 @@
 | FK-19 | Cho phép push lên `origin` (`DinhDuong1610/tutor`) nhánh `dev` và các nhánh `feature/S#-...`. Không push `main`; repo nhóm cũ vẫn chặn. | Đính | 15/12/2026 |
 | FK-20 | Gộp nhánh phiên PM (`claude/pm-acceptance-50f51e`, tiêu chí D01–D12, bản rà kế hoạch, bằng chứng D01–D02) vào `dev`. | Đính | 15/12/2026 |
 | FK-21 | Trần chi phí AI của chính sách demo: **50.000 VND** (khoảng 2 USD theo `TB_AI_USD_VND_RATE=26000`); mỗi lượt soạn vẫn giữ trần 3.000 VND. Đính nên đặt thêm giới hạn chi tiêu cho khóa trên OpenRouter. | Đính | 15/12/2026 |
+| FK-22 | Dữ liệu demo hiển thị **trông như dữ liệu thật**: bỏ tiền tố `[DEMO]`, chữ "demo/test/synthetic" khỏi mọi nội dung người dùng thấy (tên, lớp, nhu cầu, hồ sơ, tài liệu, nhật ký, thông báo); làm dày dữ liệu cho `ph-a` và `gs-1`. Giữ email đăng nhập `*@demo.test`. Vẫn là dữ liệu tự tạo: không dùng dữ liệu trẻ thật, không seed kết quả AI hay số đo đánh giá, không đưa dữ liệu demo vào báo cáo như bằng chứng thật. | Đính | 16/12/2026 |
 
 ## Manager chọn (Đính xem lại sau)
 Ghi mỗi quyết định một dòng: ngày, luồng, nội dung, căn cứ tài liệu.
