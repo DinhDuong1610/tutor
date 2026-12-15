@@ -6,6 +6,8 @@
 param(
     [string]$BaseUrl = 'http://localhost:8080/api/v1',
     [ValidateRange(0, [long]::MaxValue)][long]$AiMoneyCapVnd = 0,
+    # For UI acceptance of the AI screens only: keep the AI policy enabled after D04.
+    [switch]$LeaveAiEnabled,
     [switch]$SelfTest
 )
 $ErrorActionPreference = 'Stop'
@@ -126,10 +128,13 @@ function Invoke-AiSmoke([string]$ClassId, [string]$SourceId, [string]$Model,
                 $null = Invoke-Api GS-1 POST "/ai-jobs/$($job.Data.id)/cancel" @{reason='[DEMO SMOKE] bounded wait ended'}
             }
         } finally {
-            $current = Invoke-Api QT-AI GET '/admin/ai-policy'
-            $body.enabled = $false
-            $null = Invoke-Api QT-AI PUT '/admin/ai-policy' $body @{'If-Match'=$current.ETag}
-            Assert-Smoke (-not (Invoke-Api QT-AI GET '/admin/ai-policy').Data.enabled) 'Khong tat duoc chinh sach AI sau smoke.'
+            if ($LeaveAiEnabled) { Write-Host 'D04 AI: chinh sach AI de BAT theo -LeaveAiEnabled.' }
+            else {
+                $current = Invoke-Api QT-AI GET '/admin/ai-policy'
+                $body.enabled = $false
+                $null = Invoke-Api QT-AI PUT '/admin/ai-policy' $body @{'If-Match'=$current.ETag}
+                Assert-Smoke (-not (Invoke-Api QT-AI GET '/admin/ai-policy').Data.enabled) 'Khong tat duoc chinh sach AI sau smoke.'
+            }
         }
     }
 }
