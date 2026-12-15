@@ -7,6 +7,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from "react-
 import { WeekAvailability } from "@/features/calendar/components/WeekAvailability";
 import { readWeek, vietnamDate, type WeekPattern } from "@/features/calendar/weekly";
 import { Button } from "@/shared/ui/Button";
+import { useConfirmTutorAvailability } from "@/shared/api/tutorAvailability";
 import { TutorHeaderChip } from "@/features/tutor-profile/components/TutorHeaderChip";
 import { BrandHeader } from "@/shared/ui/BrandHeader";
 import { SectionHeader } from "@/shared/ui/SectionHeader";
@@ -26,6 +27,17 @@ type Props = {
 };
 
 type Step = "edit" | "review";
+
+function daysBetweenYmd(earlierYmd: string, laterYmd: string): number {
+  const diff = Date.parse(`${laterYmd}T00:00:00Z`) - Date.parse(`${earlierYmd}T00:00:00Z`);
+  return Math.max(0, Math.round(diff / 86_400_000));
+}
+
+function readConfirmedAt(data: CalendarRevision["data"] | null | undefined): string | null {
+  if (!data || typeof data !== "object") return null;
+  const candidate = (data as { confirmedAt?: string | null }).confirmedAt;
+  return typeof candidate === "string" && candidate.trim().length > 0 ? candidate : null;
+}
 
 /**
  * Loading, lost access and the end of the session come from QueryScreen. The screen edits the weekly pattern
@@ -80,6 +92,8 @@ function CalendarEditor({
   const read = readWeek(stored, today);
   const [value, setValue] = useState<WeekPattern>(read.available);
   const save = useReplaceTutorCalendar();
+  const confirmAvailability = useConfirmTutorAvailability();
+  const [confirmedAtOverride, setConfirmedAtOverride] = useState<string | null>(null);
 
   const hasChanges = !sameWeek(value, read.available);
   const newestEtag = latest?.etag ?? null;
@@ -113,6 +127,8 @@ function CalendarEditor({
     setBase(saved);
     setSeenEtag(saved.etag);
     setValue(readWeek(saved.data.windows, today).available);
+    setConfirmedAtOverride(readConfirmedAt(saved.data) ?? now().toISOString());
+    confirmAvailability.reset();
     onStep("edit");
   };
   // Spread again from the date at the press: the server takes windows from the start of today only, so the
@@ -123,13 +139,27 @@ function CalendarEditor({
     applySaved(await save.submit({ etag: base?.etag ?? null, windows: sent }));
   };
   const command = { ...save, retry: async () => applySaved(await save.retry()) };
+  const handleConfirmAvailability = async () => {
+    const result = await confirmAvailability.submit(undefined);
+    if (result?.confirmedAt) {
+      setConfirmedAtOverride(result.confirmedAt);
+    }
+  };
+  const handleRetryConfirmAvailability = async () => {
+    const result = await confirmAvailability.retry();
+    if (result?.confirmedAt) {
+      setConfirmedAtOverride(result.confirmedAt);
+    }
+  };
   // The pattern being edited is kept: only the base and its ETag move to the newest calendar (`04`, bản cũ).
   const reload = async () => {
     const result = await onReload();
     if (result.isSuccess && result.data !== undefined) {
       setBase(result.data);
       setSeenEtag(result.data?.etag ?? null);
+      setConfirmedAtOverride(readConfirmedAt(result.data?.data ?? null));
       save.reset();
+      confirmAvailability.reset();
       onStep("edit");
     }
   };
@@ -182,12 +212,59 @@ function CalendarEditor({
   // No free time stored: the first visit, or a calendar whose free time was all removed. Either way parents do
   // not find the tutor, as the approved empty notice says.
   const noFreeTime = freeCount(stored) === 0;
+  const lastConfirmedAt = confirmedAtOverride ?? readConfirmedAt(base?.data ?? null);
+  const confirmedDaysAgo = lastConfirmedAt
+    ? daysBetweenYmd(vietnamDate(new Date(lastConfirmedAt)), today)
+    : null;
+  const expiryWarning = confirmedDaysAgo !== null && confirmedDaysAgo > 23;
+
   return (
     <KeyboardAvoidingView style={styles.fill} behavior="padding">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {staleNotice}
         {save.state === "confirmed" && !hasChanges && !noFreeTime ? (
           <Notice tone="success" message="Đã xác nhận lịch rảnh. Phụ huynh tìm gia sư sẽ thấy các giờ này." />
+        ) : null}
+        {base !== null ? (
+          <PaperCard style={styles.confirmCard}>
+            <Text accessibilityRole="header" style={styles.heading}>Lịch còn đúng không?</Text>
+            <Text
+              style={[
+                styles.confirmDate,
+                lastConfirmedAt
+                  ? expiryWarning
+                    ? styles.confirmDateWarn
+                    : styles.confirmDateOk
+                  : styles.confirmDateUnknown,
+              ]}
+            >
+              {lastConfirmedAt
+                ? `Xác nhận lần cuối: ${formatDate(lastConfirmedAt)} · ${
+                    confirmedDaysAgo === 0 ? "Hôm nay" : `${confirmedDaysAgo} ngày trước`
+                  }`
+                : "Chưa rõ ngày xác nhận cuối."}
+            </Text>
+            {confirmAvailability.state === "confirmed" ? (
+              <Notice tone="success" message="Đã xác nhận lịch." />
+            ) : !stale ? (
+              <CommandStatus
+                command={{ ...confirmAvailability, retry: handleRetryConfirmAvailability }}
+                confirmedMessage=""
+              />
+            ) : null}
+            <Button
+              singleLine
+              fullWidth
+              variant="secondary"
+              title="Xác nhận lịch còn đúng"
+              busy={confirmAvailability.state === "sending"}
+              disabled={stale || confirmAvailability.state === "unknown" || save.state === "unknown"}
+              onPress={() => void handleConfirmAvailability()}
+            />
+            <Text style={styles.confirmCaption}>
+              Quá 30 ngày không xác nhận hoặc lưu lại lịch, bạn tạm không được gợi ý cho phụ huynh. Lưu lịch cũng tính là xác nhận.
+            </Text>
+          </PaperCard>
         ) : null}
         {drafts > 0 ? (
           <Notice
@@ -251,4 +328,10 @@ const styles = StyleSheet.create({
   caption: { ...typography.caption, color: colors.text },
   legend: { gap: spacing.sm },
   key: { gap: spacing.xs },
+  confirmCard: { gap: spacing.sm },
+  confirmDate: { ...typography.label },
+  confirmDateOk: { color: colors.successStrong },
+  confirmDateWarn: { color: colors.primary },
+  confirmDateUnknown: { color: colors.textMuted },
+  confirmCaption: { ...typography.caption, color: colors.textMuted },
 });
