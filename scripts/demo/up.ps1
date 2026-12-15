@@ -65,7 +65,8 @@ function Start-DemoWorker([switch]$Disabled) {
 $pidFile = Join-Path $logs 'demo.pids'
 if (Test-Path $pidFile) { throw 'demo.pids already exists: run scripts/demo/down.ps1 before starting again.' }
 $backend = Join-Path $root 'backend'
-Start-Logged 'backend' (Join-Path $backend 'gradlew.bat') "-p `"$backend`" bootRun --console=plain" $backend
+# --no-daemon: a reused Gradle daemon keeps the environment it started with, so new .env values (e.g. TB_INTERNAL_TOKEN_HASHES) would not reach bootRun.
+Start-Logged 'backend' (Join-Path $backend 'gradlew.bat') "-p `"$backend`" bootRun --no-daemon --console=plain" $backend
 
 Write-Host 'Waiting for the backend on :8080 ...'
 $deadline = (Get-Date).AddMinutes($BackendStartMinutes)
