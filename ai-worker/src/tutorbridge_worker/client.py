@@ -22,6 +22,7 @@ from uuid import UUID
 
 from tutorbridge_worker.ai.drafting import Context, Draft
 from tutorbridge_worker.ai.drafting import Failure as PlanFailure
+from tutorbridge_worker.embedding import EmbeddingInput, EmbeddingResult
 from tutorbridge_worker.model import (
     ClaimedTask,
     Extraction,
@@ -111,6 +112,18 @@ class InternalClient:
             "getPlanDraftContext", "GET", f"/tasks/{task_id}/plan-draft-context?fencingToken={token}", None
         )
         return _parsed("getPlanDraftContext", Context.parse, data)
+
+    def embedding_input(self, task_id: UUID, token: int) -> EmbeddingInput:
+        _, data = self._json(
+            "getEmbeddingInput", "GET", f"/tasks/{task_id}/embedding-input?fencingToken={token}", None
+        )
+        return _parsed("getEmbeddingInput", EmbeddingInput.parse, data)
+
+    def submit_embedding(self, task_id: UUID, token: int, result: EmbeddingResult) -> bool:
+        status, _ = self._json("submitEmbedding", "POST", f"/tasks/{task_id}/embedding", result.body(token))
+        if status != 204:
+            raise Unavailable("submitEmbedding", status, "UNEXPECTED_STATUS")
+        return True
 
     def submit_plan(self, task_id: UUID, token: int, draft: Draft) -> bool:
         status, _ = self._json("submitPlanDraft", "POST", f"/tasks/{task_id}/plan-draft", draft.body(token))

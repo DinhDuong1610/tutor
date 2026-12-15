@@ -1,0 +1,53 @@
+# A sentence containing any of these expressions is excluded before worker input.
+sức khỏe
+suc khoe
+bệnh
+benh
+chẩn đoán
+chan doan
+điều trị
+dieu tri
+thuốc
+thuoc
+tự kỷ
+tu ky
+tăng động
+tang dong
+adhd
+trầm cảm
+tram cam
+khuyết tật
+khuyet tat
+rối loạn
+roi loan
+dị ứng
+di ung
+medical
+diagnosis
+autism
+disability
+medication
+ung thư
+ung thu
+tiểu đường
+tieu duong
+động kinh
+dong kinh
+tim mạch
+tim mach
+lo âu
+lo au
+mất ngủ
+mat ngu
+khiếm thính
+khiem thinh
+khiếm thị
+khiem thi
+trị liệu
+tri lieu
+hiv
+depression
+anxiety
+cancer
+epilepsy
+diabetes
