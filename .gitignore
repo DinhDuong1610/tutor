@@ -50,3 +50,6 @@ replay_pid*.log
 
 # Local demo runtime data (erasure ledger written by the demo backend)
 tutor-runs/
+
+# ADR-0013 local embedding model files (not committed)
+ai-worker/models/*/
