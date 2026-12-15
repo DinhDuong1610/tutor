@@ -31,13 +31,13 @@ class OfferRepository {
     /** One stored offer with the student of its need, so the caller can check the parent. */
     record Row(UUID id, UUID needId, UUID needVersionId, UUID studentId, UUID tutorId, long revision, String state,
             String goalSnapshot, int durationMinutes, int frequency, LocalDate cycleStartDate, int rateVnd60,
-            int priceVndSession, Instant sentAt, Instant expiresAt, String reasonCode) {}
+            int priceVndSession, Instant sentAt, Instant expiresAt, String reasonCode, String teachingMode, String wardCode, String wardName) {}
 
     /** What sendOffer writes; the sessions are written in their order as ordinals 1..n. */
     record NewOffer(UUID id, UUID needId, UUID needVersionId, UUID tutorId, UUID profileId, UUID tutorCalendarId,
             UUID studentCalendarId, UUID runId, String goalSnapshot, int durationMinutes, int frequency,
             LocalDate cycleStartDate, int rateVnd60, int priceVndSession, Instant sentAt, Instant expiresAt,
-            List<Interval> sessions) {}
+            List<Interval> sessions, String teachingMode, String wardCode) {}
 
     /** A PENDING offer of one need and tutor, at most one (one_pending_offer_per_pair). */
     record Pending(UUID id, Instant expiresAt) {}
@@ -45,8 +45,9 @@ class OfferRepository {
     private static final String SELECT = """
             select o.id, o.need_id, o.need_version_id, n.student_id, o.tutor_id, o.revision, o.state,
                    o.goal_snapshot, o.duration_minutes, o.frequency, o.cycle_start_date, o.rate_vnd_60,
-                   o.price_vnd_session, o.sent_at, o.expires_at, o.reason_code
+                   o.price_vnd_session, o.sent_at, o.expires_at, o.reason_code, o.teaching_mode, o.ward_code, d.name as ward_name
             from class_offers o join learning_needs n on n.id = o.need_id
+            left join admin_divisions d on d.code=o.ward_code
             """;
 
     private final JdbcClient jdbc;
@@ -194,12 +195,12 @@ class OfferRepository {
                 insert into class_offers(id, need_id, need_version_id, tutor_id, profile_id, tutor_calendar_id,
                                          student_calendar_id, run_id, state, goal_snapshot, duration_minutes,
                                          frequency, cycle_start_date, rate_vnd_60, price_vnd_session, sent_at,
-                                         expires_at)
-                values (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?)
+                                         expires_at, teaching_mode, ward_code)
+                values (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """).params(offer.id(), offer.needId(), offer.needVersionId(), offer.tutorId(), offer.profileId(),
                         offer.tutorCalendarId(), offer.studentCalendarId(), offer.runId(), offer.goalSnapshot(),
                         offer.durationMinutes(), offer.frequency(), offer.cycleStartDate(), offer.rateVnd60(),
-                        offer.priceVndSession(), at(offer.sentAt()), at(offer.expiresAt()))
+                        offer.priceVndSession(), at(offer.sentAt()), at(offer.expiresAt()), offer.teachingMode(), offer.wardCode())
                 .update();
         List<Interval> sessions = offer.sessions();
         for (int i = 0; i < sessions.size(); i++) {
@@ -215,7 +216,7 @@ class OfferRepository {
                 rs.getString("goal_snapshot"), rs.getInt("duration_minutes"), rs.getInt("frequency"),
                 rs.getObject("cycle_start_date", LocalDate.class), rs.getInt("rate_vnd_60"),
                 rs.getInt("price_vnd_session"), rs.getObject("sent_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("expires_at", OffsetDateTime.class).toInstant(), rs.getString("reason_code"));
+                rs.getObject("expires_at", OffsetDateTime.class).toInstant(), rs.getString("reason_code"), rs.getString("teaching_mode"), rs.getString("ward_code"), rs.getString("ward_name"));
     }
 
     private static OffsetDateTime at(Instant instant) {

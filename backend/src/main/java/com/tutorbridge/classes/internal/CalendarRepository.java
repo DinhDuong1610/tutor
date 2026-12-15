@@ -60,6 +60,21 @@ class CalendarRepository {
                 """).params(ownerKind, ownerId).query(Version.class).optional();
     }
 
+    /** Receipt and the exact confirmation response commit together under the tutor resource lock. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Instant confirm(UUID calendarId, UUID receiptId, Instant now) {
+        jdbc.sql("update calendars set confirmed_at=? where id=?")
+                .params(now.atOffset(ZoneOffset.UTC), calendarId).update();
+        jdbc.sql("insert into tutor_calendar_confirmations(receipt_id,calendar_id,confirmed_at) values (?,?,?)")
+                .params(receiptId,calendarId,now.atOffset(ZoneOffset.UTC)).update();
+        return confirmation(receiptId);
+    }
+
+    Instant confirmation(UUID receiptId) {
+        return jdbc.sql("select confirmed_at from tutor_calendar_confirmations where receipt_id=?")
+                .param(receiptId).query(OffsetDateTime.class).single().toInstant();
+    }
+
     /** At most {@code CalendarService.MAX_WINDOWS}, as written; ordered for a stable answer. */
     List<Window> windows(UUID calendarId) {
         return jdbc.sql("""
@@ -73,13 +88,13 @@ class CalendarRepository {
 
     @Transactional(propagation = Propagation.MANDATORY)
     void replace(Optional<Version> previous, UUID id, String ownerKind, UUID ownerId, long version,
-            List<Window> windows, List<UUID> windowIds) {
+            List<Window> windows, List<UUID> windowIds, Instant confirmedAt) {
         previous.ifPresent(old -> jdbc.sql("update calendars set effective = false where id = ? and effective")
                 .param(old.id()).update());
         jdbc.sql("""
-                insert into calendars(id, owner_kind, owner_id, version, effective, timezone)
-                values (?, ?, ?, ?, true, 'Asia/Ho_Chi_Minh')
-                """).params(id, ownerKind, ownerId, version).update();
+                insert into calendars(id, owner_kind, owner_id, version, effective, timezone, confirmed_at)
+                values (?, ?, ?, ?, true, 'Asia/Ho_Chi_Minh', ?)
+                """).params(id, ownerKind, ownerId, version, confirmedAt.atOffset(ZoneOffset.UTC)).update();
         if (windows.isEmpty()) {
             return;
         }

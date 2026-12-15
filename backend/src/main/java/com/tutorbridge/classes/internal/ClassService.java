@@ -1,5 +1,6 @@
 package com.tutorbridge.classes.internal;
 
+import com.tutorbridge.classes.api.TeachingLocation;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.tutorbridge.identity.api.Parties;
 import com.tutorbridge.platform.api.Actor;
@@ -27,7 +28,7 @@ public class ClassService {
      * name, to both parties (OP-25, Đính 27/11/2026 on #97).
      */
     public record ClassView(UUID id, UUID studentId, String studentDisplayName, UUID tutorId, long revision,
-            String state, int priceVndSession, int durationMinutes, UUID effectiveGoalVersionId, String goal) {}
+            String state, int priceVndSession, int durationMinutes, UUID effectiveGoalVersionId, String goal, TeachingLocation location) {}
 
     /** {@code ClassListItem}: a class and its next session that has not ended, or null (OP-27). */
     public record ClassListItem(@JsonProperty("class") ClassView classView, SessionView nextSession) {}
@@ -107,7 +108,8 @@ public class ClassService {
             throw new IllegalStateException("Class " + row.id() + " has no student name");
         }
         return new ClassView(row.id(), row.studentId(), name, row.tutorId(), row.revision(), row.state(),
-                row.priceVndSession(), row.durationMinutes(), row.effectiveGoalVersionId(), row.goal());
+                row.priceVndSession(), row.durationMinutes(), row.effectiveGoalVersionId(), row.goal(),
+                new TeachingLocation(row.teachingMode(), row.wardCode(), row.wardName()));
     }
 
     private static SessionView session(ClassRepository.SessionRow row) {

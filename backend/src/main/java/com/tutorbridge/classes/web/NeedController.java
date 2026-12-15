@@ -62,8 +62,24 @@ class NeedController {
         @Size(max = 100)
         public List<Object> preferredWindows;
 
+        @JsonSetter(nulls = Nulls.FAIL)
+        public String teachingMode;
+        public String wardCode;
+        @JsonSetter(nulls = Nulls.FAIL, contentNulls = Nulls.FAIL)
+        @Size(max = 3)
+        public List<String> learningGoals;
+        public String curriculum;
+        @JsonSetter(nulls = Nulls.FAIL, contentNulls = Nulls.FAIL)
+        @Size(max = 3)
+        public List<String> teachingStyles;
+        public String tutorGenderRequired;
+        @JsonSetter(nulls = Nulls.FAIL)
+        public Boolean criminalRecordRequired;
+
         NeedService.Draft draft() {
-            return new NeedService.Draft(goal, budgetVndSession, durationMinutes, frequencyPer7Days, cycleStartDate);
+            return new NeedService.Draft(goal, budgetVndSession, durationMinutes, frequencyPer7Days, cycleStartDate,
+                    teachingMode, wardCode, learningGoals, curriculum, teachingStyles, tutorGenderRequired,
+                    Boolean.TRUE.equals(criminalRecordRequired));
         }
 
         boolean hasWindows() {

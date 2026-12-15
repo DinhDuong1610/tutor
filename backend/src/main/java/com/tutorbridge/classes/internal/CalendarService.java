@@ -55,6 +55,8 @@ public class CalendarService {
     /** Today plus 56 days of spread pattern (OP-26) and one day of margin, decided by Đính on #15 (Q5). */
     static final int HORIZON_DAYS = 57;
     static final Set<String> KINDS = Set.of("AVAILABLE", "PREFERRED", "BLOCKED");
+    public record Confirmation(Instant confirmedAt) {}
+
     static final String REPLACE_TUTOR = "REPLACE_TUTOR_CALENDAR";
     static final String REPLACE_STUDENT = "REPLACE_STUDENT_CALENDAR";
     static final String TUTOR = "TUTOR";
@@ -97,6 +99,26 @@ public class CalendarService {
                 throw accessUnavailable();
             }
         }), actor, key, precondition, timezone, windows);
+    }
+
+    public Confirmation confirmTutorAvailability(Actor actor, IdempotencyKey key) {
+        requireTutorRole(actor);
+        try {
+            return transactions.execute(status -> {
+                locks.limitWait();
+                Receipt receipt = receipts.begin(actor.accountId(), "CONFIRM_TUTOR_AVAILABILITY", key.value(), Map.of());
+                locks.lock(ResourceLocks.tutor(actor.accountId()));
+                if (!parties.lockActiveTutor(actor.accountId())) throw accessUnavailable();
+                if (receipt.replay()) return new Confirmation(calendars.confirmation(receipt.id()));
+                var calendar = calendars.findEffective(TUTOR, actor.accountId()).orElseThrow(CalendarService::notFound);
+                Instant confirmedAt = calendars.confirm(calendar.id(), receipt.id(), clock.instant());
+                receipts.succeed(receipt.id(), RESULT_TYPE, calendar.id());
+                return new Confirmation(confirmedAt);
+            });
+        } catch (org.springframework.dao.DataAccessException e) {
+            if (ResourceLocks.timedOut(e)) throw ResourceLocks.busy();
+            throw e;
+        }
     }
 
     public Calendar getStudentCalendar(Actor actor, UUID studentId) {
@@ -156,7 +178,7 @@ public class CalendarService {
             List<CalendarRepository.Window> rows = windows.stream()
                     .map(w -> new CalendarRepository.Window(w.start(), w.end(), w.kind())).toList();
             List<UUID> windowIds = windows.stream().map(w -> ids.generateId()).toList();
-            calendars.replace(latest, id, owner.kind(), owner.id(), version, rows, windowIds);
+            calendars.replace(latest, id, owner.kind(), owner.id(), version, rows, windowIds, clock.instant());
             receipts.succeed(receipt.id(), RESULT_TYPE, id);
             return calendar(new CalendarRepository.Version(id, version));
         });

@@ -25,7 +25,19 @@ class NeedRepository {
 
     /** The fields of {@code NeedDraftInput}; null is empty. */
     record Draft(String goal, Integer budgetVndSession, Integer durationMinutes, Integer frequencyPer7Days,
-            LocalDate cycleStartDate) {}
+            LocalDate cycleStartDate, String teachingMode, String wardCode, List<String> learningGoals, String curriculum,
+            List<String> teachingStyles, String tutorGenderRequired, boolean criminalRecordRequired) {
+        Draft(String goal, Integer budgetVndSession, Integer durationMinutes, Integer frequencyPer7Days,
+                LocalDate cycleStartDate) {
+            this(goal, budgetVndSession, durationMinutes, frequencyPer7Days, cycleStartDate,
+                    "ONLINE", null, List.of(), null, List.of(), null, false);
+        }
+        Draft {
+            teachingMode = teachingMode == null ? "ONLINE" : teachingMode;
+            learningGoals = learningGoals == null ? List.of() : List.copyOf(learningGoals);
+            teachingStyles = teachingStyles == null ? List.of() : List.copyOf(teachingStyles);
+        }
+    }
 
     /** A need with its current version. */
     record Row(UUID id, UUID studentId, long revision, String status, Instant createdAt, UUID versionId,
@@ -34,7 +46,8 @@ class NeedRepository {
     private static final String SELECT = """
             select n.id, n.student_id, n.revision, n.status, n.created_at, v.id as version_id, v.version,
                    v.confirmed_at is not null as confirmed, v.student_calendar_id, v.goal, v.budget_vnd_session,
-                   v.duration_minutes, v.frequency, v.start_date
+                   v.duration_minutes, v.frequency, v.start_date, v.teaching_mode, v.ward_code,
+                   v.learning_goals,v.curriculum,v.teaching_styles,v.tutor_gender_required,v.criminal_record_required
             from learning_needs n join need_versions v on v.id = n.current_version_id
             """;
 
@@ -97,10 +110,14 @@ class NeedRepository {
     void insertVersion(UUID versionId, UUID needId, int version, Draft draft) {
         jdbc.sql("""
                 insert into need_versions(id, need_id, version, goal, budget_vnd_session, duration_minutes,
-                                          frequency, start_date)
-                values (?, ?, ?, ?, ?, ?, ?, ?)
+                                          frequency, start_date, teaching_mode, ward_code, learning_goals,
+                                          curriculum, teaching_styles, tutor_gender_required, criminal_record_required)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """).params(versionId, needId, version, draft.goal(), draft.budgetVndSession(),
-                        draft.durationMinutes(), draft.frequencyPer7Days(), draft.cycleStartDate())
+                        draft.durationMinutes(), draft.frequencyPer7Days(), draft.cycleStartDate(), draft.teachingMode(), draft.wardCode(),
+                        draft.learningGoals().toArray(String[]::new), draft.curriculum(),
+                        draft.teachingStyles().toArray(String[]::new), draft.tutorGenderRequired(),
+                        draft.criminalRecordRequired())
                 .update();
     }
 
@@ -109,10 +126,15 @@ class NeedRepository {
     void updateDraftVersion(UUID versionId, Draft draft) {
         int updated = jdbc.sql("""
                 update need_versions
-                set goal = ?, budget_vnd_session = ?, duration_minutes = ?, frequency = ?, start_date = ?
+                set goal = ?, budget_vnd_session = ?, duration_minutes = ?, frequency = ?, start_date = ?,
+                    teaching_mode=?, ward_code=?, learning_goals=?, curriculum=?, teaching_styles=?,
+                    tutor_gender_required=?, criminal_record_required=?
                 where id = ? and confirmed_at is null
                 """).params(draft.goal(), draft.budgetVndSession(), draft.durationMinutes(),
-                        draft.frequencyPer7Days(), draft.cycleStartDate(), versionId)
+                        draft.frequencyPer7Days(), draft.cycleStartDate(), draft.teachingMode(), draft.wardCode(),
+                        draft.learningGoals().toArray(String[]::new), draft.curriculum(),
+                        draft.teachingStyles().toArray(String[]::new), draft.tutorGenderRequired(),
+                        draft.criminalRecordRequired(), versionId)
                 .update();
         if (updated != 1) {
             throw new IllegalStateException("Only the unconfirmed version of a locked DRAFT need is edited");
@@ -175,7 +197,10 @@ class NeedRepository {
     private static Row row(ResultSet rs, int n) throws SQLException {
         Draft draft = new Draft(rs.getString("goal"), rs.getObject("budget_vnd_session", Integer.class),
                 rs.getObject("duration_minutes", Integer.class), rs.getObject("frequency", Integer.class),
-                rs.getObject("start_date", LocalDate.class));
+                rs.getObject("start_date", LocalDate.class), rs.getString("teaching_mode"), rs.getString("ward_code"),
+                List.of((String[]) rs.getArray("learning_goals").getArray()), rs.getString("curriculum"),
+                List.of((String[]) rs.getArray("teaching_styles").getArray()), rs.getString("tutor_gender_required"),
+                rs.getBoolean("criminal_record_required"));
         return new Row(rs.getObject("id", UUID.class), rs.getObject("student_id", UUID.class), rs.getLong("revision"),
                 rs.getString("status"), rs.getObject("created_at", OffsetDateTime.class).toInstant(),
                 rs.getObject("version_id", UUID.class), rs.getInt("version"), rs.getBoolean("confirmed"),

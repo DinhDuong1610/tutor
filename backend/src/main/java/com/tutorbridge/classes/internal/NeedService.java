@@ -1,5 +1,7 @@
 package com.tutorbridge.classes.internal;
 
+import org.springframework.beans.factory.ObjectProvider;
+import com.tutorbridge.classes.api.NeedEmbeddingTasks;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.tutorbridge.identity.api.Parties;
 import com.tutorbridge.platform.api.Actor;
@@ -58,7 +60,19 @@ public class NeedService {
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Draft(String goal, Integer budgetVndSession, Integer durationMinutes, Integer frequencyPer7Days,
-            LocalDate cycleStartDate) {}
+            LocalDate cycleStartDate, String teachingMode, String wardCode, List<String> learningGoals, String curriculum,
+            List<String> teachingStyles, String tutorGenderRequired, boolean criminalRecordRequired) {
+        public Draft(String goal, Integer budgetVndSession, Integer durationMinutes, Integer frequencyPer7Days,
+                LocalDate cycleStartDate) {
+            this(goal, budgetVndSession, durationMinutes, frequencyPer7Days, cycleStartDate,
+                    "ONLINE", null, List.of(), null, List.of(), null, false);
+        }
+        public Draft {
+            teachingMode = teachingMode == null ? "ONLINE" : teachingMode;
+            learningGoals = learningGoals == null ? List.of() : List.copyOf(learningGoals);
+            teachingStyles = teachingStyles == null ? List.of() : List.copyOf(teachingStyles);
+        }
+    }
 
     /** The {@code Need} schema of the contract. */
     public record Need(UUID id, UUID studentId, long revision, UUID versionId, String status, Draft draft,
@@ -77,6 +91,8 @@ public class NeedService {
     static final String CONFIRM = "CONFIRM_NEED";
     static final String RESULT_TYPE = "NEED";
 
+    private final AdminDivisions divisions;
+    private final ObjectProvider<NeedEmbeddingTasks> embeddings;
     private final NeedRepository needs;
     private final ResourceLocks locks;
     private final Parties parties;
@@ -87,7 +103,10 @@ public class NeedService {
     private final FunnelEvents evaluation;
 
     NeedService(NeedRepository needs, ResourceLocks locks, Parties parties, CommandReceipts receipts,
-            TransactionOperations transactions, Clock clock, IdGenerator ids, FunnelEvents evaluation) {
+            TransactionOperations transactions, Clock clock, IdGenerator ids, FunnelEvents evaluation, AdminDivisions divisions,
+            ObjectProvider<NeedEmbeddingTasks> embeddings) {
+        this.divisions = divisions;
+        this.embeddings = embeddings;
         this.needs = needs;
         this.locks = locks;
         this.parties = parties;
@@ -218,6 +237,9 @@ public class NeedService {
             NeedRepository.Draft draft = current.draft();
             LocalDate today = LocalDate.now(clock.withZone(CalendarService.VIETNAM));
             requireComplete(draft, today);
+            if (!"ONLINE".equals(draft.teachingMode()) && !divisions.isWard(draft.wardCode())) {
+                throw invalid(List.of(new FieldProblem("wardCode", "Cần chọn xã, phường hợp lệ để học trực tiếp.")));
+            }
 
             locks.lock(ResourceLocks.student(current.studentId()));
             UUID calendarId = needs.effectiveStudentCalendar(current.studentId())
@@ -227,6 +249,8 @@ public class NeedService {
 
             long revision = current.revision() + 1;
             needs.confirm(needId, current.versionId(), calendarId, clock.instant(), revision);
+            // M3 integration seam: enqueue is transactional, identifiers only, no external I/O.
+            embeddings.ifAvailable(tasks -> tasks.enqueueNeed(current.versionId()));
             evaluation.publish("need.confirmed",actor.accountId(),needId,current.versionId(),Long.toString(revision),"CONFIRMED");
             receipts.succeed(receipt.id(), RESULT_TYPE, needId);
             return new Receipted<>(new Need(needId, current.studentId(), revision, current.versionId(), "CONFIRMED",
@@ -314,6 +338,18 @@ public class NeedService {
         payload.put("durationMinutes", draft.durationMinutes());
         payload.put("frequencyPer7Days", draft.frequencyPer7Days());
         payload.put("cycleStartDate", draft.cycleStartDate() == null ? null : draft.cycleStartDate().toString());
+        if (!"ONLINE".equals(draft.teachingMode()) || draft.wardCode() != null
+                || !draft.learningGoals().isEmpty() || draft.curriculum() != null
+                || !draft.teachingStyles().isEmpty() || draft.tutorGenderRequired() != null
+                || draft.criminalRecordRequired()) {
+            payload.put("teachingMode", draft.teachingMode());
+            payload.put("wardCode", draft.wardCode());
+            payload.put("learningGoals", draft.learningGoals());
+            payload.put("curriculum", draft.curriculum());
+            payload.put("teachingStyles", draft.teachingStyles());
+            payload.put("tutorGenderRequired", draft.tutorGenderRequired());
+            payload.put("criminalRecordRequired", draft.criminalRecordRequired());
+        }
         return payload;
     }
 
@@ -322,7 +358,7 @@ public class NeedService {
      * confirmNeed, not here: an empty draft is a valid draft (Q3). Only the body is read, so a replay
      * meets the same result. Checked before the receipt, so a bad body leaves nothing.
      */
-    static void validate(Draft draft, boolean hasWindows) {
+    void validate(Draft draft, boolean hasWindows) {
         List<FieldProblem> problems = new ArrayList<>();
         if (draft.goal() != null && draft.goal().codePointCount(0, draft.goal().length()) > GOAL_MAX) {
             problems.add(new FieldProblem("goal", "Mục tiêu tối đa 2000 ký tự."));
@@ -336,6 +372,26 @@ public class NeedService {
         if (draft.frequencyPer7Days() != null && (draft.frequencyPer7Days() < 1 || draft.frequencyPer7Days() > 3)) {
             problems.add(new FieldProblem("frequencyPer7Days", "Số buổi mỗi 7 ngày từ 1 đến 3."));
         }
+        if (!Set.of("ONLINE","IN_PERSON","BOTH").contains(draft.teachingMode())) {
+            problems.add(new FieldProblem("teachingMode", "Hình thức học không hợp lệ."));
+        }
+        if (draft.wardCode() != null && !divisions.isWard(draft.wardCode())) {
+            problems.add(new FieldProblem("wardCode", "Xã, phường không hợp lệ."));
+        }
+        if (draft.learningGoals().size()>3 || new java.util.HashSet<>(draft.learningGoals()).size()!=draft.learningGoals().size()
+                || !Set.of("FOUNDATION","CONSOLIDATE","ADVANCED","GIFTED_EXAM","GRADE10_ENTRANCE").containsAll(draft.learningGoals())) {
+            problems.add(new FieldProblem("learningGoals", "Chọn tối đa 3 mục tiêu khác nhau trong danh sách."));
+        }
+        if (draft.teachingStyles().size()>3 || new java.util.HashSet<>(draft.teachingStyles()).size()!=draft.teachingStyles().size()
+                || !Set.of("PATIENT_EXPLAINING","PRACTICE_FOCUSED","ENCOURAGING","STRUCTURED_STRICT","INTERACTIVE").containsAll(draft.teachingStyles())) {
+            problems.add(new FieldProblem("teachingStyles", "Chọn tối đa 3 phong cách khác nhau trong danh sách."));
+        }
+        if (draft.curriculum()!=null && !Set.of("KET_NOI_TRI_THUC","CHAN_TROI_SANG_TAO","CANH_DIEU","INTERNATIONAL").contains(draft.curriculum())) {
+            problems.add(new FieldProblem("curriculum", "Bộ sách không hợp lệ."));
+        }
+        if (draft.tutorGenderRequired()!=null && !Set.of("FEMALE","MALE").contains(draft.tutorGenderRequired())) {
+            problems.add(new FieldProblem("tutorGenderRequired", "Giới tính yêu cầu không hợp lệ."));
+        }
         if (hasWindows) {
             problems.add(new FieldProblem("availableWindows",
                     "Lịch của nhu cầu lấy từ lịch rảnh của con, không gửi kèm khoảng thời gian."));
@@ -348,14 +404,17 @@ public class NeedService {
 
     private static NeedRepository.Draft row(Draft draft) {
         return new NeedRepository.Draft(draft.goal(), draft.budgetVndSession(), draft.durationMinutes(),
-                draft.frequencyPer7Days(), draft.cycleStartDate());
+                draft.frequencyPer7Days(), draft.cycleStartDate(), draft.teachingMode(), draft.wardCode(),
+                draft.learningGoals(), draft.curriculum(), draft.teachingStyles(), draft.tutorGenderRequired(),
+                draft.criminalRecordRequired());
     }
 
     private static Need need(NeedRepository.Row row) {
         NeedRepository.Draft d = row.draft();
         return new Need(row.id(), row.studentId(), row.revision(), row.versionId(), row.status(),
                 new Draft(d.goal(), d.budgetVndSession(), d.durationMinutes(), d.frequencyPer7Days(),
-                        d.cycleStartDate()),
+                        d.cycleStartDate(), d.teachingMode(), d.wardCode(), d.learningGoals(), d.curriculum(),
+                        d.teachingStyles(), d.tutorGenderRequired(), d.criminalRecordRequired()),
                 row.studentCalendarId());
     }
 

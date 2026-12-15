@@ -1,5 +1,6 @@
 package com.tutorbridge.classes.web;
 
+import com.tutorbridge.classes.api.TeachingLocation;
 import com.tutorbridge.classes.api.AcceptOffer.AcceptedClass;
 import com.tutorbridge.classes.internal.AcceptOfferService;
 import com.tutorbridge.platform.api.Actor;
@@ -33,11 +34,11 @@ class AcceptOfferController {
 
     /** {@code Class}; the receipt id goes in {@code X-Operation-Id}, not in the body. */
     record ClassBody(UUID id, UUID studentId, String studentDisplayName, UUID tutorId, long revision, String state,
-            int priceVndSession, int durationMinutes, UUID effectiveGoalVersionId, String goal) {
+            int priceVndSession, int durationMinutes, UUID effectiveGoalVersionId, String goal, TeachingLocation location) {
 
         static ClassBody of(AcceptedClass c) {
             return new ClassBody(c.id(), c.studentId(), c.studentDisplayName(), c.tutorId(), c.revision(), c.state(),
-                    c.priceVndSession(), c.durationMinutes(), c.effectiveGoalVersionId(), c.goal());
+                    c.priceVndSession(), c.durationMinutes(), c.effectiveGoalVersionId(), c.goal(), c.location());
         }
     }
 

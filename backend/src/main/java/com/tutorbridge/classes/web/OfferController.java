@@ -42,12 +42,13 @@ class OfferController {
             @NotNull UUID profileVersionId, @NotNull UUID tutorCalendarVersionId,
             @NotNull UUID studentCalendarVersionId,
             @NotNull @Size(min = 4, max = 12) List<@NotNull @Valid WindowInput> schedule,
-            @NotNull @AssertTrue Boolean acceptUnchangedTerms) {
+            @NotNull @AssertTrue Boolean acceptUnchangedTerms,
+            @Pattern(regexp="ONLINE|IN_PERSON|BOTH") String teachingMode) {
 
         OfferService.Input input() {
             return new OfferService.Input(needVersionId, matchingRunId, tutorId, profileVersionId,
                     tutorCalendarVersionId, studentCalendarVersionId,
-                    schedule.stream().map(w -> new MatchingRunService.Window(w.start(), w.end())).toList());
+                    schedule.stream().map(w -> new MatchingRunService.Window(w.start(), w.end())).toList(), teachingMode);
         }
     }
 
