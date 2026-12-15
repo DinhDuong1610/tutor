@@ -34,6 +34,8 @@ Ghi mỗi quyết định một dòng: ngày, luồng, nội dung, căn cứ tà
 
 | Ngày | Luồng | Lựa chọn | Căn cứ |
 |---|---|---|---|
+| 16/12/2026 | S0 | Dải migration CR-017 (thay khe V46–V49 vì repo đã tới V55 và chỉ profile local bật out-of-order): M1 V56–V58, M2 V59–V61, M3 V62, M5 V63–V64, M6 V65, M12 V66. Gộp vào `dev` theo số tăng dần; gói số lớn xong trước thì chờ hoặc S0 đổi số lúc gộp | PLAN-MATCHING-AI §5, FK-09 |
+| 16/12/2026 | S0 | ADR-0013: embedding chạy bằng ONNX (`onnxruntime`, `tokenizers`, `numpy`), không `torch`; `config_version` `e5s-v1`, 384 chiều | FK-24 |
 | 13/12/2026 | PM Q1 | AD08 Cấu hình AI và hạn mức nghiệm thu trong D04: bật AI chỉ sau khi có cấu hình và trần chi đã duyệt. Giao S7 làm AD08, S2 làm phần backend. | UC11, `docs/design/12-ai-chi-phi-migration-phuc-hoi.md` |
 | 13/12/2026 | PM Q2 | Đổi mục tiêu lớp (UC04 bước 5, AC-UC04-04) nghiệm thu trong D05. Sửa PLAN: D02 không gồm phần này. | UC04, S3 |
 | 13/12/2026 | PM Q3 | Khi chưa có khóa AI, D04 và điểm S của D02 chỉ được kết luận "Đạt phần đã chạy" (nhánh AI tắt), không được ghi "Đạt". Khi có khóa phải nghiệm thu lại nhánh AI thật. | FK-04, AT08 |
