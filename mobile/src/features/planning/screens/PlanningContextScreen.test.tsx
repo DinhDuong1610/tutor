@@ -212,14 +212,24 @@ describe("GS08 Ngữ cảnh soạn bài cho buổi học", () => {
     );
 
     expect(await screen.findByText("Buổi 1 · Đã xác nhận hai phía")).toBeOnTheScreen();
+    expect(screen.getByText("AI sẵn sàng · còn 4/5 lượt của lớp · còn 19/20 lượt của bạn")).toBeOnTheScreen();
+    expect(screen.getByText("Nguồn dùng cho bài")).toBeOnTheScreen();
+    expect(screen.getByText("0/5 đã chọn")).toBeOnTheScreen();
+    expect(screen.getByText("Chủ đề buổi học *")).toBeOnTheScreen();
+    await press("Tạo nháp bằng AI ›");
+    await waitFor(() => expect(screen.getByLabelText("Chủ đề buổi học *")).toHaveProp(
+      "accessibilityHint", "Nhập chủ đề buổi học trước khi soạn bài.",
+    ));
+    expect(sent(server, "POST", "/preparation-contexts")).toHaveLength(0);
     expect(screen.queryByText(/Buổi 2/)).toBeNull();
     expect(sent(server, "GET", `/${SESSION_2_ID}/lesson-log`)).toHaveLength(0);
 
-    await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học"), "Hằng đẳng thức (a + b)^2");
+    await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học *"), "Hằng đẳng thức (a + b)^2");
     for (let i = 1; i <= 5; i++) {
       await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: new RegExp(`Tài liệu ${i}`) })));
     }
     expect(screen.getByRole("checkbox", { name: /Tài liệu 6/ })).toBeDisabled();
+    expect(screen.getByText("5/5 đã chọn")).toBeOnTheScreen();
 
     await press("Tạo nháp bằng AI ›");
 
@@ -336,7 +346,7 @@ describe("GS08 Ngữ cảnh soạn bài cho buổi học", () => {
     await press("Soạn thủ công ›");
     expect(await screen.findByText("Lỗi: Nhập chủ đề buổi học trước khi soạn bài.")).toBeOnTheScreen();
 
-    await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học"), "Phân tích đa thức");
+    await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học *"), "Phân tích đa thức");
     await press("Soạn thủ công ›");
     await waitFor(() => expect(onOpenDraft).toHaveBeenCalledWith("new-plan-1"));
   });
@@ -406,7 +416,7 @@ describe("GS08 Ngữ cảnh soạn bài cho buổi học", () => {
     const matTitle = await screen.findByText("Tài liệu 1");
     expect(matTitle.props.numberOfLines).toBeUndefined();
 
-    await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học"), "Nháp ổn định");
+    await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học *"), "Nháp ổn định");
     await press("Soạn thủ công ›");
 
     expect(await screen.findByText(/Chưa rõ kết quả/)).toBeOnTheScreen();
@@ -527,7 +537,7 @@ describe("GS08 Ngữ cảnh soạn bài cho buổi học", () => {
     await press("Đổi ›");
     await act(async () => fireEvent.press(screen.getByRole("radio", { name: /Buổi 4/ })));
     expect(await screen.findByText("Buổi 4 · 90 phút")).toBeOnTheScreen();
-    await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học"), "Ôn tập học kỳ");
+    await fireEvent.changeText(screen.getByLabelText("Chủ đề buổi học *"), "Ôn tập học kỳ");
     await press("Soạn thủ công ›");
     await waitFor(() => expect(onOpenDraft).toHaveBeenCalledWith("manual-after-grant"));
 

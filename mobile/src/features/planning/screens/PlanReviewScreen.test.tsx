@@ -199,6 +199,9 @@ describe("GS10 Duyệt và công bố bài soạn", () => {
     const { onOpenPublication } = await renderReview();
 
     expect(await screen.findByText("Đạt 4/4")).toBeOnTheScreen();
+    expect(screen.getByText("Do AI tạo nháp, cần rà soát và đối chiếu nguồn")).toBeOnTheScreen();
+    expect(sent(server, "POST", "/approve")).toHaveLength(0);
+    expect(sent(server, "POST", "/publication")).toHaveLength(0);
     expect(screen.getByText("Duyệt bài: Rút gọn phân thức")).toBeOnTheScreen();
     expect(screen.getByText("Buổi 3 · Thứ 2, 21/12 · Bản 1")).toBeOnTheScreen();
     assertMobileA11y();

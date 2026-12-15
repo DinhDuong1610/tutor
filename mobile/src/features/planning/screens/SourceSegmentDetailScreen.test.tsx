@@ -82,7 +82,7 @@ describe("GS09 SourceSegmentDetailScreen", () => {
     expect(body.props.numberOfLines).toBeUndefined();
     expect(screen.getAllByText("Đề cương đại số 8")).toHaveLength(2);
     expect(screen.getByText("Đoạn đang dùng")).toBeOnTheScreen();
-    expect(screen.getByText(/Hoạt động 1 · Ôn lại · 20 phút · dẫn đoạn này/)).toBeOnTheScreen();
+    expect(screen.getByText(/Hoạt động 1 · Ôn tập · 20 phút · dẫn đoạn này/)).toBeOnTheScreen();
 
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại bài soạn" })));
     expect(onBack).toHaveBeenCalledTimes(1);

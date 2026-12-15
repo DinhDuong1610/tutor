@@ -151,7 +151,7 @@ describe("GS08 and GS09 tutor routes", () => {
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Soạn bài cho buổi" })));
     expect(screen).toHavePathname(`/tutor/classes/${CLASS_ID}/plans/new`);
 
-    await fireEvent.changeText(await screen.findByLabelText("Chủ đề buổi học"), "Bình phương một tổng");
+    await fireEvent.changeText(await screen.findByLabelText("Chủ đề buổi học *"), "Bình phương một tổng");
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Soạn thủ công ›" })));
     await waitFor(() => expect(screen).toHavePathname(`/tutor/plans/${PLAN_V1_ID}/draft`));
     expect(await screen.findByDisplayValue("Bình phương một tổng")).toBeOnTheScreen();

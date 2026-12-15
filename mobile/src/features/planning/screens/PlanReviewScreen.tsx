@@ -18,6 +18,7 @@ import { SectionHeader } from "@/shared/ui/SectionHeader";
 import { StatusLabel } from "@/shared/ui/StatusLabel";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { colors, minTouchSize, radius, spacing, typography } from "@/shared/ui/theme";
+import { AiDraftNotice } from "../components/AiDraftNotice";
 import {
   useApprovePlanVersion,
   useCreatePlanVersion,
@@ -549,6 +550,7 @@ function PlanReviewBody({
         ) : null}
 
         <SectionHeader title="Kiểm tra trước khi công bố" meta={`Đạt ${passedCount}/4`} />
+        <AiDraftNotice origin={draft.origin} />
         <PaperCard style={styles.cardList}>
           <CheckRow
             status={durationOk ? "pass" : "warn"}
