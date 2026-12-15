@@ -32,6 +32,7 @@ class ExtractionTaskControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean ExtractionTasks tasks;
     @MockitoBean com.tutorbridge.materials.planning.api.PlanTasks plans;
+    @MockitoBean com.tutorbridge.classes.api.Embeddings embeddings;
     @Test void TX08_empty_queue_is_204_with_real_service_security_chain() throws Exception {
         when(tasks.claim(any())).thenReturn(null);
         mvc.perform(post("/internal/v1/tasks/claim").header("Authorization","Bearer "+TOKEN)

@@ -2,6 +2,7 @@ package com.tutorbridge.materials.worker.web;
 
 import com.tutorbridge.materials.worker.internal.ExtractionTasks;
 import com.tutorbridge.materials.planning.api.PlanTasks;
+import com.tutorbridge.classes.api.Embeddings;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import com.tutorbridge.platform.api.TraceContext;
@@ -15,18 +16,29 @@ import org.springframework.web.bind.annotation.*;
 class ExtractionTaskController {
     private final ExtractionTasks tasks;
     private final PlanTasks plans;
-    ExtractionTaskController(ExtractionTasks tasks,PlanTasks plans) { this.tasks=tasks; this.plans=plans; }
+    private final Embeddings embeddings;
+    ExtractionTaskController(ExtractionTasks tasks,PlanTasks plans,Embeddings embeddings) {
+        this.tasks=tasks; this.plans=plans; this.embeddings=embeddings;
+    }
     @PostMapping("/internal/v1/tasks/claim")
     ResponseEntity<?> claim(@Valid @RequestBody ExtractionTasks.Claim input) {
         var task=tasks.claim(input);
         if(task==null && input.kinds().contains("PLAN_DRAFT")) {
             var plan=plans.claim(input.workerId());
-            return plan==null?ResponseEntity.noContent().build():ResponseEntity.ok(plan);
+            if(plan!=null) return ResponseEntity.ok(plan);
+        }
+        if(task==null && input.kinds().contains("EMBEDDING")) {
+            var claimed=embeddings.claim(1,30);
+            if(claimed.isEmpty()) return ResponseEntity.noContent().build();
+            var embedding=claimed.getFirst();
+            return ResponseEntity.ok(new ExtractionTasks.Claimed(embedding.taskId(),embedding.kind(),
+                    embedding.fencingToken(),embedding.leaseUntil(),embedding.deadlineAt(),null,null));
         }
         return task==null?ResponseEntity.noContent().build():ResponseEntity.ok(task);
     }
     @PostMapping("/internal/v1/tasks/{id}/heartbeat")
     Object heartbeat(@PathVariable UUID id,@Valid @RequestBody ExtractionTasks.Fence input) {
+        if(embeddings.owns(id)) return embeddings.heartbeat(id,input.fencingToken());
         if(plans.owns(id)) return plans.heartbeat(id,input.fencingToken());
         return tasks.heartbeat(id,input.fencingToken());
     }
