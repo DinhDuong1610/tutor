@@ -2413,7 +2413,7 @@ export interface paths {
         };
         /**
          * List provinces, or the wards of one province
-         * @description Administrative units in force from 01/07/2025 (CR-017). Without provinceCode returns provinces; with it returns the wards and communes of that province, unknown province 404. Read only, the same for every caller.
+         * @description Administrative units in force from 01/07/2025 (CR-017). Without provinceCode returns provinces; with it returns the wards and communes of that province, unknown province 404. With codes returns exactly those units (provinces or wards, unknown codes omitted), so a client can show the names of codes saved in a draft; codes and provinceCode together is 422. Read only, the same for every caller.
          */
         get: operations["listAdminDivisions"];
         put?: never;
@@ -12495,6 +12495,7 @@ export interface operations {
         parameters: {
             query?: {
                 provinceCode?: string;
+                codes?: components["schemas"]["DivisionCode"][];
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
             };

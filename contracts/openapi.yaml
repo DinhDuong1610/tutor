@@ -9800,7 +9800,9 @@ paths:
       summary: List provinces, or the wards of one province
       description: Administrative units in force from 01/07/2025 (CR-017). Without provinceCode
         returns provinces; with it returns the wards and communes of that province, unknown
-        province 404. Read only, the same for every caller.
+        province 404. With codes returns exactly those units (provinces or wards, unknown codes
+        omitted), so a client can show the names of codes saved in a draft; codes and provinceCode
+        together is 422. Read only, the same for every caller.
       tags:
       - TX01
       x-authorization: Any signed-in account
@@ -9812,6 +9814,18 @@ paths:
         schema:
           type: string
           pattern: ^[0-9]{2}$
+      - name: codes
+        in: query
+        required: false
+        style: form
+        explode: false
+        schema:
+          type: array
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/DivisionCode'
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
