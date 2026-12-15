@@ -38,7 +38,7 @@ class MatchingM1MigrationTest {
                     """).params(classId,need.id(),offer,need.student().id(),tutor.id()).update();
             long calendars=jdbc.sql("select count(*) from calendars").query(Long.class).single();
             long needs=jdbc.sql("select count(*) from need_versions").query(Long.class).single();
-            var upgrade=Flyway.configure().dataSource(url,"tutorbridge_migrator",migrator).defaultSchema("public").load();
+            var upgrade=Flyway.configure().dataSource(url,"tutorbridge_migrator",migrator).defaultSchema("public").target("58").load();
             assertThat(upgrade.migrate().migrationsExecuted).isEqualTo(3);
             assertThat(upgrade.migrate().migrationsExecuted).isZero();
             assertThat(jdbc.sql("select count(*) from calendars").query(Long.class).single()).isEqualTo(calendars);

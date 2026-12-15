@@ -89,7 +89,7 @@ final class OfferHttpFixture {
         int version = jdbc.sql("select coalesce(max(version), 0) + 1 from calendars where owner_kind = ? and owner_id = ?")
                 .params(ownerKind, ownerId).query(Integer.class).single();
         UUID id = UUID.randomUUID();
-        jdbc.sql("insert into calendars(id, owner_kind, owner_id, version, effective) values (?, ?, ?, ?, true)")
+        jdbc.sql("insert into calendars(id, owner_kind, owner_id, version, effective, confirmed_at) values (?, ?, ?, ?, true, now())")
                 .params(id, ownerKind, ownerId, version).update();
         IntStream.range(0, 28).forEach(i -> jdbc.sql("""
                 insert into availability_windows(id, calendar_id, during, kind) values (?, ?, tstzrange(?, ?), 'AVAILABLE')

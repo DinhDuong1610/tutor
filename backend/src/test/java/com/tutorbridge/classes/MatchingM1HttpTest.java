@@ -268,9 +268,18 @@ class MatchingM1HttpTest extends HttpTest {
         }
     }
 
+    private OfferHttpFixture.Scenario matchingScenario(OfferHttpFixture fx) throws Exception {
+        Actor parent=newActor(Actor.Role.PARENT);
+        LocalDate start=OfferHttpFixture.farCycle();
+        var need=fx.need(parent,start);
+        var tutor=fx.tutor("Synthetic tutor",start);
+        jdbc.sql("update calendars set confirmed_at=now() where id=?").param(tutor.calendarId()).update();
+        return new OfferHttpFixture.Scenario(parent,need,fx.run(parent,need,tutor));
+    }
+
     @Test void CR017_offer_defaults_to_online_for_both_and_rejects_incompatible_need_mode() throws Exception {
         var fx=new OfferHttpFixture(mvc,jdbc,tx,a->sessions().as(a),this::newActor);
-        var s=fx.scenario();
+        var s=matchingScenario(fx);
         String input=OfferHttpFixture.input(s.need(),s.candidate());
         fx.send(s.parent(),s.need().id(),UUID.randomUUID().toString(),"\"2\"",
                         input.replace("\"acceptUnchangedTerms\":true","\"acceptUnchangedTerms\":true,\"teachingMode\":\"IN_PERSON\""))
@@ -282,7 +291,7 @@ class MatchingM1HttpTest extends HttpTest {
 
     @Test void CR017_offer_location_visible_to_parties_and_copied_to_class_including_replay() throws Exception {
         var fx=new OfferHttpFixture(mvc,jdbc,tx,a->sessions().as(a),this::newActor);
-        var scenario=fx.scenario();
+        var scenario=matchingScenario(fx);
         // Synthetic existing need, before sending the first offer. No historical offer terms are changed.
         jdbc.sql("update need_versions set teaching_mode='BOTH',ward_code='00001' where id=?")
                 .param(scenario.need().versionId()).update();
