@@ -1,6 +1,6 @@
 # CR-017 phụ lục B: danh sách chọn
 
-**Trạng thái:** S0 soạn (16/12/2026), **chờ Đính duyệt câu chữ** (FK-23 câu 4). Mã (cột 1) là giá trị trong hợp đồng API; chỉ câu chữ hiển thị (cột 2, 3) đổi được mà không đổi hợp đồng.
+**Trạng thái:** S0 soạn (16/12/2026), Đính duyệt câu chữ 16/12/2026 (FK-25). Mã (cột 1) là giá trị trong hợp đồng API; chỉ câu chữ hiển thị (cột 2, 3) đổi được mà không đổi hợp đồng.
 
 ## Mục tiêu học (`LearningGoal`) — PH04 chọn tối đa 3; GS02 chọn tối đa 5 mục mình dạy
 | Mã | Nhãn | Mô tả ngắn |
