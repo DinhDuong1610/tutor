@@ -1,5 +1,6 @@
 // GS05 Danh sách đề nghị nhận lớp (UC06; FR-16, FR-17). Thiết kế: docs/design/ui/screens/GS05.md
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { formatDivisionLocation } from "@/shared/cr017Labels";
 import { Notice } from "@/shared/ui/Notice";
 import { paperCardStyle } from "@/shared/ui/PaperCard";
 import { QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
@@ -73,6 +74,7 @@ function OfferCard({
         {offer.goalSnapshot}
       </Text>
       <Text style={styles.bodyMuted}>{termsLine(offer)}</Text>
+      {offer.location ? <Text style={styles.bodyMuted}>{formatDivisionLocation(offer.location)}</Text> : null}
       {line ? <Text style={[styles.body, !open && styles.muted]}>{line}</Text> : null}
       {/* Every card opens its detail: an ended offer says why there (frames "Đã hết hạn", "Phụ huynh đã hủy"). */}
       {offer.state === "ACCEPTED" && offer.classId ? (

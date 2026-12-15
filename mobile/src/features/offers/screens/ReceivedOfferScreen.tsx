@@ -4,6 +4,7 @@ import { addDays } from "@/features/calendar/weekly";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { cycleScheduleText, sessionDate, sessionTime } from "@/features/matching/text";
+import { labelForTeachingMode } from "@/shared/cr017Labels";
 import { Button } from "@/shared/ui/Button";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { ConfirmSheet } from "@/shared/ui/ConfirmSheet";
@@ -172,7 +173,9 @@ function Detail({
           <View style={styles.heroRow}>
           {pending ? <ProgressRing size={44} tone="accent" progress={hoursLeft / 48} label={remainingRing(offer.expiresAt, now)} accessibilityLabel={`${remaining(offer.expiresAt, now)} phản hồi`} /> : null}
           <View style={{ flex: 1, gap: spacing.xs }}>
-          <Text style={styles.strong}>Lớp Toán 8, đại số · Trực tuyến</Text>
+          <Text style={styles.strong}>
+            {`Lớp Toán 8, đại số · ${labelForTeachingMode(offer.location?.teachingMode ?? "ONLINE")}`}
+          </Text>
           <StatusLabel label={label.label} tone={label.tone} icon={label.icon} />
           {pending ? (
             <Text style={styles.strong}>
@@ -203,12 +206,30 @@ function Detail({
             caption="Vòng nét đứt: buổi trong đề nghị, chưa chốt, chưa giữ chỗ."
           />
         )}</>} />
+        {offer.location?.teachingMode === "IN_PERSON" ? (
+          <View style={styles.locationBox}>
+            <Text style={styles.locationTitle}>
+              {`⌖ Học trực tiếp tại ${offer.location.wardName?.trim() || (offer.location.wardCode ? `Mã xã/phường ${offer.location.wardCode}` : "khu vực đã chọn")}`}
+            </Text>
+            <Text style={styles.locationHint}>
+              Số nhà trao đổi sau khi chốt lớp. Lịch đã tính 30 phút đệm di chuyển của bạn.
+            </Text>
+          </View>
+        ) : null}
         {pending ? (
           // v2 OP25Note (Figma 166:2885), without the internal code "OP-25" (GS05.md).
           <Notice tone="info" message="Tên học sinh được ẩn cho đến khi bạn chấp nhận và lớp được chốt." />
         ) : null}
         <SectionHeader title="Mục tiêu học tập từ phụ huynh" />
-        <WashiNoteCard title="Mục tiêu từ phụ huynh" quote={`“${offer.goalSnapshot}”`} />
+        <WashiNoteCard
+          title="Mục tiêu từ phụ huynh"
+          quote={`“${offer.goalSnapshot}”`}
+          signature={
+            offer.location
+              ? `Học sinh Lớp 8 · ${labelForTeachingMode(offer.location.teachingMode)} (${Math.round(offer.rateVnd60 / 1000)}k / 60 phút)`
+              : undefined
+          }
+        />
         {pending ? (
           <>
             <View style={styles.sessions}>
@@ -347,4 +368,15 @@ const styles = StyleSheet.create({
   dotChecked: { borderColor: colors.primary },
   dotInner: { width: DOT / 2, height: DOT / 2, borderRadius: DOT / 4, backgroundColor: colors.primary },
   reasonText: { ...typography.body, color: colors.text, flexShrink: 1 },
+  locationBox: {
+    backgroundColor: colors.infoSurface,
+    borderWidth: 1,
+    borderColor: colors.infoBorder,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: 2,
+  },
+  locationTitle: { ...typography.bodyStrong, color: colors.info },
+  locationHint: { ...typography.caption, color: colors.textMuted },
 });

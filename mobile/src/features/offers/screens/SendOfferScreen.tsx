@@ -1,13 +1,16 @@
 // PH08 Xem lại và gửi đề nghị (UC06; FR-15, FR-17; BR02, BR04, BR05). Thiết kế: docs/design/ui/screens/PH08.md
 import { formatDateTime } from "@tutorbridge/shared";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SectionHeading } from "@/features/home/components/v2Primitives";
 import { useMatchingRun, type Candidate, type MatchingRun } from "@/features/matching/api";
 import { ChildOfNeed } from "@/features/matching/components/ChildOfNeed";
-import { sessionDate, sessionTime } from "@/features/matching/text";
+import { formatDistanceKm, sessionDate, sessionTime } from "@/features/matching/text";
 import { useNeed, type NeedRevision } from "@/features/needs/api";
+import { useAdminDivisionNames } from "@/features/needs/divisions";
 import { cycleText } from "@/features/needs/review";
 import { useStudents } from "@/features/students/api";
+import { labelForTeachingMode } from "@/shared/cr017Labels";
 import { Button } from "@/shared/ui/Button";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { ConfirmSheet } from "@/shared/ui/ConfirmSheet";
@@ -19,7 +22,7 @@ import { TicketCard } from "@/shared/ui/TicketCard";
 import { QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { ProposedSessionCard } from "@/shared/ui/SessionCard";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
-import { colors, spacing, typography } from "@/shared/ui/theme";
+import { colors, fonts, minTouchSize, radius, spacing, typography } from "@/shared/ui/theme";
 import { TERMS_CHANGED, useSendOffer, type Offer } from "../api";
 
 type Child = { id: string; displayName: string; grade: number };
@@ -114,12 +117,15 @@ function Review({
   onEdit: () => void;
 }) {
   const [asking, setAsking] = useState(false);
+  const [chosenMode, setChosenMode] = useState<"ONLINE" | "IN_PERSON" | null>(null);
   // The need version a send was made from, kept with it: while its outcome is in doubt, the screen shows
   // those terms and keeps "Thử lại", whatever a reread of the need says since (Codex, #276).
   const [sentFrom, setSentFrom] = useState<NeedRevision["data"] | null>(null);
+  const [sentOfferMode, setSentOfferMode] = useState<"ONLINE" | "IN_PERSON" | undefined>(undefined);
   const inDoubt = (send.state === "sending" || send.state === "unknown") && sentFrom !== null;
   const need = inDoubt ? sentFrom : revision.data;
   const draft = need.draft;
+  const { names: divisionNames } = useAdminDivisionNames(draft.wardCode ? [draft.wardCode] : []);
   const code = send.state === "failed" ? send.error?.code : undefined;
   // The run is of another version than the need on screen: its price and sessions are not of this version.
   const otherVersion = run.needVersionId !== need.versionId;
@@ -133,10 +139,32 @@ function Review({
   // Never the terms of one version beside the price and sessions of another (Codex, #276), as on PH07.
   const shown = otherVersion ? undefined : candidate;
 
+  const tutorMode = candidate?.tutor.teachingMode ?? "ONLINE";
+  const allowOnline = tutorMode !== "IN_PERSON";
+  const allowInPerson = tutorMode === "IN_PERSON" || tutorMode === "BOTH";
+  const defaultBothMode: "ONLINE" | "IN_PERSON" = !allowOnline ? "IN_PERSON" : "ONLINE";
+  const selectedBothMode: "ONLINE" | "IN_PERSON" =
+    chosenMode === "IN_PERSON" && allowInPerson
+      ? "IN_PERSON"
+      : chosenMode === "ONLINE" && allowOnline
+        ? "ONLINE"
+        : defaultBothMode;
+  const computedOfferMode: "ONLINE" | "IN_PERSON" | undefined =
+    draft.teachingMode === "BOTH"
+      ? selectedBothMode
+      : draft.teachingMode === "ONLINE" || draft.teachingMode === "IN_PERSON"
+        ? draft.teachingMode
+        : undefined;
+  const shownOfferMode = inDoubt ? sentOfferMode : computedOfferMode;
+  const wardName = draft.wardCode
+    ? (divisionNames[draft.wardCode] ?? `Mã xã/phường ${draft.wardCode}`)
+    : "xã/phường đã chọn";
+
   const submit = () => {
     setAsking(false);
     if (!candidate) return;
     setSentFrom(revision.data);
+    setSentOfferMode(computedOfferMode);
     void send.submit({
       needId: need.id,
       etag: revision.etag,
@@ -144,6 +172,7 @@ function Review({
       runId: run.id,
       studentCalendarVersionId: run.studentCalendarVersionId,
       candidate,
+      ...(computedOfferMode ? { teachingMode: computedOfferMode } : {}),
     });
   };
 
@@ -196,6 +225,12 @@ function Review({
               <Text style={styles.body}>{shown.tutor.displayName}</Text>
               <Text style={styles.label}>Mục tiêu</Text>
               <Text style={styles.body}>{draft.goal ?? ""}</Text>
+              {shownOfferMode ? (
+                <>
+                  <Text style={styles.label}>Hình thức</Text>
+                  <Text style={styles.body}>{labelForTeachingMode(shownOfferMode)}</Text>
+                </>
+              ) : null}
               <Text style={styles.label}>Học phí</Text>
               <PriceBlock
                 priceVndSession={shown.priceVndSession}
@@ -217,13 +252,78 @@ function Review({
               ))}
             </View>
             </>} />
+            {draft.teachingMode === "BOTH" ? (
+              <View style={styles.modeSection}>
+                <SectionHeading number="02" label="HÌNH THỨC CỦA LỚP" right={{ kind: "note", text: "Nhu cầu chọn cả hai" }} />
+                <View style={styles.modeRow}>
+                  {(
+                    [
+                      { key: "ONLINE", label: "Trực tuyến", enabled: allowOnline },
+                      { key: "IN_PERSON", label: "Trực tiếp", enabled: allowInPerson },
+                    ] as const
+                  ).map((opt) => {
+                    const selected = shownOfferMode === opt.key;
+                    return (
+                      <Pressable
+                        key={opt.key}
+                        accessibilityRole="radio"
+                        accessibilityLabel={opt.label}
+                        accessibilityState={{ selected, disabled: !opt.enabled || inDoubt }}
+                        disabled={!opt.enabled || inDoubt}
+                        onPress={() => setChosenMode(opt.key)}
+                        style={[
+                          styles.modePill,
+                          selected && styles.modePillSelected,
+                          (!opt.enabled || inDoubt) && styles.modePillDisabled,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.modePillText,
+                            selected && styles.modePillTextSelected,
+                            (!opt.enabled || inDoubt) && styles.modePillTextDisabled,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {!allowInPerson ? (
+                  <Text style={styles.locationHint}>Gia sư chỉ nhận dạy trực tuyến.</Text>
+                ) : !allowOnline ? (
+                  <Text style={styles.locationHint}>Gia sư chỉ nhận dạy trực tiếp.</Text>
+                ) : null}
+              </View>
+            ) : null}
+            {shownOfferMode === "IN_PERSON" ? (
+              <View style={styles.locationWrap}>
+                <View style={styles.locationBox}>
+                  <Text style={styles.locationText}>
+                    {`⌖ Học tại ${wardName}${shown.distanceKm != null ? ` · khoảng ${formatDistanceKm(shown.distanceKm)} km (ước lượng)` : ""}`}
+                  </Text>
+                </View>
+                <Text style={styles.locationHint}>
+                  Gia sư nhận đề nghị sẽ thấy tên xã/phường của con, không thấy số nhà. Địa chỉ chi tiết chỉ trao đổi sau khi chốt lớp.
+                </Text>
+              </View>
+            ) : null}
             <Text style={styles.bodyMuted}>
               Gia sư có 48 giờ để trả lời, hoặc ít hơn nếu buổi đầu bắt đầu sớm hơn. Đề nghị chưa giữ chỗ cho tới khi gia sư chấp nhận.
             </Text>
           </>
         ) : null}
       </ScrollView>
-      <StickyActionBar>{bar}</StickyActionBar>
+      <StickyActionBar
+        summary={
+          shown && !blocked && !termsChanged && shownOfferMode
+            ? { left: `${shown.commonSchedule.length} buổi · ${labelForTeachingMode(shownOfferMode)}` }
+            : undefined
+        }
+      >
+        {bar}
+      </StickyActionBar>
       <ConfirmSheet
         visible={asking}
         title={`Gửi đề nghị cho ${candidate?.tutor.displayName ?? ""}?`}
@@ -275,4 +375,40 @@ const styles = StyleSheet.create({
   body: { ...typography.body, color: colors.text },
   bodyMuted: { ...typography.body, color: colors.textMuted },
   strong: { ...typography.bodyStrong, color: colors.text },
+  modeSection: { gap: spacing.sm },
+  modeRow: { flexDirection: "row", gap: spacing.sm },
+  modePill: {
+    flex: 1,
+    minHeight: minTouchSize,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  modePillSelected: {
+    borderColor: colors.primary,
+    borderWidth: 2,
+    backgroundColor: colors.infoSurface,
+  },
+  modePillDisabled: {
+    opacity: 0.45,
+    backgroundColor: colors.surface,
+  },
+  modePillText: { fontFamily: fonts.semiBold, fontSize: 14, lineHeight: 20, color: colors.text },
+  modePillTextSelected: { color: colors.primary },
+  modePillTextDisabled: { color: colors.textMuted },
+  locationWrap: { gap: spacing.xs },
+  locationBox: {
+    backgroundColor: colors.infoSurface,
+    borderWidth: 1,
+    borderColor: colors.infoBorder,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  locationText: { ...typography.bodyStrong, color: colors.info },
+  locationHint: { ...typography.caption, color: colors.textMuted },
 });
