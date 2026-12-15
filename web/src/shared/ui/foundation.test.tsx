@@ -147,4 +147,20 @@ describe("web Notice (#95, Đính 22/11/2026)", () => {
     await render(<Notice tone="warning" message="Chưa rõ kết quả." action={<button type="button">Thử lại</button>} />);
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeTruthy();
   });
+
+  it("renders an optional title inside the notice when provided", async () => {
+    await render(
+      <Notice
+        tone="info"
+        title="Không lưu bản phiếu"
+        message="Hệ thống chỉ ghi đã xác minh và ngày cấp. Bản phiếu không được tải lên hay lưu lại."
+      />,
+    );
+    const box = screen.getByRole("status");
+    expect(screen.getByText("Không lưu bản phiếu")).toBeTruthy();
+    expect(
+      screen.getByText("Hệ thống chỉ ghi đã xác minh và ngày cấp. Bản phiếu không được tải lên hay lưu lại."),
+    ).toBeTruthy();
+    expect(box.className).not.toMatch(/border/);
+  });
 });

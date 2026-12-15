@@ -1,5 +1,6 @@
 import { newIdempotencyKey } from "@tutorbridge/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { addMonthsIsoDate, parseIsoDate, toIsoDateString, todayVietnamIsoDate } from "./status";
 
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (name: string) => (name === "tb_session" ? { name, value: "t".repeat(43) } : undefined) }),
@@ -25,6 +26,11 @@ const input = {
   scope: "Toán 8, đại số",
   reason: "Bằng tốt nghiệp sư phạm Toán khớp phạm vi.",
 };
+
+function relativeDate(monthsOffset: number): string {
+  const today = parseIsoDate(todayVietnamIsoDate())!;
+  return toIsoDateString(addMonthsIsoDate(today, monthsOffset));
+}
 
 function api(status: number, body: unknown) {
   const fetch = vi.fn(async (request: Request) => {
@@ -69,9 +75,70 @@ describe("decideVerification (AD04)", () => {
     });
   });
 
+  it("sends verifiedKinds and criminalRecordIssuedOn and returns VerificationRecord.verifiedKinds (CR-017)", async () => {
+    const issuedOn = relativeDate(-3);
+    const fetch = api(200, {
+      id: VERIFICATION,
+      profileVersionId: VERSION,
+      assignedTo: null,
+      status: "VERIFIED",
+      scope: "Toán 8, đại số",
+      revision: 4,
+      verifiedKinds: ["DEGREE", "EXPERIENCE", "CRIMINAL_RECORD"],
+    });
+
+    const answer = await decideVerification(
+      {
+        ...input,
+        verifiedKinds: ["DEGREE", "EXPERIENCE", "CRIMINAL_RECORD"],
+        criminalRecordIssuedOn: issuedOn,
+      },
+      KEY,
+    );
+
+    expect(answer).toEqual({
+      state: "confirmed",
+      data: {
+        status: "VERIFIED",
+        scope: "Toán 8, đại số",
+        verifiedKinds: ["DEGREE", "EXPERIENCE", "CRIMINAL_RECORD"],
+      },
+    });
+    const request = fetch.mock.calls[0][0];
+    expect(await request.json()).toEqual({
+      profileVersionId: VERSION,
+      result: "VERIFIED",
+      scope: "Toán 8, đại số",
+      reason: "Bằng tốt nghiệp sư phạm Toán khớp phạm vi.",
+      verifiedKinds: ["DEGREE", "EXPERIENCE", "CRIMINAL_RECORD"],
+      criminalRecordIssuedOn: issuedOn,
+    });
+  });
+
   it("never sends what the form would refuse", async () => {
     const fetch = api(200, {});
     expect(await decideVerification({ ...input, reason: "   " }, KEY)).toMatchObject({ state: "failed" });
+    expect(await decideVerification({ ...input, result: "NEEDS_INFO", verifiedKinds: ["DEGREE"] }, KEY)).toMatchObject({
+      state: "failed",
+    });
+    expect(await decideVerification({ ...input, verifiedKinds: ["CRIMINAL_RECORD"] }, KEY)).toMatchObject({
+      state: "failed",
+    });
+    expect(
+      await decideVerification(
+        { ...input, verifiedKinds: ["CRIMINAL_RECORD"], criminalRecordIssuedOn: relativeDate(1) },
+        KEY,
+      ),
+    ).toMatchObject({ state: "failed" });
+    expect(
+      await decideVerification(
+        { ...input, verifiedKinds: ["CRIMINAL_RECORD"], criminalRecordIssuedOn: relativeDate(-12) },
+        KEY,
+      ),
+    ).toMatchObject({ state: "failed" });
+    expect(
+      await decideVerification({ ...input, verifiedKinds: ["DEGREE"], criminalRecordIssuedOn: relativeDate(-1) }, KEY),
+    ).toMatchObject({ state: "failed" });
     expect(fetch).not.toHaveBeenCalled();
   });
 

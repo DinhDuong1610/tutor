@@ -1,9 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { assertAccessibleControls, assertHeadingOrder } from "@/shared/test/a11y";
 import type { DecisionAnswer, DecisionInput } from "./actions";
 import { DecisionForm } from "./decision-form";
+import {
+  addMonthsIsoDate,
+  formatIsoDateVi,
+  parseIsoDate,
+  toIsoDateString,
+  todayVietnamIsoDate,
+  type VerificationKind,
+} from "./status";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -12,8 +21,20 @@ type Action = (input: DecisionInput, key: string) => Promise<DecisionAnswer>;
 
 const VERIFICATION = "2d9e6b50-4c73-4caf-9c65-8f3b2e4d1032";
 const VERSION = "7f3a9c21-1b2c-4d3e-8f4a-5b6c7d8e9f00";
-const confirmed = (status: string): DecisionAnswer => ({ state: "confirmed", data: { status, scope: "Toán 8, đại số" } });
+const confirmed = (status: string, verifiedKinds?: VerificationKind[]): DecisionAnswer => ({
+  state: "confirmed",
+  data: { status, scope: "Toán 8, đại số", ...(verifiedKinds !== undefined ? { verifiedKinds } : {}) },
+});
 const STALE = "Dữ liệu đã thay đổi từ lúc bạn mở. Tải lại để xem bản mới; phần bạn đã nhập hợp lệ được giữ lại.";
+
+function relativeIsoDate(monthsOffset: number): string {
+  const today = parseIsoDate(todayVietnamIsoDate())!;
+  return toIsoDateString(addMonthsIsoDate(today, monthsOffset));
+}
+
+function expiryViOf(isoDate: string): string {
+  return formatIsoDateVi(addMonthsIsoDate(parseIsoDate(isoDate)!, 12));
+}
 
 afterEach(() => {
   cleanup();
@@ -209,6 +230,187 @@ describe("AD04 decision form", () => {
       expect(Object.keys(action.mock.calls[0][0]).sort()).toEqual(
         ["etag", "profileVersionId", "reason", "result", "scope", "verificationId"],
       );
+    });
+  });
+
+  describe("structured verification kinds and criminal record issue date (CR-017)", () => {
+    it("shows verifiedKinds checkboxes only when Xác minh is selected", async () => {
+      renderForm(vi.fn<Action>());
+
+      expect(screen.queryByText("Đã kiểm (chọn khi xác minh)")).toBeNull();
+
+      await userEvent.click(screen.getByRole("radio", { name: /^Xác minh/ }));
+      expect(screen.getByText("Đã kiểm (chọn khi xác minh)")).toBeTruthy();
+      expect(screen.getByRole("checkbox", { name: "Bằng cấp" })).toBeTruthy();
+      expect(screen.getByRole("checkbox", { name: "Kinh nghiệm" })).toBeTruthy();
+      expect(screen.getByRole("checkbox", { name: "Lý lịch tư pháp" })).toBeTruthy();
+
+      await userEvent.click(screen.getByRole("radio", { name: /^Yêu cầu bổ sung/ }));
+      expect(screen.queryByText("Đã kiểm (chọn khi xác minh)")).toBeNull();
+
+      await userEvent.click(screen.getByRole("radio", { name: /^Từ chối/ }));
+      expect(screen.queryByText("Đã kiểm (chọn khi xác minh)")).toBeNull();
+    });
+
+    it("reveals issue date, 12-month expiry preview and no-storage notice when Lý lịch tư pháp is checked", async () => {
+      const { container } = render(
+        <DecisionForm
+          verificationId={VERIFICATION}
+          profileVersionId={VERSION}
+          scope="Toán 8, đại số"
+          etag='"3"'
+          action={vi.fn<Action>()}
+        />,
+      );
+
+      await userEvent.click(screen.getByRole("radio", { name: /^Xác minh/ }));
+      expect(screen.queryByLabelText("Ngày cấp phiếu lý lịch tư pháp")).toBeNull();
+      expect(screen.queryByText("Không lưu bản phiếu")).toBeNull();
+
+      await userEvent.click(screen.getByRole("checkbox", { name: "Lý lịch tư pháp" }));
+      const dateInput = screen.getByLabelText("Ngày cấp phiếu lý lịch tư pháp") as HTMLInputElement;
+      expect(screen.getByText("Bắt buộc khi chọn Lý lịch tư pháp. Phiếu có giá trị 12 tháng từ ngày cấp.")).toBeTruthy();
+      expect(screen.getByText("Không lưu bản phiếu")).toBeTruthy();
+      expect(
+        screen.getByText("Hệ thống chỉ ghi đã xác minh và ngày cấp. Bản phiếu không được tải lên hay lưu lại."),
+      ).toBeTruthy();
+      assertAccessibleControls(container);
+
+      fireEvent.change(dateInput, { target: { value: "2026-09-05" } });
+      expect(
+        screen.getByText("Bắt buộc khi chọn Lý lịch tư pháp. Phiếu có giá trị 12 tháng từ ngày cấp (đến 05/09/2027)."),
+      ).toBeTruthy();
+
+      await userEvent.click(screen.getByRole("checkbox", { name: "Lý lịch tư pháp" }));
+      expect(screen.queryByLabelText("Ngày cấp phiếu lý lịch tư pháp")).toBeNull();
+      expect(screen.queryByText("Không lưu bản phiếu")).toBeNull();
+    });
+
+    it("rejects missing, future, and >12-month criminal record issue dates without calling server", async () => {
+      const action = vi.fn<Action>();
+      renderForm(action);
+
+      await userEvent.click(screen.getByRole("checkbox", { name: CONTACT }));
+      await userEvent.click(screen.getByRole("radio", { name: /^Xác minh/ }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Lý lịch tư pháp" }));
+      await userEvent.type(screen.getByLabelText("Lý do"), "Đã kiểm tra minh chứng.");
+
+      // Missing date
+      await userEvent.click(screen.getByRole("button", { name: "Ghi kết quả" }));
+      expect(await screen.findByText("Lỗi: Nhập ngày cấp phiếu lý lịch tư pháp.")).toBeTruthy();
+      expect(action).not.toHaveBeenCalled();
+
+      // Future date
+      const dateInput = screen.getByLabelText("Ngày cấp phiếu lý lịch tư pháp");
+      fireEvent.change(dateInput, { target: { value: relativeIsoDate(1) } });
+      await userEvent.click(screen.getByRole("button", { name: "Ghi kết quả" }));
+      expect(await screen.findByText("Lỗi: Ngày cấp phiếu lý lịch tư pháp không thể ở tương lai.")).toBeTruthy();
+      expect(action).not.toHaveBeenCalled();
+
+      // Over 12 months (exact 12-month anniversary is expired)
+      const expired = relativeIsoDate(-12);
+      fireEvent.change(dateInput, { target: { value: expired } });
+      await userEvent.click(screen.getByRole("button", { name: "Ghi kết quả" }));
+      expect(
+        await screen.findByText(
+          `Lỗi: Phiếu lý lịch tư pháp đã quá 12 tháng kể từ ngày cấp (hết hạn ${expiryViOf(expired)}).`,
+        ),
+      ).toBeTruthy();
+      expect(action).not.toHaveBeenCalled();
+    });
+
+    it("submits verifiedKinds + criminalRecordIssuedOn and renders VerificationRecord.verifiedKinds on confirm", async () => {
+      const validIssuedOn = relativeIsoDate(-3);
+      const action = vi.fn<Action>().mockResolvedValue(confirmed("VERIFIED", ["DEGREE", "EXPERIENCE", "CRIMINAL_RECORD"]));
+      const { container } = render(
+        <main>
+          <h1>Thẩm định hồ sơ</h1>
+          <DecisionForm
+            verificationId={VERIFICATION}
+            profileVersionId={VERSION}
+            scope="Toán 8, đại số"
+            etag='"3"'
+            action={action}
+          />
+        </main>,
+      );
+
+      await userEvent.click(screen.getByRole("checkbox", { name: CONTACT }));
+      await userEvent.click(screen.getByRole("radio", { name: /^Xác minh/ }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Lý lịch tư pháp" }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Bằng cấp" }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Kinh nghiệm" }));
+      fireEvent.change(screen.getByLabelText("Ngày cấp phiếu lý lịch tư pháp"), { target: { value: validIssuedOn } });
+      await userEvent.type(screen.getByLabelText("Lý do"), "Đủ bằng cấp, kinh nghiệm và phiếu lý lịch hợp lệ.");
+      await userEvent.click(screen.getByRole("button", { name: "Ghi kết quả" }));
+
+      expect(
+        await screen.findByText("Đã ghi kết quả: Xác minh, phạm vi Toán 8, đại số. Hồ sơ đã rời hàng chờ của bạn."),
+      ).toBeTruthy();
+      expect(screen.getByText("Đã kiểm")).toBeTruthy();
+      expect(screen.getByText("Bằng cấp")).toBeTruthy();
+      expect(screen.getByText("Kinh nghiệm")).toBeTruthy();
+      expect(screen.getByText("Lý lịch tư pháp")).toBeTruthy();
+      assertHeadingOrder(container);
+      assertAccessibleControls(container);
+
+      expect(action.mock.calls[0][0]).toEqual({
+        verificationId: VERIFICATION,
+        profileVersionId: VERSION,
+        etag: '"3"',
+        result: "VERIFIED",
+        scope: "Toán 8, đại số",
+        reason: "Đủ bằng cấp, kinh nghiệm và phiếu lý lịch hợp lệ.",
+        verifiedKinds: ["DEGREE", "EXPERIENCE", "CRIMINAL_RECORD"],
+        criminalRecordIssuedOn: validIssuedOn,
+      });
+    });
+
+    it("maps server field errors onto verifiedKinds and criminalRecordIssuedOn", async () => {
+      const validIssuedOn = relativeIsoDate(-2);
+      const action = vi.fn<Action>().mockResolvedValue({
+        state: "failed",
+        title: "Dữ liệu chưa hợp lệ.",
+        fields: {
+          verifiedKinds: "Chọn loại xác minh hợp lệ.",
+          criminalRecordIssuedOn: "Ngày cấp lý lịch không thể ở tương lai.",
+        },
+        kind: "invalid",
+      });
+      renderForm(action);
+
+      await userEvent.click(screen.getByRole("checkbox", { name: CONTACT }));
+      await userEvent.click(screen.getByRole("radio", { name: /^Xác minh/ }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Lý lịch tư pháp" }));
+      fireEvent.change(screen.getByLabelText("Ngày cấp phiếu lý lịch tư pháp"), { target: { value: validIssuedOn } });
+      await userEvent.type(screen.getByLabelText("Lý do"), "Đủ hồ sơ.");
+      await userEvent.click(screen.getByRole("button", { name: "Ghi kết quả" }));
+
+      expect(await screen.findByText("Lỗi: Chọn loại xác minh hợp lệ.")).toBeTruthy();
+      expect(screen.getByText("Lỗi: Ngày cấp lý lịch không thể ở tương lai.")).toBeTruthy();
+    });
+
+    it("omits verifiedKinds and criminalRecordIssuedOn when switching from Xác minh to Yêu cầu bổ sung", async () => {
+      const action = vi.fn<Action>().mockResolvedValue(confirmed("PENDING"));
+      renderForm(action);
+
+      await userEvent.click(screen.getByRole("radio", { name: /^Xác minh/ }));
+      await userEvent.click(screen.getByRole("checkbox", { name: "Lý lịch tư pháp" }));
+      fireEvent.change(screen.getByLabelText("Ngày cấp phiếu lý lịch tư pháp"), { target: { value: "2020-01-01" } });
+
+      await userEvent.click(screen.getByRole("radio", { name: /^Yêu cầu bổ sung/ }));
+      await userEvent.type(screen.getByLabelText("Lý do"), "Cần bổ sung ảnh rõ hơn.");
+      await userEvent.click(screen.getByRole("button", { name: "Ghi kết quả" }));
+
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+      expect(action.mock.calls[0][0]).toEqual({
+        verificationId: VERIFICATION,
+        profileVersionId: VERSION,
+        etag: '"3"',
+        result: "NEEDS_INFO",
+        scope: "Toán 8, đại số",
+        reason: "Cần bổ sung ảnh rõ hơn.",
+      });
     });
   });
 });
