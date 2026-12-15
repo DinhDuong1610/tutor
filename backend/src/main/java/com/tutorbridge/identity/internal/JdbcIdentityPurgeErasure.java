@@ -44,6 +44,15 @@ class JdbcIdentityPurgeErasure implements IdentityPurgeErasure {
             jdbc.sql("update students set display_name='[erased]',short_goal='' where parent_id=?").param(id).update();
             jdbc.sql("update student_goal_versions set short_goal='[erased]' where student_id in (select id from students where parent_id=?)")
                     .param(id).update();
+            jdbc.sql("update tutor_profiles set verification_profile_id=null where tutor_id=?").param(id).update();
+            jdbc.sql("""
+                    update tutor_profiles set teaching_mode='ONLINE',base_ward_code=null,teaching_area_kind=null,
+                        radius_km=null,teaching_division_codes='{}',gender_self_declared=null,learning_goals_taught='{}',
+                        curricula='{}',teaching_styles='{}',online_tools='{}',available_until=null,max_active_classes=null,occupation=null
+                    where tutor_id=?
+                    """).param(id).update();
+            jdbc.sql("update tutor_verifications set verified_kinds='{}',criminal_record_issued_on=null where profile_id in (select id from tutor_profiles where tutor_id=?)")
+                    .param(id).update();
             jdbc.sql("update tutor_profiles set description=repeat('[erased]',7),current=false where tutor_id=?").param(id).update();
             jdbc.sql("update tutor_evidence_uploads set state='DELETED' where owner_id=?").param(id).update();
         });

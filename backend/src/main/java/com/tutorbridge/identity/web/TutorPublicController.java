@@ -19,12 +19,13 @@ class TutorPublicController {
 
     /** The {@code TutorPublic} schema; experience is always self-declared (AC-UC05-04, INV-37). */
     record TutorPublicView(UUID tutorId, UUID profileVersionId, String displayName, String description, int rateVnd60,
-            int experienceMonths, String experienceLabel, List<String> verificationScopes) {
+            int experienceMonths, String experienceLabel, List<String> verificationScopes, String teachingMode,List<String> verifiedKinds,
+            String occupation,List<String> onlineTools) {
 
         static TutorPublicView of(PublicTutor tutor) {
             return new TutorPublicView(tutor.tutorId(), tutor.profileVersionId(), tutor.displayName(),
                     tutor.description(), tutor.rateVnd60(), tutor.experienceMonths(), "SELF_DECLARED",
-                    tutor.verificationScopes());
+                    tutor.verificationScopes(),tutor.teachingMode(),tutor.verifiedKinds(),tutor.occupation(),tutor.onlineTools());
         }
     }
 

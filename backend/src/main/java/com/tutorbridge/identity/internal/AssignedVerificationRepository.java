@@ -176,12 +176,12 @@ class AssignedVerificationRepository {
 
     @Transactional(propagation = Propagation.MANDATORY)
     void decide(UUID verificationId, String status, String scope, String reason, UUID reviewer, Instant now,
-            long revision) {
+            long revision, List<String> verifiedKinds, java.time.LocalDate criminalRecordIssuedOn) {
         int updated = jdbc.sql("""
                 update tutor_verifications
-                set status = ?, scope = ?, reason = ?, reviewed_by = ?, reviewed_at = ?, revision = ?
+                set status = ?, scope = ?, reason = ?, reviewed_by = ?, reviewed_at = ?, revision = ?, verified_kinds = ?, criminal_record_issued_on = ?
                 where id = ? and revision = ?""")
-                .params(status, scope, reason, reviewer, at(now), revision, verificationId, revision - 1).update();
+                .params(status, scope, reason, reviewer, at(now), revision, verifiedKinds.toArray(String[]::new), criminalRecordIssuedOn, verificationId, revision - 1).update();
         if (updated != 1) {
             throw new IllegalStateException("Only the locked revision is decided");
         }

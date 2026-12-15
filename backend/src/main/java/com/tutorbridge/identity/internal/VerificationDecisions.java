@@ -10,6 +10,7 @@ import com.tutorbridge.platform.api.IdempotencyKey;
 import com.tutorbridge.platform.api.WritePrecondition;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,7 +48,13 @@ public class VerificationDecisions {
     private static final int REASON_MAX = 2000;
 
     /** {@code VerificationDecisionInput}. */
-    public record Decision(UUID profileVersionId, String result, String scope, String reason) {}
+    public record Decision(UUID profileVersionId, String result, String scope, String reason,
+            List<String> verifiedKinds, LocalDate criminalRecordIssuedOn) {
+        public Decision { verifiedKinds=verifiedKinds==null?List.of():java.util.Collections.unmodifiableList(new ArrayList<>(verifiedKinds)); }
+        public Decision(UUID profileVersionId,String result,String scope,String reason) {
+            this(profileVersionId,result,scope,reason,List.of(),null);
+        }
+    }
 
     private final AssignedVerificationRepository verifications;
     private final CommandReceipts receipts;
@@ -73,6 +80,9 @@ public class VerificationDecisions {
             throw accessDenied();
         }
         validate(decision);
+        if (decision.criminalRecordIssuedOn()!=null && decision.criminalRecordIssuedOn().isAfter(LocalDate.now(clock))) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,"VALIDATION_FAILED","Ngày cấp lý lịch không thể ở tương lai.");
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("verificationId", verificationId.toString());
         payload.put("precondition", precondition.version());
@@ -80,6 +90,11 @@ public class VerificationDecisions {
         payload.put("result", decision.result());
         payload.put("scope", decision.scope());
         payload.put("reason", decision.reason());
+        // Old clients can replay decisions whose receipts were written before CR-017.
+        if (!decision.verifiedKinds().isEmpty() || decision.criminalRecordIssuedOn()!=null) {
+            payload.put("verifiedKinds",decision.verifiedKinds());
+            payload.put("criminalRecordIssuedOn",decision.criminalRecordIssuedOn());
+        }
         return transactions.execute(status -> decideInTransaction(actor, verificationId, key, precondition, decision,
                 payload));
     }
@@ -146,7 +161,7 @@ public class VerificationDecisions {
         } else if ("REJECTED".equals(decision.result())) {
             verifications.settleVersion(version.id(), "REJECTED", false);
         }
-        verifications.decide(verificationId, stored, decision.scope(), decision.reason(), me, now, revision);
+        verifications.decide(verificationId, stored, decision.scope(), decision.reason(), me, now, revision, decision.verifiedKinds(), decision.criminalRecordIssuedOn());
         audit.record(me, receipt.id(), "VERIFICATION_DECIDED", RESULT_TYPE, verificationId, decision.result());
         receipts.succeed(receipt.id(), RESULT_TYPE, verificationId);
         return answer(verificationId, me, decision, revision);
@@ -156,7 +171,7 @@ public class VerificationDecisions {
     private static TutorProfileSubmissions.Verification answer(UUID id, UUID me, Decision decision, long revision) {
         String status = "NEEDS_INFO".equals(decision.result()) ? "PENDING" : decision.result();
         return new TutorProfileSubmissions.Verification(id, decision.profileVersionId(), me, status, decision.scope(),
-                revision);
+                revision, decision.verifiedKinds());
     }
 
     /** The contract's limits in code points, as the other commands count them. */
@@ -173,6 +188,14 @@ public class VerificationDecisions {
         }
         if (decision.profileVersionId() == null) {
             problems.add(new FieldProblem("profileVersionId", "Thiếu phiên bản hồ sơ."));
+        }
+        if (decision.verifiedKinds().size()>3 || decision.verifiedKinds().stream().distinct().count()!=decision.verifiedKinds().size()
+                || decision.verifiedKinds().stream().anyMatch(k -> k == null || !Set.of("DEGREE","EXPERIENCE","CRIMINAL_RECORD").contains(k))
+                || (!"VERIFIED".equals(decision.result()) && !decision.verifiedKinds().isEmpty())) {
+            problems.add(new FieldProblem("verifiedKinds","Chọn loại xác minh hợp lệ cho kết quả đã xác minh."));
+        }
+        if (decision.verifiedKinds().contains("CRIMINAL_RECORD") && decision.criminalRecordIssuedOn()==null) {
+            problems.add(new FieldProblem("criminalRecordIssuedOn","Cần ngày cấp lý lịch tư pháp."));
         }
         if (!problems.isEmpty()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT, "VALIDATION_FAILED", "Dữ liệu chưa hợp lệ.",

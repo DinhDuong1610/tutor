@@ -48,7 +48,11 @@ public class TutorProfileSubmissions {
      * null: the verifier is never named to them (OP-23), even when TB-13 assigned one.
      */
     public record Verification(UUID id, UUID profileVersionId, UUID assignedTo, String status, String scope,
-            long revision) {}
+            long revision, List<String> verifiedKinds) {
+        public Verification(UUID id,UUID profileVersionId,UUID assignedTo,String status,String scope,long revision) {
+            this(id,profileVersionId,assignedTo,status,scope,revision,List.of());
+        }
+    }
 
     static final String SUBMIT = "SUBMIT_TUTOR_PROFILE";
     static final int EVIDENCE_MAX = 10;
@@ -114,6 +118,8 @@ public class TutorProfileSubmissions {
         if (!newest.id().equals(profileVersionId) || !"DRAFT".equals(newest.status())) {
             throw notDraft();
         }
+
+        newest.attributes().validate(true);
 
         List<UUID> superseded = new ArrayList<>();
         List<UUID> retiring = new ArrayList<>();
