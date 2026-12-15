@@ -2,6 +2,12 @@
 
 Cập nhật: 13/12/2026, Claude (S0).
 
+## 16/12/2026: dữ liệu demo như thật, chạy trên iPhone (S0)
+- FK-22: S4-8 đã gộp `dev` (`61157ba`): nội dung seed tiếng Việt tự nhiên, bỏ `[DEMO]`; PH-A 2 con, GS-1 3 lớp, L1 luôn ≥2 buổi tương lai, bài soạn MANUAL đã công bố, thông báo đã/chưa đọc. Email giữ `*@demo.test`. Test seed 12/12; smoke trên DB sạch **17/17**.
+- `TB_DEMO_PASSWORD` phải 15–128 ký tự (quy tắc UC01, `PasswordHasher`); Đính đã đổi mật khẩu mới trong `.env`.
+- Smoke tạo dữ liệu `[DEMO SMOKE]`: muốn DB sạch cho người xem thì sau smoke chạy lại `down.ps1 -Wipe` + `up.ps1` + `seed.ps1`.
+- iPhone (Expo Go, SDK 58): cổng 8081 trùng Apache `httpd` của Đính, dùng 8090. Lệnh trong `mobile/`: `EXPO_PUBLIC_API_URL=http://<IP Wi-Fi>:8080/api/v1 REACT_NATIVE_PACKAGER_HOSTNAME=<IP Wi-Fi> CI=1 npx expo start --lan --port 8090`; mở `exp://<IP Wi-Fi>:8090`. Không sửa `mobile/.env.local` của Đính (đang trỏ địa chỉ khác).
+
 ## 16/12/2026 rạng sáng: đủ 18 màn mobile P0 còn lại, cổng backend đạt (S0)
 - Cổng backend đầy đủ: **1435 test, 0 lỗi** (2 bỏ qua), sau thay đổi CORS.
 - 18 màn mobile P0 chưa từng chấm (AUTH01–06, PH07, PH09, PH10, GS03, GS07, CL03–06, COM02–04): vòng 1 11/18, U5 (S6) sửa 7 màn, vòng 2 **18/18** (`docs/ai/acceptance/report-2026-12-15-rest{,2}.md`). Mobile Jest 1016/1016.
