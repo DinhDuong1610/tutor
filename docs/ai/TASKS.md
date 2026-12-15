@@ -4,14 +4,14 @@ Chỉ Claude (S0) sửa file này khi tích hợp. Agent của luồng ghi trạ
 
 Trạng thái: `chờ` · `đang làm` · `chờ gộp` · `đã gộp` · `vướng`.
 
-Cập nhật 13/12/2026: **tạm dừng chờ hồi token** (Đính). Không lượt nào đang chạy; mọi nhánh đã gộp vào `dev` và đồng bộ.
+Cập nhật 16/12/2026: P0 đã nghiệm thu nội bộ, chờ Đính xác nhận. Không lượt nào đang chạy; mọi nhánh `feature/S#` đã gộp vào `dev`.
 
 | Luồng | Agent | Khe | Đã gộp | Lát tiếp theo |
 |---|---|---|---|---|
 | S0 | Claude Manager | — | W0 xong | Xem "Việc của S0" |
 | PM | Claude PM | — | Đã gộp `dev` (FK-20). Nghiệm thu P0: smoke 17/17 có AI thật, web 9/9, mobile đủ màn P0 đạt, cổng backend 1435 | Xong; còn khoảng hở nhỏ ghi trong HANDOFF |
 | S1 | Codex | C | S1-1..S1-3, SourceOwners; S1-AI/AI2/AI3 (adapter OpenRouter FK-18, quy đổi VND, worker trong demo, smoke D04 AI thật) | Xong |
-| S2 | Gemini | C | S2-1..S2-3 | S2-4 (danh sách bản soạn) bị dừng vì RAM, chờ chạy lại |
+| S2 | Gemini | C | S2-1..S2-4 (S2-4: danh sách bản soạn bỏ qua bản bị thu hồi) | Xong |
 | S3 | Codex | B | S3-1, S3-2, AccountClasses, ClassGoals.effective | Rảnh |
 | S4 | Codex | A | S4-1..S4-8 (tiến trình, chỉ số AUDIT, seed, QT-AI, dữ liệu demo như thật FK-22) | Xong |
 | S5 | Codex | B | S5-1..S5-7 (hỗ trợ, hold FK-15, retry, audit; STUDENT cắt theo FK-17) | Xong |
