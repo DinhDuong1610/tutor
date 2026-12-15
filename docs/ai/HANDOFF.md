@@ -2,6 +2,14 @@
 
 Cập nhật: 13/12/2026, Claude (S0).
 
+## 15/12/2026 đêm: quyết định FK-17..FK-21, AI thật, smoke 17/17 (S0)
+- Đính chốt: FK-17 cắt xóa phạm vi STUDENT; FK-18 OpenRouter, model `anthropic/claude-sonnet-5.5`; FK-19 push `dev` + `feature/S#`; FK-20 gộp nhánh PM; FK-21 trần chi AI 50.000 VND.
+- Gộp `dev`: S5-7 (chặn STUDENT, D10 xóa tài liệu riêng của smoke), S1-AI/AI2/AI3 (adapter OpenRouter, quy đổi VND theo `TB_AI_USD_VND_RATE`, `up.ps1` bật worker, smoke D04 AI thật).
+- `.env` (gitignored, không in giá trị) đã có `OPENROUTER_API_KEY`, `TB_AI_USD_VND_RATE=26000`, `TB_INTERNAL_TOKEN` + `TB_INTERNAL_TOKEN_HASHES` (SHA-256 hex của token, phải khớp) + `TB_INTERNAL_URL`. Khóa OpenRouter từng được dán vào chat: khuyên Đính tạo khóa mới sau demo và đặt giới hạn chi trên OpenRouter. Vẫn khuyên đổi `TB_DEMO_PASSWORD`.
+- Demo đầy đủ có AI: `down.ps1 -Wipe`, dời `backend/var`, nạp `.env`, `up.ps1 -NoWeb -NoExpo -BackendStartMinutes 20` (máy ít RAM, backend có lúc mất 12 phút), `seed.ps1`, `smoke.ps1 -AiMoneyCapVnd 50000`. Kết quả: **17/17**, D04 AI chi 447 VND, smoke tắt lại chính sách AI.
+- Đã push origin: `dev` (một lần vượt hook theo Đính), 7 nhánh feature, nhánh PM. Các commit sau đó chưa push; push `dev` lần sau cần Đính cho vượt hook lại hoặc đổi hook.
+- Còn: cổng backend đầy đủ (bị dừng vì thiếu RAM, chạy lại khi Đính cho), chụp/chấm màn AI trên mobile (PH/GS soạn nháp AI) khi có AI thật.
+
 ## 15/12/2026 tối: web quản trị đạt 9/9 (S0)
 - CORS: khi đặt `cors-origins` (Expo web), admin origins được gộp vào để web quản trị đăng nhập được (`75ce38b`). Next dev không còn ghi tham số server action (từng lộ mật khẩu demo vào `tutor-runs/*.log`; đã xóa log; **khuyên Đính đổi `TB_DEMO_PASSWORD` rồi wipe + seed**).
 - S7-7, S7-8 (web), S4-7 (`qt-ai@demo.test`, chỉ `CONFIGURE_AI`) đã gộp `dev`. Nghiệm thu web: 4/6 → 7/9 → 9/9, báo cáo `docs/ai/acceptance/report-2026-12-15-web{,2,3}.md`. Smoke 15/16 (D10 chờ phạm vi STUDENT).
