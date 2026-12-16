@@ -1,5 +1,6 @@
 import {
   HORIZON_DAYS,
+  calendarFreeWeek,
   addDays,
   addSlot,
   emptyWeek,
@@ -143,5 +144,22 @@ describe("slotsPerBlock (as confirmNeed, #16 Q5)", () => {
 
     // At 18:31 on 18/11 the first Thứ 4 has only 89 minutes left.
     expect(slotsPerBlock(windows, TODAY, 90, new Date("2026-11-18T11:31:00Z"))).toEqual([0, 1, 1, 1]);
+  });
+});
+
+describe("M11-fix K4 actual free time", () => {
+  it("clips to cycle boundaries, splits midnight, deduplicates weekly slots and subtracts blocked time", () => {
+    const windows: CalendarWindow[] = [
+      { kind: "AVAILABLE", start: "2026-12-01T16:00:00Z", end: "2026-12-01T19:00:00Z" },
+      { kind: "PREFERRED", start: "2026-12-14T11:00:00Z", end: "2026-12-14T14:00:00Z" },
+      { kind: "AVAILABLE", start: "2026-12-21T11:00:00Z", end: "2026-12-21T14:00:00Z" },
+      { kind: "BLOCKED", start: "2026-12-14T12:00:00Z", end: "2026-12-14T13:00:00Z" },
+      { kind: "BLOCKED", start: "2026-12-21T12:00:00Z", end: "2026-12-21T13:00:00Z" },
+      { kind: "AVAILABLE", start: "2026-12-30T11:00:00Z", end: "2026-12-30T14:00:00Z" },
+    ];
+    const week = calendarFreeWeek(windows, "2026-12-02");
+    expect(week[0]).toEqual([{ start: "18:00", end: "19:00" }, { start: "20:00", end: "21:00" }]);
+    expect(week[1]).toEqual([]);
+    expect(week[2]).toEqual([{ start: "00:00", end: "02:00" }]);
   });
 });

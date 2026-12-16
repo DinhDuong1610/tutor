@@ -101,6 +101,22 @@ describe("PH05 Xem lại và xác nhận nhu cầu", () => {
     expect(screen.getByText("Chưa phát sinh chi phí · Chỉ chốt lớp khi hai bên đồng ý.")).toBeOnTheScreen();
   });
 
+  it("M11-fix K4 shows later preferred windows from the actual cycle after subtracting blocked time", async () => {
+    server = mockApi({
+      "GET /needs/{needId}": () => withEtag(need(2)),
+      "GET /students": students,
+      "GET /students/{studentId}/calendar": () => withEtag({ version: 4, windows: [
+        { kind: "PREFERRED", start: "2026-12-14T11:00:00Z", end: "2026-12-14T14:00:00Z" },
+        { kind: "BLOCKED", start: "2026-12-14T12:00:00Z", end: "2026-12-14T13:00:00Z" },
+      ] } as { version: number }),
+    });
+    await renderReview();
+    expect(await screen.findByText("T2 · 18:00–19:00")).toBeOnTheScreen();
+    expect(screen.getByText("T2 · 20:00–21:00")).toBeOnTheScreen();
+    expect(screen.queryByText("Chưa có giờ rảnh")).toBeNull();
+    expect(screen.queryByText("T2 · 18:00–21:00")).toBeNull();
+  });
+
   it("asks first, then confirms exactly the version shown (If-Match) and offers to find tutors", async () => {
     let stored = need(2);
     server = mockApi({

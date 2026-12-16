@@ -3,6 +3,17 @@ import { assertMobileA11y } from "@/shared/test/a11y";
 import { TeachingModeSelector } from "./TeachingModeSelector";
 
 describe("TeachingModeSelector", () => {
+  it("M11-fix keeps compact mode options on one row with short visible labels", async () => {
+    const onChange = jest.fn();
+    await render(<TeachingModeSelector compact value="ONLINE" onChange={onChange} />);
+    expect(screen.getByText("Trực tuyến")).toBeOnTheScreen();
+    expect(screen.getByText("Trực tiếp")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Hình thức học")).toHaveStyle({ flexWrap: "nowrap" });
+    await fireEvent.press(screen.getByRole("radio", { name: "Học trực tiếp" }));
+    expect(onChange).toHaveBeenCalledWith("IN_PERSON");
+    assertMobileA11y({ requireHeader: false });
+  });
+
   it("renders all three TeachingMode labels, announces checked state, and triggers onChange", async () => {
     const onChange = jest.fn();
     await render(<TeachingModeSelector value="ONLINE" onChange={onChange} />);

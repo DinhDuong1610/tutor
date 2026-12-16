@@ -113,7 +113,7 @@ describe("PH07 Chi tiết gia sư công khai", () => {
       expect(screen.getByText("Học phí (tự khai)")).toBeOnTheScreen();
       expect(screen.getByText("250.000 ₫ / 60 phút")).toBeOnTheScreen();
       expect(screen.getByText(DESCRIPTION)).toBeOnTheScreen();
-      expect(screen.queryByRole("button", { name: "Gửi đề nghị" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Gửi đề nghị cho Nguyễn Thị Lan" })).toBeNull();
       expect(screen.queryByText("Giờ chung trong chu kỳ")).toBeNull();
       expect(api.requests.map((r) => new URL(r.url).pathname)).toEqual([`/api/v1/tutors/${TUTOR_ID}/public-profile`]);
       expect(new URL(api.requests[0].url).search).toBe("");
@@ -140,11 +140,10 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     expect(screen.getByText("Minh An · Lớp 8")).toBeTruthy();
     for (const text of [
       "Đã xác minh: Toán 8, đại số",
-      "Kinh nghiệm 24 tháng (tự khai)",
+      "24 tháng (tự khai)",
       "Nhãn xác minh chỉ nói phạm vi đã kiểm minh chứng, không bảo đảm chất lượng giảng dạy.",
-      "Học phí cho nhu cầu của Minh An",
-      "375.000 ₫ / buổi 90 phút",
-      "Giá 250.000 ₫ / 60 phút",
+      "375.000 ₫",
+      "/ buổi 90p",
       "Cách dạy (tự giới thiệu)",
       DESCRIPTION,
       "Giờ chung trong chu kỳ",
@@ -156,7 +155,7 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     const profileReq = api.requests.find((r) => new URL(r.url).pathname.endsWith("/public-profile"));
     expect(profileReq && new URL(profileReq.url).searchParams.get("runId")).toBe(RUN_ID);
     // "Gửi đề nghị" opens PH08 (#72).
-    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Gửi đề nghị" })));
+    await act(async () => fireEvent.press(screen.getByRole("button", { name: "Gửi đề nghị cho Nguyễn Thị Lan" })));
     expect(onSendOffer).toHaveBeenCalled();
   });
 
@@ -180,8 +179,8 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     expect(await screen.findByText("Không tìm thấy nội dung này. Có thể nó đã bị xóa hoặc bạn không có quyền xem.")).toBeTruthy();
     expect(screen.getByText("Hồ sơ có thể đã ẩn hoặc thay đổi. Quay lại danh sách và tìm lại để có kết quả mới.")).toBeTruthy();
     // Terms that no longer hold are not shown.
-    expect(screen.queryByText("375.000 ₫ / buổi 90 phút")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Gửi đề nghị" })).toBeNull();
+    expect(screen.queryByText("375.000 ₫")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gửi đề nghị cho Nguyễn Thị Lan" })).toBeNull();
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Quay lại danh sách" })));
     expect(onBack).toHaveBeenCalled();
   });
@@ -206,7 +205,7 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     let gone = false;
     api = server({ current: () => (gone ? problem(404, "TUTOR_NOT_FOUND", "Không tìm thấy gia sư.") : json(200, tutor())) });
     const { queryClient } = await renderDetail();
-    expect(await screen.findByText("375.000 ₫ / buổi 90 phút")).toBeTruthy();
+    expect(await screen.findByText("375.000 ₫")).toBeTruthy();
 
     gone = true;
     await act(async () => {
@@ -214,7 +213,7 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     });
 
     expect(await screen.findByText("Hồ sơ có thể đã ẩn hoặc thay đổi. Quay lại danh sách và tìm lại để có kết quả mới.")).toBeTruthy();
-    expect(screen.queryByText("375.000 ₫ / buổi 90 phút")).toBeNull();
+    expect(screen.queryByText("375.000 ₫")).toBeNull();
   });
 
   it("a run paired with another need in the route is not shown with that need's terms (Codex, #275)", async () => {
@@ -229,7 +228,7 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     await renderDetail(other.id);
 
     expect(await screen.findByText("Hồ sơ có thể đã ẩn hoặc thay đổi. Quay lại danh sách và tìm lại để có kết quả mới.")).toBeTruthy();
-    expect(screen.queryByText("375.000 ₫ / buổi 90 phút")).toBeNull();
+    expect(screen.queryByText("375.000 ₫")).toBeNull();
   });
 
   it("a run past its expiry says its terms are old, as PH06 does (Huy, #275)", async () => {
@@ -238,7 +237,7 @@ describe("PH07 Chi tiết gia sư công khai", () => {
 
     expect(await screen.findByText("Kết quả này đã cũ. Tìm lại để có danh sách theo giá và lịch hiện tại.")).toBeTruthy();
     // The terms stay for reference; the send itself is refused by the server (MATCHING_RUN_EXPIRED, PH08).
-    expect(screen.getByText("375.000 ₫ / buổi 90 phút")).toBeTruthy();
+    expect(screen.getByText("375.000 ₫")).toBeTruthy();
   });
 
   it("a tutor who is not a candidate of this run is not shown with the run's terms", async () => {
@@ -293,7 +292,11 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     });
     await renderDetail();
 
-    expect(await screen.findByText("Cả hai · khoảng 2,4 km (ước lượng)")).toBeOnTheScreen();
+    expect(await screen.findByText("Học trực tiếp · khoảng 2,4 km (ước lượng)")).toBeOnTheScreen();
+    expect(screen.getByText("Kinh nghiệm")).toBeOnTheScreen();
+    expect(screen.getByText("Đủ 8 buổi")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Thứ 2, đã chọn")).toBeOnTheScreen();
+    expect(screen.getByText("T2 · 18:00–19:30")).toBeOnTheScreen();
     expect(screen.getByText("THÔNG TIN THÊM")).toBeOnTheScreen();
     expect(screen.getByText("Đã xác minh bởi quản trị")).toBeOnTheScreen();
     expect(screen.getByText("✓ Bằng cấp")).toBeOnTheScreen();

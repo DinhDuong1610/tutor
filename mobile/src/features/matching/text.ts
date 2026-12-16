@@ -140,6 +140,11 @@ export function formatDistanceKm(distanceKm: number): string {
   return (Math.round(distanceKm * 10) / 10).toFixed(1).replace(".", ",");
 }
 
+/** User-facing distance shared by PH06, PH07 and PH08. */
+export function distanceText(distanceKm: number): string {
+  return distanceKm < 1 ? "dưới 1 km (ước lượng)" : `khoảng ${formatDistanceKm(distanceKm)} km (ước lượng)`;
+}
+
 /**
  * Classifies a candidate matching reason as verified vs self-declared (INV-37, PH06.md).
  * Explicit "tự khai" always wins over verified keywords so self-declared experience is never

@@ -26,7 +26,7 @@ import { ChildOfNeed } from "../components/ChildOfNeed";
 import {
   candidateReasons,
   commonScheduleText,
-  formatDistanceKm,
+  distanceText,
   sessionDate,
   sessionTime,
   shownReasons,
@@ -500,7 +500,7 @@ function TutorCard({
   const [showAllReasons, setShowAllReasons] = useState(false);
   const distanceLabel =
     showDistance && candidate.distanceKm !== null && candidate.distanceKm !== undefined
-      ? `⌖ khoảng ${formatDistanceKm(candidate.distanceKm)} km (ước lượng)`
+      ? `⌖ ${distanceText(candidate.distanceKm)}`
       : null;
 
   return (

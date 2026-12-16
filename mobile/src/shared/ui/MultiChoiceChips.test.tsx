@@ -4,6 +4,19 @@ import { assertMobileA11y } from "@/shared/test/a11y";
 import { MultiChoiceChips } from "./MultiChoiceChips";
 
 describe("MultiChoiceChips", () => {
+  it("M11-fix compact wraps labels as chips while preserving descriptions for accessibility", async () => {
+    const onChange = jest.fn();
+    await render(<MultiChoiceChips compact label="Mục tiêu học" options={LEARNING_GOAL_OPTIONS} value={["FOUNDATION"]} maxSelected={3} onChange={onChange} />);
+    for (const option of LEARNING_GOAL_OPTIONS) {
+      if (option.description) expect(screen.queryByText(option.description)).toBeNull();
+    }
+    const foundation = screen.getByRole("checkbox", { name: /Lấy lại gốc/ });
+    expect(foundation).toBeChecked();
+    await fireEvent.press(foundation);
+    expect(onChange).toHaveBeenCalledWith([]);
+    assertMobileA11y({ requireHeader: false });
+  });
+
   it("toggles selections and enforces maxSelected while still allowing deselection", async () => {
     const onChange = jest.fn();
     const { rerender } = await render(

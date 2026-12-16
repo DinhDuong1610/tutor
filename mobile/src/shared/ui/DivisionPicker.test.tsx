@@ -31,6 +31,29 @@ describe("DivisionPicker", () => {
   let server: ReturnType<typeof mockApi>;
   afterEach(() => server.restore());
 
+  it("M11-fix restores province for saved ward and clears ward when province changes", async () => {
+    const onClear = jest.fn();
+    const onSelect = jest.fn();
+    server = mockApi({ "GET /admin-divisions": (request) => {
+      const url = new URL(request.url);
+      const codes = url.searchParams.get("codes");
+      const items = codes === "26734" ? [BEN_NGHE] : codes === "79" ? [HCM] : url.searchParams.get("provinceCode") === "79" ? [BEN_NGHE] : [HANOI, HCM];
+      return json(200, { catalogVersion: "2025-07-v1", items, nextCursor: null });
+    } });
+    const { rerender } = await render(wrap(<DivisionPicker splitFields label="Nơi học" value="26734" selectedName="Phường Bến Nghé, Thành phố Hồ Chí Minh" onSelect={onSelect} onClear={onClear} />));
+    await screen.findByRole("button", { name: "Tỉnh/thành phố: Thành phố Hồ Chí Minh" });
+    await fireEvent.press(screen.getByRole("button", { name: "Xã/phường: Phường Bến Nghé, Thành phố Hồ Chí Minh" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Phường Bến Nghé, Thành phố Hồ Chí Minh" }));
+    expect(onSelect).toHaveBeenCalledWith({ code: "26734", division: BEN_NGHE, province: HCM });
+    await fireEvent.press(screen.getByRole("button", { name: "Tỉnh/thành phố: Thành phố Hồ Chí Minh" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Thành phố Hà Nội" }));
+    expect(onClear).toHaveBeenCalledTimes(1);
+    await rerender(wrap(<DivisionPicker splitFields label="Nơi học" value={null} onSelect={onSelect} onClear={onClear} />));
+    expect(screen.getByRole("button", { name: "Tỉnh/thành phố: Thành phố Hà Nội" })).toBeOnTheScreen();
+    expect(server.requests.some((request) => new URL(request.url).searchParams.get("provinceCode") === "79")).toBe(true);
+    expect(server.unexpected).toEqual([]);
+  });
+
   it("picks province then paginated/searched ward from listAdminDivisions without requesting while closed", async () => {
     server = mockApi({
       "GET /admin-divisions": (request) => {

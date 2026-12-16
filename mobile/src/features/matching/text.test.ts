@@ -2,6 +2,7 @@ import {
   candidateReasons,
   commonScheduleText,
   detailScheduleText,
+  distanceText,
   formatDistanceKm,
   reasonSourceTag,
   sessionTime,
@@ -130,5 +131,11 @@ describe("PH06 card text", () => {
       { text: "Kinh nghiệm 24 tháng (tự khai).", sourceTag: "self" },
       { text: "Khớp 2/2 khung giờ ưu tiên.", sourceTag: null },
     ]);
+  });
+});
+
+describe("M11-fix K3 distanceText", () => {
+  it.each([[0, "dưới 1 km (ước lượng)"], [0.99, "dưới 1 km (ước lượng)"], [1, "khoảng 1,0 km (ước lượng)"], [2.4, "khoảng 2,4 km (ước lượng)"]])("formats %s km", (km, label) => {
+    expect(distanceText(km as number)).toBe(label);
   });
 });

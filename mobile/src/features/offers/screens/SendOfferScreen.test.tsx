@@ -159,13 +159,20 @@ describe("PH08 Xem lại và gửi đề nghị", () => {
       "375.000 ₫ / buổi 90 phút",
       "Giá 250.000 ₫ / 60 phút",
       "8 buổi trong 28 ngày, 2 buổi mỗi tuần, từ 18/11 đến 15/12/2026",
-      "Vòng nét đứt: buổi trong đề nghị, chưa chốt, chưa giữ chỗ.",
-      "Đủ 8 buổi trong đề nghị",
+      "Lịch trong đề nghị, chưa chốt, chưa giữ chỗ.",
+      "Xem đầy đủ 8 buổi",
       "Gia sư có 48 giờ để trả lời, hoặc ít hơn nếu buổi đầu bắt đầu sớm hơn. Đề nghị chưa giữ chỗ cho tới khi gia sư chấp nhận.",
     ]) {
       expect(screen.getByText(text)).toBeTruthy();
     }
+    expect(screen.queryAllByText("Trong đề nghị, chưa chốt")).toHaveLength(0);
+    await press("Xem đầy đủ 8 buổi");
     // Proposed, never looking booked (03): every session says so.
+    expect(screen.getByText("Tổng 8 buổi")).toBeOnTheScreen();
+    expect(screen.getByText("3.000.000 ₫")).toBeOnTheScreen();
+    expect(screen.getByText("Giá cơ sở")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Thứ 2, đã chọn")).toBeOnTheScreen();
+    expect(screen.queryByText("LỜI NHẮN CHO GIA SƯ")).toBeNull();
     expect(screen.getByLabelText("T4 18, 18:00–19:30. Trong đề nghị, chưa chốt")).toBeTruthy();
     expect(screen.getByLabelText("T2 14, 18:00–19:30. Trong đề nghị, chưa chốt")).toBeTruthy();
     expect(screen.getAllByText("Trong đề nghị, chưa chốt")).toHaveLength(8);

@@ -1,11 +1,11 @@
 // PH08 Xem lại và gửi đề nghị (UC06; FR-15, FR-17; BR02, BR04, BR05). Thiết kế: docs/design/ui/screens/PH08.md
-import { formatDateTime } from "@tutorbridge/shared";
+import { formatDate, formatDateTime } from "@tutorbridge/shared";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SectionHeading } from "@/features/home/components/v2Primitives";
+import { AvatarBadge, SectionHeading } from "@/features/home/components/v2Primitives";
 import { useMatchingRun, type Candidate, type MatchingRun } from "@/features/matching/api";
 import { ChildOfNeed } from "@/features/matching/components/ChildOfNeed";
-import { formatDistanceKm, sessionDate, sessionTime } from "@/features/matching/text";
+import { distanceText, verifiedLabels, sessionDate, sessionTime } from "@/features/matching/text";
 import { useNeed, type NeedRevision } from "@/features/needs/api";
 import { useAdminDivisionNames } from "@/features/needs/divisions";
 import { cycleText } from "@/features/needs/review";
@@ -14,7 +14,9 @@ import { labelForTeachingMode } from "@/shared/cr017Labels";
 import { Button } from "@/shared/ui/Button";
 import { CommandStatus } from "@/shared/ui/CommandStatus";
 import { ConfirmSheet } from "@/shared/ui/ConfirmSheet";
-import { CycleStrip } from "@/shared/ui/CycleStrip";
+import { SpecRow } from "@/shared/ui/SpecRow";
+import { ScheduleChips } from "@/features/matching/components/ScheduleChips";
+import { addDays } from "@/features/calendar/weekly";
 import { Notice } from "@/shared/ui/Notice";
 import { paperCardStyle } from "@/shared/ui/PaperCard";
 import { PriceBlock } from "@/shared/ui/PriceBlock";
@@ -117,6 +119,7 @@ function Review({
   onEdit: () => void;
 }) {
   const [asking, setAsking] = useState(false);
+  const [showSessions, setShowSessions] = useState(false);
   const [chosenMode, setChosenMode] = useState<"ONLINE" | "IN_PERSON" | null>(null);
   // The need version a send was made from, kept with it: while its outcome is in doubt, the screen shows
   // those terms and keeps "Thử lại", whatever a reread of the need says since (Codex, #276).
@@ -221,8 +224,20 @@ function Review({
         {shown ? (
           <>
             <TicketCard tone="info" stub={<>
-              <Text style={styles.label}>Gia sư</Text>
-              <Text style={styles.body}>{shown.tutor.displayName}</Text>
+              <View style={styles.tutorRow}>
+                <AvatarBadge name={shown.tutor.displayName} size={48} tone="info" />
+                <View style={styles.tutorName}>
+                  <Text style={styles.label}>Gia sư</Text>
+                  <Text style={styles.strong}>{shown.tutor.displayName}</Text>
+                  {verifiedLabels(shown.tutor.verificationScopes).labels.map((label) => <Text key={label} style={styles.verified}>{label}</Text>)}
+                </View>
+                <Text style={styles.strong}>{`${shown.priceVndSession.toLocaleString("vi-VN")} ₫`}</Text>
+              </View>
+              <SpecRow tone="info" items={[
+                { label: "Chu kỳ", value: draft.cycleStartDate ? `${formatDate(draft.cycleStartDate).slice(0, 5)} – ${formatDate(addDays(draft.cycleStartDate, 27)).slice(0, 5)}` : "Chưa có ngày" },
+                { label: `Tổng ${shown.commonSchedule.length} buổi`, value: `${(shown.priceVndSession * shown.commonSchedule.length).toLocaleString("vi-VN")} ₫`, tone: "accent" },
+                { label: "Giá cơ sở", value: `${shown.tutor.rateVnd60.toLocaleString("vi-VN")} ₫ / 60p`, tone: "success" },
+              ]} />
               <Text style={styles.label}>Mục tiêu</Text>
               <Text style={styles.body}>{draft.goal ?? ""}</Text>
               {shownOfferMode ? (
@@ -239,17 +254,18 @@ function Review({
               />
             </>} body={<>
             {draft.frequencyPer7Days && draft.cycleStartDate ? (
-              <CycleStrip
-                heading={cycleText({ frequencyPer7Days: draft.frequencyPer7Days, cycleStartDate: draft.cycleStartDate })}
-                perWeek={draft.frequencyPer7Days}
-                caption="Vòng nét đứt: buổi trong đề nghị, chưa chốt, chưa giữ chỗ."
-              />
+              <View style={styles.sessions}>
+                <Text style={styles.strong}>Lịch học trong đề nghị</Text>
+                <ScheduleChips windows={shown.commonSchedule} />
+                <Text style={styles.label}>{cycleText({ frequencyPer7Days: draft.frequencyPer7Days, cycleStartDate: draft.cycleStartDate })}</Text>
+                <Text style={styles.label}>Lịch trong đề nghị, chưa chốt, chưa giữ chỗ.</Text>
+              </View>
             ) : null}
             <View style={styles.sessions}>
-              <Text style={styles.heading}>{`Đủ ${shown.commonSchedule.length} buổi trong đề nghị`}</Text>
-              {shown.commonSchedule.map((window) => (
+              <Button variant="secondary" title={showSessions ? "Thu gọn lịch học" : `Xem đầy đủ ${shown.commonSchedule.length} buổi`} onPress={() => setShowSessions((current) => !current)} />
+              {showSessions ? shown.commonSchedule.map((window) => (
                 <ProposedSessionCard key={window.start} date={sessionDate(window.start)} time={sessionTime(window)} />
-              ))}
+              )) : null}
             </View>
             </>} />
             {draft.teachingMode === "BOTH" ? (
@@ -301,7 +317,7 @@ function Review({
               <View style={styles.locationWrap}>
                 <View style={styles.locationBox}>
                   <Text style={styles.locationText}>
-                    {`⌖ Học tại ${wardName}${shown.distanceKm != null ? ` · khoảng ${formatDistanceKm(shown.distanceKm)} km (ước lượng)` : ""}`}
+                    {`⌖ Học tại ${wardName}${shown.distanceKm != null ? ` · ${distanceText(shown.distanceKm)}` : ""}`}
                   </Text>
                 </View>
                 <Text style={styles.locationHint}>
@@ -365,6 +381,9 @@ function Sent({
 }
 
 const styles = StyleSheet.create({
+  tutorRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  tutorName: { flex: 1, gap: spacing.xs },
+  verified: { ...typography.caption, color: colors.successStrong },
   fill: { flex: 1, minHeight: 0 },
   content: { gap: spacing.lg, paddingVertical: spacing.md },
   // v2 offer ticket (Figma 166:1662, #278): the terms on a paper card.

@@ -17,6 +17,7 @@ export type TeachingModeSelectorProps = {
   hint?: string;
   error?: string;
   disabled?: boolean;
+  compact?: boolean;
 };
 
 /**
@@ -31,13 +32,14 @@ export function TeachingModeSelector({
   hint,
   error,
   disabled = false,
+  compact = false,
 }: TeachingModeSelectorProps) {
   const [focusedMode, setFocusedMode] = useState<TeachingMode | null>(null);
 
   return (
     <View style={styles.group}>
       <Text style={styles.label}>{label}</Text>
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.row}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.row, compact && { flexWrap: "nowrap", gap: spacing.xs }]}>
         {modes.map((mode) => {
           const selected = value === mode;
           const focused = focusedMode === mode;
@@ -54,20 +56,22 @@ export function TeachingModeSelector({
               onBlur={() => setFocusedMode((current) => (current === mode ? null : current))}
               style={({ pressed }) => [
                 styles.choice,
+                compact && { flexBasis: 0, flexShrink: 1, paddingHorizontal: spacing.xs },
                 selected ? [styles.selected, disabled && styles.selectedDisabled] : styles.idle,
                 disabled && !selected && styles.choiceDisabled,
                 pressed && !disabled && (selected ? styles.selectedPressed : styles.idlePressed),
                 focused && !disabled && styles.focused,
               ]}
             >
-              {selected ? <Icon name="check" color={colors.onPrimary} size={16} /> : null}
+              {selected && !compact ? <Icon name="check" color={colors.onPrimary} size={16} /> : null}
               <Text
                 style={[
                   styles.text,
+                  compact && typography.caption,
                   selected ? styles.selectedText : disabled ? styles.disabledText : styles.idleText,
                 ]}
               >
-                {modeLabel}
+                {compact ? { ONLINE: "Trực tuyến", IN_PERSON: "Trực tiếp", BOTH: "Cả hai" }[mode] : modeLabel}
               </Text>
             </Pressable>
           );

@@ -236,7 +236,7 @@ describe("CR-017 PH08 & GS05 offer location flows", () => {
     const bothNeed = makeNeed({ teachingMode: "BOTH", wardCode: "20195" });
     const api = mockApi({
       ...divisionRoutes,
-      "GET /matching-runs/{runId}": () => json(200, makeRun("BOTH", 1.8)),
+      "GET /matching-runs/{runId}": () => json(200, makeRun("BOTH", 0.5)),
       "GET /needs/{needId}": () => withEtag(bothNeed, 2),
       "GET /students": () => json(200, { items: [MINH], nextCursor: null }),
       "POST /needs/{needId}/offers": () => json(201, makeOffer()),
@@ -264,7 +264,7 @@ describe("CR-017 PH08 & GS05 offer location flows", () => {
     await act(async () => fireEvent.press(screen.getByRole("radio", { name: "Trực tiếp" })));
 
     expect(
-      await screen.findByText("⌖ Học tại Phường An Đông, Thành phố Hà Nội · khoảng 1,8 km (ước lượng)"),
+      await screen.findByText("⌖ Học tại Phường An Đông, Thành phố Hà Nội · dưới 1 km (ước lượng)"),
     ).toBeOnTheScreen();
     expect(screen.getByText("8 buổi · Học trực tiếp")).toBeOnTheScreen();
 
