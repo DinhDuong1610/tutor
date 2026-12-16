@@ -2,6 +2,9 @@
 
 Cập nhật: 13/12/2026, Claude (S0).
 
+## 16/12/2026 tối: Đính duyệt CR-017 (FK-27, S0)
+- Còn mở: M10 chờ Đính gán nhãn (B-v2 mặc định); PH08 nút kèm tên gia sư và giá; PH07 vị trí giá; chưa push.
+
 ## 16/12/2026 chiều: CR-017 nghiệm thu đạt, chờ Đính duyệt (S0)
 - Vòng 1: API đạt hết, giao diện 6/9. M11-fix (S6 mobile, S7 AD04, S4 script `-Wipe` dọn kho local) đã gộp `a4d673d`. Vòng 2: 9/9 màn ≥4/5, smoke 17/18, `-Wipe` + seed trên DB sạch đạt.
 - Không chặn còn lại: nút PH08 chưa kèm tên gia sư và giá ở tóm tắt đáy; PH07 giá đặt dưới nút. M10 chờ Đính gán nhãn.
