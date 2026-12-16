@@ -19,6 +19,7 @@ export type MultiChoiceChipsProps<K extends string = string> = {
   hint?: string;
   error?: string;
   disabled?: boolean;
+  compact?: boolean;
 };
 
 /**
@@ -35,10 +36,11 @@ export function MultiChoiceChips<K extends string = string>({
   hint,
   error,
   disabled = false,
+  compact = false,
 }: MultiChoiceChipsProps<K>) {
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const atLimit = maxSelected !== undefined && value.length >= maxSelected;
-  const hasDescriptions = options.some((option) => Boolean(option.description));
+  const hasDescriptions = !compact && options.some((option) => Boolean(option.description));
 
   const toggle = (optionValue: K) => {
     if (disabled) return;
@@ -100,9 +102,9 @@ export function MultiChoiceChips<K extends string = string>({
                 focused && !optionDisabled && styles.chipFocused,
               ]}
             >
-              <View style={[styles.checkBox, selected ? styles.checkBoxSelected : styles.checkBoxIdle]}>
+              {!compact ? <View style={[styles.checkBox, selected ? styles.checkBoxSelected : styles.checkBoxIdle]}>
                 {selected ? <Icon name="check" size={14} color={colors.onPrimary} /> : null}
-              </View>
+              </View> : selected ? <Icon name="check" size={14} color={colors.primary} /> : null}
               <View style={styles.textCol}>
                 <Text
                   style={[
@@ -116,7 +118,7 @@ export function MultiChoiceChips<K extends string = string>({
                 >
                   {option.label}
                 </Text>
-                {option.description ? (
+                {option.description && !compact ? (
                   <Text style={[styles.optionDesc, optionDisabled && styles.optionDescDisabled]}>
                     {option.description}
                   </Text>

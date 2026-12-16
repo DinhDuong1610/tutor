@@ -209,3 +209,25 @@ export function slotsPerBlock(
     }, 0);
   });
 }
+
+/** Actual free windows in the whole cycle, including PREFERRED and subtracting BLOCKED. */
+export function calendarFreeWeek(windows: readonly CalendarWindow[], startDate: string, days = 28): WeekPattern {
+  let week = emptyWeek();
+  const from = instant(startDate, 0);
+  const until = instant(addDays(startDate, days), 0);
+  for (const [start, end] of freeIntervals(windows)) {
+    let cursor = Math.max(start, from);
+    const limit = Math.min(end, until);
+    while (cursor < limit) {
+      const date = vietnamDate(new Date(cursor));
+      const midnight = instant(date, 0);
+      const next = Math.min(limit, midnight + DAY_MS);
+      week = addSlot(week, weekdayOf(date), {
+        start: hhmm(Math.round((cursor - midnight) / 60000)),
+        end: hhmm(Math.round((next - midnight) / 60000)),
+      });
+      cursor = next;
+    }
+  }
+  return week;
+}

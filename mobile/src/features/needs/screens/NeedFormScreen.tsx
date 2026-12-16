@@ -407,6 +407,7 @@ function NeedForm({
             name="teachingMode"
             render={({ field, fieldState }) => (
               <TeachingModeSelector
+                compact
                 label="Hình thức học"
                 value={(field.value || "ONLINE") as "ONLINE" | "IN_PERSON" | "BOTH"}
                 onChange={(mode) => field.onChange(mode)}
@@ -425,6 +426,7 @@ function NeedForm({
                 name="wardCode"
                 render={({ field }) => (
                   <DivisionPicker
+                    splitFields
                     label="Tỉnh/thành phố · Xã/phường"
                     placeholder="Chọn tỉnh/thành phố rồi xã/phường"
                     value={field.value}
@@ -451,6 +453,7 @@ function NeedForm({
             name="learningGoals"
             render={({ field, fieldState }) => (
               <MultiChoiceChips
+                compact
                 label="Mục tiêu học"
                 options={LEARNING_GOAL_OPTIONS}
                 value={field.value}
@@ -483,6 +486,7 @@ function NeedForm({
             name="teachingStyles"
             render={({ field, fieldState }) => (
               <MultiChoiceChips
+                compact
                 label="Con hợp với cách dạy"
                 options={TEACHING_STYLE_OPTIONS}
                 value={field.value}

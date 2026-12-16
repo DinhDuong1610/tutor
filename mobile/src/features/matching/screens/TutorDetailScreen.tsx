@@ -6,7 +6,6 @@ import { useStudents } from "@/features/students/api";
 import { ApiError } from "@/shared/api/errors";
 import {
   labelForOnlineTool,
-  labelForTeachingMode,
   labelForTutorOccupation,
   type TeachingMode,
   type VerificationKind,
@@ -15,7 +14,7 @@ import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
 import { Notice } from "@/shared/ui/Notice";
 import { paperCardStyle } from "@/shared/ui/PaperCard";
-import { PriceBlock } from "@/shared/ui/PriceBlock";
+import { SpecRow, type SpecRowProps } from "@/shared/ui/SpecRow";
 import { QueryScreen, type QueryState } from "@/shared/ui/QueryScreen";
 import { StickyActionBar } from "@/shared/ui/StickyActionBar";
 import { VerificationLabel } from "@/shared/ui/VerificationLabel";
@@ -23,7 +22,8 @@ import { WashiNoteCard } from "@/shared/ui/WashiNoteCard";
 import { colors, fonts, radius, spacing, typography } from "@/shared/ui/theme";
 import { useMatchingRun, useTutorPublic, type Candidate, type MatchingRun } from "../api";
 import { ChildOfNeed } from "../components/ChildOfNeed";
-import { detailScheduleText, formatDistanceKm, verifiedLabels } from "../text";
+import { ScheduleChips } from "../components/ScheduleChips";
+import { detailScheduleText, distanceText, verifiedLabels } from "../text";
 
 type Child = { id: string; displayName: string; grade: number };
 type TutorPublic = Candidate["tutor"];
@@ -147,8 +147,8 @@ function MatchingTutorDetail({
                   candidate={candidate}
                   expired={new Date(loaded.run.expiresAt).getTime() <= now().getTime()}
                   childName={child?.displayName ?? null}
-                  durationMinutes={loaded.need.data.draft.durationMinutes ?? 0}
                   needMode={needMode}
+                  budgetVndSession={loaded.need.data.draft.budgetVndSession ?? 0}
                 />
                 <StickyActionBar
                   price={{
@@ -156,7 +156,7 @@ function MatchingTutorDetail({
                     unit: `/ buổi ${loaded.need.data.draft.durationMinutes ?? 0}p`,
                   }}
                 >
-                  <Button title="Gửi đề nghị" onPress={onSendOffer} />
+                  <Button title={`Gửi đề nghị cho ${candidate.tutor.displayName}`} onPress={onSendOffer} />
                 </StickyActionBar>
               </>
             ) : (
@@ -181,30 +181,35 @@ function Detail({
   candidate,
   expired,
   childName,
-  durationMinutes,
   needMode,
+  budgetVndSession,
 }: {
   candidate: Candidate;
   expired: boolean;
   childName: string | null;
-  durationMinutes: number;
   needMode: TeachingMode;
+  budgetVndSession: number;
 }) {
   const { tutor } = candidate;
   const showDistance = (needMode === "IN_PERSON" || needMode === "BOTH") && candidate.distanceKm != null;
+  const budgetText = budgetVndSession <= 0 ? "Chưa có trần"
+    : candidate.priceVndSession === budgetVndSession ? "Bằng trần"
+      : candidate.priceVndSession > budgetVndSession ? "Vượt trần"
+        : `Dưới trần ${Math.round((1 - candidate.priceVndSession / budgetVndSession) * 100)}%`;
   return (
     <ScrollView contentContainerStyle={styles.content}>
       {/* The run is past expiresAt: kept for reference, as PH06 shows it (Huy, #275). */}
       {expired ? (
         <Notice tone="warning" message="Kết quả này đã cũ. Tìm lại để có danh sách theo giá và lịch hiện tại." />
       ) : null}
-      <ProfileSummary tutor={tutor} distanceKm={showDistance ? candidate.distanceKm : null} />
+      <ProfileSummary tutor={tutor} needMode={needMode} distanceKm={showDistance ? candidate.distanceKm : null} specs={[
+        { label: "Kinh nghiệm", value: `${tutor.experienceMonths} tháng (tự khai)` },
+        { label: "Lịch khớp con", value: `Đủ ${candidate.commonSchedule.length} buổi`, tone: "success" },
+        { label: "So với trần", value: budgetText, tone: "accent" },
+      ]} />
+      <SectionHeading number="01" label={childName ? `LỊCH RẢNH KHỚP ${childName.toLocaleUpperCase("vi-VN")}` : "LỊCH RẢNH KHỚP CON"} right={{ kind: "note", text: "Giờ VN" }} />
       <View style={styles.section}>
-        <Text style={styles.heading}>{childName ? `Học phí cho nhu cầu của ${childName}` : "Học phí cho nhu cầu"}</Text>
-        <PriceBlock priceVndSession={candidate.priceVndSession} durationMinutes={durationMinutes} rateVnd60={tutor.rateVnd60} />
-      </View>
-      <SectionHeading number="01" label="LỊCH RẢNH KHỚP CON" right={{ kind: "note", text: "Giờ VN" }} />
-      <View style={styles.section}>
+        <ScheduleChips windows={candidate.commonSchedule} />
         <Text style={styles.heading}>Giờ chung trong chu kỳ</Text>
         <Text style={styles.body}>{detailScheduleText(candidate.commonSchedule)}</Text>
       </View>
@@ -288,7 +293,7 @@ function ExtraInfoSection({
             {distanceKm != null ? (
               <InfoRow
                 label="Khoảng cách"
-                value={`khoảng ${formatDistanceKm(distanceKm)} km (ước lượng)`}
+                value={distanceText(distanceKm)}
               />
             ) : null}
 
@@ -338,29 +343,33 @@ function InfoRow({
   );
 }
 
-function ProfileSummary({ tutor, distanceKm = null }: { tutor: TutorPublic; distanceKm?: number | null }) {
+function ProfileSummary({ tutor, distanceKm = null, needMode, specs }: { tutor: TutorPublic; distanceKm?: number | null; needMode?: TeachingMode; specs?: SpecRowProps["items"] }) {
   const verified = verifiedLabels(tutor.verificationScopes);
-  const modeText = tutor.teachingMode ? labelForTeachingMode(tutor.teachingMode) : null;
+  const mode = needMode ?? tutor.teachingMode;
+  const modeText = mode ? { ONLINE: "Học trực tuyến", IN_PERSON: "Học trực tiếp", BOTH: "Học trực tuyến hoặc trực tiếp" }[mode] : null;
   const subParts = [
     modeText,
-    distanceKm != null ? `khoảng ${formatDistanceKm(distanceKm)} km (ước lượng)` : null,
+    distanceKm != null ? distanceText(distanceKm) : null,
   ].filter(Boolean);
 
   return (
     <>
       <View style={styles.profile}>
-        <AvatarBadge name={tutor.displayName} size={62} tone="info" />
-        <Text accessibilityRole="header" style={styles.name}>
-          {tutor.displayName}
-        </Text>
-        {subParts.length > 0 ? <Text style={styles.subLine}>{subParts.join(" · ")}</Text> : null}
-        <View style={styles.labels}>
-          {verified.labels.map((label, index) => (
-            <VerificationLabel key={`${label}-${index}`} kind="verified" text={label} />
-          ))}
-          {verified.more ? <VerificationLabel kind="verified" text={verified.more} /> : null}
-          <VerificationLabel kind="self" text={`Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`} />
+        <View style={styles.profileHeader}>
+          <AvatarBadge name={tutor.displayName} size={62} tone="info" />
+          <View style={styles.profileText}>
+            <Text accessibilityRole="header" style={styles.name}>{tutor.displayName}</Text>
+            <View style={styles.labels}>
+              {verified.labels.map((label, index) => (
+                <VerificationLabel key={`${label}-${index}`} kind="verified" text={label} />
+              ))}
+              {verified.more ? <VerificationLabel kind="verified" text={verified.more} /> : null}
+              {!specs ? <VerificationLabel kind="self" text={`Kinh nghiệm ${tutor.experienceMonths} tháng (tự khai)`} /> : null}
+            </View>
+            {subParts.length > 0 ? <Text style={styles.subLine}>{subParts.join(" · ")}</Text> : null}
+          </View>
         </View>
+        {specs ? <SpecRow items={specs} /> : null}
       </View>
       <Text style={styles.caption}>Nhãn xác minh chỉ nói phạm vi đã kiểm minh chứng, không bảo đảm chất lượng giảng dạy.</Text>
     </>
@@ -369,6 +378,8 @@ function ProfileSummary({ tutor, distanceKm = null }: { tutor: TutorPublic; dist
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  profileHeader: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  profileText: { flex: 1, gap: spacing.xs },
   profile: { backgroundColor: colors.brandBar, borderRadius: 26, padding: spacing.md, gap: spacing.sm },
   content: { gap: spacing.lg, padding: spacing.md },
   name: { ...typography.title, color: colors.text },

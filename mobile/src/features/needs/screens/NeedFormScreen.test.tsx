@@ -553,9 +553,12 @@ describe("PH04 Nhập nhu cầu học kèm", () => {
     expect(screen.getByRole("button", { name: "Xem lại nhu cầu ›" })).toBeDisabled();
 
     // Select Đà Nẵng -> Phường Hải Châu
-    await press("Tỉnh/thành phố · Xã/phường: Chọn tỉnh/thành phố rồi xã/phường");
+    expect(screen.getByRole("button", { name: "Xã/phường: Chọn xã/phường" })).toBeDisabled();
+    await press("Tỉnh/thành phố: Chọn tỉnh/thành phố");
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Đà Nẵng" })));
+    await press("Xã/phường: Chọn xã/phường");
     await act(async () => fireEvent.press(await screen.findByRole("button", { name: "Phường Hải Châu, Đà Nẵng" })));
+    expect(server.requests.some((request) => new URL(request.url).searchParams.get("provinceCode") === "48")).toBe(true);
 
     // Pick 3 learning goals (4th disabled), curriculum, teaching style
     await act(async () => fireEvent.press(screen.getByRole("checkbox", { name: /Lấy lại gốc/ })));

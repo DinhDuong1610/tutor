@@ -182,7 +182,7 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     const pinned = candidate(6, "Lê Hoàng Nam", ["Đã dạy Minh An · lớp trước"], {
       pinnedPrevious: true,
       history: "THIS_STUDENT",
-      distanceKm: 3.0,
+      distanceKm: 0.0,
     });
     const ha = candidate(1, "Nguyễn Thu Hà", ["Có dạy mục tiêu củng cố bài trên lớp", "Bằng sư phạm Toán"], {
       distanceKm: 2.4,
@@ -208,7 +208,7 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     expect(screen.getByText("Không xếp hạng")).toBeOnTheScreen();
     expect(screen.getByText("Lê Hoàng Nam")).toBeOnTheScreen();
     expect(screen.getByText("Đã dạy Minh An · lớp trước")).toBeOnTheScreen();
-    expect(screen.getByText("⌖ khoảng 3,0 km (ước lượng)")).toBeOnTheScreen();
+    expect(screen.getByText("⌖ dưới 1 km (ước lượng)")).toBeOnTheScreen();
 
     expect(screen.getByText("2 gia sư")).toBeOnTheScreen();
     expect(screen.getByText("⌖ khoảng 2,4 km (ước lượng)")).toBeOnTheScreen();

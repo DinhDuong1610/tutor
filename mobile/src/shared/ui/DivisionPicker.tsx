@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useContext, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -9,6 +10,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { api } from "@/shared/api/client";
+import { call } from "@/shared/api/errors";
 import { useAdminDivisions, type AdminDivision } from "@/shared/api/divisions";
 import type { DivisionCode } from "@/shared/cr017Labels";
 import { Button } from "./Button";
@@ -46,6 +49,7 @@ export type DivisionSelection = {
 };
 
 export type DivisionPickerProps = {
+  splitFields?: boolean;
   label: string;
   value: DivisionCode | null | undefined;
   /** Optional display name for an already-saved code loaded from backend draft/profile. */
@@ -67,6 +71,7 @@ export type DivisionPickerProps = {
  */
 export function DivisionPicker({
   label,
+  splitFields = false,
   value,
   selectedName,
   onSelect,
@@ -86,10 +91,24 @@ export function DivisionPicker({
   const [wardSearch, setWardSearch] = useState("");
   const [rememberedNames, setRememberedNames] = useState<Record<string, string>>({});
 
+  const savedLocation = useQuery({
+    queryKey: ["admin-divisions", "picker-location", value],
+    enabled: splitFields && Boolean(value),
+    retry: false,
+    queryFn: async () => {
+      const wardPage = await call(api.GET("/admin-divisions", { params: { query: { codes: [value!] } } }));
+      const ward = wardPage.items.find((item) => item.code === value);
+      if (!ward?.provinceCode) return null;
+      const provincePage = await call(api.GET("/admin-divisions", { params: { query: { codes: [ward.provinceCode] } } }));
+      return provincePage.items.find((item) => item.code === ward.provinceCode) ?? null;
+    },
+  });
+  const currentProvince = savedLocation.data ?? selectedProvince;
+
   const provincesQuery = useAdminDivisions({ level: "PROVINCE", enabled: open });
   const wardsQuery = useAdminDivisions({
     level: "WARD",
-    provinceCode: selectedProvince?.code,
+    provinceCode: currentProvince?.code,
     enabled: open && step === "ward",
   });
 
@@ -106,7 +125,7 @@ export function DivisionPicker({
   const openModal = () => {
     if (disabled) return;
     setStep("province");
-    setSelectedProvince(null);
+    if (!splitFields) setSelectedProvince(null);
     setProvinceSearch("");
     setWardSearch("");
     setOpen(true);
@@ -115,7 +134,7 @@ export function DivisionPicker({
   const closeModal = () => {
     setOpen(false);
     setStep("province");
-    setSelectedProvince(null);
+    if (!splitFields) setSelectedProvince(null);
     setProvinceSearch("");
     setWardSearch("");
   };
@@ -124,6 +143,10 @@ export function DivisionPicker({
     setSelectedProvince(province);
     setWardSearch("");
     setStep("ward");
+    if (splitFields) {
+      onClear?.();
+      setOpen(false);
+    }
   };
 
   const handlePickProvinceDirectly = (province: AdminDivision) => {
@@ -133,12 +156,12 @@ export function DivisionPicker({
   };
 
   const handlePickWard = (ward: AdminDivision) => {
-    const display = selectedProvince ? `${ward.name}, ${selectedProvince.name}` : ward.name;
+    const display = currentProvince ? `${ward.name}, ${currentProvince.name}` : ward.name;
     setRememberedNames((prev) => ({ ...prev, [ward.code]: display }));
     onSelect({
       code: ward.code,
       division: ward,
-      province: selectedProvince ?? undefined,
+      province: currentProvince ?? undefined,
     });
     closeModal();
   };
@@ -152,6 +175,20 @@ export function DivisionPicker({
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
+      {splitFields ? (
+        <View style={styles.triggerRow}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Tỉnh/thành phố: ${currentProvince?.name ?? "Chọn tỉnh/thành phố"}`} disabled={disabled} accessibilityState={{ disabled }} onPress={openModal} style={[styles.trigger, styles.splitTrigger]}>
+            <Text style={styles.hint}>Tỉnh/thành phố</Text>
+            <Text style={styles.triggerText}>{currentProvince?.name ?? "Chọn tỉnh/thành phố"}</Text>
+            <Icon name="expand_more" size={18} color={colors.textMuted} />
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Xã/phường: ${hasValue ? resolvedDisplay : "Chọn xã/phường"}`} disabled={disabled || !currentProvince} accessibilityState={{ disabled: disabled || !currentProvince }} onPress={() => { setStep("ward"); setWardSearch(""); setOpen(true); }} style={[styles.trigger, styles.splitTrigger, !currentProvince && styles.triggerDisabled]}>
+            <Text style={styles.hint}>Xã/phường</Text>
+            <Text style={styles.triggerText}>{hasValue ? resolvedDisplay.split(",")[0] : "Chọn xã/phường"}</Text>
+            <Icon name="expand_more" size={18} color={colors.textMuted} />
+          </Pressable>
+        </View>
+      ) : (
       <View style={styles.triggerRow}>
         <Pressable
           accessibilityRole="button"
@@ -189,6 +226,7 @@ export function DivisionPicker({
           </Pressable>
         ) : null}
       </View>
+      )}
 
       {error ? (
         <View style={styles.errorRow}>
@@ -214,13 +252,13 @@ export function DivisionPicker({
             style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
           >
             <View style={styles.sheetHeader}>
-              {step === "ward" && selectedProvince ? (
+              {step === "ward" && currentProvince ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Đổi tỉnh, thành phố"
                   onPress={() => {
                     setStep("province");
-                    setSelectedProvince(null);
+                    if (!splitFields) setSelectedProvince(null);
                   }}
                   style={({ pressed }) => [styles.headerIconBtn, pressed && styles.triggerPressed]}
                 >
@@ -231,8 +269,8 @@ export function DivisionPicker({
                 <Text accessibilityRole="header" style={styles.sheetTitle}>
                   {step === "province" ? modalTitle : "Chọn xã, phường"}
                 </Text>
-                {step === "ward" && selectedProvince ? (
-                  <Text style={styles.sheetSubtitle}>{selectedProvince.name}</Text>
+                {step === "ward" && currentProvince ? (
+                  <Text style={styles.sheetSubtitle}>{currentProvince.name}</Text>
                 ) : null}
               </View>
               <Pressable
@@ -369,7 +407,7 @@ export function DivisionPicker({
                           key={item.code}
                           accessibilityRole="button"
                           accessibilityLabel={
-                            selectedProvince ? `${item.name}, ${selectedProvince.name}` : item.name
+                            currentProvince ? `${item.name}, ${currentProvince.name}` : item.name
                           }
                           onPress={() => handlePickWard(item)}
                           style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
@@ -402,6 +440,7 @@ export function DivisionPicker({
 }
 
 const styles = StyleSheet.create({
+  splitTrigger: { flex: 1, flexDirection: "column", alignItems: "flex-start", gap: spacing.xs },
   container: { gap: spacing.xs },
   label: { ...typography.label, color: colors.text },
   triggerRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },

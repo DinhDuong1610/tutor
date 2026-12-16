@@ -3,7 +3,7 @@ import { formatDate, formatVnd } from "@tutorbridge/shared";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useStudentCalendar } from "@/features/calendar/api";
-import { addDays, readWeek, vietnamDate } from "@/features/calendar/weekly";
+import { addDays, calendarFreeWeek, readWeek, vietnamDate } from "@/features/calendar/weekly";
 import { useStudents } from "@/features/students/api";
 import {
   labelForCurriculum,
@@ -164,7 +164,8 @@ function Review({
     <QueryBody query={calendar}>
       {(stored) => {
         const windows = stored?.data.windows ?? [];
-        const week = readWeek(windows, draft.cycleStartDate ?? vietnamDate(now()));
+        const startDate = draft.cycleStartDate ?? vietnamDate(now());
+        const week = { ...readWeek(windows, startDate), available: calendarFreeWeek(windows, startDate) };
         const missing = [...missingFields(draft), ...(hasFreeTime(windows) ? [] : [FREE_TIME])];
         const complete = missing.length === 0;
         return (
