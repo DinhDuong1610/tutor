@@ -4,7 +4,7 @@ Chỉ Claude (S0) sửa file này khi tích hợp. Agent của luồng ghi trạ
 
 Trạng thái: `chờ` · `đang làm` · `chờ gộp` · `đã gộp` · `vướng`.
 
-Cập nhật 16/12/2026: P0 đã nghiệm thu nội bộ, chờ Đính xác nhận. **CR-017** (gợi ý gia sư bằng AI và địa điểm, FK-23..FK-26) theo [PLAN-MATCHING-AI.md](PLAN-MATCHING-AI.md), brief `docs/ai/streams/matching/`. Đã gộp vào `dev`: M0, M0-UI (FK-25), M1, M2, M3, M4 (model thật chạy, 46 test), M7a, M7, M8. Đang chạy: M13 (S3 Codex: nối M1–M3, sửa 6 test lỗi và treo của cổng backend), M5 (S4 Codex: matching v2). Chờ: M12 (sau M13), M6, M9, M10, M11. **Cổng backend `dev` đang đỏ** cho tới khi M13 xong.
+Cập nhật 16/12/2026: P0 đã nghiệm thu nội bộ, chờ Đính xác nhận. **CR-017** (gợi ý gia sư bằng AI và địa điểm, FK-23..FK-26) theo [PLAN-MATCHING-AI.md](PLAN-MATCHING-AI.md), brief `docs/ai/streams/matching/`. Đã gộp vào `dev`: M0, M0-UI, M1–M5, M6 (V68), M7a, M7 + bổ sung, M8, M9, M12 (V69), M13; danh mục địa giới thật `vn2025-v520` (`78a5620`). Cổng backend 1553 test: 1552 đạt + 1 test catalog sửa theo tệp mới và chạy lại đạt. M10: bộ đánh giá `scripts/eval/cr017` xong, **chờ Đính gán nhãn**; chưa có nhãn thì B-v2 vẫn mặc định. M11: subagent đang nghiệm thu trên DB sạch.
 
 | Luồng | Agent | Khe | Đã gộp | Lát tiếp theo |
 |---|---|---|---|---|

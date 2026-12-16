@@ -2,6 +2,14 @@
 
 Cập nhật: 13/12/2026, Claude (S0).
 
+## 16/12/2026 trưa: CR-017 đủ gói, đang nghiệm thu (S0)
+- Gộp M6 khoảng đệm (S3, V68, 357 test lớp liên quan), M12 xóa dữ liệu CR-017 (S5, V69, 187), M9 seed và smoke (S4, 14). Rà chuyên gia: không chặn; ghi chú ở DECISIONS 16/12.
+- M6/M12 đổi số sang V68/V69 vì M13 đã gộp V67 (DECISIONS).
+- Danh mục địa giới đầy đủ `backend/src/main/resources/divisions/vn2025-v520.csv` (34 tỉnh, 3.321 xã, MIT, tâm ước lượng), runtime mặc định (`TB_DIVISION_CATALOG`); test dùng `demo-1`. Seed và smoke dùng xã `00004` Ba Đình.
+- Cổng backend trên `dev`: 1553 test, 1 lỗi do test catalog đếm số dòng cũ, đã sửa (`MatchingM1HttpTest` + `DemoSeedTest` chạy lại đạt).
+- `verify.ps1 -Backend` có lần chạy xong test nhưng không thoát (treo sau 07:44); chạy thẳng `gradlew test` thì thoát bình thường.
+- M10 `scripts/eval/cr017`: 40 gia sư, 15 nhu cầu dev, 30 test (tổng hợp, chờ Đính duyệt), nhãn trống; tập dev: cos co cụm 0,81–0,91, top-5 A và B trùng 93%. Đính gán nhãn rồi chạy `--split dev`, `--split test` một lần.
+
 ## 16/12/2026 sáng: CR-017 gợi ý gia sư bằng AI và địa điểm (S0)
 - Đính chốt danh mục tiêu chí (FK-23) và duyệt kế hoạch [PLAN-MATCHING-AI.md](PLAN-MATCHING-AI.md) cùng 10 điểm theo đề xuất S0 (FK-24). CR-017 hiệu lực; INV-39 (khoảng đệm), INV-41 mở rộng; ADR-0013 (embedding `multilingual-e5-small` chạy bằng ONNX trên máy).
 - M0 xong: hợp đồng công khai 151→154 thao tác, nội bộ 8→10 (`a8a993c`; trường phản hồi mới để không bắt buộc tới khi các gói điền); `ContractTest`, `InternalContractTest` đạt; typecheck đạt. Dải migration V56–V66 ở DECISIONS "Manager chọn"; gộp theo số tăng dần.
