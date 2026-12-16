@@ -64,3 +64,28 @@ npm run dev --workspace @tutorbridge/web -- -p 3001
 npx expo start --web --port 8090                            # trong mobile/
 node shots-tall.mjs / admin-shots-acc.mjs                   # bản sao cục bộ của scripts/demo/*.mjs
 ```
+
+## Vòng 2 (16/12/2026, `dev` HEAD `a4d673d`, sau M11-fix)
+
+Ảnh: `docs/ai/progress/cr017/*-v2.png` (Expo web 390 px; `PH08-v2-truc-tiep.png` là cùng màn sau khi bấm "Trực tiếp").
+
+| Tiêu chí | Kết quả | Bằng chứng |
+|---|---|---|
+| K1: seed trên DB sạch, không đổi thư mục lưu trữ | ĐẠT | `down.ps1 -Wipe` in "Local demo database, materials, erasure ledger and evidence cleared."; `up.ps1 -NoWeb -NoExpo -NoWorker`; `seed.ps1` → `seed exit=0`. Không đặt biến storage/ledger/evidence |
+| K6 | ĐẠT | `seed.ps1` in "GS-5 IN_PERSON inside ward 00004" |
+| K7 | ĐẠT | `shots.mjs` đã commit giữ query (`parseShotSpec`); PH07/PH08 nhận `needId`/`runId`/`tutorId` |
+| Smoke (worker e5s-v1 chạy) | 17/18 bước ĐẠT | D01 2/2, D02 2/2 (gồm CR-017), D03 2/2, D05 2/2, D06 1/1, D08 2/2, D09 3/3, D10 1/1, D12 1/1. D04 AI thật HỎNG "Chua co tran chi AI" (ngoài phạm vi, như dự kiến) |
+
+| Màn | Vòng 1 | Vòng 2 | Nhận xét vòng 2 |
+|---|---|---|---|
+| PH04 | 3 | 4 | Chip gọn, hai ô Tỉnh/thành phố và Xã/phường, segment "Trực tuyến/Trực tiếp/Cả hai" một dòng. Chip to hơn Figma |
+| PH05 | 4 | 4 | K4 đã sửa: hiện giờ rảnh và chip ngày. Seed B2 rảnh 00:00–24:00 cả tuần nên hiện 7 thẻ |
+| PH06 | 4 | 4 | "dưới 1 km (ước lượng)" (K3 theo quyết định S0) |
+| PH07 | 3 | 4 | Dòng "Học trực tiếp · dưới 1 km (ước lượng)" theo nhu cầu (K2), SpecRow, chip ngày, nút "Gửi đề nghị cho Nguyễn Hải Yến". Giá nằm dưới nút thay vì trên |
+| PH08 | 3 | 4 | Avatar + SpecRow, chip ngày; mục 02 bấm "Trực tiếp" hiện hộp "Học tại Phường Ba Đình, Thành phố Hà Nội · dưới 1 km (ước lượng)". Không có lời nhắn (S0: hợp đồng thắng). Nút chính vẫn "Gửi đề nghị" không kèm tên, tóm tắt đáy không có giá |
+| AD04 | 4 | 4 | K5 đã sửa: "Phạm vi đã kiểm" điền "Toán 8, đại số" |
+| GS02, GS04, GS05 | 4 | 4 (giữ vòng 1) | Không chụp lại |
+
+Kết luận vòng 2: 9/9 màn ≥ 4/5; không còn lỗi chặn. Còn lại không chặn: nút PH08 thiếu tên gia sư và giá ở tóm tắt đáy; giá PH07 đặt dưới nút; M10 vẫn chờ nhãn của Đính.
+
+Lệnh vòng 2: `down.ps1 -Wipe`; `up.ps1 -NoWeb -NoExpo -NoWorker`; `seed.ps1`; ai-worker (`TB_EMBEDDING_MODEL_DIR` + SHA FK-26); `smoke.ps1` một lượt; web `-p 3001`, Expo `--port 8090`; `shots.mjs` đã commit (bản tạm chỉ đổi chiều cao viewport, đã xóa); `admin-shots.mjs` bản sao cục bộ có bước chọn "Xác minh" và tick ba ô.
