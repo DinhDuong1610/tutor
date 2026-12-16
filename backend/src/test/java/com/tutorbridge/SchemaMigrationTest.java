@@ -14,16 +14,18 @@ class SchemaMigrationTest extends IntegrationTest {
     private static final String INSUFFICIENT_PRIVILEGE = "42501";
 
     @Test
-    void migrations_create_all_ninety_seven_tables() {
+    void migrations_create_all_ninety_nine_tables() {
         Integer tables = jdbc.sql("""
                 select count(*) from information_schema.tables
                 where table_schema = 'tutorbridge' and table_type = 'BASE TABLE'
                 """).query(Integer.class).single();
 
-        // CR-017 adds admin_divisions, tutor_calendar_confirmations, embedding_tasks.
-        assertThat(tables).isEqualTo(97);
-        assertThat(jdbc.sql("select table_name from information_schema.tables where table_schema='tutorbridge' and table_name in ('admin_divisions','tutor_calendar_confirmations','embedding_tasks')")
-                .query(String.class).list()).containsExactlyInAnyOrder("admin_divisions","tutor_calendar_confirmations","embedding_tasks");
+        // CR-017 adds admin_divisions, tutor_calendar_confirmations, embedding_tasks, need_hidden_tutors, matching_events.
+        assertThat(tables).isEqualTo(99);
+        assertThat(jdbc.sql("select table_name from information_schema.tables where table_schema='tutorbridge' and table_name in ('admin_divisions','tutor_calendar_confirmations','embedding_tasks','need_hidden_tutors','matching_events')")
+                .query(String.class).list()).containsExactlyInAnyOrder(
+                "admin_divisions", "tutor_calendar_confirmations", "embedding_tasks",
+                "need_hidden_tutors", "matching_events");
     }
 
     /** #304: the shared test database holds the pools of every cached context and of AT04's two instances. */

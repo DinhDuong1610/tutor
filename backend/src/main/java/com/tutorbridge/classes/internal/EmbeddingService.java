@@ -53,6 +53,12 @@ public class EmbeddingService implements Embeddings, com.tutorbridge.classes.api
 
     private record ScanPage(int count, UUID after, boolean more) {}
 
+    /** Canonical content fingerprint shared with {@link MatchingRunService} (K14). */
+    java.util.Optional<String> contentSha(String kind, UUID id) {
+        var resolved = subject(kind, id);
+        return resolved == null ? java.util.Optional.empty() : java.util.Optional.of(resolved.content().sha());
+    }
+
     /** Each page releases advisory/config/subject locks before the next page. */
     public int scan() {
         if (identities.getIfAvailable() == null) return 0;

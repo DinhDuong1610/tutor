@@ -55,8 +55,8 @@ class At03MatchingHttpTest extends HttpTest {
      * <li>0: 0 months, a = 1 → e = 0, B-v2 = 0.375, the newcomer;
      * <li>1: 36 months, a = 0 → e = 0.6, B-v2 = 0.365;
      * <li>2: 60 months, a = 1 → B-v2 = 0.775;
-     * <li>3 and 4: 24 months, a = 1 → B-v2 = 0.475, a full tie broken by tutor id;
-     * <li>5: 12 months, a = 0 → B-v2 = 0.245, the one left out at N = 6.
+     * <li>3 and 4: 24 months, a = 1 → B-v2 = 0.535, a full tie broken by tutor id;
+     * <li>5: 12 months, a = 0 → B-v2 = 0.205, the one left out at N = 6.
      * </ul>
      */
     private static final int[] MONTHS = {0, 36, 60, 24, 24, 12};

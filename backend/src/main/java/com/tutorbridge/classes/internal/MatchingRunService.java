@@ -1,5 +1,6 @@
 package com.tutorbridge.classes.internal;
 
+import com.tutorbridge.classes.api.MatchingEvents;
 import com.tutorbridge.classes.internal.MatchingRepository.CandidateRow;
 import com.tutorbridge.classes.internal.MatchingRepository.NeedVersion;
 import com.tutorbridge.classes.internal.MatchingRepository.RunRow;
@@ -8,7 +9,6 @@ import com.tutorbridge.classes.internal.MatchingSchedule.Interval;
 import com.tutorbridge.identity.api.Parties;
 import com.tutorbridge.identity.api.Parties.PublicTutor;
 import com.tutorbridge.identity.api.Parties.MatchableTutor;
-import com.tutorbridge.classes.api.EmbeddingsIdentity;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.tutorbridge.platform.api.Actor;
 import com.tutorbridge.platform.api.ApiException;
@@ -29,12 +29,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
@@ -58,6 +57,7 @@ import org.springframework.util.IdGenerator;
 public class MatchingRunService {
 
     /** Q5: a run can be used for 24 hours; afterwards PH06 says it is old and no offer is sent from it. */
+    private static final Logger LOG = LoggerFactory.getLogger(MatchingRunService.class);
     static final Duration RUN_LIFETIME = Duration.ofHours(24);
     static final String COMMAND = "CREATE_MATCHING_RUN";
     static final String ALGORITHM_B = "B-v2";
@@ -97,6 +97,9 @@ public class MatchingRunService {
             List<Candidate> candidates, String failureCode, UUID studentCalendarVersionId, String algorithmVersion,
             int excludedMissingVector) {}
 
+    /** Candidate public profile read from a matching run (PH07). */
+    public record CandidateProfile(TutorView tutor, long revision) {}
+
     /** A tutor that passed every hard filter, with what is stored for it. */
     private record Passed(PublicTutor tutor, UUID calendarId, int price, List<Interval> sessions, BigDecimal e,
             BigDecimal a, BigDecimal score, Scores scores, Double distanceKm, String history,
@@ -113,11 +116,12 @@ public class MatchingRunService {
     private final IdGenerator ids;
     private final FunnelEvents evaluation;
     private final MatchingV2Repository v2;
-    private final ObjectProvider<EmbeddingsIdentity> embeddingIdentity;
+    private final EmbeddingService embeddings;
+    private final MatchingEvents matchingEvents;
 
     MatchingRunService(MatchingRepository runs, ResourceLocks locks, Parties parties, CommandReceipts receipts,
             AuditEvents audit, TransactionOperations transactions, Clock clock, IdGenerator ids, FunnelEvents evaluation,
-            MatchingV2Repository v2, ObjectProvider<EmbeddingsIdentity> embeddingIdentity) {
+            MatchingV2Repository v2, EmbeddingService embeddings, MatchingEvents matchingEvents) {
         this.runs = runs;
         this.locks = locks;
         this.parties = parties;
@@ -128,7 +132,8 @@ public class MatchingRunService {
         this.ids = ids;
         this.evaluation=evaluation;
         this.v2=v2;
-        this.embeddingIdentity=embeddingIdentity;
+        this.embeddings=embeddings;
+        this.matchingEvents=matchingEvents;
     }
 
     public Receipted<MatchingRun> create(Actor actor, UUID needId, IdempotencyKey key,
@@ -184,8 +189,8 @@ public class MatchingRunService {
         } else {
             var criteria = v2.criteria(need.versionId());
             if (semantic) {
-                String sha = EmbeddingText.build("NEED_VERSION", criteria.goal(),
-                        parties.familyDisplayNames(need.studentId())).sha();
+                String sha = embeddings.contentSha("NEED_VERSION", need.versionId())
+                        .orElseThrow(EmbeddingPending::new);
                 if (!v2.needVector(need.versionId(), config, sha)) throw new EmbeddingPending();
             }
             Ranked ranked = rank(need, criteria, semantic, config, actor.accountId(), now);
@@ -217,6 +222,24 @@ public class MatchingRunService {
                 throw runNotFound();
             }
             return read(run);
+        });
+    }
+
+    /** Reads a candidate's current approved profile in the context of a matching run and records PROFILE_VIEWED. */
+    public CandidateProfile viewCandidateProfile(Actor actor, UUID runId, UUID tutorId) {
+        requireParentRole(actor);
+        return transactions.execute(status -> {
+            RunRow run = runs.findRun(runId).orElseThrow(MatchingRunService::runNotFound);
+            if (!parties.isOwnStudent(actor.accountId(), run.studentId())
+                    || runs.candidates(runId).stream().noneMatch(c -> c.tutorId().equals(tutorId))) {
+                throw runNotFound();
+            }
+            PublicTutor tutor = parties.currentPublicTutor(tutorId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TUTOR_NOT_FOUND",
+                            "Không tìm thấy gia sư này."));
+            // Deduplicate per (runId, tutorId) so HTTP GET retries and refetches cannot inflate view counts.
+            matchingEvents.profileViewed(actor, runId, tutorId, runId);
+            return new CandidateProfile(view(tutor), tutor.revision());
         });
     }
 
@@ -287,10 +310,8 @@ public class MatchingRunService {
                 if (sessions.isEmpty()) continue;
                 BigDecimal s=null;
                 if (semantic) {
-                    var identity=embeddingIdentity.getIfAvailable();
-                    var profile=identity==null?Optional.<EmbeddingsIdentity.Profile>empty():identity.profile(tutor.profileVersionId());
-                    var cosine=profile.flatMap(p->v2.cosine(need.versionId(),tutor.profileVersionId(),config,
-                            EmbeddingText.build("TUTOR_PROFILE",p.text(),p.privateNames()).sha()));
+                    var cosine=embeddings.contentSha("TUTOR_PROFILE",tutor.profileVersionId())
+                            .flatMap(sha->v2.cosine(need.versionId(),tutor.profileVersionId(),config,sha));
                     if (cosine.isEmpty()) { excluded++; continue; }
                     s=MatchingScore.semantic(cosine.get());
                 }
@@ -300,7 +321,7 @@ public class MatchingRunService {
                         match.learningGoalsTaught(),match.curricula(),match.teachingStyles());
                 BigDecimal v=MatchingScore.rounded(match.v());
                 boolean inPerson="IN_PERSON".equals(criteria.mode());
-                BigDecimal d=inPerson?MatchingScore.distance(location.km(),location.radius()):null;
+                BigDecimal d=inPerson && location.km()!=null?MatchingScore.distance(location.km(),location.radius()):null;
                 BigDecimal total=MatchingScore.total(semantic,inPerson,s,e,a,d,m,v);
                 String history=v2.history(tutor.tutorId(),need.studentId(),siblings);
                 int price=MatchingSchedule.sessionPrice(tutor.rateVnd60(),duration);
@@ -326,21 +347,43 @@ public class MatchingRunService {
 
     private record Location(boolean allowed, Double km, double radius) {}
     private Location location(MatchingV2Repository.Criteria need, MatchableTutor tutor) {
-        boolean required="IN_PERSON".equals(need.mode())
-                || "BOTH".equals(need.mode()) && "IN_PERSON".equals(tutor.tutor().teachingMode());
-        if ("ONLINE".equals(need.mode()) || "ONLINE".equals(tutor.tutor().teachingMode())) return new Location(true,null,10);
-        var child=v2.place(need.ward()).orElse(null);
-        var base=v2.place(tutor.baseWardCode()).orElse(null);
-        if (child==null || base==null || child.latitude()==null || base.latitude()==null || tutor.teachingArea()==null) {
-            org.slf4j.LoggerFactory.getLogger(MatchingRunService.class).info("Matching excluded tutor: MISSING_WARD_COORDINATES");
-            return new Location(!required,null,10);
+        if ("ONLINE".equals(need.mode()) || "ONLINE".equals(tutor.tutor().teachingMode())) {
+            return new Location(true, null, 10);
         }
-        double km=MatchingScore.haversine(child.latitude(),child.longitude(),base.latitude(),base.longitude());
-        var area=tutor.teachingArea();
-        if ("RADIUS".equals(area.kind())) return new Location(!required || area.radiusKm()!=null && km<=area.radiusKm(),km,
-                area.radiusKm()==null?10:area.radiusKm());
-        return new Location(!required || "LIST".equals(area.kind()) && (area.divisionCodes().contains(need.ward())
-                || area.divisionCodes().contains(child.province())),km,10);
+        boolean required = "IN_PERSON".equals(need.mode())
+                || ("BOTH".equals(need.mode()) && "IN_PERSON".equals(tutor.tutor().teachingMode()));
+        var child = v2.place(need.ward()).orElse(null);
+        var base = v2.place(tutor.baseWardCode()).orElse(null);
+        Double km = (child != null && base != null && child.latitude() != null && child.longitude() != null
+                && base.latitude() != null && base.longitude() != null)
+                ? MatchingScore.haversine(child.latitude(), child.longitude(), base.latitude(), base.longitude())
+                : null;
+        var area = tutor.teachingArea();
+        if (child == null || tutor.baseWardCode() == null || area == null) {
+            if (required) {
+                LOG.info("Matching excluded tutor: MISSING_WARD_COORDINATES");
+            }
+            return new Location(!required, null, 10);
+        }
+        if ("LIST".equals(area.kind())) {
+            boolean inList = area.divisionCodes().contains(need.ward())
+                    || area.divisionCodes().contains(child.province());
+            if (!inList && required) {
+                LOG.info("Matching excluded tutor: OUTSIDE_TEACHING_AREA");
+            }
+            return new Location(!required || inList, km, 10);
+        }
+        if (!"RADIUS".equals(area.kind()) || area.radiusKm() == null || km == null) {
+            if (required) {
+                LOG.info("Matching excluded tutor: MISSING_WARD_COORDINATES");
+            }
+            return new Location(!required, null, 10);
+        }
+        boolean inRadius = km <= area.radiusKm();
+        if (!inRadius && required) {
+            LOG.info("Matching excluded tutor: OUTSIDE_TEACHING_AREA");
+        }
+        return new Location(!required || inRadius, km, area.radiusKm());
     }
 
     /** A stored run as the contract shows it; the profile is the version of the run (Q7). */

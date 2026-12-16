@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -73,5 +74,12 @@ class MatchingRunController {
     ResponseEntity<MatchingRunService.MatchingRun> get(@AuthenticationPrincipal Actor actor,
             @PathVariable UUID runId) {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, RUN_ETAG).body(runs.get(actor, runId));
+    }
+
+    @GetMapping(value = "/api/v1/tutors/{tutorId}/public-profile", params = "runId")
+    ResponseEntity<MatchingRunService.TutorView> viewFromRun(@AuthenticationPrincipal Actor actor,
+            @PathVariable UUID tutorId, @RequestParam UUID runId) {
+        var profile = runs.viewCandidateProfile(actor, runId, tutorId);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Etag.of(profile.revision())).body(profile.tutor());
     }
 }
