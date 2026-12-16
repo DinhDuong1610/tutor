@@ -729,6 +729,15 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: runId
+        in: query
+        required: false
+        description: Matching run the parent opened this profile from (PH06 to PH07). Records one
+          PROFILE_VIEWED event per run and tutor for evaluation (CR-017); the run must belong to the
+          caller, otherwise 404.
+        schema:
+          type: string
+          format: uuid
       responses:
         '200':
           description: Successful response

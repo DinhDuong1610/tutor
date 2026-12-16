@@ -13,12 +13,12 @@ Thiết kế gốc liệt kê mô-đun ở mức nhóm. Việc gán từng bản
 | Support & Privacy | `privacy` | F06 | UC14, UC16 | 10 |
 | Platform | `platform` | Dùng chung | UC15, FR-37 | 4 |
 
-Tổng 86 bảng, thêm 4 bảng của CR-017 khi các gói M1, M3, M5 gộp.
+Tổng 99 bảng theo `SchemaMigrationTest` sau CR-017 (M1, M3, M5, M13).
 
 ## Bảng theo mô-đun
 **identity:** `accounts`, `auth_sessions`, `account_credentials`, `auth_challenges`, `admin_assignments`, `admin_mfa_enrollments`, `students`, `student_links`, `student_invitations`, `student_link_events`, `tutor_profiles`, `tutor_verifications`, `tutor_evidence_uploads`, `terms_acceptances`, `auth_login_failures`, `auth_rate_counters`, `student_goal_versions`, `tutor_profile_evidence`
 
-**classes:** `calendars`, `availability_windows`, `learning_needs`, `need_versions`, `matching_runs`, `matching_candidates`, `matching_candidate_sessions`, `class_offers`, `offer_sessions`, `classes`, `class_goal_versions`, `lesson_sessions`, `resource_bookings`, `schedule_change_requests`, `session_schedule_history`, `class_end_records`, `embedding_configs`, `tutor_profile_embeddings`, `need_version_embeddings`, `admin_divisions`, `embedding_tasks`, `need_hidden_tutors`, `matching_events` (CR-017)
+**classes:** `calendars`, `availability_windows`, `learning_needs`, `need_versions`, `matching_runs`, `matching_candidates`, `matching_candidate_sessions`, `class_offers`, `offer_sessions`, `classes`, `class_goal_versions`, `lesson_sessions`, `resource_bookings`, `schedule_change_requests`, `session_schedule_history`, `class_end_records`, `embedding_configs`, `tutor_profile_embeddings`, `need_version_embeddings`, `admin_divisions`, `tutor_calendar_confirmations`, `embedding_tasks`, `need_hidden_tutors`, `matching_events` (CR-017)
 
 **materials:** `materials`, `material_versions`, `source_segments`, `material_grants`, `revocation_ledger`, `preparation_contexts`, `context_sources`, `context_logs`, `ai_policies`, `ai_jobs`, `ai_attempts`, `quota_counters`, `budget_ledgers`, `ai_reservations`, `worker_slots`, `lesson_plans`, `plan_versions`, `plan_activities`, `plan_dependencies`, `plan_citations`, `private_plan_answers`, `plan_publications`, `answer_releases`
 

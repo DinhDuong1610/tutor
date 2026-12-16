@@ -36,6 +36,7 @@ Ghi mỗi quyết định một dòng: ngày, luồng, nội dung, căn cứ tà
 
 | Ngày | Luồng | Lựa chọn | Căn cứ |
 |---|---|---|---|
+| 16/12/2026 | S0 (câu M13 S3) | `getTutorPublic` thêm `runId` tùy chọn; `eventId = runId` nên mỗi lượt gợi ý ghi tối đa một PROFILE_VIEWED cho mỗi gia sư | CR-017 §4 |
 | 16/12/2026 | S0 (câu 10–13 S6) | Thêm `EffectiveCalendar.confirmedAt`, `Offer.travelBufferMinutes`, `Candidate.reasonItems` (nguồn VERIFIED/SELF_DECLARED/SYSTEM, M5 điền; khi chưa có thì app dùng `verifiedKinds`). Ứng viên `SIBLING` chỉ ghi "Đã dạy con khác của bạn", không tên con. GS03 nộp lại: backend giữ trường CR-017 khi thân yêu cầu không gửi (M13) | CR-017, BR07 |
 | 16/12/2026 | S0 (rà M1) | Đề nghị và lớp chỉ có một hình thức `ONLINE` hoặc `IN_PERSON`; `BOTH` chỉ dùng cho nhu cầu và hồ sơ. Đề nghị trực tuyến không lưu xã/phường | CR-017 §2.2, INV-48 |
 | 16/12/2026 | S0 (câu M1 S3) | `calendars.confirmed_at` của lịch cũ để NULL, không gán thời điểm giả; NULL tính là chưa xác nhận (D8) nên gia sư cũ phải bấm xác nhận hoặc thay lịch mới được gợi ý. Seed demo (M9) xác nhận qua API | CR-017 D8, AGENTS "không giả dữ liệu" |

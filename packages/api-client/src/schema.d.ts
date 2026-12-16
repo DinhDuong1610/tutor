@@ -4908,7 +4908,10 @@ export interface operations {
     };
     getTutorPublic: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Matching run the parent opened this profile from (PH06 to PH07). Records one PROFILE_VIEWED event per run and tutor for evaluation (CR-017); the run must belong to the caller, otherwise 404. */
+                runId?: string;
+            };
             header?: never;
             path: {
                 tutorId: string;
