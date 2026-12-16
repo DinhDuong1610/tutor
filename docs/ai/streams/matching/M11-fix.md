@@ -22,3 +22,9 @@ Kiểm: Jest các màn liên quan, lint, typecheck; ghi vào `docs/ai/streams/S6
 - **K6:** `seed.ps1` in đúng xã `00004`; không ghi đè biến môi trường người gọi đã đặt bằng `.env`; README M10 (`scripts/eval/cr017/README.md`) cập nhật: đã có danh mục `vn2025-v520` có tọa độ.
 - **K7:** `shots.mjs` (và `admin-shots.mjs` nếu cùng lỗi) không cắt đường dẫn ở dấu `=`, giữ query.
 Kiểm: chạy thử cú pháp và `-SelfTest` nếu có; ghi `docs/ai/streams/S4.md`.
+
+## Vòng 3 (S6, sau khi Đính duyệt CR-017, FK-27)
+Hai điểm không chặn còn lại trong `docs/ai/progress/cr017-acceptance.md`, so với frame Figma PH07, PH08 (`docs/design/ui/v2/`, ảnh `img/cr017/`):
+- **PH08** (`SendOfferScreen.tsx`): nút gửi ở đáy ghi "Gửi đề nghị cho <tên gia sư>" như Figma; tóm tắt ở đáy có giá mỗi buổi (định dạng tiền dùng hàm có sẵn, không tự bịa giá khi hợp đồng không có).
+- **PH07** (`TutorDetailScreen.tsx`): khối giá đặt **trên** nút "Gửi đề nghị cho <tên>" như Figma.
+Không đổi hợp đồng, không đổi hành vi. Kiểm: Jest các màn liên quan, `npm run lint`, `npm run typecheck --workspace @tutorbridge/mobile`; commit trên `feature/S6-mobile`, ghi `docs/ai/streams/S6.md`.
