@@ -5,6 +5,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="tutorbridge.embedding.scan-enabled",havingValue="true",matchIfMissing=true)
 @ConditionalOnBooleanProperty("tutorbridge.worker.enabled")
 class EmbeddingSchedule {
     private final EmbeddingService embeddings;

@@ -36,7 +36,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.ResultActions;
@@ -50,23 +53,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <p>The database is shared with other tests, whose tutors may be matchable. Each test therefore puts its
  * cycle in its own 28 days far ahead, where only its own tutors have free time.
  */
-@org.springframework.context.annotation.Import(MatchingV2HttpTest.IdentityPort.class)
+@ExtendWith(OutputCaptureExtension.class)
 class MatchingV2HttpTest extends HttpTest {
-    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods=false)
-    static class IdentityPort {
-        @org.springframework.context.annotation.Bean
-        @org.springframework.context.annotation.Primary
-        com.tutorbridge.classes.api.EmbeddingsIdentity matchingTestIdentity(org.springframework.jdbc.core.simple.JdbcClient jdbc) {
-            return new com.tutorbridge.classes.api.EmbeddingsIdentity() {
-                public java.util.Optional<Profile> profile(UUID id) {
-                    return jdbc.sql("select id,description from tutor_profiles where id=? and current and status='APPROVED'")
-                            .param(id).query((r,n)->new Profile(r.getObject(1,UUID.class),r.getString(2),List.of())).optional();
-                }
-                public java.util.Optional<List<String>> familyNames(UUID id) { return java.util.Optional.of(List.of()); }
-                public List<Profile> profiles(UUID after,int limit) { return List.of(); }
-            };
-        }
-    }
+    @Autowired
+    EmbeddingService embeddings;
     private List<String> previouslyActive;
     private String config;
     @org.junit.jupiter.api.BeforeEach void config() {
@@ -147,6 +137,8 @@ class MatchingV2HttpTest extends HttpTest {
 
     /** A CONFIRMED need at revision 2, as confirmNeed leaves it, with the child's calendar. */
     private Need need(Actor parent, LocalDate start, int budget, int duration, int frequency, List<Window> windows) {
+        jdbc.sql("update accounts set display_name = coalesce(display_name, 'Phụ huynh thử') where id = ?")
+                .param(parent.accountId()).update();
         UUID student = studentOf(parent);
         UUID calendar = calendar("STUDENT", student, windows);
         return tx.execute(s -> {
@@ -241,13 +233,12 @@ class MatchingV2HttpTest extends HttpTest {
 
 
     private void vector(Need need) {
-        String goal=jdbc.sql("select goal from need_versions where id=?").param(need.versionId()).query(String.class).single();
-        String sha=EmbeddingText.build("NEED_VERSION",goal,List.of()).sha();
+        String sha=embeddings.contentSha("NEED_VERSION",need.versionId()).orElseThrow();
         jdbc.sql("insert into need_version_embeddings(need_version_id,config_version,content_sha256,embedding) values (?,?,?,'[1,0,0]')")
                 .params(need.versionId(),config,sha).update();
     }
     private void vector(Tutor tutor, String vector, boolean fresh) {
-        String sha=fresh?EmbeddingText.build("TUTOR_PROFILE",DESCRIPTION,List.of()).sha():"0".repeat(64);
+        String sha=fresh?embeddings.contentSha("TUTOR_PROFILE",tutor.profileId()).orElseThrow():"0".repeat(64);
         jdbc.sql("insert into tutor_profile_embeddings(profile_id,config_version,content_sha256,embedding) values (?,?,?,?::vector)")
                 .params(tutor.profileId(),config,sha,vector).update();
     }
@@ -289,7 +280,7 @@ class MatchingV2HttpTest extends HttpTest {
         String other="other-"+UUID.randomUUID();
         jdbc.sql("insert into embedding_configs(version,model,dimensions) values (?,'test',3)").param(other).update();
         jdbc.sql("insert into tutor_profile_embeddings(profile_id,config_version,content_sha256,embedding) values (?,?,?,'[1,0,0]')")
-                .params(wrong.profileId(),other,EmbeddingText.build("TUTOR_PROFILE",DESCRIPTION,List.of()).sha()).update();
+                .params(wrong.profileId(),other,embeddings.contentSha("TUTOR_PROFILE",wrong.profileId()).orElseThrow()).update();
         var result=semantic(parent,need,UUID.randomUUID().toString()).andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.excludedMissingVector").value(4))
                 .andExpect(jsonPath("$.candidates[0].scores.s").value(.5));
@@ -328,9 +319,22 @@ class MatchingV2HttpTest extends HttpTest {
             if (!needMode.equals("ONLINE")) expected.add(person.id().toString());
             expected.add(both.id().toString());
             assertThat(tutorIds(result)).containsExactlyInAnyOrderElementsOf(expected);
+            String json = body(result);
+            if (needMode.equals("ONLINE")) {
+                assertThat(MatchingV2HttpTest.<Object>list(json, "$.candidates[*].distanceKm")).containsOnlyNulls();
+            } else if (needMode.equals("BOTH")) {
+                assertThat(MatchingV2HttpTest.<Object>list(json,
+                        "$.candidates[?(@.tutor.tutorId=='" + online.id() + "')].distanceKm")).containsOnlyNulls();
+                assertThat(MatchingV2HttpTest.<Double>list(json,
+                        "$.candidates[?(@.tutor.tutorId=='" + person.id() + "')].distanceKm")).containsExactly(1.1);
+                assertThat(MatchingV2HttpTest.<Double>list(json,
+                        "$.candidates[?(@.tutor.tutorId=='" + both.id() + "')].distanceKm")).containsExactly(1.1);
+            } else {
+                assertThat(MatchingV2HttpTest.<Double>list(json, "$.candidates[*].distanceKm")).containsOnly(1.1);
+            }
             if (!needMode.equals("IN_PERSON")) {
-                assertThat(MatchingV2HttpTest.<Double>list(body(result),"$.candidates[*].scores.total")).containsOnly(.65);
-                assertThat(MatchingV2HttpTest.<Object>list(body(result),"$.candidates[*].scores.d")).containsOnlyNulls();
+                assertThat(MatchingV2HttpTest.<Double>list(json,"$.candidates[*].scores.total")).containsOnly(.65);
+                assertThat(MatchingV2HttpTest.<Object>list(json,"$.candidates[*].scores.d")).containsOnlyNulls();
             }
         }
     }
@@ -352,6 +356,13 @@ class MatchingV2HttpTest extends HttpTest {
         assertThat(tutorIds(result)).containsExactly(near.id().toString(),province.id().toString());
         assertThat(body(result)).contains("ước lượng").doesNotContain("baseWardCode","wardCode","genderSelfDeclared","% phù hợp");
         jdbc.sql("update admin_divisions set latitude=null,longitude=null where code='98001'").update();
+        var withoutCoords=run(parent,need).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.candidates[0].distanceKm").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.candidates[0].scores.d").value(org.hamcrest.Matchers.nullValue()));
+        assertThat(tutorIds(withoutCoords)).containsExactly(province.id().toString());
+        jdbc.sql("insert into admin_divisions(code,name,level,catalog_version) values ('96','Other province','PROVINCE','test') on conflict do nothing").update();
+        jdbc.sql("insert into admin_divisions(code,name,level,province_code,catalog_version) values ('96001','Other ward','WARD','96','test') on conflict do nothing").update();
+        jdbc.sql("update need_versions set ward_code='96001' where id=?").param(need.versionId()).update();
         assertThat(tutorIds(run(parent,need).andExpect(status().isAccepted()))).isEmpty();
     }
 
@@ -396,6 +407,11 @@ class MatchingV2HttpTest extends HttpTest {
                 insert into classes(id,originating_need_id,accepted_offer_id,student_id,tutor_id,status,
                   duration_minutes,price_vnd_session,ended_at) values (?,?,?,?,?,?,90,150000,?)
                 """).params(id,old.id(),offer,student,tutor.id(),state,state.equals("ENDED")?OffsetDateTime.now(ZoneOffset.UTC):null).update();
+        jdbc.sql("""
+                insert into lesson_sessions(id,class_id,ordinal,during,state,result_state)
+                select gen_random_uuid(),?,ordinal,during,?,? from offer_sessions where offer_id=?
+                """).params(id,state.equals("ENDED")?"CANCELLED":"SCHEDULED",
+                state.equals("ENDED")?"CANCELLED":"UPCOMING",offer).update();
         return id;
     }
 
@@ -479,5 +495,181 @@ class MatchingV2HttpTest extends HttpTest {
                 .isEqualTo(new com.tutorbridge.classes.api.MatchingEvents.Distribution(tutor.id(),1,1,0));
         assertThat(matchingEvents.distribution(Instant.now().minusSeconds(60),Instant.now().plusSeconds(60),tutor.id(),200))
                 .allSatisfy(r->assertThat(r.tutorId().toString()).isGreaterThan(tutor.id().toString()));
+    }
+
+    private void verifyKinds(UUID profileId, String... kinds) {
+        Actor admin = newActor(Actor.Role.ADMIN);
+        jdbc.sql("insert into admin_assignments(account_id, capability, granted_by) values (?, 'VERIFY', ?)")
+                .params(admin.accountId(), admin.accountId()).update();
+        jdbc.sql("""
+                insert into tutor_verifications(id, profile_id, scope, status, evidence_key, assigned_to, reviewed_by,
+                                                reviewed_at, verified_kinds)
+                values (?, ?, 'MATH8_ALGEBRA', 'VERIFIED', ?, ?, ?, now(), ?)
+                """).params(UUID.randomUUID(), profileId, "0".repeat(64), admin.accountId(), admin.accountId(), kinds).update();
+    }
+
+    private static List<Window> thursdayAvailability(LocalDate first, int thursdayCount) {
+        List<Window> windows = new ArrayList<>(daily(first, 18, 20, "AVAILABLE"));
+        for (int w = 0; w < thursdayCount; w++) {
+            LocalDate day = first.plusDays(7L * w + 3);
+            windows.add(new Window(at(day, 20, 0), at(day, 22, 0), "AVAILABLE"));
+        }
+        return windows;
+    }
+
+    @Test void M13_semantic_v2_tie_break_orders_by_s_m_e_d_and_tutor_id() throws Exception {
+        ward("98001", 10.0, 106.0); ward("98003", 12.0, 106.0);
+        Actor parent = newActor(Actor.Role.PARENT);
+        LocalDate start = farCycle();
+        List<Window> studentWindows = new ArrayList<>(daily(start, 18, 22, "AVAILABLE"));
+        for (int w = 0; w < 4; w++) {
+            LocalDate day = start.plusDays(7L * w + 3);
+            studentWindows.add(new Window(at(day, 20, 0), at(day, 22, 0), "PREFERRED"));
+        }
+        var need = need(parent, start, 200000, 60, 1, studentWindows);
+        jdbc.sql("""
+                update need_versions set teaching_mode='IN_PERSON', ward_code='98001',
+                    learning_goals=array['FOUNDATION','CONSOLIDATE']::text[], curriculum='CANH_DIEU'
+                where id=?
+                """).param(need.versionId()).update();
+        vector(need);
+
+        // All five share total = 0.575000 (0.40s + 0.15e + 0.15a + 0.10d + 0.15m + 0.05v):
+        // t1 > t2 by s (1.0 > 0.8), t2 > t3 by m (1.0 > 0.5), t3 > t4 by e (0.7 > 0.2), t4 > t5 by d (1.0 > 0.0).
+        var t1 = tutor("S winner", 100000, 0, thursdayAvailability(start, 2));
+        mode(t1, "IN_PERSON", "RADIUS", "98001");
+        vector(t1, "[1,0,0]", true);
+
+        var t2 = tutor("M winner", 100000, 12, thursdayAvailability(start, 2));
+        mode(t2, "IN_PERSON", "LIST", "98003");
+        jdbc.sql("""
+                update tutor_profiles set learning_goals_taught=array['FOUNDATION','CONSOLIDATE']::text[],
+                    curricula=array['CANH_DIEU']::text[] where id=?
+                """).param(t2.profileId()).update();
+        vector(t2, "[3,4,0]", true);
+
+        var t3 = tutor("E winner", 100000, 42, thursdayAvailability(start, 2));
+        mode(t3, "IN_PERSON", "LIST", "98003");
+        jdbc.sql("update tutor_profiles set curricula=array['CANH_DIEU']::text[] where id=?").param(t3.profileId()).update();
+        vector(t3, "[3,4,0]", true);
+
+        var t4 = tutor("D winner", 100000, 12, thursdayAvailability(start, 0));
+        mode(t4, "IN_PERSON", "RADIUS", "98001");
+        jdbc.sql("update tutor_profiles set curricula=array['CANH_DIEU']::text[] where id=?").param(t4.profileId()).update();
+        verifyKinds(t4.profileId(), "DEGREE", "EXPERIENCE");
+        vector(t4, "[3,4,0]", true);
+
+        var t5 = tutor("D loser", 100000, 12, thursdayAvailability(start, 4));
+        mode(t5, "IN_PERSON", "LIST", "98003");
+        jdbc.sql("update tutor_profiles set curricula=array['CANH_DIEU']::text[] where id=?").param(t5.profileId()).update();
+        vector(t5, "[3,4,0]", true);
+
+        var ranked = semantic(parent, need, UUID.randomUUID().toString()).andExpect(status().isAccepted());
+        assertThat(MatchingV2HttpTest.<Double>list(body(ranked), "$.candidates[*].scores.total")).containsOnly(0.575);
+        assertThat(tutorIds(ranked)).containsExactly(
+                t1.id().toString(), t2.id().toString(), t3.id().toString(), t4.id().toString(), t5.id().toString());
+
+        // Full tie (total, s, m, e, d all equal) breaks by tutorId ascending.
+        LocalDate tieCycle = farCycle();
+        List<Window> tieStudent = new ArrayList<>(daily(tieCycle, 18, 22, "AVAILABLE"));
+        var tieNeed = need(parent, tieCycle, 200000, 60, 1, tieStudent);
+        jdbc.sql("update need_versions set teaching_mode='IN_PERSON', ward_code='98001' where id=?")
+                .param(tieNeed.versionId()).update();
+        vector(tieNeed);
+        var tieA = tutor("Tie A", 100000, 12, daily(tieCycle, 18, 22, "AVAILABLE"));
+        mode(tieA, "IN_PERSON", "RADIUS", "98001");
+        vector(tieA, "[3,4,0]", true);
+        var tieB = tutor("Tie B", 100000, 12, daily(tieCycle, 18, 22, "AVAILABLE"));
+        mode(tieB, "IN_PERSON", "RADIUS", "98001");
+        vector(tieB, "[3,4,0]", true);
+        List<String> expectedTieOrder = java.util.stream.Stream.of(tieA.id().toString(), tieB.id().toString())
+                .sorted().toList();
+        assertThat(tutorIds(semantic(parent, tieNeed, UUID.randomUUID().toString()).andExpect(status().isAccepted())))
+                .containsExactlyElementsOf(expectedTieOrder);
+    }
+
+    @Test void M13_list_tutor_without_base_ward_coordinates_matches_and_both_missing_coords_does_not_log_excluded(
+            CapturedOutput output) throws Exception {
+        ward("98001", 10.0, 106.0);
+        ward("98004", null, null);
+        Actor parent = newActor(Actor.Role.PARENT);
+        LocalDate start = farCycle();
+        var inPersonNeed = need(parent, start, 200000, 60, 1, daily(start, 18, 22, "AVAILABLE"));
+        jdbc.sql("update need_versions set teaching_mode='IN_PERSON', ward_code='98001' where id=?")
+                .param(inPersonNeed.versionId()).update();
+        var listNoCoords = tutor("List no base coords", 100000, 60, daily(start, 18, 22, "AVAILABLE"));
+        mode(listNoCoords, "IN_PERSON", "LIST", "98004");
+        var listResult = run(parent, inPersonNeed).andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.candidates[0].distanceKm").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.candidates[0].scores.d").value(org.hamcrest.Matchers.nullValue()));
+        assertThat(tutorIds(listResult)).containsExactly(listNoCoords.id().toString());
+
+        LocalDate bothStart = farCycle();
+        var bothNeed = need(parent, bothStart, 200000, 60, 1, daily(bothStart, 18, 22, "AVAILABLE"));
+        jdbc.sql("update need_versions set teaching_mode='BOTH', ward_code='98001' where id=?")
+                .param(bothNeed.versionId()).update();
+        var bothNoCoords = tutor("Both no base coords", 100000, 60, daily(bothStart, 18, 22, "AVAILABLE"));
+        mode(bothNoCoords, "BOTH", "RADIUS", "98004");
+        int beforeLogs = output.getOut().split("Matching excluded tutor", -1).length - 1;
+        assertThat(tutorIds(run(parent, bothNeed).andExpect(status().isAccepted())))
+                .containsExactly(bothNoCoords.id().toString());
+        int afterLogs = output.getOut().split("Matching excluded tutor", -1).length - 1;
+        assertThat(afterLogs).isEqualTo(beforeLogs);
+    }
+
+    @Test void M13_viewing_candidate_profile_with_runId_records_profile_viewed_idempotently_and_checks_access()
+            throws Exception {
+        Actor parent = newActor(Actor.Role.PARENT), other = newActor(Actor.Role.PARENT);
+        LocalDate start = farCycle();
+        var need = need(parent, start, 200000, 60, 1, daily(start, 18, 22, "AVAILABLE"));
+        var tutor = tutor("Candidate", 100000, 60, daily(start, 18, 22, "AVAILABLE"));
+        var outsider = tutor("Outsider", 250000, 60, daily(start, 18, 22, "AVAILABLE"));
+        UUID run = UUID.fromString(JsonPath.read(body(run(parent, need).andExpect(status().isAccepted())), "$.id"));
+
+        // Direct read without runId routes to identity and records no run view.
+        mvc.perform(get("/api/v1/tutors/{tutorId}/public-profile", tutor.id()).with(sessions().as(parent)))
+                .andExpect(status().isOk()).andExpect(Contract.matches());
+        assertThat(jdbc.sql("select count(*) from matching_events where run_id=? and event_type='PROFILE_VIEWED'")
+                .param(run).query(Integer.class).single()).isZero();
+
+        // Viewing with runId checks access, returns TutorPublic + ETag, and deduplicates PROFILE_VIEWED per run.
+        mvc.perform(get("/api/v1/tutors/{tutorId}/public-profile", tutor.id())
+                        .param("runId", run.toString()).with(sessions().as(parent)))
+                .andExpect(status().isOk()).andExpect(Contract.matches())
+                .andExpect(header().string("ETag", "\"1\""))
+                .andExpect(jsonPath("$.tutorId").value(tutor.id().toString()));
+        mvc.perform(get("/api/v1/tutors/{tutorId}/public-profile", tutor.id())
+                        .param("runId", run.toString()).with(sessions().as(parent)))
+                .andExpect(status().isOk()).andExpect(Contract.matches());
+
+        // Non-candidate, other parent, wrong role, anonymous, and locked tutor are rejected cleanly.
+        mvc.perform(get("/api/v1/tutors/{tutorId}/public-profile", outsider.id())
+                        .param("runId", run.toString()).with(sessions().as(parent)))
+                .andExpect(status().isNotFound()).andExpect(Contract.matches());
+        mvc.perform(get("/api/v1/tutors/{tutorId}/public-profile", tutor.id())
+                        .param("runId", run.toString()).with(sessions().as(other)))
+                .andExpect(status().isNotFound()).andExpect(Contract.matches());
+        mvc.perform(get("/api/v1/tutors/{tutorId}/public-profile", tutor.id())
+                        .param("runId", run.toString()).with(sessions().as(newActor(Actor.Role.TUTOR))))
+                .andExpect(status().isForbidden()).andExpect(Contract.matches());
+        mvc.perform(get("/api/v1/tutors/{tutorId}/public-profile", tutor.id())
+                        .param("runId", run.toString()))
+                .andExpect(status().isUnauthorized()).andExpect(Contract.matches());
+
+        var rows = matchingEvents.distribution(Instant.now().minusSeconds(60), Instant.now().plusSeconds(60), null, 200);
+        assertThat(rows.stream().filter(r -> r.tutorId().equals(tutor.id())).findFirst().orElseThrow())
+                .isEqualTo(new com.tutorbridge.classes.api.MatchingEvents.Distribution(tutor.id(), 1, 1, 0));
+
+        // Locking a candidate's account after the run returns 404 without recording PROFILE_VIEWED.
+        LocalDate lockedStart = farCycle();
+        var lockedNeed = need(parent, lockedStart, 200000, 60, 1, daily(lockedStart, 18, 22, "AVAILABLE"));
+        var lockedTutor = tutor("Locked later", 100000, 60, daily(lockedStart, 18, 22, "AVAILABLE"));
+        UUID lockedRun = UUID.fromString(JsonPath.read(body(run(parent, lockedNeed).andExpect(status().isAccepted())), "$.id"));
+        jdbc.sql("update accounts set status='LOCKED' where id=?").param(lockedTutor.id()).update();
+        mvc.perform(get("/api/v1/tutors/{tutorId}/public-profile", lockedTutor.id())
+                        .param("runId", lockedRun.toString()).with(sessions().as(parent)))
+                .andExpect(status().isNotFound()).andExpect(Contract.matches());
+        assertThat(jdbc.sql("select count(*) from matching_events where run_id=? and event_type='PROFILE_VIEWED'")
+                .param(lockedRun).query(Integer.class).single()).isZero();
     }
 }

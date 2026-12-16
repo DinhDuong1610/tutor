@@ -184,6 +184,10 @@ class MatchingProfilesHttpTest extends HttpTest {
         String key=UUID.randomUUID().toString(),body=decision(profile,kinds,LocalDate.now(clock).minusMonths(12).plusDays(1));
         decide(admin,record,key,body).andExpect(status().isOk()).andExpect(jsonPath("$.verifiedKinds.length()").value(3));
         decide(admin,record,key,body).andExpect(status().isOk()).andExpect(jsonPath("$.verifiedKinds.length()").value(3));
+        mvc.perform(get("/api/v1/admin/verifications/"+record).with(sessions().as(admin)))
+                .andExpect(status().isOk()).andExpect(Contract.matches())
+                .andExpect(jsonPath("$.verification.verifiedKinds.length()").value(3))
+                .andExpect(jsonPath("$.verification.criminalRecordIssuedOn").value(LocalDate.now(clock).minusMonths(12).plusDays(1).toString()));
         assertThat(parties.currentPublicTutor(tutor.accountId()).orElseThrow().verifiedKinds())
                 .containsExactlyInAnyOrder("DEGREE","EXPERIENCE","CRIMINAL_RECORD");
         assertThat(all(new Parties.TutorFilter("ONLINE",null,true,200000))).anySatisfy(t -> {
@@ -300,4 +304,52 @@ class MatchingProfilesHttpTest extends HttpTest {
                 .andExpect(jsonPath("$.id").value(profile.toString()));
     }
 
+    @Test void M13_gender_availability_and_capacity_changes_inherit_approval_but_subject_change_is_422() throws Exception {
+        Actor tutor=newActor(Actor.Role.TUTOR);
+        profile(tutor,"ONLINE","FEMALE",200000,"APPROVED");
+        String input="{\"description\":\""+DESCRIPTION+"\",\"experienceMonths\":24,\"rateVnd60\":200000,\"subject\":\"MATH8_ALGEBRA\","
+                +"\"genderSelfDeclared\":\"MALE\",\"availableUntil\":\"2027-12-31\",\"maxActiveClasses\":4,\"baseWardCode\":\"00001\",\"teachingArea\":{\"kind\":\"RADIUS\",\"radiusKm\":10}}";
+        mvc.perform(put(PATH).with(sessions().as(tutor)).header("Idempotency-Key",UUID.randomUUID()).header("If-Match","\"1\"")
+                .contentType(MediaType.APPLICATION_JSON).content(input)).andExpect(status().isOk()).andExpect(Contract.matches())
+                .andExpect(jsonPath("$.status").value("APPROVED")).andExpect(jsonPath("$.genderSelfDeclared").value("MALE"))
+                .andExpect(jsonPath("$.availableUntil").value("2027-12-31")).andExpect(jsonPath("$.maxActiveClasses").value(4));
+        mvc.perform(put(PATH).with(sessions().as(tutor)).header("Idempotency-Key",UUID.randomUUID()).header("If-Match","\"2\"")
+                .contentType(MediaType.APPLICATION_JSON).content(input.replace("MATH8_ALGEBRA","OTHER")))
+                .andExpect(status().isUnprocessableContent()).andExpect(Contract.matches());
+        assertThat(jdbc.sql("select count(*) from tutor_profiles where tutor_id=?").param(tutor.accountId()).query(Integer.class).single()).isEqualTo(2);
+    }
+    @Test void M13_needs_info_resubmission_preserves_omitted_attributes_and_explicit_null_clears() throws Exception {
+        var tutor=newActor(Actor.Role.TUTOR); var admin=verifier();
+        UUID old=profile(tutor,"BOTH","FEMALE",200000,"PENDING"), record=pending(old,admin);
+        jdbc.sql("update tutor_profiles set curricula=array['CANH_DIEU'],travel_buffer_minutes=45,max_active_classes=3 where id=?").param(old).update();
+        jdbc.sql("update tutor_verifications set reason='Bổ sung minh chứng' where id=?").param(record).update();
+        String input="{\"description\":\""+DESCRIPTION+"\",\"experienceMonths\":24,\"rateVnd60\":200000,\"subject\":\"MATH8_ALGEBRA\"}";
+        String key=UUID.randomUUID().toString();
+        for(int i=0;i<2;i++) mvc.perform(put(PATH).with(sessions().as(tutor)).header("Idempotency-Key",key).header("If-Match","\"1\"")
+                .contentType(MediaType.APPLICATION_JSON).content(input)).andExpect(status().isOk()).andExpect(Contract.matches())
+                .andExpect(jsonPath("$.version").value(2)).andExpect(jsonPath("$.teachingMode").value("BOTH"))
+                .andExpect(jsonPath("$.genderSelfDeclared").value("FEMALE")).andExpect(jsonPath("$.travelBufferMinutes").value(45))
+                .andExpect(jsonPath("$.curricula[0]").value("CANH_DIEU")).andExpect(jsonPath("$.maxActiveClasses").value(3));
+        mvc.perform(put(PATH).with(sessions().as(tutor)).header("Idempotency-Key",UUID.randomUUID()).header("If-Match","\"2\"")
+                .contentType(MediaType.APPLICATION_JSON).content(input.replace("}",",\"genderSelfDeclared\":null,\"curricula\":[]}")))
+                .andExpect(status().isOk()).andExpect(Contract.matches()).andExpect(jsonPath("$.genderSelfDeclared").doesNotExist())
+                .andExpect(jsonPath("$.curricula").isEmpty()).andExpect(jsonPath("$.teachingMode").value("BOTH"));
+    }
+    @Test void M13_embedding_profile_is_current_approved_with_name_and_family_overflow_is_controlled() {
+        var tutor=newActor(Actor.Role.TUTOR);
+        UUID id=profile(tutor,"ONLINE",null,200000,"APPROVED");
+        assertThat(parties.embeddingProfile(id).orElseThrow().displayName()).isEqualTo("Tutor for matching");
+        jdbc.sql("update tutor_profiles set current=false where id=?").param(id).update();
+        assertThat(parties.embeddingProfile(id)).isEmpty();
+        UUID both=profile(newActor(Actor.Role.TUTOR),"BOTH",null,200000,"APPROVED");
+        assertThat(parties.supportsTeachingMode(both,"IN_PERSON")).isTrue();
+        assertThat(parties.supportsTeachingMode(both,"INVALID")).isFalse();
+        var parent=newActor(Actor.Role.PARENT); UUID student=UUID.randomUUID();
+        jdbc.sql("update accounts set display_name='Parent' where id=?").param(parent.accountId()).update();
+        jdbc.sql("insert into students(id,parent_id,display_name) values (?,?,'Student')").params(student,parent.accountId()).update();
+        for(int i=0;i<10;i++) jdbc.sql("insert into students(id,parent_id,display_name) values (?,?,'Sibling')")
+                .params(UUID.randomUUID(),parent.accountId()).update();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> parties.familyDisplayNames(student))
+                .isInstanceOfSatisfying(com.tutorbridge.platform.api.ApiException.class,ex -> assertThat(ex.code()).isEqualTo("EMBEDDING_FAMILY_LIMIT"));
+    }
 }

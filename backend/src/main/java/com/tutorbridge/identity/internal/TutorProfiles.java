@@ -53,9 +53,31 @@ public class TutorProfiles {
             @NotNull @Size(max = 100) String subject, String teachingMode, String baseWardCode,
             TeachingArea teachingArea, Integer travelBufferMinutes, String genderSelfDeclared,
             List<String> learningGoalsTaught, List<String> curricula, List<String> teachingStyles,
-            List<String> onlineTools, LocalDate availableUntil, Integer maxActiveClasses, String occupation) {
+            List<String> onlineTools, LocalDate availableUntil, Integer maxActiveClasses, String occupation,
+            @com.fasterxml.jackson.annotation.JsonIgnore java.util.Set<String> suppliedFields) {
         public Input(String description,int experienceMonths,int rateVnd60,String subject) {
-            this(description,experienceMonths,rateVnd60,subject,null,null,null,null,null,null,null,null,null,null,null,null);
+            this(description,experienceMonths,rateVnd60,subject,null,null,null,null,null,null,null,null,null,null,null,null,null);
+        }
+        public Input withSuppliedFields(java.util.Set<String> fields) {
+            return new Input(description,experienceMonths,rateVnd60,subject,teachingMode,baseWardCode,teachingArea,
+                    travelBufferMinutes,genderSelfDeclared,learningGoalsTaught,curricula,teachingStyles,onlineTools,
+                    availableUntil,maxActiveClasses,occupation,fields);
+        }
+        Input retainingOmitted(ProfileAttributes old) {
+            if (suppliedFields==null) return this;
+            return new Input(description,experienceMonths,rateVnd60,subject,
+                    suppliedFields.contains("teachingMode")?teachingMode:old.teachingMode(),
+                    suppliedFields.contains("baseWardCode")?baseWardCode:old.baseWardCode(),
+                    suppliedFields.contains("teachingArea")?teachingArea:old.teachingArea(),
+                    suppliedFields.contains("travelBufferMinutes")?travelBufferMinutes:old.travelBufferMinutes(),
+                    suppliedFields.contains("genderSelfDeclared")?genderSelfDeclared:old.genderSelfDeclared(),
+                    suppliedFields.contains("learningGoalsTaught")?learningGoalsTaught:old.learningGoalsTaught(),
+                    suppliedFields.contains("curricula")?curricula:old.curricula(),
+                    suppliedFields.contains("teachingStyles")?teachingStyles:old.teachingStyles(),
+                    suppliedFields.contains("onlineTools")?onlineTools:old.onlineTools(),
+                    suppliedFields.contains("availableUntil")?availableUntil:old.availableUntil(),
+                    suppliedFields.contains("maxActiveClasses")?maxActiveClasses:old.maxActiveClasses(),
+                    suppliedFields.contains("occupation")?occupation:old.occupation(),suppliedFields);
         }
         ProfileAttributes attributes() {
             return new ProfileAttributes(teachingMode, baseWardCode, teachingArea, travelBufferMinutes,
@@ -108,6 +130,15 @@ public class TutorProfiles {
         if (!input.attributes().equals(ProfileAttributes.defaults())) {
             payload.put("attributes", input.attributes());
         }
+        if (input.suppliedFields()!=null) {
+            var explicitNulls=new java.util.ArrayList<String>();
+            for (var component:Input.class.getRecordComponents()) {
+                if (!input.suppliedFields().contains(component.getName())) continue;
+                try { if (component.getAccessor().invoke(input)==null) explicitNulls.add(component.getName()); }
+                catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
+            }
+            if (!explicitNulls.isEmpty()) payload.put("explicitNulls",explicitNulls.stream().sorted().toList());
+        }
         try {
             return transactions.execute(status -> saveInTransaction(actor, key, precondition, input, payload));
         } catch (DuplicateKeyException e) {
@@ -134,6 +165,14 @@ public class TutorProfiles {
         Optional<TutorProfileRepository.Row> latest = profiles.lockLatest(actor.accountId());
         requireMatches(precondition, latest);
 
+        if (latest.isPresent() && ("DRAFT".equals(latest.get().status()) || profiles.needsInformation(latest.get().id()))) {
+            input=input.retainingOmitted(latest.get().attributes());
+            validate(input);
+        }
+        if (latest.isPresent() && "APPROVED".equals(latest.get().status()) && !latest.get().subject().equals(input.subject())) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_CONTENT,"VALIDATION_FAILED","Môn học không phù hợp với hồ sơ đã duyệt.",
+                    List.of(new FieldProblem("subject","Không thể thay môn học qua cập nhật hậu cần.")));
+        }
         // FK-24: unchanged professional claims inherit the original verification reference, not a new decision.
         if (latest.isPresent() && "APPROVED".equals(latest.get().status())
                 && profiles.isCurrent(latest.get().id())

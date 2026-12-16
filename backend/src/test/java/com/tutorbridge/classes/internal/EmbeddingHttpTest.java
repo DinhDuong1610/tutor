@@ -48,6 +48,8 @@ class EmbeddingHttpTest extends HttpTest {
                 + "Con có bệnh cần điều trị. Luyện phương trình.", need.versionId()).update();
         when(identity.familyNames(need.student().id())).thenReturn(Optional.of(List.of("Nguyễn Minh An", "Lê Thu Hà")));
         service.enqueueNeed(need.versionId());
+        service.scan();
+        clearInvocations(identity);
         taskId = jdbc.sql("select id from embedding_tasks where subject_id=?").param(need.versionId()).query(UUID.class).single();
         sha = jdbc.sql("select content_sha256 from embedding_tasks where id=?").param(taskId).query(String.class).single();
     }
@@ -250,5 +252,50 @@ class EmbeddingHttpTest extends HttpTest {
             } finally { release.countDown(); }
             held.get(15, TimeUnit.SECONDS);
         }
+    }
+    @Test void M13_confirmation_enqueue_never_calls_identity_and_input_resolves_pending_hash() throws Exception {
+        jdbc.sql("delete from embedding_tasks").update();
+        clearInvocations(identity);
+        service.enqueueNeed(need.versionId()); service.enqueueNeed(need.versionId());
+        verifyNoInteractions(identity);
+        taskId=jdbc.sql("select id from embedding_tasks where subject_id=?").param(need.versionId()).query(UUID.class).single();
+        assertThat(jdbc.sql("select content_sha256 from embedding_tasks where id=?").param(taskId).query(String.class).single()).isEqualTo("0".repeat(64));
+        claim().andExpect(status().isOk());
+        input(1).andExpect(status().isOk()).andExpect(jsonPath("$.contentSha256").value(sha));
+        submit(body(1,sha,"e5s-v1",384)).andExpect(status().isNoContent());
+    }
+    @Test void M13_family_overflow_marks_task_failed_without_unfiltered_input_or_500() throws Exception {
+        claim().andExpect(status().isOk());
+        when(identity.familyNames(need.student().id())).thenThrow(new com.tutorbridge.platform.api.ApiException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,"EMBEDDING_FAMILY_LIMIT","Không thể lọc đủ tên gia đình."));
+        input(1).andExpect(status().isServiceUnavailable());
+        assertThat(jdbc.sql("select state from embedding_tasks where id=?").param(taskId).query(String.class).single()).isEqualTo("FAILED");
+        assertThat(vectors()).isZero();
+    }
+    @Test void M13_scan_releases_transaction_per_profile_page_and_uses_tutor_cursor() {
+        var page=java.util.stream.IntStream.range(0,100).mapToObj(i -> new EmbeddingsIdentity.Profile(
+                UUID.randomUUID(),"Profile",List.of("Name"),UUID.randomUUID(),List.of(),List.of(),List.of())).toList();
+        UUID next=page.getLast().tutorId();
+        var transactions=new java.util.ArrayList<Long>();
+        when(identity.profiles(null,100)).thenAnswer(call -> {
+            transactions.add(jdbc.sql("select txid_current()").query(Long.class).single()); return page;
+        });
+        when(identity.profiles(next,100)).thenAnswer(call -> {
+            transactions.add(jdbc.sql("select txid_current()").query(Long.class).single()); return List.of();
+        });
+        service.scan();
+        assertThat(transactions).hasSize(2).doesNotHaveDuplicates();
+        verify(identity).profiles(next,100);
+        verify(identity,never()).profiles(page.getLast().profileId(),100);
+    }
+    @Test void M13_scan_does_not_duplicate_leased_pending_task_before_input_resolves() throws Exception {
+        jdbc.sql("delete from embedding_tasks").update();
+        service.enqueueNeed(need.versionId());
+        taskId=jdbc.sql("select id from embedding_tasks where subject_id=?").param(need.versionId()).query(UUID.class).single();
+        claim().andExpect(status().isOk());
+        assertThat(service.scan()).isZero();
+        assertThat(jdbc.sql("select count(*) from embedding_tasks where subject_id=?").param(need.versionId()).query(Integer.class).single()).isEqualTo(1);
+        input(1).andExpect(status().isOk()).andExpect(jsonPath("$.contentSha256").value(sha));
+        submit(body(1,sha,"e5s-v1",384)).andExpect(status().isNoContent());
     }
 }

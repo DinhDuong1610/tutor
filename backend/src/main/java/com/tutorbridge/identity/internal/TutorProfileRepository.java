@@ -15,10 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 class TutorProfileRepository {
 
     record Row(UUID id, int version, long revision, String status, String description, int experienceMonths,
-            int rateVnd60, ProfileAttributes attributes) {}
+            int rateVnd60, ProfileAttributes attributes, String subject) {}
 
     private static final String COLUMNS =
-            "id, version, revision, status, description, experience_months, rate_vnd_60 as rate_vnd60, "
+            "id, version, revision, status, subject, description, experience_months, rate_vnd_60 as rate_vnd60, "
             + "teaching_mode, base_ward_code, teaching_area_kind, radius_km, teaching_division_codes, "
             + "travel_buffer_minutes, gender_self_declared, learning_goals_taught, curricula, teaching_styles, "
             + "online_tools, available_until, max_active_classes, occupation";
@@ -31,7 +31,7 @@ class TutorProfileRepository {
 
     private static Row row(java.sql.ResultSet rs,int n) throws java.sql.SQLException {
         return new Row(rs.getObject("id",UUID.class),rs.getInt("version"),rs.getLong("revision"),rs.getString("status"),
-                rs.getString("description"),rs.getInt("experience_months"),rs.getInt("rate_vnd60"),ProfileAttributes.read(rs));
+                rs.getString("description"),rs.getInt("experience_months"),rs.getInt("rate_vnd60"),ProfileAttributes.read(rs),rs.getString("subject"));
     }
     boolean isCurrent(UUID id) {
         return jdbc.sql("select current from tutor_profiles where id=?").param(id).query(Boolean.class).single();

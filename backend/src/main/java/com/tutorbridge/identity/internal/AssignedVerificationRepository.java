@@ -26,7 +26,7 @@ class AssignedVerificationRepository {
     /** One record with its version number and the tutor's display name. */
     record Row(UUID id, UUID profileVersionId, int profileVersion, String tutorDisplayName, UUID assignedTo,
             String status, String scope, String reason, Instant submittedAt, Instant reviewedAt, boolean superseded,
-            long revision) {}
+            long revision, List<String> verifiedKinds, java.time.LocalDate criminalRecordIssuedOn) {}
 
     /** The submitted version, frozen since it was sent (INV-54). */
     record Profile(UUID id, int version, String subject, String description, int experienceMonths, int rateVnd60) {}
@@ -36,7 +36,7 @@ class AssignedVerificationRepository {
     /** A RETIRED version was replaced by its tutor (OP-24): its verification can no longer be decided. */
     private static final String COLUMNS = """
             v.id, v.profile_id, p.version, a.display_name, v.assigned_to, v.status, v.scope, v.reason,
-            v.submitted_at, v.reviewed_at, p.status = 'RETIRED' as superseded, v.revision""";
+            v.submitted_at, v.reviewed_at, p.status = 'RETIRED' as superseded, v.revision, v.verified_kinds, v.criminal_record_issued_on""";
 
     private final JdbcClient jdbc;
 
@@ -208,7 +208,7 @@ class AssignedVerificationRepository {
         return new Row(rs.getObject("id", UUID.class), rs.getObject("profile_id", UUID.class), rs.getInt("version"),
                 rs.getString("display_name"), rs.getObject("assigned_to", UUID.class), rs.getString("status"),
                 rs.getString("scope"), rs.getString("reason"), instant(rs, "submitted_at"),
-                instant(rs, "reviewed_at"), rs.getBoolean("superseded"), rs.getLong("revision"));
+                instant(rs, "reviewed_at"), rs.getBoolean("superseded"), rs.getLong("revision"), ProfileAttributes.strings(rs,"verified_kinds"), rs.getObject("criminal_record_issued_on",java.time.LocalDate.class));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

@@ -33,11 +33,8 @@ public record ProfileAttributes(String teachingMode, String baseWardCode, Teachi
     }
     /** The four FK-24 logistics fields may change without asserting new professional verification. */
     boolean sameProfessionalFields(ProfileAttributes other) {
-        return java.util.Objects.equals(genderSelfDeclared,other.genderSelfDeclared)
-                && learningGoalsTaught.equals(other.learningGoalsTaught) && curricula.equals(other.curricula)
+        return learningGoalsTaught.equals(other.learningGoalsTaught) && curricula.equals(other.curricula)
                 && teachingStyles.equals(other.teachingStyles) && onlineTools.equals(other.onlineTools)
-                && java.util.Objects.equals(availableUntil,other.availableUntil)
-                && java.util.Objects.equals(maxActiveClasses,other.maxActiveClasses)
                 && java.util.Objects.equals(occupation,other.occupation);
     }
     void validate(boolean submitting) {

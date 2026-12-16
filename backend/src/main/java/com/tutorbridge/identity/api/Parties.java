@@ -37,8 +37,11 @@ public interface Parties {
 
     /** K14: no rate ceiling. Pages ordered by tutorId, next cursor is the last tutorId. Max 200. */
     record EmbeddingProfile(UUID tutorId,UUID profileVersionId,String description,List<String> learningGoalsTaught,
-            List<String> curricula,List<String> teachingStyles) {}
+            List<String> curricula,List<String> teachingStyles,String displayName) {}
     List<EmbeddingProfile> embeddingProfiles(UUID afterTutorId,int limit);
+    Optional<EmbeddingProfile> embeddingProfile(UUID profileVersionId);
+    boolean supportsTeachingMode(UUID profileVersionId, String mode);
+    Map<UUID,Integer> travelBufferMinutes(Collection<UUID> profileVersionIds);
 
     /** K15: names of the owning parent and all their children; internal PII filtering only. */
     List<String> familyDisplayNames(UUID studentId);

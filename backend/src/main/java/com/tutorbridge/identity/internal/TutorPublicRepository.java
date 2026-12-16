@@ -87,7 +87,20 @@ class TutorPublicRepository {
                 .param("after",after).param("limit",limit).query((rs,n) -> new Parties.EmbeddingProfile(
                         rs.getObject("tutor_id",UUID.class),rs.getObject("profile_id",UUID.class),rs.getString("description"),
                         ProfileAttributes.strings(rs,"learning_goals_taught"),ProfileAttributes.strings(rs,"curricula"),
-                        ProfileAttributes.strings(rs,"teaching_styles"))).list();
+                        ProfileAttributes.strings(rs,"teaching_styles"),rs.getString("display_name"))).list();
+    }
+
+    Optional<Parties.EmbeddingProfile> embeddingProfile(UUID id) {
+        return query(SELECT+" and p.id=:id").param("id",id).query((rs,n) -> new Parties.EmbeddingProfile(
+                rs.getObject("tutor_id",UUID.class),rs.getObject("profile_id",UUID.class),rs.getString("description"),
+                ProfileAttributes.strings(rs,"learning_goals_taught"),ProfileAttributes.strings(rs,"curricula"),
+                ProfileAttributes.strings(rs,"teaching_styles"),rs.getString("display_name"))).optional();
+    }
+
+    boolean supportsTeachingMode(UUID id, String mode) {
+        if (!"ONLINE".equals(mode) && !"IN_PERSON".equals(mode) && !"BOTH".equals(mode)) return false;
+        return query(SELECT+" and p.id=:id and (p.teaching_mode=:mode or p.teaching_mode='BOTH')")
+                .param("id",id).param("mode",mode).query(TutorPublicRepository::row).optional().isPresent();
     }
 
     /** The run's own versions (#17 Q7): no status or current filter, the version is what parents were shown. */

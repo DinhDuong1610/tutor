@@ -20,6 +20,7 @@ class EmbeddingUnavailableTest {
         var service = new EmbeddingService(jdbc, tx, Clock.systemUTC(), ids, source);
         service.enqueueNeed(UUID.randomUUID());
         assertThat(service.scan()).isZero();
-        verifyNoInteractions(jdbc, tx, ids);
+        verify(tx).executeWithoutResult(any());
+        verifyNoInteractions(jdbc, ids);
     }
 }

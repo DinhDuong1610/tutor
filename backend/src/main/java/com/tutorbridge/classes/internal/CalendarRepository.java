@@ -38,6 +38,11 @@ class CalendarRepository {
                 .params(ownerKind, ownerId).query(Version.class).optional();
     }
 
+    Instant confirmedAt(UUID id) {
+        return jdbc.sql("select confirmed_at from calendars where id=?").param(id)
+                .query((rs,n) -> rs.getTimestamp(1)==null?null:rs.getTimestamp(1).toInstant()).optional().orElse(null);
+    }
+
     record Owner(String kind, UUID id) {}
 
     /** Whose calendar a version is, for the command status lookup (TB-22). */

@@ -15,7 +15,8 @@ class AdminDivisionController {
     AdminDivisions.DivisionPage list(
             @RequestParam(required=false) @Size(max=2) String provinceCode,
             @RequestParam(required=false) @Size(max=500) String cursor,
-            @RequestParam(required=false) Integer limit) {
-        return divisions.list(provinceCode, cursor, limit);
+            @RequestParam(required=false) Integer limit,
+            @RequestParam(required=false) java.util.List<String> codes) {
+        return divisions.list(provinceCode, cursor, limit, codes);
     }
 }

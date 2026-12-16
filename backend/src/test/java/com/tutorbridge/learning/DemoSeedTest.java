@@ -41,6 +41,11 @@ class DemoSeedTest extends HttpTest {
     @org.junit.jupiter.params.provider.ValueSource(strings={"2026-12-14T23:45:00Z","2026-12-15T19:20:00Z"})
     void S4_8_future_manual_publication_and_mixed_read_inbox_are_repeatable(String instant) throws Exception {
         var fixed=Clock.fixed(java.time.Instant.parse(instant),java.time.ZoneOffset.UTC);
+        var evaluationBefore=jdbc.sql("select count(*) from outbox_events where event_type like 'evaluation.%'").query(Integer.class).single();
+        var publishedBefore=jdbc.sql("select count(*) from outbox_events where event_type='PLAN_PUBLISHED'").query(Integer.class).single();
+        var jobsBefore=jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single();
+        var metricsBefore=jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single();
+        var previousRows=snapshotIds(List.of("plan_versions","plan_activities","notifications"));
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
         new IdentityDemoSeed(jdbc,secrets,hasher,fixed,UUID.randomUUID().toString(),
                 com.tutorbridge.identity.internal.Totp.base32(secret)).seed();
@@ -85,15 +90,16 @@ class DemoSeedTest extends HttpTest {
         assertThat(jdbc.sql("select count(*) from notifications where recipient_id=?")
                 .param(outsider.accountId()).query(Integer.class).single()).isZero();
         for(String query:List.of("select title||goal||homework from plan_versions", "select content from plan_activities",
-                "select template_code from notifications")) assertThat(jdbc.sql(query).query(String.class).list())
+                "select template_code from notifications")) assertThat(seedContent(query,previousRows))
                 .isNotEmpty().allSatisfy(value->assertThat(value).doesNotContainPattern("(?i)demo|synthetic|test"));
-        assertThat(jdbc.sql("select count(*) from outbox_events where event_type like 'evaluation.%'").query(Integer.class).single()).isZero();
-        assertThat(jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single()).isZero();
-        assertThat(jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from outbox_events where event_type like 'evaluation.%'").query(Integer.class).single()).isEqualTo(evaluationBefore);
+        assertThat(jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single()).isEqualTo(jobsBefore);
+        assertThat(jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single()).isEqualTo(metricsBefore);
         var before=jdbc.sql("select * from plan_publications").query().listOfRows();
         var inbox=jdbc.sql("select * from notifications order by id").query().listOfRows();
         // A later user read must survive another seed, along with the original publication.
-        var unread=jdbc.sql("select id from notifications where read_at is null order by id limit 1").query(UUID.class).single();
+        var unread=jdbc.sql("select id from notifications where recipient_id=? and read_at is null order by id limit 1")
+                .param(family.accountId()).query(UUID.class).single();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/notifications/"+unread+"/read")
                 .with(sessions().as(outsider)).header("Idempotency-Key","s4-other-family-read:"+unread))
                 .andExpect(status().isNotFound()).andExpect(Contract.matches());
@@ -103,7 +109,7 @@ class DemoSeedTest extends HttpTest {
         planning.seed(); platform.seed();
         assertThat(jdbc.sql("select * from plan_publications").query().listOfRows()).isEqualTo(before);
         assertThat(jdbc.sql("select * from notifications order by id").query().listOfRows()).isEqualTo(changed);
-        assertThat(jdbc.sql("select count(*) from outbox_events where event_type='PLAN_PUBLISHED'").query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from outbox_events where event_type='PLAN_PUBLISHED'").query(Integer.class).single()).isEqualTo(publishedBefore+1);
     }
     @Test void S4_7_seed_ai_admin_with_only_configure_ai_and_preserves_existing_credentials() {
         String password=UUID.randomUUID().toString();
@@ -139,6 +145,9 @@ class DemoSeedTest extends HttpTest {
     @org.junit.jupiter.params.provider.ValueSource(strings={"2026-12-14T23:45:00Z","2026-12-15T19:20:00Z"})
     void S4_6_seed_uses_vietnam_evenings_and_preserves_replaced_calendar(String instant) throws Exception {
         var fixed=Clock.fixed(java.time.Instant.parse(instant),java.time.ZoneOffset.UTC);
+        var jobsBefore=jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single();
+        var metricsBefore=jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single();
+        var previousRows=snapshotIds(List.of("plan_versions","plan_activities","notifications"));
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
         new IdentityDemoSeed(jdbc,secrets,hasher,fixed,UUID.randomUUID().toString(),
                 com.tutorbridge.identity.internal.Totp.base32(secret)).seed();
@@ -303,6 +312,10 @@ class DemoSeedTest extends HttpTest {
     }
 
     @Test void S4_8_natural_content_two_grades_and_second_family_class_without_fabricated_ai() throws Exception {
+        var previousRows=snapshotIds(List.of("accounts","students","tutor_profiles","need_versions","class_offers","class_goal_versions","class_end_records","lesson_log_versions","attendance_decisions"));
+        var lessonPublishedBefore=jdbc.sql("select count(*) from outbox_events where event_type='LESSON_LOG_PUBLISHED'").query(Integer.class).single();
+        var jobsBefore=jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single();
+        var metricsBefore=jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single();
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
         new IdentityDemoSeed(jdbc,secrets,hasher,clock,UUID.randomUUID().toString(),
                 com.tutorbridge.identity.internal.Totp.base32(secret)).seed();
@@ -319,13 +332,13 @@ class DemoSeedTest extends HttpTest {
                 "select description from tutor_profiles", "select goal from need_versions", "select goal_snapshot from class_offers",
                 "select goal from class_goal_versions", "select reason from class_end_records",
                 "select professional_feedback||taught_content||next_plan from lesson_log_versions", "select note from attendance_decisions")) {
-            assertThat(jdbc.sql(query).query(String.class).list()).isNotEmpty().allSatisfy(value->
+            assertThat(seedContent(query,previousRows)).isNotEmpty().allSatisfy(value->
                     assertThat(value).doesNotContainPattern("(?i)\\[demo\\]|demo|synthetic|test"));
         }
         assertThat(jdbc.sql("select count(*) from lesson_log_heads where class_id=? and result_state='COMPLETED'")
                 .param(IdentityDemoSeed.id("L1")).query(Integer.class).single()).isEqualTo(2);
-        assertThat(jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single()).isZero();
-        assertThat(jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single()).isEqualTo(jobsBefore);
+        assertThat(jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single()).isEqualTo(metricsBefore);
         for(var event:outboxQueue.claim(100,java.time.Duration.ofSeconds(30))) {
             if(event.eventType().equals("LESSON_LOG_PUBLISHED")) logNotifications.deliver(event);
         }
@@ -344,6 +357,16 @@ class DemoSeedTest extends HttpTest {
         assertThat(jdbc.sql("select id,class_id,during from lesson_sessions order by id").query().listOfRows()).isEqualTo(before);
         new LearningDemoSeed(jdbc,clock,classAccess).seed();
         assertThat(jdbc.sql("select count(*) from outbox_events where event_type='LESSON_LOG_PUBLISHED'")
-                .query(Integer.class).single()).isEqualTo(5);
+                .query(Integer.class).single()).isEqualTo(lessonPublishedBefore+5);
+    }
+    private java.util.Map<String,List<UUID>> snapshotIds(List<String> tables) {
+        var result=new java.util.HashMap<String,List<UUID>>();
+        for(String table:tables) result.put(table,jdbc.sql("select "+seedKey(table)+" from "+table).query(UUID.class).list());
+        return result;
+    }
+    private String seedKey(String table) { return table.equals("class_end_records")?"class_id":"id"; }
+    private List<String> seedContent(String query,java.util.Map<String,List<UUID>> previousRows) {
+        String table=query.substring(query.lastIndexOf(" from ")+6);
+        return jdbc.sql(query+" where not ("+seedKey(table)+"=any(?))").param(previousRows.get(table).toArray(UUID[]::new)).query(String.class).list();
     }
 }

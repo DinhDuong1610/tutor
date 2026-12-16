@@ -23,6 +23,37 @@ final class EmbeddingText {
 
     private EmbeddingText() {}
 
+    static Content build(com.tutorbridge.classes.api.EmbeddingsIdentity.Profile profile) {
+        var parts=new java.util.ArrayList<String>();
+        if (profile.text()!=null && !profile.text().isBlank()) parts.add(profile.text());
+        if (!profile.learningGoalsTaught().isEmpty()) parts.add(String.join(", ",profile.learningGoalsTaught()));
+        if (!profile.curricula().isEmpty()) parts.add(String.join(", ",profile.curricula()));
+        if (!profile.teachingStyles().isEmpty()) parts.add(String.join(", ",profile.teachingStyles()));
+        return build("TUTOR_PROFILE",String.join(". ",parts),profile.privateNames());
+    }
+
+    private static String fold(String value) {
+        return Normalizer.normalize(value.toLowerCase(Locale.ROOT),Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "").replace('đ','d');
+    }
+    private static String namePattern(String value) {
+        var result=new StringBuilder();
+        for (char c:fold(value).toCharArray()) {
+            result.append(switch(c) {
+                case 'a' -> "[aàáảãạăằắẳẵặâầấẩẫậ]";
+                case 'e' -> "[eèéẻẽẹêềếểễệ]";
+                case 'i' -> "[iìíỉĩị]";
+                case 'o' -> "[oòóỏõọôồốổỗộơờớởỡợ]";
+                case 'u' -> "[uùúủũụưừứửữự]";
+                case 'y' -> "[yỳýỷỹỵ]";
+                case 'd' -> "[dđ]";
+                case ' ' -> "(?U)\\s+";
+                default -> Pattern.quote(String.valueOf(c));
+            });
+        }
+        return result.toString();
+    }
+
     static Content build(String kind, String raw, List<String> names) {
         String text = Normalizer.normalize(raw, Normalizer.Form.NFC);
         text = EMAIL.matcher(text).replaceAll(" ");
@@ -31,14 +62,19 @@ final class EmbeddingText {
         // Preserve separators until names are removed: names themselves may contain a period.
         text = Pattern.compile("[^.!?;\\r\\n]+[.!?;\\r\\n]*").matcher(text).replaceAll(match ->
                 HEALTH.stream().anyMatch(p -> p.matcher(match.group()).find()) ? " " : java.util.regex.Matcher.quoteReplacement(match.group()));
-        for (String name : names.stream().filter(n -> n != null && !n.isBlank())
-                .sorted(Comparator.comparingInt(String::length).reversed()).toList()) {
-            String normalized = Normalizer.normalize(name.strip(), Normalizer.Form.NFC);
-            // Word boundaries avoid deleting the syllable 'An' inside unrelated words.
-            String namePattern = String.join("(?U)\\s+", List.of(normalized.split("(?U)\\s+")).stream().map(Pattern::quote).toList());
-            text = Pattern.compile("(?<![\\p{L}\\p{N}])" + namePattern
-                    + "(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
-                    .matcher(text).replaceAll(" ");
+        var surnames=java.util.Set.of("nguyen","tran","le","pham","hoang","huynh","phan","vu","vo","dang","bui","do","ho","ngo","duong","ly");
+        var privateNames=new java.util.LinkedHashSet<String>();
+        names.stream().filter(n -> n!=null && !n.isBlank())
+                .sorted(Comparator.comparingInt(String::length).reversed()).forEach(name -> {
+                    String normalized=Normalizer.normalize(name.strip(),Normalizer.Form.NFC).replaceAll("(?U)\\s+"," ");
+                    privateNames.add(normalized);
+                });
+        for (String name:List.copyOf(privateNames)) {
+            for (String token:name.split("(?U)[\\s\\p{Pd}]+")) if (!token.isEmpty() && !surnames.contains(fold(token))) privateNames.add(token);
+        }
+        for (String name:privateNames) {
+            text=Pattern.compile("(?<![\\p{L}\\p{N}])"+namePattern(name)+"(?![\\p{L}\\p{N}])",
+                    Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE).matcher(text).replaceAll(" ");
         }
         text = EMAIL.matcher(text).replaceAll(" ");
         text = PHONE.matcher(text).replaceAll(" ");

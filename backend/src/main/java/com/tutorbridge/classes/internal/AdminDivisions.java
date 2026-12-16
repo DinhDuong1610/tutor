@@ -24,7 +24,18 @@ public class AdminDivisions {
     }
 
     public DivisionPage list(String provinceCode, String cursor, Integer limit) {
+        return list(provinceCode,cursor,limit,null);
+    }
+
+    public DivisionPage list(String provinceCode, String cursor, Integer limit, List<String> codes) {
         int size = Page.limit(limit);
+        if (provinceCode != null && codes != null) {
+            throw invalid("Không truyền đồng thời mã tỉnh và danh sách mã.");
+        }
+        if (codes!=null && (codes.isEmpty() || codes.size()>50 || codes.stream().distinct().count()!=codes.size() || codes.stream().anyMatch(c -> !c.matches("[0-9]{2}|[0-9]{5}")))) {
+            throw invalid("Danh sách mã địa giới không hợp lệ.");
+        }
+        String scope=version+"|"+(provinceCode==null?"":provinceCode)+"|"+(codes==null?"":codes.stream().sorted().distinct().toList())+"|";
         if (provinceCode != null && !provinceCode.matches("[0-9]{2}")) {
             throw invalid("Mã tỉnh không hợp lệ.");
         }
@@ -38,29 +49,33 @@ public class AdminDivisions {
         if (cursor != null) {
             try {
                 String raw = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
-                String prefix = version + "|" + (provinceCode == null ? "" : provinceCode) + "|";
+                String prefix = scope;
                 if (!raw.startsWith(prefix)) throw new IllegalArgumentException();
                 after = raw.substring(prefix.length());
-                if (!after.matches(provinceCode == null ? "[0-9]{2}" : "[0-9]{5}")) {
+                if (!after.matches(codes!=null ? "[0-9]{2}|[0-9]{5}" : provinceCode == null ? "[0-9]{2}" : "[0-9]{5}")) {
                     throw new IllegalArgumentException();
                 }
             } catch (IllegalArgumentException e) {
                 throw invalid("Vị trí trang không hợp lệ.");
             }
         }
-        var query = jdbc.sql("""
-                select code,name,level,province_code from admin_divisions
-                where catalog_version=:version and code > :after
-                and %s order by code limit :limit
-                """.formatted(provinceCode == null ? "level='PROVINCE'" : "level='WARD' and province_code=:province"))
-                .param("version", version).param("after", after).param("limit", size + 1);
+        String filter=provinceCode==null ? (codes==null?"level='PROVINCE'":"true") : "level='WARD' and province_code=:province";
+        var query=jdbc.sql("select code,name,level,province_code from admin_divisions "
+                +"where catalog_version=:version and code>:after and "+filter
+                +(codes==null?"":" and code=any(:codes)")+" order by code limit :limit")
+                .param("version",version).param("after",after).param("limit",size+1);
         if (provinceCode != null) query = query.param("province", provinceCode);
+        if (codes!=null) query=query.param("codes",codes.toArray(String[]::new));
         List<Division> rows = query.query(Division.class).list();
         List<Division> items = rows.subList(0, Math.min(size, rows.size()));
         String next = rows.size() <= size ? null : Base64.getUrlEncoder().withoutPadding().encodeToString(
-                (version + "|" + (provinceCode == null ? "" : provinceCode) + "|" + items.getLast().code())
+                (scope + items.getLast().code())
                         .getBytes(StandardCharsets.UTF_8));
         return new DivisionPage(version, items, next);
+    }
+
+    void bindActiveCatalog() {
+        jdbc.sql("select set_config('tutorbridge.division_catalog',?,true)").param(version).query(String.class).single();
     }
 
     boolean isWard(String code) {
