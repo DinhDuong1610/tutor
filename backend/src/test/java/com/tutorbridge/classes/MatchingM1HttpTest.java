@@ -304,8 +304,12 @@ class MatchingM1HttpTest extends HttpTest {
                 .andExpect(jsonPath("$.location.teachingMode").value("IN_PERSON"))
                 .andExpect(jsonPath("$.travelBufferMinutes").value(45));
         UUID offer=OfferHttpFixture.id(sent);
+        // M6: the pending offer is a snapshot, even if the profile buffer changes before acceptance.
+        jdbc.sql("update tutor_profiles set travel_buffer_minutes=120 where id=?")
+                .param(scenario.candidate().tutor().profileId()).update();
         for (Actor party:List.of(scenario.parent(),scenario.candidate().tutor().actor())) {
-            fx.read(party,offer).andExpect(status().isOk()).andExpect(jsonPath("$.location.wardCode").value("00001"));
+            fx.read(party,offer).andExpect(status().isOk()).andExpect(jsonPath("$.location.wardCode").value("00001"))
+                    .andExpect(jsonPath("$.travelBufferMinutes").value(45));
             fx.list(party,"").andExpect(status().isOk()).andExpect(jsonPath("$.items[0].location.wardCode").value("00001"));
         }
         fx.read(newActor(Actor.Role.PARENT),offer).andExpect(status().isNotFound());
@@ -317,6 +321,8 @@ class MatchingM1HttpTest extends HttpTest {
                 .andExpect(status().isCreated()).andExpect(Contract.matches())
                 .andExpect(jsonPath("$.location.wardName").value("Phường Ba Đình"));
         String classId=JsonPath.read(accepted.andReturn().getResponse().getContentAsString(),"$.id");
+        assertThat(jdbc.sql("select travel_buffer_minutes from classes where id=?").param(UUID.fromString(classId))
+                .query(Integer.class).single()).isEqualTo(45);
         mvc.perform(get("/api/v1/classes/"+classId).with(sessions().as(scenario.parent())))
                 .andExpect(status().isOk()).andExpect(Contract.matches()).andExpect(jsonPath("$.location.teachingMode").value("IN_PERSON"));
         fx.send(scenario.parent(),scenario.need().id(),sendKey,"\"2\"",input).andExpect(status().isCreated())

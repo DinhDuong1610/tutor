@@ -118,10 +118,11 @@ public class MatchingRunService {
     private final MatchingV2Repository v2;
     private final EmbeddingService embeddings;
     private final MatchingEvents matchingEvents;
+    private final TravelSchedules travel;
 
     MatchingRunService(MatchingRepository runs, ResourceLocks locks, Parties parties, CommandReceipts receipts,
             AuditEvents audit, TransactionOperations transactions, Clock clock, IdGenerator ids, FunnelEvents evaluation,
-            MatchingV2Repository v2, EmbeddingService embeddings, MatchingEvents matchingEvents) {
+            MatchingV2Repository v2, EmbeddingService embeddings, MatchingEvents matchingEvents, TravelSchedules travel) {
         this.runs = runs;
         this.locks = locks;
         this.parties = parties;
@@ -134,6 +135,7 @@ public class MatchingRunService {
         this.v2=v2;
         this.embeddings=embeddings;
         this.matchingEvents=matchingEvents;
+        this.travel=travel;
     }
 
     public Receipted<MatchingRun> create(Actor actor, UUID needId, IdempotencyKey key,
@@ -299,6 +301,7 @@ public class MatchingRunService {
                     criteria.criminal(),maxRate),after,PAGE);
             var free=runs.commonFree(need.studentId(),need.studentCalendarId(),
                     page.stream().map(t->t.tutor().tutorId()).toList(),from,cycle.end());
+            var booked = travel.bookings(page.stream().map(t -> t.tutor().tutorId()).toList(), from, cycle.end());
             for (var match:page) {
                 var tutor=match.tutor();
                 TutorFree common=free.get(tutor.tutorId());
@@ -306,7 +309,10 @@ public class MatchingRunService {
                         match.maxActiveClasses(),match.availableUntil(),need.cycleStartDate().plusDays(27))) continue;
                 var location=location(criteria,match);
                 if (!location.allowed()) continue;
-                var sessions=MatchingSchedule.sessions(need.cycleStartDate(),duration,need.frequency(),now,common.free(),preferred);
+                String scheduleMode = "IN_PERSON".equals(criteria.mode())
+                        || "BOTH".equals(criteria.mode()) && "IN_PERSON".equals(tutor.teachingMode()) ? "IN_PERSON" : "ONLINE";
+                var available = travel.free(common.free(), booked, tutor.tutorId(), scheduleMode, criteria.ward(), match.travelBufferMinutes());
+                var sessions=MatchingSchedule.sessions(need.cycleStartDate(),duration,need.frequency(),now,available,preferred);
                 if (sessions.isEmpty()) continue;
                 BigDecimal s=null;
                 if (semantic) {
@@ -316,7 +322,7 @@ public class MatchingRunService {
                     s=MatchingScore.semantic(cosine.get());
                 }
                 BigDecimal e=MatchingSchedule.e(tutor.experienceMonths());
-                BigDecimal a=MatchingSchedule.a(MatchingSchedule.fittingWindows(preferred,common.free(),duration),preferred.size());
+                BigDecimal a=MatchingSchedule.a(MatchingSchedule.fittingWindows(preferred,available,duration),preferred.size());
                 BigDecimal m=MatchingScore.preferences(criteria.goals(),criteria.curriculum(),criteria.styles(),
                         match.learningGoalsTaught(),match.curricula(),match.teachingStyles());
                 BigDecimal v=MatchingScore.rounded(match.v());
