@@ -31,6 +31,7 @@
 | FK-25 | Duyệt 10 frame Figma CR-017 (section `241:511`, AD04 `243:1516`) cùng câu chữ do S0 đặt, và duyệt phụ lục B danh sách chọn (`CR-017-danh-sach-chon.md`) như bản nháp. Bốn trạng thái phụ chưa vẽ làm theo mô tả trong đặc tả màn | Đính | 16/12/2026 |
 | FK-26 | Cho phép tải `model.onnx` (470.268.510 byte) và `tokenizer.json` (17.082.730 byte) của `intfloat/multilingual-e5-small` (thư mục `onnx/`, Hugging Face, MIT). S0 đã tải về `ai-worker/models/e5s-v1/` (không commit); SHA-256 `ca456c06b3a9505ddfd9131408916dd79290368331e7d76bb621f1cba6bc8665` và `0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39` | Đính | 16/12/2026 |
 | FK-27 | Duyệt kết quả CR-017 theo biên bản nghiệm thu vòng 2 (`docs/ai/progress/cr017-acceptance.md`, trên `a4d673d`) và các lựa chọn S0 ghi ở bảng "Manager chọn" ngày 16/12 (V68/V69, `SCHEDULE_CONFLICT` cho khoảng đệm, PH08 không có lời nhắn, "dưới 1 km (ước lượng)", danh mục `vn2025-v520`, V69 xóa dữ liệu matching cả khi có minimal hold). M10 chưa xong: B-v2 vẫn mặc định tới khi Đính gán nhãn và chạy bộ đánh giá | Đính | 16/12/2026 |
+| FK-28 | Bỏ qua M10 (gán nhãn và chạy bộ đánh giá `scripts/eval/cr017`). B-v2 giữ làm mặc định; S-v2 (AI) không được bật mặc định và báo cáo không nêu AI xếp hạng tốt hơn. Bộ đánh giá giữ trong repo, chưa có nhãn | Đính | 16/12/2026 |
 
 ## Manager chọn (Đính xem lại sau)
 Ghi mỗi quyết định một dòng: ngày, luồng, nội dung, căn cứ tài liệu.
