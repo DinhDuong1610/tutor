@@ -38,7 +38,7 @@ public class AcceptOfferService implements AcceptOffer {
     private record Offer(
             UUID id, UUID needId, UUID needVersionId, UUID tutorId, UUID profileId, long revision, String state,
             String goalSnapshot, int durationMinutes, int rateVnd60, int priceVndSession, Instant sentAt,
-            Instant expiresAt, String teachingMode, String wardCode) {}
+            Instant expiresAt, String teachingMode, String wardCode, Integer travelBufferMinutes) {}
 
     private record Need(UUID studentId, String status, UUID currentVersionId) {}
 
@@ -49,9 +49,10 @@ public class AcceptOfferService implements AcceptOffer {
     private final Parties parties;
     private final ResourceLocks resourceLocks;
     private final FunnelEvents evaluation;
+    private final TravelSchedules travel;
 
     AcceptOfferService(JdbcClient jdbc, TransactionTemplate tx, CommandReceipts receipts, Outbox outbox,
-            Parties parties, ResourceLocks resourceLocks, FunnelEvents evaluation) {
+            Parties parties, ResourceLocks resourceLocks, FunnelEvents evaluation, TravelSchedules travel) {
         this.jdbc = jdbc;
         this.tx = tx;
         this.receipts = receipts;
@@ -59,6 +60,7 @@ public class AcceptOfferService implements AcceptOffer {
         this.parties = parties;
         this.resourceLocks = resourceLocks;
         this.evaluation=evaluation;
+        this.travel=travel;
     }
 
     /**
@@ -124,7 +126,7 @@ public class AcceptOfferService implements AcceptOffer {
                 .param(ref.needId()).query(Need.class).single();
         Offer offer = jdbc.sql("""
                 select id, need_id, need_version_id, tutor_id, profile_id, revision, state, goal_snapshot,
-                       duration_minutes, rate_vnd_60 as rate_vnd60, price_vnd_session, sent_at, expires_at, teaching_mode, ward_code
+                       duration_minutes, rate_vnd_60 as rate_vnd60, price_vnd_session, sent_at, expires_at, teaching_mode, ward_code, travel_buffer_minutes
                 from class_offers where id = ? for update
                 """).param(offerId).query(Offer.class).single();
         // Need, offer, then the account, under FOR SHARE (INV-16; TX06 takes offer then account too): locked
@@ -154,7 +156,11 @@ public class AcceptOfferService implements AcceptOffer {
         requireSessionsAvailable(offerId, "STUDENT", need.studentId());
         requireSessionsAvailable(offerId, "TUTOR", offer.tutorId());
 
-        UUID classId = createClass(offer, need.studentId());
+        int buffer = travel.buffer(offer.tutorId(), offer.teachingMode(), offer.travelBufferMinutes());
+        var proposed = jdbc.sql("select lower(during) as start, upper(during) as end from offer_sessions where offer_id=? order by ordinal")
+                .param(offerId).query(MatchingSchedule.Interval.class).list();
+        travel.requireAvailable(offer.tutorId(), offer.teachingMode(), offer.wardCode(), buffer, proposed, null);
+        UUID classId = createClass(offer, need.studentId(), buffer);
         createGoal(classId, offer, parentId);
         jdbc.sql("""
                 insert into lesson_sessions(id, class_id, ordinal, during, state)
@@ -219,14 +225,15 @@ public class AcceptOfferService implements AcceptOffer {
         }
     }
 
-    private UUID createClass(Offer offer, UUID studentId) {
+    private UUID createClass(Offer offer, UUID studentId, int buffer) {
         UUID classId = UUID.randomUUID();
         jdbc.sql("""
                 insert into classes(id, originating_need_id, accepted_offer_id, student_id, tutor_id, status,
-                                    duration_minutes, price_vnd_session, teaching_mode, ward_code)
-                values (?, ?, ?, ?, ?, 'WAITING', ?, ?, ?, ?)
+                                    duration_minutes, price_vnd_session, teaching_mode, ward_code, travel_buffer_minutes)
+                values (?, ?, ?, ?, ?, 'WAITING', ?, ?, ?, ?, ?)
                 """).params(classId, offer.needId(), offer.id(), studentId, offer.tutorId(),
-                        offer.durationMinutes(), offer.priceVndSession(), offer.teachingMode(), offer.wardCode()).update();
+                        offer.durationMinutes(), offer.priceVndSession(), offer.teachingMode(), offer.wardCode(),
+                        "IN_PERSON".equals(offer.teachingMode()) ? buffer : null).update();
         return classId;
     }
 

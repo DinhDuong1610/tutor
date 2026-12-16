@@ -47,9 +47,10 @@ public class ScheduleChangeService {
     private final CommandReceipts receipts;
     private final Outbox outbox;
     private final IdGenerator ids;
+    private final TravelSchedules travel;
 
     ScheduleChangeService(ScheduleChangeRepository requests, JdbcClient jdbc, TransactionOperations tx,
-            Parties parties, ResourceLocks locks, CommandReceipts receipts, Outbox outbox, IdGenerator ids) {
+            Parties parties, ResourceLocks locks, CommandReceipts receipts, Outbox outbox, IdGenerator ids, TravelSchedules travel) {
         this.requests = requests;
         this.jdbc = jdbc;
         this.tx = tx;
@@ -58,6 +59,7 @@ public class ScheduleChangeService {
         this.receipts = receipts;
         this.outbox = outbox;
         this.ids = ids;
+        this.travel = travel;
     }
 
     public ChangeRequest get(Actor actor, UUID id) {
@@ -161,6 +163,8 @@ public class ScheduleChangeService {
                 validateWindow(new MatchingRunService.Window(r.start(), r.end()), c.durationMinutes(), now);
                 available("STUDENT", c.studentId(), r);
                 available("TUTOR", c.tutorId(), r);
+                travel.requireClassAvailable(c.id(), c.tutorId(), new MatchingSchedule.Interval(r.start(), r.end()),
+                        "RESCHEDULE".equals(r.kind()) ? s.id() : null);
                 result = apply(actor, c, s, r, receipt.id());
                 state = "APPLIED";
                 List<UUID> competing = jdbc.sql("""

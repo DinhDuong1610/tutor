@@ -103,12 +103,14 @@ public class OfferService {
     private final Clock clock;
     private final IdGenerator ids;
     private final FunnelEvents evaluation;
+    private final TravelSchedules travel;
 
     OfferService(OfferRepository offers, NeedRepository needs, MatchingRepository runs, ResourceLocks locks,
             Parties parties, CommandReceipts receipts, Outbox outbox, TransactionOperations transactions, Clock clock,
             IdGenerator ids, FunnelEvents evaluation,
-            ObjectProvider<TutorTeachingModes> modes) {
+            ObjectProvider<TutorTeachingModes> modes, TravelSchedules travel) {
         this.modes = modes;
+        this.travel = travel;
         this.offers = offers;
         this.needs = needs;
         this.runs = runs;
@@ -261,7 +263,8 @@ public class OfferService {
         offers.insert(new OfferRepository.NewOffer(offerId, needId, need.versionId(), candidate.tutorId(),
                 candidate.profileId(), candidate.tutorCalendarId(), run.studentCalendarId(), run.id(),
                 need.draft().goal(), duration, need.draft().frequencyPer7Days(), need.draft().cycleStartDate(),
-                tutor.rateVnd60(), price, now, deadline, sessions, teachingMode, "ONLINE".equals(teachingMode) ? null : need.draft().wardCode()));
+                tutor.rateVnd60(), price, now, deadline, sessions, teachingMode, "ONLINE".equals(teachingMode) ? null : need.draft().wardCode(),
+                "IN_PERSON".equals(teachingMode) ? parties.travelBufferMinutes(List.of(candidate.profileId())).getOrDefault(candidate.profileId(),30) : null));
         // Read by the notifications of TB-21 after commit; ids only (INV-63).
         outbox.publish("OFFER", offerId, "OFFER_SENT", Map.of("offerId", offerId), "OFFER_SENT:" + offerId);
         evaluation.publish("offer.sent",actor.accountId(),needId,offerId,"1","PENDING");
@@ -403,8 +406,9 @@ public class OfferService {
         List<UUID> offerIds = rows.stream().map(OfferRepository.Row::id).toList();
         Map<UUID, List<Interval>> sessions = offers.sessions(offerIds);
         Map<UUID, UUID> classes = offers.classes(offerIds);
-        var buffers=parties.travelBufferMinutes(rows.stream().filter(r -> "IN_PERSON".equals(r.teachingMode()))
-                .map(OfferRepository.Row::profileId).distinct().toList());
+        var buffers = rows.stream().filter(r -> "IN_PERSON".equals(r.teachingMode()) && r.travelBufferMinutes() == null)
+                .map(OfferRepository.Row::tutorId).distinct().collect(java.util.stream.Collectors.toMap(
+                        id -> id, travel::currentBuffer));
         Instant now = clock.instant();
         return rows.stream().map(row -> {
             // Q1: past its deadline a PENDING offer is EXPIRED to everyone, before the job writes it.
@@ -417,7 +421,7 @@ public class OfferService {
                     row.sentAt(), row.expiresAt(), overdue ? EXPIRED_REASON : row.reasonCode(),
                     classes.get(row.id()), new TeachingLocation(
                             row.teachingMode(), row.wardCode(), row.wardName()),
-                    "IN_PERSON".equals(row.teachingMode()) ? buffers.get(row.profileId()) : null);
+                    "IN_PERSON".equals(row.teachingMode()) ? row.travelBufferMinutes() != null ? row.travelBufferMinutes() : buffers.getOrDefault(row.tutorId(),30) : null);
         }).toList();
     }
 
