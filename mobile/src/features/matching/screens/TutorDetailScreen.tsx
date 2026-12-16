@@ -155,9 +155,8 @@ function MatchingTutorDetail({
                     value: `${candidate.priceVndSession.toLocaleString("vi-VN")} ₫`,
                     unit: `/ buổi ${loaded.need.data.draft.durationMinutes ?? 0}p`,
                   }}
-                >
-                  <Button title={`Gửi đề nghị cho ${candidate.tutor.displayName}`} onPress={onSendOffer} />
-                </StickyActionBar>
+                  primary={{ title: `Gửi đề nghị cho ${candidate.tutor.displayName}`, onPress: onSendOffer }}
+                />
               </>
             ) : (
               <>
