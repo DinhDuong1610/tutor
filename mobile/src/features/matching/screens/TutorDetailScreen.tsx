@@ -53,8 +53,10 @@ const VERIFIED_KIND_BADGE_LABELS: Record<VerificationKind, string> = {
  * contact, gender, base ward, or evidence (BR07, CR-017).
  */
 export function TutorDetailScreen(props: Props) {
-  return props.runId && props.needId
-    ? <MatchingTutorDetail {...props} runId={props.runId} needId={props.needId} />
+  const runId = props.runId?.trim() || undefined;
+  const needId = props.needId?.trim() || undefined;
+  return runId && needId
+    ? <MatchingTutorDetail {...props} runId={runId} needId={needId} />
     : <PublicTutorDetail tutorId={props.tutorId} onBack={props.onBack} />;
 }
 
@@ -94,7 +96,7 @@ function MatchingTutorDetail({
   now = () => new Date(),
 }: Props & { runId: string; needId: string }) {
   const run = useMatchingRun(runId);
-  const current = useTutorPublic(tutorId);
+  const current = useTutorPublic(tutorId, runId);
   const need = useNeed(needId);
   const students = useStudents();
   // A 404 on the current profile is a state of this screen (hidden or gone), not a failed read.

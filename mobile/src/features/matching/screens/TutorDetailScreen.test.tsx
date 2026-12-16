@@ -116,6 +116,7 @@ describe("PH07 Chi tiết gia sư công khai", () => {
       expect(screen.queryByRole("button", { name: "Gửi đề nghị" })).toBeNull();
       expect(screen.queryByText("Giờ chung trong chu kỳ")).toBeNull();
       expect(api.requests.map((r) => new URL(r.url).pathname)).toEqual([`/api/v1/tutors/${TUTOR_ID}/public-profile`]);
+      expect(new URL(api.requests[0].url).search).toBe("");
       expect(api.unexpected).toEqual([]);
     },
   );
@@ -152,6 +153,8 @@ describe("PH07 Chi tiết gia sư công khai", () => {
       expect(screen.getByText(text)).toBeTruthy();
     }
     expect(screen.queryByText(/Kết quả này đã cũ/)).toBeNull();
+    const profileReq = api.requests.find((r) => new URL(r.url).pathname.endsWith("/public-profile"));
+    expect(profileReq && new URL(profileReq.url).searchParams.get("runId")).toBe(RUN_ID);
     // "Gửi đề nghị" opens PH08 (#72).
     await act(async () => fireEvent.press(screen.getByRole("button", { name: "Gửi đề nghị" })));
     expect(onSendOffer).toHaveBeenCalled();

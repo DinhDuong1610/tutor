@@ -104,11 +104,11 @@ describe("CR-017 GS04 tutor availability confirmation", () => {
     expect(screen.queryByText("Lịch còn đúng không?")).toBeNull();
   });
 
-  it("updating and saving calendar counts as confirmation", async () => {
+  it("updating and saving calendar reads real confirmedAt from EffectiveCalendar without fabricating now()", async () => {
     mockApi({
       "GET /me/tutor-calendar": () => calendarResponse(3, MONDAY_EVENING, "2026-10-24T11:00:00Z"),
       "PUT /me/tutor-calendar": async (request) =>
-        calendarResponse(4, (await request.clone().json()).windows),
+        calendarResponse(4, (await request.clone().json()).windows, "2026-11-17T11:00:00Z"),
     });
 
     await renderScreen(<TutorCalendarScreen onBack={jest.fn()} now={NOW} />, {
@@ -128,7 +128,33 @@ describe("CR-017 GS04 tutor availability confirmation", () => {
     await press("Xác nhận lịch rảnh");
 
     await waitFor(() =>
-      expect(screen.getByText("Xác nhận lần cuối: 18/11/2026 · Hôm nay")).toBeOnTheScreen(),
+      expect(screen.getByText("Xác nhận lần cuối: 17/11/2026 · 1 ngày trước")).toBeOnTheScreen(),
     );
+  });
+
+  it("shows unknown confirmation text when GET returns confirmedAt: null and does not fabricate when PUT omits it", async () => {
+    mockApi({
+      "GET /me/tutor-calendar": () => calendarResponse(3, MONDAY_EVENING, null),
+      "PUT /me/tutor-calendar": async (request) =>
+        calendarResponse(4, (await request.clone().json()).windows, null),
+    });
+
+    await renderScreen(<TutorCalendarScreen onBack={jest.fn()} now={NOW} />, {
+      session: fakeSession("TUTOR"),
+    });
+
+    expect(await screen.findByText("Chưa rõ ngày xác nhận cuối.")).toBeOnTheScreen();
+
+    const addTuesday = screen.queryByRole("button", { name: "Thêm giờ, Thứ 3" }) ?? screen.getByRole("checkbox", { name: /^Thứ 3,/ });
+    await act(async () => fireEvent.press(addTuesday));
+    await act(async () => fireEvent.changeText(screen.getByLabelText("Từ"), "18:00"));
+    await act(async () => fireEvent.changeText(screen.getByLabelText("Đến"), "20:00"));
+    await press("Thêm khung giờ");
+
+    await press("Xem lại");
+    await press("Xác nhận lịch rảnh");
+
+    expect(await screen.findByText("Đã xác nhận lịch rảnh. Phụ huynh tìm gia sư sẽ thấy các giờ này.")).toBeOnTheScreen();
+    expect(screen.getByText("Chưa rõ ngày xác nhận cuối.")).toBeOnTheScreen();
   });
 });

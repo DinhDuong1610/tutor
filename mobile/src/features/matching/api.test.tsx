@@ -8,6 +8,7 @@ import {
   EMBEDDING_WAIT_MAX_MS,
   useCreateMatchingRun,
   useHideTutorForNeed,
+  useTutorPublic,
   type CreateMatchingRunOptions,
   type MatchingRun,
 } from "./api";
@@ -248,6 +249,40 @@ describe("CR-017 matching API hooks", () => {
       expect(posts[1].headers.get("Idempotency-Key")).toBe(
         posts[0].headers.get("Idempotency-Key"),
       );
+      expect(server.unexpected).toEqual([]);
+    });
+  });
+
+  describe("useTutorPublic", () => {
+    const publicProfile = {
+      tutorId: TUTOR_ID,
+      profileVersionId: "8c4d1a0f-9bc8-41fe-8b1a-3e8a7d9c6f76",
+      displayName: "Nguyễn Thị Lan",
+      description: "Dạy đại số lớp 8.",
+      rateVnd60: 250000,
+      experienceMonths: 24,
+      experienceLabel: "SELF_DECLARED" as const,
+      verificationScopes: ["MATH8_ALGEBRA"],
+    };
+
+    it("passes runId query parameter only when provided and keeps cache separate from direct reads", async () => {
+      server = mockApi({
+        "GET /tutors/{tutorId}/public-profile": () => json(200, publicProfile),
+      });
+
+      const { wrapper } = createWrapper();
+      const direct = await renderHook(() => useTutorPublic(TUTOR_ID), { wrapper });
+      await waitFor(() => expect(direct.result.current.data?.displayName).toBe("Nguyễn Thị Lan"));
+
+      const fromRun = await renderHook(() => useTutorPublic(TUTOR_ID, RUN_ID), { wrapper });
+      await waitFor(() => expect(fromRun.result.current.data?.displayName).toBe("Nguyễn Thị Lan"));
+
+      const emptyRun = await renderHook(() => useTutorPublic(TUTOR_ID, "  "), { wrapper });
+      await waitFor(() => expect(emptyRun.result.current.data?.displayName).toBe("Nguyễn Thị Lan"));
+
+      expect(server.requests).toHaveLength(2);
+      expect(new URL(server.requests[0].url).search).toBe("");
+      expect(new URL(server.requests[1].url).searchParams.get("runId")).toBe(RUN_ID);
       expect(server.unexpected).toEqual([]);
     });
   });

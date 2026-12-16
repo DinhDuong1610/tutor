@@ -239,9 +239,20 @@ export function useMatchingRun(runId: string) {
 }
 
 /** getTutorPublic: the tutor's current approved public profile, never contacts or evidence (BR07). */
-export function useTutorPublic(tutorId: string) {
+export function useTutorPublic(tutorId: string, runId?: string) {
+  const normalizedRunId = runId?.trim() || undefined;
   return useQuery({
-    queryKey: ["tutors", "public", tutorId] as const,
-    queryFn: () => call(api.GET("/tutors/{tutorId}/public-profile", { params: { path: { tutorId } } })),
+    queryKey: normalizedRunId
+      ? (["tutors", "public", tutorId, normalizedRunId] as const)
+      : (["tutors", "public", tutorId] as const),
+    queryFn: () =>
+      call(
+        api.GET("/tutors/{tutorId}/public-profile", {
+          params: {
+            path: { tutorId },
+            ...(normalizedRunId ? { query: { runId: normalizedRunId } } : {}),
+          },
+        }),
+      ),
   });
 }

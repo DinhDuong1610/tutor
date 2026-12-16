@@ -24,9 +24,9 @@ import { colors, fonts, minTouchSize, radius, spacing, typography } from "@/shar
 import { useCreateMatchingRun, useHideTutorForNeed, type Candidate } from "../api";
 import { ChildOfNeed } from "../components/ChildOfNeed";
 import {
+  candidateReasons,
   commonScheduleText,
   formatDistanceKm,
-  reasonSourceTag,
   sessionDate,
   sessionTime,
   shownReasons,
@@ -495,7 +495,8 @@ function TutorCard({
 }) {
   const { tutor } = candidate;
   const verified = verifiedText(tutor.verificationScopes);
-  const reasons = shownReasons(candidate.reasons);
+  const allReasons = candidateReasons(candidate);
+  const reasons = shownReasons(allReasons);
   const [showAllReasons, setShowAllReasons] = useState(false);
   const distanceLabel =
     showDistance && candidate.distanceKm !== null && candidate.distanceKm !== undefined
@@ -532,33 +533,30 @@ function TutorCard({
       {pinned ? (
         <View style={styles.pinnedBox}>
           <Text style={styles.pinnedText}>
-            {candidate.reasons[0] ?? (childName ? `Đã dạy ${childName} trước đây` : "Gia sư cũ của con")}
+            {allReasons[0]?.text ?? (childName ? `Đã dạy ${childName} trước đây` : "Gia sư cũ của con")}
           </Text>
         </View>
       ) : (
         <PaperSheet style={styles.whyBox}>
           <Text style={styles.whyTitle}>Vì sao gợi ý</Text>
-          {candidate.reasons.length === 0 ? (
+          {allReasons.length === 0 ? (
             <Text style={styles.cardBody}>{tutor.description || "Đáp ứng đủ điều kiện nhu cầu."}</Text>
           ) : (
             <>
-              {(showAllReasons ? candidate.reasons : reasons.lines).map((line, index) => {
-                const source = reasonSourceTag(line, tutor.verifiedKinds);
-                return (
-                  <View key={index} style={styles.reasonRow}>
-                    <Text style={styles.reasonText}>{`• ${line}`}</Text>
-                    {source === "verified" ? (
-                      <View style={styles.badgeVerified}>
-                        <Text style={styles.badgeVerifiedText}>đã xác minh</Text>
-                      </View>
-                    ) : source === "self" ? (
-                      <View style={styles.badgeSelf}>
-                        <Text style={styles.badgeSelfText}>tự khai</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                );
-              })}
+              {(showAllReasons ? allReasons : reasons.lines).map((item, index) => (
+                <View key={index} style={styles.reasonRow}>
+                  <Text style={styles.reasonText}>{`• ${item.text}`}</Text>
+                  {item.sourceTag === "verified" ? (
+                    <View style={styles.badgeVerified}>
+                      <Text style={styles.badgeVerifiedText}>đã xác minh</Text>
+                    </View>
+                  ) : item.sourceTag === "self" ? (
+                    <View style={styles.badgeSelf}>
+                      <Text style={styles.badgeSelfText}>tự khai</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ))}
               {reasons.more && !showAllReasons ? (
                 <Pressable
                   accessibilityRole="button"
