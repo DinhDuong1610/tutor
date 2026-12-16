@@ -35,7 +35,7 @@ function daysBetweenYmd(earlierYmd: string, laterYmd: string): number {
 
 function readConfirmedAt(data: CalendarRevision["data"] | null | undefined): string | null {
   if (!data || typeof data !== "object") return null;
-  const candidate = (data as { confirmedAt?: string | null }).confirmedAt;
+  const candidate = data.confirmedAt;
   return typeof candidate === "string" && candidate.trim().length > 0 ? candidate : null;
 }
 
@@ -88,6 +88,7 @@ function CalendarEditor({
   // the tutor is editing. It moves to the server's answer after a save, or to the newest one on "Tải lại".
   const [base, setBase] = useState<CalendarRevision | null>(latest);
   const [seenEtag, setSeenEtag] = useState<string | null>(latest?.etag ?? null);
+  const [seenConfirmedAt, setSeenConfirmedAt] = useState<string | null>(readConfirmedAt(latest?.data ?? null));
   const stored = base?.data.windows ?? [];
   const read = readWeek(stored, today);
   const [value, setValue] = useState<WeekPattern>(read.available);
@@ -97,11 +98,26 @@ function CalendarEditor({
 
   const hasChanges = !sameWeek(value, read.available);
   const newestEtag = latest?.etag ?? null;
+  const newestConfirmedAt = readConfirmedAt(latest?.data ?? null);
   if (newestEtag !== seenEtag) {
     setSeenEtag(newestEtag);
-    if (latest && !hasChanges && save.state !== "sending" && save.state !== "unknown") {
+    setSeenConfirmedAt(newestConfirmedAt);
+    if (
+      latest &&
+      latest.data.version >= (base?.data.version ?? 0) &&
+      !hasChanges &&
+      save.state !== "sending" &&
+      save.state !== "unknown"
+    ) {
       setBase(latest);
       setValue(readWeek(latest.data.windows, today).available);
+      setConfirmedAtOverride(null);
+    }
+  } else if (newestConfirmedAt !== seenConfirmedAt) {
+    setSeenConfirmedAt(newestConfirmedAt);
+    if (latest && base && latest.etag === base.etag) {
+      setBase({ ...base, data: { ...base.data, confirmedAt: latest.data.confirmedAt } });
+      setConfirmedAtOverride(null);
     }
   }
 
@@ -126,8 +142,9 @@ function CalendarEditor({
     if (!saved) return;
     setBase(saved);
     setSeenEtag(saved.etag);
+    setSeenConfirmedAt(readConfirmedAt(saved.data));
     setValue(readWeek(saved.data.windows, today).available);
-    setConfirmedAtOverride(readConfirmedAt(saved.data) ?? now().toISOString());
+    setConfirmedAtOverride(null);
     confirmAvailability.reset();
     onStep("edit");
   };
@@ -157,7 +174,8 @@ function CalendarEditor({
     if (result.isSuccess && result.data !== undefined) {
       setBase(result.data);
       setSeenEtag(result.data?.etag ?? null);
-      setConfirmedAtOverride(readConfirmedAt(result.data?.data ?? null));
+      setSeenConfirmedAt(readConfirmedAt(result.data?.data ?? null));
+      setConfirmedAtOverride(null);
       save.reset();
       confirmAvailability.reset();
       onStep("edit");

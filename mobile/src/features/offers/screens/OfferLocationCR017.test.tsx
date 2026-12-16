@@ -299,6 +299,56 @@ describe("CR-017 PH08 & GS05 offer location flows", () => {
     assertMobileA11y();
   });
 
+  it.each([45, 0])(
+    "GS05 ReceivedOfferScreen reads Offer.travelBufferMinutes (%i) when present",
+    async (travelBufferMinutes) => {
+      const inPersonOffer = makeOffer({ travelBufferMinutes });
+      mockApi({
+        "GET /offers/{offerId}": () => withEtag(inPersonOffer, 1),
+      });
+
+      await renderScreen(
+        <ReceivedOfferScreen
+          offerId={OFFER_ID}
+          onBack={jest.fn()}
+          onOpenClass={jest.fn()}
+          onOffers={jest.fn()}
+          now={NOW}
+        />,
+        { session: fakeSession("TUTOR") },
+      );
+
+      expect(
+        await screen.findByText(
+          `Số nhà trao đổi sau khi chốt lớp. Lịch đã tính ${travelBufferMinutes} phút đệm di chuyển của bạn.`,
+        ),
+      ).toBeOnTheScreen();
+      assertMobileA11y();
+    },
+  );
+
+  it("GS05 ReceivedOfferScreen falls back to 30 minutes when travelBufferMinutes is null", async () => {
+    const inPersonOffer = makeOffer({ travelBufferMinutes: null });
+    mockApi({
+      "GET /offers/{offerId}": () => withEtag(inPersonOffer, 1),
+    });
+
+    await renderScreen(
+      <ReceivedOfferScreen
+        offerId={OFFER_ID}
+        onBack={jest.fn()}
+        onOpenClass={jest.fn()}
+        onOffers={jest.fn()}
+        now={NOW}
+      />,
+      { session: fakeSession("TUTOR") },
+    );
+
+    expect(
+      await screen.findByText("Số nhà trao đổi sau khi chốt lớp. Lịch đã tính 30 phút đệm di chuyển của bạn."),
+    ).toBeOnTheScreen();
+  });
+
   it("GS05 ReceivedOffersScreen formats location on each offer card", async () => {
     const offers = [
       makeOffer({ id: OFFER_ID, goalSnapshot: "Lớp học trực tiếp tại nhà" }),

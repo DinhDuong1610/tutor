@@ -481,6 +481,43 @@ describe("PH06 Kết quả và so sánh gia sư", () => {
     }
   });
 
+  it("CR-017 uses structured reasonItems sources (VERIFIED, SELF_DECLARED, SYSTEM) when provided", async () => {
+    const withReasonItems = candidate(
+      1,
+      "Phạm Minh Đức",
+      ["Lý do cũ không dùng"],
+      {
+        reasonItems: [
+          { text: "Chứng chỉ chuyên môn hợp lệ.", source: "VERIFIED" },
+          { text: "Kinh nghiệm 18 tháng.", source: "SELF_DECLARED" },
+          { text: "Giá 375.000 ₫ một buổi 90 phút.", source: "SYSTEM" },
+          { text: "Dạy sát sách giáo khoa Kết nối tri thức.", source: "SELF_DECLARED" },
+        ],
+      },
+    );
+    withReasonItems.tutor.verifiedKinds = ["DEGREE", "EXPERIENCE"];
+    server = mockApi({
+      "GET /needs/{needId}": () => withEtag(need()),
+      "GET /students": students,
+      "POST /needs/{needId}/matching-runs": () => json(202, run([withReasonItems])),
+    });
+    await renderMatches(() => NOW, true);
+
+    expect(await screen.findByText("Phạm Minh Đức")).toBeOnTheScreen();
+    expect(screen.getByText("• Chứng chỉ chuyên môn hợp lệ.")).toBeOnTheScreen();
+    expect(screen.getByText("• Kinh nghiệm 18 tháng.")).toBeOnTheScreen();
+    expect(screen.getByText("• Giá 375.000 ₫ một buổi 90 phút.")).toBeOnTheScreen();
+    expect(screen.queryByText("• Dạy sát sách giáo khoa Kết nối tri thức.")).toBeNull();
+    expect(screen.queryByText("• Lý do cũ không dùng")).toBeNull();
+    expect(screen.getAllByText("đã xác minh")).toHaveLength(1);
+    expect(screen.getAllByText("tự khai")).toHaveLength(1);
+
+    await press("Xem thêm lý do gợi ý Phạm Minh Đức");
+    expect(screen.getByText("• Dạy sát sách giáo khoa Kết nối tri thức.")).toBeOnTheScreen();
+    expect(screen.getAllByText("tự khai")).toHaveLength(2);
+    assertMobileA11y();
+  });
+
   it("results of a version the need has moved past are kept for reference, with a search from the current one", async () => {
     server = mockApi({
       "GET /needs/{needId}": () => withEtag(need("CONFIRMED", NEW_VERSION, 4)),

@@ -98,11 +98,41 @@ export function verifiedLabels(scopes: readonly string[]): { labels: string[]; m
 
 export const MAX_REASONS = 3;
 
+export type ReasonSourceTag = "verified" | "self" | null;
+export type ReasonItemView = { text: string; sourceTag: ReasonSourceTag };
+
+const REASON_SOURCE_TAG: Record<"VERIFIED" | "SELF_DECLARED" | "SYSTEM", ReasonSourceTag> = {
+  VERIFIED: "verified",
+  SELF_DECLARED: "self",
+  SYSTEM: null,
+};
+
 /** The reasons the card lists: the first three, then "và n lý do khác" (PH06.md, Hành vi). */
-export function shownReasons(reasons: readonly string[]): { lines: string[]; more: string | null } {
+export function shownReasons<T>(reasons: readonly T[]): { lines: T[]; more: string | null } {
   const lines = reasons.slice(0, MAX_REASONS);
   const rest = reasons.length - lines.length;
   return { lines, more: rest > 0 ? `và ${rest} lý do khác` : null };
+}
+
+/**
+ * Resolves candidate reasons with their source tag, using structured `reasonItems` when the server
+ * provides them and falling back to `reasons` + `reasonSourceTag` for older payloads.
+ */
+export function candidateReasons(candidate: {
+  reasons: readonly string[];
+  reasonItems?: readonly { text: string; source: "VERIFIED" | "SELF_DECLARED" | "SYSTEM" }[];
+  tutor: { verifiedKinds?: readonly ("DEGREE" | "EXPERIENCE" | "CRIMINAL_RECORD")[] };
+}): ReasonItemView[] {
+  if (candidate.reasonItems && candidate.reasonItems.length > 0) {
+    return candidate.reasonItems.map((item) => ({
+      text: item.text,
+      sourceTag: REASON_SOURCE_TAG[item.source] ?? null,
+    }));
+  }
+  return candidate.reasons.map((text) => ({
+    text,
+    sourceTag: reasonSourceTag(text, candidate.tutor.verifiedKinds),
+  }));
 }
 
 /** Formats ward-centroid distance in km with one Vietnamese decimal (`2,4`). */

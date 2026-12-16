@@ -1,4 +1,5 @@
 import {
+  candidateReasons,
   commonScheduleText,
   detailScheduleText,
   formatDistanceKm,
@@ -100,5 +101,34 @@ describe("PH06 card text", () => {
     expect(reasonSourceTag("Đã xác minh: Toán 8 đại số.")).toBe("verified");
     expect(reasonSourceTag("Có dạy mục tiêu củng cố bài trên lớp")).toBe("self");
     expect(reasonSourceTag("Khớp 2/2 khung giờ ưu tiên.")).toBeNull();
+  });
+
+  it("prefers structured reasonItems over text heuristics when present, and falls back when omitted", () => {
+    expect(
+      candidateReasons({
+        reasons: ["fallback"],
+        reasonItems: [
+          { text: "Đã kiểm hồ sơ chuyên môn.", source: "VERIFIED" },
+          { text: "Kinh nghiệm 36 tháng.", source: "SELF_DECLARED" },
+          { text: "Khớp 2/2 khung giờ ưu tiên.", source: "SYSTEM" },
+        ],
+        tutor: { verifiedKinds: ["EXPERIENCE"] },
+      }),
+    ).toEqual([
+      { text: "Đã kiểm hồ sơ chuyên môn.", sourceTag: "verified" },
+      { text: "Kinh nghiệm 36 tháng.", sourceTag: "self" },
+      { text: "Khớp 2/2 khung giờ ưu tiên.", sourceTag: null },
+    ]);
+
+    expect(
+      candidateReasons({
+        reasons: ["Bằng sư phạm Toán", "Kinh nghiệm 24 tháng (tự khai).", "Khớp 2/2 khung giờ ưu tiên."],
+        tutor: { verifiedKinds: ["DEGREE"] },
+      }),
+    ).toEqual([
+      { text: "Bằng sư phạm Toán", sourceTag: "verified" },
+      { text: "Kinh nghiệm 24 tháng (tự khai).", sourceTag: "self" },
+      { text: "Khớp 2/2 khung giờ ưu tiên.", sourceTag: null },
+    ]);
   });
 });

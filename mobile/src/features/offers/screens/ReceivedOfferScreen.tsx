@@ -212,7 +212,9 @@ function Detail({
               {`⌖ Học trực tiếp tại ${offer.location.wardName?.trim() || (offer.location.wardCode ? `Mã xã/phường ${offer.location.wardCode}` : "khu vực đã chọn")}`}
             </Text>
             <Text style={styles.locationHint}>
-              Số nhà trao đổi sau khi chốt lớp. Lịch đã tính 30 phút đệm di chuyển của bạn.
+              {offer.travelBufferMinutes != null
+                ? `Số nhà trao đổi sau khi chốt lớp. Lịch đã tính ${offer.travelBufferMinutes} phút đệm di chuyển của bạn.`
+                : "Số nhà trao đổi sau khi chốt lớp. Lịch đã tính 30 phút đệm di chuyển của bạn."}
             </Text>
           </View>
         ) : null}
