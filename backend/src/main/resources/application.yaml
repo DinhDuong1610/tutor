@@ -33,6 +33,9 @@ logging:
     json:
       customizer: com.tutorbridge.platform.web.LogRedaction
 tutorbridge:
+  divisions:
+    # Full 2025 catalog (34 provinces, 3321 wards); tests override with demo-1.
+    catalog-version: ${TB_DIVISION_CATALOG:vn2025-v520}
   internal:
     # Lowercase hex SHA-256 of each valid worker token, comma separated (two during rotation).
     # Empty, the default: /internal/v1 answers 401 to everyone.

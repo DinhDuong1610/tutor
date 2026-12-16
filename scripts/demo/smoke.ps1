@@ -297,7 +297,7 @@ try {
         $n = if ($open.Count) { Invoke-Api PH-A GET "/needs/$($open[0].id)" } else { $null }
         foreach ($mode in @('ONLINE','BOTH','IN_PERSON')) {
             $draft = @{goal="$tag Practice algebra with step by step exercises";budgetVndSession=200000;durationMinutes=90;frequencyPer7Days=1;cycleStartDate=$start.ToString('yyyy-MM-dd');teachingMode=$mode;learningGoals=@('FOUNDATION');curriculum='KET_NOI_TRI_THUC';teachingStyles=@('PATIENT_EXPLAINING')}
-            if ($mode -ne 'ONLINE') { $draft.wardCode='00001' }
+            if ($mode -ne 'ONLINE') { $draft.wardCode='00004' }
             if ($null -eq $n) {
                 $n = Invoke-Api PH-A POST "/students/$($student.id)/needs" $draft -Expected @(201)
             } else {

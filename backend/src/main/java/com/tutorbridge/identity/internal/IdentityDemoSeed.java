@@ -89,7 +89,7 @@ public class IdentityDemoSeed implements LocalSeed {
         UUID profile=id(key+"-profile"), verification=id(key+"-verification");
         if (jdbc.sql("select count(*) from tutor_profiles where id=?").param(profile).query(Integer.class).single()>0) return;
         // Codes from the shipped catalog; identity never reads classes-owned geographic tables.
-        String ward="00001", outside="79";
+        String ward="00004", outside="79";
         jdbc.sql("""
                 insert into tutor_profiles(id,tutor_id,version,status,description,experience_months,rate_vnd_60,current,
                     teaching_mode,base_ward_code,teaching_area_kind,teaching_division_codes,gender_self_declared,

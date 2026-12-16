@@ -63,7 +63,7 @@ class DemoSeedTest extends HttpTest {
                     .param(IdentityDemoSeed.id(key+"-verification")).query(Integer.class).single()).isEqualTo(1);
         }
         for(String key:List.of("M9-in-person","M9-both")) {
-            assertThat(jdbc.sql("select ward_code from need_versions where id=?").param(IdentityDemoSeed.id(key+"-version")).query(String.class).single()).isEqualTo("00001");
+            assertThat(jdbc.sql("select ward_code from need_versions where id=?").param(IdentityDemoSeed.id(key+"-version")).query(String.class).single()).isEqualTo("00004");
             assertThat(jdbc.sql("select count(*) from embedding_tasks where subject_kind='NEED_VERSION' and subject_id=? and state='QUEUED'")
                     .param(IdentityDemoSeed.id(key+"-version")).query(Integer.class).single()).isEqualTo(1);
         }
@@ -84,8 +84,6 @@ class DemoSeedTest extends HttpTest {
 
     @Test void M9_matching_seed_excludes_outside_area_pending_vectors_and_hidden_tutor() throws Exception {
         seedMatching();
-        // Controlled test geometry only, rolled back with this test. Production seed never invents coordinates.
-        jdbc.sql("update admin_divisions set latitude=21,longitude=105 where code='00001'").update();
         var parent=new Actor(IdentityDemoSeed.id("PH-B"),Actor.Role.PARENT,UUID.randomUUID());
         var outsider=new Actor(IdentityDemoSeed.id("PH-A"),Actor.Role.PARENT,UUID.randomUUID());
         var need=IdentityDemoSeed.id("M9-in-person");

@@ -1,4 +1,6 @@
 code,name,level,province_code,latitude,longitude
 01,Thành phố Hà Nội,PROVINCE,,,
 79,Thành phố Hồ Chí Minh,PROVINCE,,,
-00001,Phường Ba Đình,WARD,01,,
+00001,Phường tổng hợp 00001 (chỉ dùng cho test),WARD,01,,
+00004,Phường Ba Đình,WARD,01,21.03853,105.83806
+00008,Phường Ngọc Hà,WARD,01,21.03812,105.81631

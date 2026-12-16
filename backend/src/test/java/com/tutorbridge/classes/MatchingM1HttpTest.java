@@ -73,10 +73,13 @@ class MatchingM1HttpTest extends HttpTest {
         long before=jdbc.sql("select count(*) from admin_divisions where catalog_version='demo-1'").query(Long.class).single();
         loader.run(new org.springframework.boot.DefaultApplicationArguments());
         loader.run(new org.springframework.boot.DefaultApplicationArguments());
-        assertThat(before).isEqualTo(3);
+        assertThat(before).isEqualTo(5);
         assertThat(jdbc.sql("select count(*) from admin_divisions where catalog_version='demo-1'").query(Long.class).single()).isEqualTo(before);
-        assertThat(jdbc.sql("select count(*) from admin_divisions where catalog_version='demo-1' and latitude is null and longitude is null")
-                .query(Long.class).single()).isEqualTo(before);
+        // Provinces and the synthetic test ward 00001 carry no centroid; only rows copied from vn2025-v520.csv do.
+        assertThat(jdbc.sql("select code from admin_divisions where catalog_version='demo-1' and latitude is null and longitude is null order by code")
+                .query(String.class).list()).containsExactly("00001","01","79");
+        assertThat(jdbc.sql("select latitude||','||longitude from admin_divisions where code='00004'").query(String.class).single())
+                .isEqualTo("21.03853,105.83806");
     }
 
     private UUID student(Actor parent) {
@@ -300,7 +303,7 @@ class MatchingM1HttpTest extends HttpTest {
                 "\"acceptUnchangedTerms\":true","\"acceptUnchangedTerms\":true,\"teachingMode\":\"IN_PERSON\"");
         String sendKey=UUID.randomUUID().toString();
         var sent=fx.send(scenario.parent(),scenario.need().id(),sendKey,"\"2\"",input)
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.location.wardName").value("Phường Ba Đình"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.location.wardName").value("Phường tổng hợp 00001 (chỉ dùng cho test)"))
                 .andExpect(jsonPath("$.location.teachingMode").value("IN_PERSON"))
                 .andExpect(jsonPath("$.travelBufferMinutes").value(45));
         UUID offer=OfferHttpFixture.id(sent);
@@ -319,14 +322,14 @@ class MatchingM1HttpTest extends HttpTest {
                         .header("Idempotency-Key",key).header("If-Match","\"1\"").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"acceptUnchangedTerms\":true}"))
                 .andExpect(status().isCreated()).andExpect(Contract.matches())
-                .andExpect(jsonPath("$.location.wardName").value("Phường Ba Đình"));
+                .andExpect(jsonPath("$.location.wardName").value("Phường tổng hợp 00001 (chỉ dùng cho test)"));
         String classId=JsonPath.read(accepted.andReturn().getResponse().getContentAsString(),"$.id");
         assertThat(jdbc.sql("select travel_buffer_minutes from classes where id=?").param(UUID.fromString(classId))
                 .query(Integer.class).single()).isEqualTo(45);
         mvc.perform(get("/api/v1/classes/"+classId).with(sessions().as(scenario.parent())))
                 .andExpect(status().isOk()).andExpect(Contract.matches()).andExpect(jsonPath("$.location.teachingMode").value("IN_PERSON"));
         fx.send(scenario.parent(),scenario.need().id(),sendKey,"\"2\"",input).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.location.wardName").value("Phường Ba Đình"));
+                .andExpect(jsonPath("$.location.wardName").value("Phường tổng hợp 00001 (chỉ dùng cho test)"));
         fx.send(scenario.parent(),scenario.need().id(),sendKey,"\"2\"",input.replace("IN_PERSON","ONLINE"))
                 .andExpect(status().isConflict());
     }

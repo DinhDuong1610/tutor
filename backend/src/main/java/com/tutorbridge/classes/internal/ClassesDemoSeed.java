@@ -67,8 +67,8 @@ public class ClassesDemoSeed implements LocalSeed {
     private void matchingNeed(String key,String student,String mode,OffsetDateTime now) {
         if (jdbc.sql("select count(*) from learning_needs where id=? or (student_id=? and status<>'CLOSED')")
                 .params(id(key),id(student)).query(Integer.class).single()>0) return;
-        String ward="00001";
-        if (!divisions.isWard(ward)) throw new IllegalStateException("Demo seed requires active catalog ward 00001");
+        String ward="00004";
+        if (!divisions.isWard(ward)) throw new IllegalStateException("Demo seed requires active catalog ward 00004");
         divisions.bindActiveCatalog();
         jdbc.sql("insert into learning_needs(id,student_id,status) values (?,?,'CONFIRMED')").params(id(key),id(student)).update();
         jdbc.sql("""
