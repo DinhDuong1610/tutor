@@ -25,6 +25,7 @@ public class PrivacyPurgeService {
     private final com.tutorbridge.materials.worker.api.WorkerErasure worker;
     private final com.tutorbridge.classes.api.ClassesErasure classes;
     private final LearningErasure learning;
+    private final com.tutorbridge.classes.api.Embeddings embeddings;
     private final PrivacyCreationService creation;
     private final Notifications notifications;
     private final Clock clock;
@@ -35,10 +36,11 @@ public class PrivacyPurgeService {
             IdentityPurgeErasure identity,PlanningErasure planning,LearningErasure learning,
             PrivacyCreationService creation,Notifications notifications,Clock clock,ErasureRestoreGate gate,
             com.tutorbridge.materials.worker.api.WorkerErasure worker,com.tutorbridge.classes.api.ClassesErasure classes,AuditEvents audit,
-            com.tutorbridge.identity.api.AdminCapabilities capabilities) {
+            com.tutorbridge.identity.api.AdminCapabilities capabilities,com.tutorbridge.classes.api.Embeddings embeddings) {
         this.jdbc=jdbc; this.tx=tx; this.sources=sources; this.identity=identity; this.planning=planning;
         this.learning=learning; this.creation=creation; this.notifications=notifications; this.clock=clock; this.gate=gate; this.worker=worker; this.classes=classes; this.audit=audit;
         this.capabilities=capabilities;
+        this.embeddings=embeddings;
     }
     public int sweep() {
         if (!gate.ready()) return 0;
@@ -184,6 +186,7 @@ public class PrivacyPurgeService {
                             """).params(w.request(),w.attempt()).query(Boolean.class).single() || retained(w.request())!=w.held())
                         throw new IllegalStateException("Erasure lease or retention decision changed");
                     classes.purgePersonalData(w.request());
+                    embeddings.purgeForErasure(w.request());
                     UUID classAfter=null;
                     for (;;) {
                         var page=jdbc.sql("""
