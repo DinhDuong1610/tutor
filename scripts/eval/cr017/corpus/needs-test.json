@@ -1,0 +1,696 @@
+{
+ "provenance": "Tổng hợp do agent soạn ngày 16/12/2026, chờ Đính duyệt; không phải dữ liệu người thật",
+ "split": "test",
+ "needs": [
+  {
+   "id": "NT01",
+   "goal": "Con lớp 8 mất gốc phần hằng đẳng thức, làm bài hay sai dấu, cần giảng lại từ đầu.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "FOUNDATION"
+   ],
+   "curriculum": "KET_NOI_TRI_THUC",
+   "teaching_styles": [
+    "PATIENT_EXPLAINING"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 280000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "MON_1800",
+    "TUE_1800"
+   ]
+  },
+  {
+   "id": "NT02",
+   "goal": "Con muốn thi học sinh giỏi, cần luyện đề khó và chứng minh hình học chặt chẽ.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "ADVANCED",
+    "GIFTED_EXAM"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "STRUCTURED_STRICT"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 350000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "FRI_1800",
+    "SAT_0900"
+   ]
+  },
+  {
+   "id": "NT03",
+   "goal": "Kèm bài tập và chuẩn bị kiểm tra giữa kỳ, giáo viên vui vẻ để con có hứng thú.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "CONSOLIDATE"
+   ],
+   "curriculum": "CHAN_TROI_SANG_TAO",
+   "teaching_styles": [
+    "ENCOURAGING"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 200000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "WED_1800",
+    "THU_1800"
+   ]
+  },
+  {
+   "id": "NT04",
+   "goal": "Ôn thi vào lớp 10, muốn gia sư có kinh nghiệm luyện đề và theo dõi sát điểm số.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "GRADE10_ENTRANCE"
+   ],
+   "curriculum": "KET_NOI_TRI_THUC",
+   "teaching_styles": [
+    "PRACTICE_FOCUSED",
+    "STRUCTURED_STRICT"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 330000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "SAT_1500",
+    "SUN_0900"
+   ]
+  },
+  {
+   "id": "NT05",
+   "goal": "Con học chương trình quốc tế, cần gia sư dạy Toán song song với chương trình Việt Nam.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "CONSOLIDATE",
+    "ADVANCED"
+   ],
+   "curriculum": "INTERNATIONAL",
+   "teaching_styles": [
+    "INTERACTIVE"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 300000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "TUE_1800",
+    "WED_1800",
+    "THU_1800"
+   ]
+  },
+  {
+   "id": "NT06",
+   "goal": "Bé nhút nhát, muốn gia sư nữ kiên nhẫn dạy lại phương trình bậc nhất và bài toán có lời văn.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "FOUNDATION"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "tutor_gender_required": "FEMALE",
+   "criminal_record_required": false,
+   "budget_vnd_session": 260000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "THU_1800",
+    "FRI_1800"
+   ]
+  },
+  {
+   "id": "NT07",
+   "goal": "Giá thấp nhất có thể, cần người kèm bài tập về nhà cho con học trung bình.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "CONSOLIDATE"
+   ],
+   "curriculum": null,
+   "teaching_styles": [],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 150000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900",
+    "SUN_1900"
+   ]
+  },
+  {
+   "id": "NT08",
+   "goal": "Ôn tập cuối kỳ một, tập trung hình học và đa thức, làm nhiều đề mẫu.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "CONSOLIDATE",
+    "GRADE10_ENTRANCE"
+   ],
+   "curriculum": "CANH_DIEU",
+   "teaching_styles": [
+    "PRACTICE_FOCUSED"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 260000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "FRI_1800"
+   ]
+  },
+  {
+   "id": "NT09",
+   "goal": "Muốn gia sư nam dạy nâng cao, giao bài khó và chấm kỹ lời giải của con.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "ADVANCED"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "STRUCTURED_STRICT",
+    "INTERACTIVE"
+   ],
+   "tutor_gender_required": "MALE",
+   "criminal_record_required": false,
+   "budget_vnd_session": 320000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "WED_1800",
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500"
+   ]
+  },
+  {
+   "id": "NT10",
+   "goal": "Con học lệch, giỏi đại số nhưng yếu hình, muốn lấy lại gốc hình học lớp 8.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "FOUNDATION"
+   ],
+   "curriculum": "CHAN_TROI_SANG_TAO",
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "PRACTICE_FOCUSED"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 280000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "TUE_1800",
+    "THU_1800",
+    "SAT_0900",
+    "SUN_0900"
+   ]
+  },
+  {
+   "id": "NT11",
+   "goal": "Cần gia sư dạy theo sách Kết nối tri thức, bám sát bài trên lớp, giải thích từng bước.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "CONSOLIDATE"
+   ],
+   "curriculum": "KET_NOI_TRI_THUC",
+   "teaching_styles": [
+    "PATIENT_EXPLAINING"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 300000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "WED_1800",
+    "THU_1800"
+   ]
+  },
+  {
+   "id": "NT12",
+   "goal": "Muốn luyện học sinh giỏi sớm từ lớp 8 để chuẩn bị thi chuyên, cần gia sư kỷ luật.",
+   "teaching_mode": "ONLINE",
+   "ward_code": null,
+   "learning_goals": [
+    "GIFTED_EXAM",
+    "ADVANCED"
+   ],
+   "curriculum": "KET_NOI_TRI_THUC",
+   "teaching_styles": [
+    "STRUCTURED_STRICT"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 350000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "THU_1800",
+    "SAT_1500",
+    "SUN_0900",
+    "SUN_1900"
+   ]
+  },
+  {
+   "id": "NT13",
+   "goal": "Gia sư đến nhà dạy lấy gốc, ở trung tâm, cần có lý lịch tư pháp và là nữ.",
+   "teaching_mode": "IN_PERSON",
+   "ward_code": "00001",
+   "learning_goals": [
+    "FOUNDATION"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "PATIENT_EXPLAINING"
+   ],
+   "tutor_gender_required": "FEMALE",
+   "criminal_record_required": true,
+   "budget_vnd_session": 320000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "WED_1800",
+    "SAT_0900"
+   ]
+  },
+  {
+   "id": "NT14",
+   "goal": "Đến nhà ôn thi vào lớp 10, làm đề từng tuần, nhà ở phía bắc trung tâm.",
+   "teaching_mode": "IN_PERSON",
+   "ward_code": "90001",
+   "learning_goals": [
+    "GRADE10_ENTRANCE"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "PRACTICE_FOCUSED"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 300000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "SAT_1500",
+    "SUN_0900"
+   ]
+  },
+  {
+   "id": "NT15",
+   "goal": "Nâng cao cho con khá, ở phía đông, gia sư đến nhà, đưa đề riêng.",
+   "teaching_mode": "IN_PERSON",
+   "ward_code": "90004",
+   "learning_goals": [
+    "ADVANCED"
+   ],
+   "curriculum": "CANH_DIEU",
+   "teaching_styles": [
+    "INTERACTIVE",
+    "STRUCTURED_STRICT"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 300000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "THU_1800",
+    "FRI_1800",
+    "SAT_0900"
+   ]
+  },
+  {
+   "id": "NT16",
+   "goal": "Củng cố bài trên lớp theo sách Chân trời sáng tạo, nhà ở thành phố phía nam.",
+   "teaching_mode": "IN_PERSON",
+   "ward_code": "90006",
+   "learning_goals": [
+    "CONSOLIDATE"
+   ],
+   "curriculum": "CHAN_TROI_SANG_TAO",
+   "teaching_styles": [
+    "ENCOURAGING"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 250000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500"
+   ]
+  },
+  {
+   "id": "NT17",
+   "goal": "Yếu hình học, cần gia sư nam đến nhà dạy kỹ vào cuối tuần.",
+   "teaching_mode": "IN_PERSON",
+   "ward_code": "90003",
+   "learning_goals": [
+    "FOUNDATION",
+    "CONSOLIDATE"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "PRACTICE_FOCUSED"
+   ],
+   "tutor_gender_required": "MALE",
+   "criminal_record_required": false,
+   "budget_vnd_session": 280000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900"
+   ]
+  },
+  {
+   "id": "NT18",
+   "goal": "Nhà ở phía tây nam xa trung tâm, cần gia sư đến tận nơi dạy lấy gốc Toán 8.",
+   "teaching_mode": "IN_PERSON",
+   "ward_code": "90005",
+   "learning_goals": [
+    "FOUNDATION"
+   ],
+   "curriculum": "CANH_DIEU",
+   "teaching_styles": [
+    "PATIENT_EXPLAINING"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 260000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "THU_1800",
+    "FRI_1800"
+   ]
+  },
+  {
+   "id": "NT19",
+   "goal": "Luyện học sinh giỏi tại nhà, gia sư có thành tích, bán kính rộng cũng được.",
+   "teaching_mode": "IN_PERSON",
+   "ward_code": "90002",
+   "learning_goals": [
+    "ADVANCED",
+    "GIFTED_EXAM"
+   ],
+   "curriculum": "KET_NOI_TRI_THUC",
+   "teaching_styles": [
+    "STRUCTURED_STRICT",
+    "INTERACTIVE"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 350000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "TUE_1800",
+    "WED_1800",
+    "THU_1800",
+    "SAT_1500"
+   ]
+  },
+  {
+   "id": "NT20",
+   "goal": "Cần gia sư tại nhà ở phía nam, ôn thi vào lớp 10, kỷ luật và có lộ trình.",
+   "teaching_mode": "IN_PERSON",
+   "ward_code": "90007",
+   "learning_goals": [
+    "GRADE10_ENTRANCE"
+   ],
+   "curriculum": "KET_NOI_TRI_THUC",
+   "teaching_styles": [
+    "STRUCTURED_STRICT"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 300000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900"
+   ]
+  },
+  {
+   "id": "NT21",
+   "goal": "Giá mềm, sinh viên cũng được, kèm bài tập về nhà ở trung tâm.",
+   "teaching_mode": "IN_PERSON",
+   "ward_code": "00001",
+   "learning_goals": [
+    "CONSOLIDATE"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "ENCOURAGING"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 170000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "WED_1800",
+    "THU_1800",
+    "FRI_1800"
+   ]
+  },
+  {
+   "id": "NT22",
+   "goal": "Cần gia sư nữ đến nhà, kiên nhẫn, ôn lại phân thức, có lý lịch tư pháp, ở phía đông.",
+   "teaching_mode": "IN_PERSON",
+   "ward_code": "90004",
+   "learning_goals": [
+    "FOUNDATION"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "tutor_gender_required": "FEMALE",
+   "criminal_record_required": true,
+   "budget_vnd_session": 300000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "MON_1800",
+    "THU_1800",
+    "FRI_1800",
+    "SAT_1500"
+   ]
+  },
+  {
+   "id": "NT23",
+   "goal": "Chưa chọn hình thức, cần ôn thi vào lớp 10 và củng cố bài, ở trung tâm.",
+   "teaching_mode": "BOTH",
+   "ward_code": "00001",
+   "learning_goals": [
+    "CONSOLIDATE",
+    "GRADE10_ENTRANCE"
+   ],
+   "curriculum": "KET_NOI_TRI_THUC",
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 320000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "WED_1800",
+    "FRI_1800"
+   ]
+  },
+  {
+   "id": "NT24",
+   "goal": "Lấy lại gốc phân thức và phương trình, ưu tiên gia sư nữ, hình thức nào cũng được.",
+   "teaching_mode": "BOTH",
+   "ward_code": "90002",
+   "learning_goals": [
+    "FOUNDATION"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "PATIENT_EXPLAINING"
+   ],
+   "tutor_gender_required": "FEMALE",
+   "criminal_record_required": false,
+   "budget_vnd_session": 300000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "TUE_1800",
+    "THU_1800",
+    "SAT_0900"
+   ]
+  },
+  {
+   "id": "NT25",
+   "goal": "Luyện học sinh giỏi, ở xa trung tâm nên có thể qua mạng hoặc tại nhà.",
+   "teaching_mode": "BOTH",
+   "ward_code": "90005",
+   "learning_goals": [
+    "ADVANCED",
+    "GIFTED_EXAM"
+   ],
+   "curriculum": "INTERNATIONAL",
+   "teaching_styles": [
+    "STRUCTURED_STRICT",
+    "INTERACTIVE"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 350000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "TUE_1800",
+    "WED_1800",
+    "THU_1800",
+    "SAT_1500"
+   ]
+  },
+  {
+   "id": "NT26",
+   "goal": "Giá mềm, kèm bài tập về nhà cho con học trung bình, hình thức nào cũng nhận.",
+   "teaching_mode": "BOTH",
+   "ward_code": "90007",
+   "learning_goals": [
+    "CONSOLIDATE"
+   ],
+   "curriculum": null,
+   "teaching_styles": [],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 170000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900"
+   ]
+  },
+  {
+   "id": "NT27",
+   "goal": "Muốn gia sư có lý lịch tư pháp, dạy củng cố bài trên lớp, linh hoạt hình thức.",
+   "teaching_mode": "BOTH",
+   "ward_code": "90001",
+   "learning_goals": [
+    "CONSOLIDATE"
+   ],
+   "curriculum": "KET_NOI_TRI_THUC",
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "STRUCTURED_STRICT"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": true,
+   "budget_vnd_session": 300000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "TUE_1800",
+    "WED_1800",
+    "FRI_1800",
+    "SAT_1500"
+   ]
+  },
+  {
+   "id": "NT28",
+   "goal": "Con cần nâng cao và làm quen đề thi chuyên, nhà ở phía đông.",
+   "teaching_mode": "BOTH",
+   "ward_code": "90004",
+   "learning_goals": [
+    "ADVANCED",
+    "GRADE10_ENTRANCE"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "STRUCTURED_STRICT",
+    "INTERACTIVE"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 340000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900",
+    "SUN_1900"
+   ]
+  },
+  {
+   "id": "NT29",
+   "goal": "Muốn gia sư nam kỷ luật dạy ôn thi vào lớp 10, cả hai hình thức đều được.",
+   "teaching_mode": "BOTH",
+   "ward_code": "90003",
+   "learning_goals": [
+    "GRADE10_ENTRANCE"
+   ],
+   "curriculum": null,
+   "teaching_styles": [
+    "PRACTICE_FOCUSED",
+    "STRUCTURED_STRICT"
+   ],
+   "tutor_gender_required": "MALE",
+   "criminal_record_required": false,
+   "budget_vnd_session": 300000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "THU_1800",
+    "FRI_1800",
+    "SAT_1500",
+    "SUN_0900"
+   ]
+  },
+  {
+   "id": "NT30",
+   "goal": "Củng cố theo sách Chân trời sáng tạo, giải thích kỹ, khích lệ con, khu vực phía nam.",
+   "teaching_mode": "BOTH",
+   "ward_code": "90006",
+   "learning_goals": [
+    "CONSOLIDATE"
+   ],
+   "curriculum": "CHAN_TROI_SANG_TAO",
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "tutor_gender_required": null,
+   "criminal_record_required": false,
+   "budget_vnd_session": 260000,
+   "duration_minutes": 60,
+   "preferred_windows": [
+    "MON_1800",
+    "THU_1800",
+    "SAT_0900",
+    "SAT_1500"
+   ]
+  }
+ ]
+}

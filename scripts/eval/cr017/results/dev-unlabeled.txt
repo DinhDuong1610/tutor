@@ -1,0 +1,119 @@
+CR-017 M10: đánh giá S-v2 (A, có AI) và B-v2 (B, không AI)
+Dữ liệu: Tổng hợp do agent soạn ngày 16/12/2026, chờ Đính duyệt; không phải dữ liệu người thật
+Tập: dev | 15 nhu cầu | 40 gia sư | corpus sha256 6eb89a44b33aaee3
+Model: multilingual-e5-small, cấu hình e5s-v1, thư mục D:\IT\JOB\app\tutor\ai-worker\models\e5s-v1
+Embedding 40 gia sư: 3793 ms (95 ms/hồ sơ)
+
+== Top-5 mỗi nhu cầu ==
+
+ND01 [ONLINE] ứng viên sau lọc cứng: 13
+  Nhu cầu: Con học lớp 8, hổng phần phân thức đại số từ đầu năm, cần ôn lại từ gốc và làm quen cách rút gọn.
+  A S-v2: TT01=0.908038, TT25=0.887817, TT10=0.863224, TT12=0.788435, TT32=0.770610
+  B B-v2: TT01=0.878333, TT25=0.851666, TT10=0.833333, TT12=0.675000, TT32=0.646666
+
+ND02 [ONLINE] ứng viên sau lọc cứng: 20
+  Nhu cầu: Con khá Toán, muốn thử sức đề học sinh giỏi cấp quận và các bài bất đẳng thức khó.
+  A S-v2: TT03=0.934392, TT33=0.906145, TT37=0.896863, TT06=0.840264, TT10=0.815777
+  B B-v2: TT03=0.937500, TT33=0.906250, TT37=0.884167, TT06=0.791667, TT10=0.750000
+
+ND03 [ONLINE] ứng viên sau lọc cứng: 5
+  Nhu cầu: Cần người kèm bài tập trên lớp mỗi tuần, con hay nản khi gặp bài khó nên cần giáo viên nhẹ nhàng.
+  A S-v2: TT02=0.745353, TT09=0.702672, TT26=0.701664, TT11=0.619388, TT40=0.617923
+  B B-v2: TT02=0.540000, TT09=0.503333, TT26=0.483334, TT11=0.351667, TT40=0.350000
+
+ND04 [ONLINE] ứng viên sau lọc cứng: 20
+  Nhu cầu: Ôn thi vào lớp 10 sớm, cần luyện đề theo dạng và có người kiểm tra tiến độ đều.
+  A S-v2: TT37=0.828043, TT29=0.789233, TT27=0.789014, TT10=0.765535, TT34=0.764000
+  B B-v2: TT37=0.759167, TT27=0.708333, TT29=0.689167, TT10=0.666667, TT07=0.631667
+
+ND05 [ONLINE] ứng viên sau lọc cứng: 13
+  Nhu cầu: Con học chương trình quốc tế, cần gia sư giải thích Toán bằng cách dễ hiểu, có hình vẽ.
+  A S-v2: TT37=0.892349, TT29=0.889816, TT01=0.800318, TT10=0.794071, TT35=0.792484
+  B B-v2: TT29=0.876667, TT37=0.863334, TT01=0.711667, TT10=0.708333, TT35=0.686111
+
+ND06 [ONLINE] ứng viên sau lọc cứng: 8
+  Nhu cầu: Con rụt rè, ít hỏi bài, muốn gia sư nữ kiên nhẫn dạy lại phần phương trình bậc nhất.
+  A S-v2: TT12=0.824342, TT35=0.799299, TT28=0.751638, TT09=0.716097, TT40=0.639534
+  B B-v2: TT12=0.737500, TT35=0.700000, TT28=0.598333, TT09=0.524167, TT40=0.391667
+
+ND07 [IN_PERSON] ứng viên sau lọc cứng: 3
+  Nhu cầu: Cần gia sư đến nhà dạy lấy gốc Toán 8, gia đình ở gần trung tâm, cần có lý lịch tư pháp.
+  A S-v2: TT13=0.872627, TT35=0.745718, TT29=0.684074
+  B B-v2: TT13=0.800000, TT35=0.654131, TT29=0.604635
+
+ND08 [IN_PERSON] ứng viên sau lọc cứng: 9
+  Nhu cầu: Muốn gia sư đến nhà ôn thi vào lớp 10, làm nhiều đề và chữa kỹ lỗi sai.
+  A S-v2: TT14=0.830646, TT22=0.795501, TT29=0.769565, TT23=0.764207, TT34=0.705183
+  B B-v2: TT22=0.710000, TT29=0.708421, TT14=0.670000, TT23=0.590351, TT35=0.583333
+
+ND09 [IN_PERSON] ứng viên sau lọc cứng: 6
+  Nhu cầu: Con ở phía đông, cần giáo viên dạy nâng cao, có thể đến nhà trong bán kính gần.
+  A S-v2: TT18=0.741459, TT29=0.713610, TT23=0.668649, TT17=0.661719, TT35=0.620619
+  B B-v2: TT18=0.646667, TT29=0.632530, TT35=0.473624, TT23=0.465998, TT17=0.418889
+
+ND10 [IN_PERSON] ứng viên sau lọc cứng: 4
+  Nhu cầu: Gia đình ở thành phố phía nam, cần gia sư dạy củng cố bài trên lớp theo sách Chân trời sáng tạo.
+  A S-v2: TT30=0.787660, TT20=0.731350, TT32=0.653641, TT21=0.643539
+  B B-v2: TT30=0.615000, TT20=0.550000, TT32=0.502366, TT21=0.377233
+
+ND11 [IN_PERSON] ứng viên sau lọc cứng: 5
+  Nhu cầu: Con yếu hình học, cần gia sư nam đến nhà dạy kỹ, kiên nhẫn, học cuối tuần.
+  A S-v2: TT34=0.710383, TT23=0.683065, TT18=0.633320, TT14=0.627893, TT17=0.562424
+  B B-v2: TT34=0.526667, TT18=0.515404, TT23=0.489194, TT14=0.393740, TT17=0.280455
+
+ND12 [BOTH] ứng viên sau lọc cứng: 25
+  Nhu cầu: Chưa quyết định học trực tuyến hay tại nhà, cần gia sư củng cố bài và ôn thi vào lớp 10.
+  A S-v2: TT25=0.922317, TT01=0.852165, TT37=0.800849, TT10=0.792340, TT22=0.785704
+  B B-v2: TT25=0.893333, TT01=0.801945, TT37=0.717500, TT10=0.715278, TT22=0.680278
+
+ND13 [BOTH] ứng viên sau lọc cứng: 13
+  Nhu cầu: Muốn lấy lại gốc phân thức và phương trình, linh hoạt hình thức, ưu tiên gia sư nữ có kinh nghiệm.
+  A S-v2: TT01=0.838476, TT13=0.781666, TT12=0.777044, TT25=0.773702, TT22=0.752594
+  B B-v2: TT01=0.774167, TT13=0.670834, TT25=0.664166, TT12=0.654167, TT35=0.616667
+
+ND14 [BOTH] ứng viên sau lọc cứng: 30
+  Nhu cầu: Con học khá, muốn luyện học sinh giỏi, ở xa trung tâm nên có thể học qua mạng hoặc tại nhà.
+  A S-v2: TT29=0.953210, TT33=0.891112, TT18=0.855439, TT37=0.831772, TT06=0.819289
+  B B-v2: TT29=0.960000, TT33=0.875000, TT18=0.795000, TT37=0.766111, TT06=0.763889
+
+ND15 [BOTH] ứng viên sau lọc cứng: 8
+  Nhu cầu: Cần gia sư bất kỳ hình thức nào, giá mềm, kèm bài tập về nhà cho con học trung bình.
+  A S-v2: TT21=0.730076, TT05=0.704173, TT31=0.693260, TT08=0.690059, TT26=0.677051
+  B B-v2: TT21=0.533333, TT05=0.505000, TT08=0.457500, TT31=0.450833, TT26=0.441667
+
+== Độ phân tán cosine (trên ứng viên sau lọc cứng) ==
+need   min      median   max      khoảng
+ND01   0.8208   0.8377   0.8802   0.0594
+ND02   0.8169   0.8371   0.8751   0.0582
+ND03   0.8417   0.8574   0.8905   0.0487
+ND04   0.8189   0.8465   0.8807   0.0618
+ND05   0.8214   0.8607   0.8792   0.0577
+ND06   0.8278   0.8465   0.8604   0.0326
+ND07   0.8216   0.8306   0.8631   0.0416
+ND08   0.8214   0.8400   0.8782   0.0568
+ND09   0.8154   0.8540   0.8753   0.0599
+ND10   0.8437   0.8722   0.9068   0.0631
+ND11   0.8125   0.8425   0.8548   0.0423
+ND12   0.8144   0.8363   0.8918   0.0774
+ND13   0.8259   0.8578   0.8751   0.0491
+ND14   0.8145   0.8490   0.8809   0.0665
+ND15   0.8374   0.8508   0.8849   0.0475
+Toàn tập: min 0.8125 / median 0.8463 / max 0.9068; khoảng mỗi nhu cầu: median 0.0577, nhỏ nhất 0.0326, lớn nhất 0.0774
+Ghi chú: s = (cos+1)/2 nên khoảng s bằng một nửa khoảng cos.
+
+== Độ trễ mỗi nhu cầu (ms, CPU, một luồng) ==
+embed_need    median    31.88  p95    38.79  max    38.79
+filter_score  median     0.70  p95     3.48  max     3.48
+rank_A        median     0.04  p95     1.37  max     1.37
+rank_B        median     0.02  p95     0.05  max     0.05
+Chi phí tiền: 0 đồng (model chạy trên máy, không gọi API).
+
+== Phân bố hiển thị (số nhu cầu mà gia sư vào top-5) ==
+A S-v2: 31/37 gia sư từng được hiển thị, 6 không bao giờ; nhiều nhất 6 lượt; 3 gia sư đầu chiếm 16/72 lượt; Gini 0.415
+  TT29:6 TT10:5 TT37:5 TT01:4 TT35:4 TT12:3 TT18:3 TT22:3 TT23:3 TT25:3 TT34:3 TT06:2 TT09:2 TT13:2 TT14:2 TT17:2 TT21:2 TT26:2 TT32:2 TT33:2 TT40:2 TT02:1 TT03:1 TT05:1 TT08:1 TT11:1 TT20:1 TT27:1 TT28:1 TT30:1 TT31:1
+B B-v2: 32/37 gia sư từng được hiển thị, 5 không bao giờ; nhiều nhất 6 lượt; 3 gia sư đầu chiếm 17/72 lượt; Gini 0.418
+  TT29:6 TT35:6 TT10:5 TT37:5 TT01:4 TT12:3 TT18:3 TT23:3 TT25:3 TT06:2 TT09:2 TT13:2 TT14:2 TT17:2 TT21:2 TT22:2 TT26:2 TT32:2 TT33:2 TT40:2 TT02:1 TT03:1 TT05:1 TT07:1 TT08:1 TT11:1 TT20:1 TT27:1 TT28:1 TT30:1 TT31:1 TT34:1
+Giao nhau top-5 giữa A và B (Jaccard trung bình): 0.933
+
+== nDCG@5 và luật định trước ==
+Chưa có nhãn của Đính: không tính nDCG

@@ -1,0 +1,1321 @@
+{
+ "provenance": "Tổng hợp do agent soạn ngày 16/12/2026, chờ Đính duyệt; không phải dữ liệu người thật",
+ "code_lists": "docs/decisions/cr/CR-017-danh-sach-chon.md",
+ "windows": [
+  "MON_1800",
+  "TUE_1800",
+  "WED_1800",
+  "THU_1800",
+  "FRI_1800",
+  "SAT_0900",
+  "SAT_1500",
+  "SUN_0900",
+  "SUN_1900"
+ ],
+ "tutors": [
+  {
+   "id": "TT01",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 48,
+   "rate_vnd_60": 280000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "PRACTICE_FOCUSED"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "WED_1800",
+    "THU_1800"
+   ],
+   "description": "Giáo viên Toán cấp 2 dạy trực tuyến qua bảng trắng. Mạnh về ôn lại phân thức đại số và hằng đẳng thức cho học sinh mất gốc, giảng chậm từng bước."
+  },
+  {
+   "id": "TT02",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 6,
+   "rate_vnd_60": 150000,
+   "learning_goals_taught": [
+    "CONSOLIDATE"
+   ],
+   "curricula": [
+    "CHAN_TROI_SANG_TAO"
+   ],
+   "teaching_styles": [
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [],
+   "gender": "MALE",
+   "free_windows": [
+    "WED_1800",
+    "THU_1800",
+    "SAT_0900",
+    "SAT_1500"
+   ],
+   "description": "Sinh viên năm ba sư phạm Toán, mới dạy kèm được vài tháng. Kèm bài tập trên lớp, giữ không khí vui và khích lệ học sinh."
+  },
+  {
+   "id": "TT03",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 60,
+   "rate_vnd_60": 350000,
+   "learning_goals_taught": [
+    "ADVANCED",
+    "GIFTED_EXAM",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "STRUCTURED_STRICT",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900",
+    "SUN_1900"
+   ],
+   "description": "Dạy học sinh giỏi Toán 8 và luyện đề thi vào lớp 10 nhiều năm. Giao bài khó có kế hoạch rõ, kiểm tra hằng tuần, yêu cầu cao."
+  },
+  {
+   "id": "TT04",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 24,
+   "rate_vnd_60": 220000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE"
+   ],
+   "curricula": [
+    "CANH_DIEU"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [
+    "DEGREE"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "THU_1800",
+    "FRI_1800"
+   ],
+   "description": "Tốt nghiệp sư phạm Toán, dạy trực tuyến bằng bảng vẽ điện tử. Giải thích kỹ phương trình bậc nhất và bài toán có lời văn."
+  },
+  {
+   "id": "TT05",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 12,
+   "rate_vnd_60": 180000,
+   "learning_goals_taught": [
+    "CONSOLIDATE",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "CHAN_TROI_SANG_TAO"
+   ],
+   "teaching_styles": [
+    "PRACTICE_FOCUSED"
+   ],
+   "verified_kinds": [
+    "EXPERIENCE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "TUE_1800",
+    "FRI_1800",
+    "SUN_0900",
+    "SUN_1900"
+   ],
+   "description": "Kèm Toán 8 theo sách Chân trời sáng tạo, chữa nhiều bài tập mẫu và đề kiểm tra cuối kỳ. Học sinh làm bài đều mỗi buổi."
+  },
+  {
+   "id": "TT06",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 96,
+   "rate_vnd_60": 330000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE",
+    "ADVANCED",
+    "GIFTED_EXAM"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "STRUCTURED_STRICT",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "WED_1800",
+    "FRI_1800",
+    "SAT_1500"
+   ],
+   "description": "Giáo viên đã nghỉ hưu, hơn tám năm dạy Toán cấp 2. Kiên nhẫn với học sinh nhút nhát, dạy lại kiến thức nền từ lớp 6 và 7."
+  },
+  {
+   "id": "TT07",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 36,
+   "rate_vnd_60": 260000,
+   "learning_goals_taught": [
+    "ADVANCED",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "INTERNATIONAL"
+   ],
+   "teaching_styles": [
+    "STRUCTURED_STRICT",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "THU_1800",
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500"
+   ],
+   "description": "Dạy Toán theo chương trình quốc tế và chương trình Việt Nam. Tập trung tư duy hình học, chứng minh và đề thi vào lớp 10 chuyên."
+  },
+  {
+   "id": "TT08",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 3,
+   "rate_vnd_60": 140000,
+   "learning_goals_taught": [
+    "CONSOLIDATE"
+   ],
+   "curricula": [],
+   "teaching_styles": [
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [],
+   "gender": null,
+   "free_windows": [
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900",
+    "SUN_1900"
+   ],
+   "description": "Sinh viên mới ra trường, dạy kèm cho học sinh cần theo kịp bài trên lớp. Nhẹ nhàng, động viên, kiểm tra bài cũ đầu mỗi buổi."
+  },
+  {
+   "id": "TT09",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 18,
+   "rate_vnd_60": 200000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE"
+   ],
+   "curricula": [
+    "CANH_DIEU"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [
+    "EXPERIENCE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "WED_1800",
+    "THU_1800"
+   ],
+   "description": "Giảng viên trẻ, thích dùng câu hỏi gợi mở để học sinh tự tìm ra cách giải. Mạnh về đa thức, phân thức và rút gọn biểu thức."
+  },
+  {
+   "id": "TT10",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 72,
+   "rate_vnd_60": 300000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE",
+    "ADVANCED"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "STRUCTURED_STRICT"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "TUE_1800",
+    "THU_1800",
+    "SAT_0900",
+    "SUN_0900"
+   ],
+   "description": "Giáo viên Toán đang dạy trường công, nhận kèm trực tuyến buổi tối. Dạy chắc kiến thức nền, ra bài tập từ dễ đến khó có theo dõi tiến độ."
+  },
+  {
+   "id": "TT11",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 9,
+   "rate_vnd_60": 160000,
+   "learning_goals_taught": [
+    "CONSOLIDATE",
+    "ADVANCED"
+   ],
+   "curricula": [
+    "CHAN_TROI_SANG_TAO"
+   ],
+   "teaching_styles": [
+    "PRACTICE_FOCUSED"
+   ],
+   "verified_kinds": [],
+   "gender": "FEMALE",
+   "free_windows": [
+    "WED_1800",
+    "FRI_1800",
+    "SAT_1500",
+    "SUN_1900"
+   ],
+   "description": "Đang học thạc sĩ Toán ứng dụng, luyện nhiều dạng bài nâng cao như bất đẳng thức và phương trình chứa tham số."
+  },
+  {
+   "id": "TT12",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 30,
+   "rate_vnd_60": 240000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "CANH_DIEU"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "FRI_1800",
+    "SAT_0900"
+   ],
+   "description": "Chuyên ôn tập cuối kỳ và ôn thi vào lớp 10 cho học sinh trung bình khá. Hệ thống lại công thức, làm đề mẫu, nhắc lỗi hay sai."
+  },
+  {
+   "id": "TT13",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "00001",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 5
+   },
+   "experience_months": 40,
+   "rate_vnd_60": 270000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "SAT_0900",
+    "SAT_1500"
+   ],
+   "description": "Giáo viên Toán dạy tại nhà học sinh khu vực quận trung tâm. Kèm trực tiếp từng bước, viết tay trên giấy, phù hợp học sinh cần người ngồi cạnh."
+  },
+  {
+   "id": "TT14",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90001",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 8
+   },
+   "experience_months": 12,
+   "rate_vnd_60": 190000,
+   "learning_goals_taught": [
+    "CONSOLIDATE",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "CHAN_TROI_SANG_TAO"
+   ],
+   "teaching_styles": [
+    "PRACTICE_FOCUSED"
+   ],
+   "verified_kinds": [
+    "EXPERIENCE"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "TUE_1800",
+    "WED_1800",
+    "SAT_1500",
+    "SUN_0900"
+   ],
+   "description": "Sinh viên sư phạm Toán đến nhà dạy, tập trung bài tập luyện thi vào lớp 10 và đề thi thử các năm trước."
+  },
+  {
+   "id": "TT15",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90002",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 3
+   },
+   "experience_months": 60,
+   "rate_vnd_60": 320000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE",
+    "ADVANCED",
+    "GIFTED_EXAM"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "STRUCTURED_STRICT",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "WED_1800",
+    "THU_1800",
+    "FRI_1800"
+   ],
+   "description": "Cô giáo nhiều năm ôn học sinh giỏi, dạy tại nhà trong bán kính gần. Kỷ luật, có lộ trình ba tháng và bài kiểm tra định kỳ."
+  },
+  {
+   "id": "TT16",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90003",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 10
+   },
+   "experience_months": 24,
+   "rate_vnd_60": 230000,
+   "learning_goals_taught": [
+    "FOUNDATION"
+   ],
+   "curricula": [
+    "CANH_DIEU"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [
+    "DEGREE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "THU_1800",
+    "FRI_1800",
+    "SUN_0900",
+    "SUN_1900"
+   ],
+   "description": "Dạy lấy lại căn bản Toán 8, kiên nhẫn với học sinh hay nản. Bắt đầu từ ví dụ đơn giản rồi nâng dần độ khó."
+  },
+  {
+   "id": "TT17",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90004",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 15
+   },
+   "experience_months": 8,
+   "rate_vnd_60": 170000,
+   "learning_goals_taught": [
+    "CONSOLIDATE",
+    "ADVANCED"
+   ],
+   "curricula": [
+    "CHAN_TROI_SANG_TAO"
+   ],
+   "teaching_styles": [
+    "PRACTICE_FOCUSED",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [],
+   "gender": "MALE",
+   "free_windows": [
+    "MON_1800",
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500"
+   ],
+   "description": "Sinh viên giỏi Toán nhận dạy ở các phường phía đông. Hỏi đáp nhiều, khuyến khích học sinh tự trình bày lời giải."
+  },
+  {
+   "id": "TT18",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90005",
+   "teaching_area": {
+    "kind": "LIST",
+    "division_codes": [
+     "01"
+    ]
+   },
+   "experience_months": 48,
+   "rate_vnd_60": 260000,
+   "learning_goals_taught": [
+    "ADVANCED",
+    "GRADE10_ENTRANCE",
+    "GIFTED_EXAM"
+   ],
+   "curricula": [
+    "INTERNATIONAL"
+   ],
+   "teaching_styles": [
+    "STRUCTURED_STRICT",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "TUE_1800",
+    "THU_1800",
+    "SAT_0900",
+    "SUN_1900"
+   ],
+   "description": "Dạy học sinh giỏi theo chương trình quốc tế, nhận nhiều khu vực trong thành phố. Yêu cầu học sinh tự giác làm bài trước buổi học."
+  },
+  {
+   "id": "TT19",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "00001",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 20
+   },
+   "experience_months": 84,
+   "rate_vnd_60": 340000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "STRUCTURED_STRICT"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "WED_1800",
+    "THU_1800",
+    "SAT_1500",
+    "SUN_0900"
+   ],
+   "description": "Giáo viên đã nghỉ hưu, dạy tại nhà trong vòng hai mươi cây số. Chuyên ôn thi vào lớp 10 và củng cố bài trên lớp, có lý lịch tư pháp."
+  },
+  {
+   "id": "TT20",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90006",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 6
+   },
+   "experience_months": 20,
+   "rate_vnd_60": 210000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE"
+   ],
+   "curricula": [
+    "CHAN_TROI_SANG_TAO"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [
+    "EXPERIENCE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "SUN_1900",
+    "SAT_0900"
+   ],
+   "description": "Gia sư tại thành phố phía nam, dạy học sinh lớp 8 theo sách Chân trời sáng tạo. Giải thích chậm, chữa kỹ lỗi sai."
+  },
+  {
+   "id": "TT21",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90007",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 10
+   },
+   "experience_months": 5,
+   "rate_vnd_60": 150000,
+   "learning_goals_taught": [
+    "CONSOLIDATE"
+   ],
+   "curricula": [],
+   "teaching_styles": [
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [],
+   "gender": null,
+   "free_windows": [
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900"
+   ],
+   "description": "Sinh viên năm cuối ngành Toán, kèm bài tập trên lớp ở khu vực phía nam. Vui vẻ, kiên nhẫn."
+  },
+  {
+   "id": "TT22",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90001",
+   "teaching_area": {
+    "kind": "LIST",
+    "division_codes": [
+     "90001",
+     "90002",
+     "00001"
+    ]
+   },
+   "experience_months": 36,
+   "rate_vnd_60": 250000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "PRACTICE_FOCUSED"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "WED_1800",
+    "SAT_1500"
+   ],
+   "description": "Dạy lấy lại gốc cho học sinh yếu phần hình học và đại số, nhiều bài tập củng cố mỗi buổi, nhận ba phường lân cận."
+  },
+  {
+   "id": "TT23",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90002",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 12
+   },
+   "experience_months": 15,
+   "rate_vnd_60": 200000,
+   "learning_goals_taught": [
+    "CONSOLIDATE",
+    "ADVANCED",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "CANH_DIEU"
+   ],
+   "teaching_styles": [
+    "STRUCTURED_STRICT",
+    "PRACTICE_FOCUSED"
+   ],
+   "verified_kinds": [
+    "EXPERIENCE"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "THU_1800",
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900"
+   ],
+   "description": "Hướng dẫn giải đề thi vào lớp 10 theo từng dạng, đặt mục tiêu điểm cụ thể và theo dõi sát tiến độ."
+  },
+  {
+   "id": "TT24",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90004",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 4
+   },
+   "experience_months": 70,
+   "rate_vnd_60": 310000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE",
+    "ADVANCED"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "INTERACTIVE",
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "TUE_1800",
+    "WED_1800",
+    "FRI_1800",
+    "SAT_0900"
+   ],
+   "description": "Giáo viên Toán cấp 2 nhiều năm, dạy tại nhà trong khu vực gần. Hỏi đáp, khích lệ, giúp học sinh tự tin hơn khi làm bài."
+  },
+  {
+   "id": "TT25",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "00001",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 8
+   },
+   "experience_months": 44,
+   "rate_vnd_60": 280000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "WED_1800",
+    "FRI_1800"
+   ],
+   "description": "Dạy cả trực tuyến lẫn tại nhà. Mạnh về củng cố bài và ôn thi vào lớp 10, giải thích dễ hiểu, hay dùng hình vẽ minh họa."
+  },
+  {
+   "id": "TT26",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "90001",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 5
+   },
+   "experience_months": 10,
+   "rate_vnd_60": 180000,
+   "learning_goals_taught": [
+    "CONSOLIDATE",
+    "ADVANCED"
+   ],
+   "curricula": [
+    "CHAN_TROI_SANG_TAO"
+   ],
+   "teaching_styles": [
+    "PRACTICE_FOCUSED",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [],
+   "gender": "MALE",
+   "free_windows": [
+    "WED_1800",
+    "THU_1800",
+    "FRI_1800",
+    "SAT_0900"
+   ],
+   "description": "Sinh viên sư phạm Toán, dạy cả hai hình thức. Nhiều bài tập nâng cao và câu hỏi gợi mở, phù hợp học sinh khá muốn thử sức."
+  },
+  {
+   "id": "TT27",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "90003",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 15
+   },
+   "experience_months": 60,
+   "rate_vnd_60": 330000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE",
+    "ADVANCED",
+    "GIFTED_EXAM"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "STRUCTURED_STRICT",
+    "PRACTICE_FOCUSED"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "MON_1800",
+    "WED_1800",
+    "SAT_1500",
+    "SUN_1900"
+   ],
+   "description": "Giáo viên đã nghỉ hưu, nhận học sinh ở nhà hoặc trực tuyến. Lộ trình rõ ràng, nhiều bài kiểm tra, dạy lại kiến thức nền khi cần."
+  },
+  {
+   "id": "TT28",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "90005",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 10
+   },
+   "experience_months": 26,
+   "rate_vnd_60": 230000,
+   "learning_goals_taught": [
+    "FOUNDATION"
+   ],
+   "curricula": [
+    "CANH_DIEU"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [
+    "DEGREE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "THU_1800",
+    "FRI_1800",
+    "SAT_0900",
+    "SUN_1900"
+   ],
+   "description": "Dạy lấy lại căn bản bằng ví dụ gần gũi, nhắc lại kiến thức lớp dưới. Có thể dạy tại nhà hoặc qua mạng."
+  },
+  {
+   "id": "TT29",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "90002",
+   "teaching_area": {
+    "kind": "LIST",
+    "division_codes": [
+     "01"
+    ]
+   },
+   "experience_months": 54,
+   "rate_vnd_60": 300000,
+   "learning_goals_taught": [
+    "ADVANCED",
+    "GRADE10_ENTRANCE",
+    "GIFTED_EXAM"
+   ],
+   "curricula": [
+    "INTERNATIONAL"
+   ],
+   "teaching_styles": [
+    "STRUCTURED_STRICT",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "TUE_1800",
+    "WED_1800",
+    "THU_1800",
+    "SAT_1500"
+   ],
+   "description": "Luyện học sinh giỏi và thi chuyên, đã có nhiều học sinh vào lớp 10 chuyên. Dạy tại nhà hoặc trực tuyến, ra đề riêng."
+  },
+  {
+   "id": "TT30",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "90006",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 25
+   },
+   "experience_months": 14,
+   "rate_vnd_60": 200000,
+   "learning_goals_taught": [
+    "CONSOLIDATE",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "CHAN_TROI_SANG_TAO"
+   ],
+   "teaching_styles": [
+    "PRACTICE_FOCUSED"
+   ],
+   "verified_kinds": [
+    "EXPERIENCE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500"
+   ],
+   "description": "Gia sư khu vực phía nam, dạy ở nhà hoặc trực tuyến. Củng cố bài và làm đề cuối kỳ, nhiều bài tập thực hành."
+  },
+  {
+   "id": "TT31",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "90004",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 3
+   },
+   "experience_months": 2,
+   "rate_vnd_60": 130000,
+   "learning_goals_taught": [
+    "CONSOLIDATE"
+   ],
+   "curricula": [],
+   "teaching_styles": [
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [],
+   "gender": "FEMALE",
+   "free_windows": [
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900",
+    "SUN_1900"
+   ],
+   "description": "Mới bắt đầu dạy kèm, ưu tiên học sinh cần người đồng hành làm bài tập về nhà. Nhẹ nhàng, khuyến khích."
+  },
+  {
+   "id": "TT32",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "90007",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 20
+   },
+   "experience_months": 32,
+   "rate_vnd_60": 240000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "STRUCTURED_STRICT"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "MON_1800",
+    "THU_1800",
+    "SAT_0900",
+    "SUN_0900"
+   ],
+   "description": "Dạy chắc kiến thức theo sách Kết nối tri thức, kiểm tra miệng đầu buổi và giao bài về nhà vừa sức. Có thể học tại nhà hoặc qua mạng."
+  },
+  {
+   "id": "TT33",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "00001",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 30
+   },
+   "experience_months": 90,
+   "rate_vnd_60": 350000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE",
+    "ADVANCED",
+    "GIFTED_EXAM",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "STRUCTURED_STRICT",
+    "PRACTICE_FOCUSED",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "TUE_1800",
+    "WED_1800",
+    "THU_1800",
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900",
+    "SUN_1900"
+   ],
+   "description": "Cô giáo nhiều kinh nghiệm, dạy mọi mục tiêu từ lấy lại gốc đến thi học sinh giỏi. Lịch dạy rộng, nhận cả hai hình thức."
+  },
+  {
+   "id": "TT34",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "90003",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 6
+   },
+   "experience_months": 16,
+   "rate_vnd_60": 210000,
+   "learning_goals_taught": [
+    "GRADE10_ENTRANCE",
+    "ADVANCED"
+   ],
+   "curricula": [
+    "CANH_DIEU"
+   ],
+   "teaching_styles": [
+    "PRACTICE_FOCUSED",
+    "STRUCTURED_STRICT"
+   ],
+   "verified_kinds": [
+    "EXPERIENCE"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "FRI_1800",
+    "SAT_0900",
+    "SAT_1500",
+    "SUN_0900"
+   ],
+   "description": "Tập trung luyện đề, rèn kỹ năng trình bày bài thi vào lớp 10, rút kinh nghiệm sau mỗi đề."
+  },
+  {
+   "id": "TT35",
+   "teaching_mode": "BOTH",
+   "base_ward_code": "90001",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 12
+   },
+   "experience_months": 40,
+   "rate_vnd_60": 260000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE"
+   ],
+   "curricula": [
+    "CHAN_TROI_SANG_TAO"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING",
+    "INTERACTIVE"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE",
+    "CRIMINAL_RECORD"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "TUE_1800",
+    "WED_1800",
+    "FRI_1800",
+    "SAT_1500"
+   ],
+   "description": "Dạy kèm theo sách Chân trời sáng tạo, giải thích kỹ, đặt câu hỏi để học sinh nói ra suy nghĩ rồi mới chỉnh. Kiên nhẫn."
+  },
+  {
+   "id": "TT36",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 0,
+   "rate_vnd_60": 120000,
+   "learning_goals_taught": [
+    "CONSOLIDATE"
+   ],
+   "curricula": [],
+   "teaching_styles": [],
+   "verified_kinds": [],
+   "gender": null,
+   "free_windows": [
+    "SUN_0900",
+    "SUN_1900"
+   ],
+   "description": "Mới tốt nghiệp, chưa có kinh nghiệm dạy kèm nhưng muốn nhận học sinh Toán 8 để làm quen công việc."
+  },
+  {
+   "id": "TT37",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 52,
+   "rate_vnd_60": 290000,
+   "learning_goals_taught": [
+    "CONSOLIDATE",
+    "ADVANCED",
+    "GRADE10_ENTRANCE",
+    "GIFTED_EXAM"
+   ],
+   "curricula": [
+    "INTERNATIONAL"
+   ],
+   "teaching_styles": [
+    "STRUCTURED_STRICT",
+    "PRACTICE_FOCUSED"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "TUE_1800",
+    "WED_1800",
+    "FRI_1800",
+    "SAT_0900"
+   ],
+   "description": "Dạy chương trình quốc tế và thi vào trường chuyên. Bài tập nhiều, lời giải cần chặt chẽ, học sinh trình bày từng dòng."
+  },
+  {
+   "id": "TT38",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90005",
+   "teaching_area": {
+    "kind": "RADIUS",
+    "radius_km": 2
+   },
+   "experience_months": 22,
+   "rate_vnd_60": 190000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [
+    "EXPERIENCE"
+   ],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "THU_1800",
+    "FRI_1800",
+    "SAT_0900"
+   ],
+   "description": "Dạy trong phạm vi hai cây số quanh nhà. Ôn lại phân thức và phương trình, chậm rãi, hay khen khi học sinh làm đúng."
+  },
+  {
+   "id": "TT39",
+   "teaching_mode": "IN_PERSON",
+   "base_ward_code": "90006",
+   "teaching_area": {
+    "kind": "LIST",
+    "division_codes": [
+     "79"
+    ]
+   },
+   "experience_months": 45,
+   "rate_vnd_60": 270000,
+   "learning_goals_taught": [
+    "CONSOLIDATE",
+    "ADVANCED",
+    "GRADE10_ENTRANCE"
+   ],
+   "curricula": [
+    "KET_NOI_TRI_THUC"
+   ],
+   "teaching_styles": [
+    "PATIENT_EXPLAINING",
+    "PRACTICE_FOCUSED"
+   ],
+   "verified_kinds": [
+    "DEGREE",
+    "EXPERIENCE"
+   ],
+   "gender": "MALE",
+   "free_windows": [
+    "TUE_1800",
+    "FRI_1800",
+    "SAT_0900",
+    "SUN_0900"
+   ],
+   "description": "Dạy tại nhà trên toàn thành phố phía nam, tập trung ôn thi vào lớp 10 và củng cố kiến thức lớp 8, 9."
+  },
+  {
+   "id": "TT40",
+   "teaching_mode": "ONLINE",
+   "base_ward_code": null,
+   "teaching_area": null,
+   "experience_months": 15,
+   "rate_vnd_60": 190000,
+   "learning_goals_taught": [
+    "FOUNDATION",
+    "CONSOLIDATE"
+   ],
+   "curricula": [
+    "CANH_DIEU"
+   ],
+   "teaching_styles": [
+    "INTERACTIVE",
+    "ENCOURAGING"
+   ],
+   "verified_kinds": [],
+   "gender": "FEMALE",
+   "free_windows": [
+    "MON_1800",
+    "THU_1800",
+    "SAT_1500",
+    "SUN_1900"
+   ],
+   "description": "Hướng dẫn học sinh tự đặt câu hỏi khi gặp bài khó, giải thích kỹ bằng hình vẽ, hợp với trẻ nhút nhát."
+  }
+ ]
+}

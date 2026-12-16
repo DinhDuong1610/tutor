@@ -1,0 +1,70 @@
+{
+ "provenance": "Tổng hợp do agent soạn ngày 16/12/2026, chờ Đính duyệt; không phải dữ liệu người thật",
+ "note": "Địa giới trong backend demo-1.csv chỉ có mã 00001 và không có tọa độ. Mọi tọa độ ở đây là số tổng hợp để thử công thức d, không phải tâm xã/phường thật; mã 9000x không có trong danh mục thật.",
+ "wards": [
+  {
+   "code": "00001",
+   "name": "Phường Ba Đình (có trong demo-1.csv)",
+   "province_code": "01",
+   "latitude": 21.034,
+   "longitude": 105.819,
+   "source": "CSV"
+  },
+  {
+   "code": "90001",
+   "name": "Phường mẫu A1",
+   "province_code": "01",
+   "latitude": 21.042,
+   "longitude": 105.83,
+   "source": "SYNTHETIC"
+  },
+  {
+   "code": "90002",
+   "name": "Phường mẫu A2",
+   "province_code": "01",
+   "latitude": 21.015,
+   "longitude": 105.852,
+   "source": "SYNTHETIC"
+  },
+  {
+   "code": "90003",
+   "name": "Phường mẫu A3",
+   "province_code": "01",
+   "latitude": 21.005,
+   "longitude": 105.79,
+   "source": "SYNTHETIC"
+  },
+  {
+   "code": "90004",
+   "name": "Phường mẫu A4",
+   "province_code": "01",
+   "latitude": 21.09,
+   "longitude": 105.88,
+   "source": "SYNTHETIC"
+  },
+  {
+   "code": "90005",
+   "name": "Phường mẫu A5",
+   "province_code": "01",
+   "latitude": 20.96,
+   "longitude": 105.77,
+   "source": "SYNTHETIC"
+  },
+  {
+   "code": "90006",
+   "name": "Phường mẫu B1",
+   "province_code": "79",
+   "latitude": 10.777,
+   "longitude": 106.7,
+   "source": "SYNTHETIC"
+  },
+  {
+   "code": "90007",
+   "name": "Phường mẫu B2",
+   "province_code": "79",
+   "latitude": 10.82,
+   "longitude": 106.63,
+   "source": "SYNTHETIC"
+  }
+ ]
+}
