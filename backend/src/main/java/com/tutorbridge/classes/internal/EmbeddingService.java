@@ -51,6 +51,11 @@ public class EmbeddingService implements Embeddings, com.tutorbridge.classes.api
         });
     }
 
+    @Override @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void purgeForErasure(UUID requestId) {
+        jdbc.sql("select privacy_scrub_matching_data(?)").param(requestId).query(Integer.class).single();
+    }
+
     private record ScanPage(int count, UUID after, boolean more) {}
 
     /** Canonical content fingerprint shared with {@link MatchingRunService} (K14). */

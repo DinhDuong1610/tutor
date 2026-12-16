@@ -12,6 +12,8 @@ public interface Embeddings {
     record Lease(Instant leaseUntil, Instant deadlineAt) {}
 
     void enqueueNeed(UUID needVersionId);
+    /** UC16 only: joins a leased DB_CONTENT purge; SQL validates the request and blocked subject. */
+    void purgeForErasure(UUID requestId);
     List<Claimed> claim(int limit, int leaseSeconds);
     Input input(UUID taskId, long leaseToken);
     void store(UUID taskId, long leaseToken, String sha, String configVersion, List<Double> vector);
