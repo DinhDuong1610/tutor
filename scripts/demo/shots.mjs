@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { parseShotSpec } from "./shot-spec.mjs";
 
 const [outDir, email, ...shots] = process.argv.slice(2);
 const password = process.env.TB_DEMO_PASSWORD;
@@ -88,7 +89,7 @@ try {
   }
   let classPath = null;
   for (const spec of shots) {
-    const [name, rawPath] = spec.split("=");
+    const [name, rawPath] = parseShotSpec(spec);
     let path = rawPath;
     if (path.includes("{class}")) {
       if (!classPath) {
