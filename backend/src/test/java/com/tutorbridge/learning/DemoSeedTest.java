@@ -25,7 +25,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Transactional
 class DemoSeedTest extends HttpTest {
     @Autowired TransactionTemplate tx;
+    @Autowired tools.jackson.databind.ObjectMapper json;
     @Autowired Clock clock;
+    @Autowired com.tutorbridge.identity.internal.VerificationDecisions decisions;
+    @Autowired com.tutorbridge.classes.internal.CalendarService calendars;
+    @Autowired com.tutorbridge.classes.internal.EmbeddingService embeddings;
+    @Autowired com.tutorbridge.classes.internal.AdminDivisions divisions;
     @Autowired com.tutorbridge.classes.api.ClassAccess classAccess;
     @Autowired AccountSecrets secrets;
     @Autowired PasswordHasher hasher;
@@ -37,6 +42,99 @@ class DemoSeedTest extends HttpTest {
     @Autowired @org.springframework.beans.factory.annotation.Qualifier("planningPublishedNotification")
     com.tutorbridge.platform.api.OutboxHandler publicationNotifications;
 
+    @Test void M9_seed_matching_attributes_verification_confirmation_and_real_embedding_queue_are_repeatable() {
+        seedMatching();
+        jdbc.sql("set constraints all immediate").update();
+        for(String key:List.of("GS-1","GS-5","GS-6","GS-7")) {
+            var profile=IdentityDemoSeed.id(key+"-profile");
+            assertThat(jdbc.sql("select occupation is not null and gender_self_declared is not null and cardinality(curricula)>0 and cardinality(teaching_styles)>0 and cardinality(online_tools)>0 from tutor_profiles where id=?")
+                    .param(profile).query(Boolean.class).single()).isTrue();
+            assertThat(jdbc.sql("select count(*) from tutor_calendar_confirmations where calendar_id=?")
+                    .param(IdentityDemoSeed.id(key+"-calendar")).query(Integer.class).single()).isEqualTo(1);
+            assertThat(jdbc.sql("select confirmed_at from calendars where id=?").param(IdentityDemoSeed.id(key+"-calendar"))
+                    .query(OffsetDateTime.class).single().toInstant()).isBeforeOrEqualTo(clock.instant());
+            assertThat(jdbc.sql("select count(*) from embedding_tasks where subject_kind='TUTOR_PROFILE' and subject_id=? and state='QUEUED' and content_sha256<>repeat('0',64)")
+                    .param(profile).query(Integer.class).single()).isEqualTo(1);
+        }
+        for(String key:List.of("GS-5","GS-6","GS-7")) {
+            assertThat(jdbc.sql("select 'CRIMINAL_RECORD'=any(verified_kinds) from tutor_verifications where id=?")
+                    .param(IdentityDemoSeed.id(key+"-verification")).query(Boolean.class).single()).isEqualTo(!key.equals("GS-7"));
+            assertThat(jdbc.sql("select count(*) from audit_events where event_type='VERIFICATION_DECIDED' and object_id=?")
+                    .param(IdentityDemoSeed.id(key+"-verification")).query(Integer.class).single()).isEqualTo(1);
+        }
+        for(String key:List.of("M9-in-person","M9-both")) {
+            assertThat(jdbc.sql("select ward_code from need_versions where id=?").param(IdentityDemoSeed.id(key+"-version")).query(String.class).single()).isEqualTo("00001");
+            assertThat(jdbc.sql("select count(*) from embedding_tasks where subject_kind='NEED_VERSION' and subject_id=? and state='QUEUED'")
+                    .param(IdentityDemoSeed.id(key+"-version")).query(Integer.class).single()).isEqualTo(1);
+        }
+        assertThat(jdbc.sql("select count(*) from need_version_embeddings where need_version_id in (?,?)")
+                .params(IdentityDemoSeed.id("M9-in-person-version"),IdentityDemoSeed.id("M9-both-version")).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select count(*) from tutor_profile_embeddings where profile_id in (?,?,?)")
+                .params(IdentityDemoSeed.id("GS-5-profile"),IdentityDemoSeed.id("GS-6-profile"),IdentityDemoSeed.id("GS-7-profile")).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select teaching_mode from need_versions where id=?").param(IdentityDemoSeed.id("M9-both-version")).query(String.class).single()).isEqualTo("BOTH");
+        assertThat(jdbc.sql("select teaching_mode from need_versions where id=?").param(IdentityDemoSeed.id("UI-open-need-version")).query(String.class).single()).isEqualTo("ONLINE");
+        var before=jdbc.sql("select * from tutor_calendar_confirmations order by receipt_id").query().listOfRows();
+        var tasks=jdbc.sql("select * from embedding_tasks order by id").query().listOfRows();
+        var profiles=jdbc.sql("select to_jsonb(p)::text from tutor_profiles p order by id").query(String.class).list();
+        seedMatching();
+        assertThat(jdbc.sql("select * from tutor_calendar_confirmations order by receipt_id").query().listOfRows()).isEqualTo(before);
+        assertThat(jdbc.sql("select * from embedding_tasks order by id").query().listOfRows()).isEqualTo(tasks);
+        assertThat(jdbc.sql("select to_jsonb(p)::text from tutor_profiles p order by id").query(String.class).list()).isEqualTo(profiles);
+    }
+
+    @Test void M9_matching_seed_excludes_outside_area_pending_vectors_and_hidden_tutor() throws Exception {
+        seedMatching();
+        // Controlled test geometry only, rolled back with this test. Production seed never invents coordinates.
+        jdbc.sql("update admin_divisions set latitude=21,longitude=105 where code='00001'").update();
+        var parent=new Actor(IdentityDemoSeed.id("PH-B"),Actor.Role.PARENT,UUID.randomUUID());
+        var outsider=new Actor(IdentityDemoSeed.id("PH-A"),Actor.Role.PARENT,UUID.randomUUID());
+        var need=IdentityDemoSeed.id("M9-in-person");
+        var body=java.util.Map.of("mode","B","needVersionId",IdentityDemoSeed.id("M9-in-person-version"),"fallbackExplicitlyChosen",true);
+        String uri="/api/v1/needs/"+need+"/matching-runs";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(uri).with(sessions().as(outsider))
+                .header("Idempotency-Key",UUID.randomUUID()).header("If-Match","\"1\"").contentType("application/json").content(json.writeValueAsString(body)))
+                .andExpect(status().isNotFound()).andExpect(Contract.matches());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(uri).with(sessions().as(parent))
+                .header("Idempotency-Key",UUID.randomUUID()).header("If-Match","\"1\"").contentType("application/json")
+                .content(json.writeValueAsString(java.util.Map.of("mode","S","needVersionId",IdentityDemoSeed.id("M9-in-person-version")))))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EMBEDDING_PENDING")).andExpect(Contract.matches());
+        var run=matchingRun(parent,uri,body);
+        assertThat(run.get("candidates").valueStream().map(c->c.at("/tutor/tutorId").asString()).toList())
+                .contains(IdentityDemoSeed.id("GS-5").toString(),IdentityDemoSeed.id("GS-7").toString())
+                .doesNotContain(IdentityDemoSeed.id("GS-6").toString(),IdentityDemoSeed.id("GS-1").toString());
+        run.get("candidates").forEach(c->{
+            assertThat(c.get("distanceKm").isNull()).isFalse();
+            assertThat(c.get("distanceKm").asDouble()).isZero();
+        });
+        var both=matchingRun(parent,"/api/v1/needs/"+IdentityDemoSeed.id("M9-both")+"/matching-runs",
+                java.util.Map.of("mode","B","needVersionId",IdentityDemoSeed.id("M9-both-version"),"fallbackExplicitlyChosen",true));
+        assertThat(both.get("candidates").valueStream().map(c->c.at("/tutor/tutorId").asString()).toList())
+                .contains(IdentityDemoSeed.id("GS-1").toString(),IdentityDemoSeed.id("GS-5").toString(),IdentityDemoSeed.id("GS-7").toString())
+                .doesNotContain(IdentityDemoSeed.id("GS-6").toString());
+        var online=matchingRun(outsider,"/api/v1/needs/"+IdentityDemoSeed.id("UI-open-need")+"/matching-runs",
+                java.util.Map.of("mode","B","needVersionId",IdentityDemoSeed.id("UI-open-need-version"),"fallbackExplicitlyChosen",true));
+        assertThat(online.get("candidates").isEmpty()).isFalse();
+        online.get("candidates").forEach(c->assertThat(c.get("distanceKm").isNull()).isTrue());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/needs/"+need+"/hidden-tutors")
+                .with(sessions().as(parent)).header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
+                .content(json.writeValueAsString(java.util.Map.of("tutorId",IdentityDemoSeed.id("GS-5")))))
+                .andExpect(status().isNoContent()).andExpect(Contract.matches());
+        assertThat(matchingRun(parent,uri,body).get("candidates").valueStream().map(c->c.at("/tutor/tutorId").asString()).toList())
+                .doesNotContain(IdentityDemoSeed.id("GS-5").toString());
+    }
+    private tools.jackson.databind.JsonNode matchingRun(Actor parent,String uri,java.util.Map<String,?> body) throws Exception {
+        var result=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(uri).with(sessions().as(parent))
+                .header("Idempotency-Key",UUID.randomUUID()).header("If-Match","\"1\"").contentType("application/json").content(json.writeValueAsString(body)))
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.status").value("COMPLETED")).andExpect(Contract.matches()).andReturn();
+        return json.readTree(result.getResponse().getContentAsString());
+    }
+    private void seedMatching() {
+        byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
+        new IdentityDemoSeed(jdbc,secrets,hasher,clock,decisions,UUID.randomUUID().toString(),
+                com.tutorbridge.identity.internal.Totp.base32(secret)).seed();
+        new ClassesDemoSeed(jdbc,clock,calendars,embeddings,divisions).seed();
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings={"2026-12-14T23:45:00Z","2026-12-15T19:20:00Z"})
     void S4_8_future_manual_publication_and_mixed_read_inbox_are_repeatable(String instant) throws Exception {
@@ -47,9 +145,9 @@ class DemoSeedTest extends HttpTest {
         var metricsBefore=jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single();
         var previousRows=snapshotIds(List.of("plan_versions","plan_activities","notifications"));
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
-        new IdentityDemoSeed(jdbc,secrets,hasher,fixed,UUID.randomUUID().toString(),
+        new IdentityDemoSeed(jdbc,secrets,hasher,fixed,decisions,UUID.randomUUID().toString(),
                 com.tutorbridge.identity.internal.Totp.base32(secret)).seed();
-        new ClassesDemoSeed(jdbc,fixed).seed();
+        new ClassesDemoSeed(jdbc,fixed,calendars,embeddings,divisions).seed();
         new LearningDemoSeed(jdbc,fixed,classAccess).seed();
         var planning=new com.tutorbridge.materials.planning.internal.PlanningDemoSeed(plans,publications);
         var platform=new com.tutorbridge.platform.internal.PlatformDemoSeed(jdbc,notificationService);
@@ -114,7 +212,7 @@ class DemoSeedTest extends HttpTest {
     @Test void S4_7_seed_ai_admin_with_only_configure_ai_and_preserves_existing_credentials() {
         String password=UUID.randomUUID().toString();
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
-        var identity=new IdentityDemoSeed(jdbc,secrets,hasher,clock,password,
+        var identity=new IdentityDemoSeed(jdbc,secrets,hasher,clock,decisions,password,
                 com.tutorbridge.identity.internal.Totp.base32(secret));
         identity.seed();
         UUID admin=IdentityDemoSeed.id("QT-AI");
@@ -132,7 +230,7 @@ class DemoSeedTest extends HttpTest {
         String enrollment=jdbc.sql("select secret_handle from admin_mfa_enrollments where account_id=?").param(admin).query(String.class).single();
         assertThat(secrets.decryptTotpSecret(admin,enrollment)).containsExactly(secret);
         byte[] replacement=new byte[20]; new java.security.SecureRandom().nextBytes(replacement);
-        new IdentityDemoSeed(jdbc,secrets,hasher,clock,UUID.randomUUID().toString(),
+        new IdentityDemoSeed(jdbc,secrets,hasher,clock,decisions,UUID.randomUUID().toString(),
                 com.tutorbridge.identity.internal.Totp.base32(replacement)).seed();
         assertThat(jdbc.sql("select count(*) from accounts where id=? or email_digest=?")
                 .params(admin,secrets.emailDigest("qt-ai@demo.test")).query(Integer.class).single()).isEqualTo(1);
@@ -149,9 +247,9 @@ class DemoSeedTest extends HttpTest {
         var metricsBefore=jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single();
         var previousRows=snapshotIds(List.of("plan_versions","plan_activities","notifications"));
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
-        new IdentityDemoSeed(jdbc,secrets,hasher,fixed,UUID.randomUUID().toString(),
+        new IdentityDemoSeed(jdbc,secrets,hasher,fixed,decisions,UUID.randomUUID().toString(),
                 com.tutorbridge.identity.internal.Totp.base32(secret)).seed();
-        var seed=new ClassesDemoSeed(jdbc,fixed);
+        var seed=new ClassesDemoSeed(jdbc,fixed,calendars,embeddings,divisions);
         seed.seed();
         jdbc.sql("set constraints all immediate").update();
         var zone=java.time.ZoneId.of("Asia/Ho_Chi_Minh");
@@ -211,7 +309,7 @@ class DemoSeedTest extends HttpTest {
         jdbc.sql("insert into calendars(id,owner_kind,owner_id,version,effective) values (?,'TUTOR',?,2,true)")
                 .params(replacement,tutor.accountId()).update();
         jdbc.sql("set constraints all deferred").update();
-        new ClassesDemoSeed(jdbc,Clock.offset(fixed,java.time.Duration.ofDays(30))).seed();
+        new ClassesDemoSeed(jdbc,Clock.offset(fixed,java.time.Duration.ofDays(30)),calendars,embeddings,divisions).seed();
         jdbc.sql("set constraints all immediate").update();
         assertThat(jdbc.sql("select id from calendars where owner_id=? and effective")
                 .param(tutor.accountId()).query(UUID.class).single()).isEqualTo(replacement);
@@ -225,9 +323,9 @@ class DemoSeedTest extends HttpTest {
     }
     @Test void S4_5_seed_has_open_need_pending_offer_upcoming_and_awaiting_parent() throws Exception {
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
-        var identity=new IdentityDemoSeed(jdbc,secrets,hasher,clock,UUID.randomUUID().toString(),
+        var identity=new IdentityDemoSeed(jdbc,secrets,hasher,clock,decisions,UUID.randomUUID().toString(),
                 com.tutorbridge.identity.internal.Totp.base32(secret));
-        var classes=new ClassesDemoSeed(jdbc,clock);
+        var classes=new ClassesDemoSeed(jdbc,clock,calendars,embeddings,divisions);
         var learning=new LearningDemoSeed(jdbc,clock,classAccess);
         identity.seed(); classes.seed(); learning.seed();
         // Force deferred schedule checks even though this test rolls back its outer transaction.
@@ -272,7 +370,7 @@ class DemoSeedTest extends HttpTest {
         jdbc.sql("update learning_needs set status='CLOSED',revision=2 where id=?").param(need).update();
         var later=Clock.offset(clock,java.time.Duration.ofDays(30));
         jdbc.sql("set constraints all deferred").update();
-        new ClassesDemoSeed(jdbc,later).seed(); learning.seed();
+        new ClassesDemoSeed(jdbc,later,calendars,embeddings,divisions).seed(); learning.seed();
         jdbc.sql("set constraints all immediate").update();
         assertThat(jdbc.sql("select state from class_offers where id=?").param(offer).query(String.class).single()).isEqualTo("REJECTED");
         assertThat(jdbc.sql("select status from learning_needs where id=?").param(need).query(String.class).single()).isEqualTo("CLOSED");
@@ -283,15 +381,15 @@ class DemoSeedTest extends HttpTest {
         String password=UUID.randomUUID().toString();
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
         String base32=com.tutorbridge.identity.internal.Totp.base32(secret);
-        var identity=new IdentityDemoSeed(jdbc,secrets,hasher,clock,password,base32);
-        var classes=new ClassesDemoSeed(jdbc,clock);
+        var identity=new IdentityDemoSeed(jdbc,secrets,hasher,clock,decisions,password,base32);
+        var classes=new ClassesDemoSeed(jdbc,clock,calendars,embeddings,divisions);
         var learning=new LearningDemoSeed(jdbc,clock,classAccess);
         tx.executeWithoutResult(s->identity.seed());
         tx.executeWithoutResult(s->classes.seed());
         tx.executeWithoutResult(s->learning.seed());
         String hash=jdbc.sql("select password_hash from account_credentials where account_id=?").param(IdentityDemoSeed.id("PH-A")).query(String.class).single();
         String enrollment=jdbc.sql("select secret_handle from admin_mfa_enrollments where account_id=?").param(IdentityDemoSeed.id("QT-HT")).query(String.class).single();
-        var another=new IdentityDemoSeed(jdbc,secrets,hasher,clock,UUID.randomUUID().toString(),base32);
+        var another=new IdentityDemoSeed(jdbc,secrets,hasher,clock,decisions,UUID.randomUUID().toString(),base32);
         tx.executeWithoutResult(s->another.seed());
         tx.executeWithoutResult(s->classes.seed());
         tx.executeWithoutResult(s->learning.seed());
@@ -317,9 +415,9 @@ class DemoSeedTest extends HttpTest {
         var jobsBefore=jdbc.sql("select count(*) from ai_jobs").query(Integer.class).single();
         var metricsBefore=jdbc.sql("select count(*) from evaluation_events").query(Integer.class).single();
         byte[] secret=new byte[20]; new java.security.SecureRandom().nextBytes(secret);
-        new IdentityDemoSeed(jdbc,secrets,hasher,clock,UUID.randomUUID().toString(),
+        new IdentityDemoSeed(jdbc,secrets,hasher,clock,decisions,UUID.randomUUID().toString(),
                 com.tutorbridge.identity.internal.Totp.base32(secret)).seed();
-        var seed=new ClassesDemoSeed(jdbc,clock);
+        var seed=new ClassesDemoSeed(jdbc,clock,calendars,embeddings,divisions);
         seed.seed(); new LearningDemoSeed(jdbc,clock,classAccess).seed();
         jdbc.sql("set constraints all immediate").update();
         assertThat(jdbc.sql("select grade from students where parent_id=? order by grade")

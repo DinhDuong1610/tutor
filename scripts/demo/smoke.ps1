@@ -233,7 +233,7 @@ function Get-SmokeStudent([string]$Purpose) {
 }
 
 try {
-    foreach ($role in @('PH-A','PH-B','GS-1','GS-2','QT-XM','QT-HT','QT-QL','QT-RT','QT-KT','QT-AI')) {
+    foreach ($role in @('PH-A','PH-B','GS-1','GS-2','GS-7','QT-XM','QT-HT','QT-QL','QT-RT','QT-KT','QT-AI')) {
         try { Login-Seed $role; Write-Host "AUTH ĐẠT: $role" }
         catch { $loginErrors[$role] = Get-SafeReason $_; Write-Host "AUTH HỎNG: $role — $($loginErrors[$role])" }
     }
@@ -277,6 +277,79 @@ try {
         Assert-Smoke ($again.Data.id -eq $state.newClass) 'Replay chot lop tao lop khac.'
         $sessions = Invoke-Api PH-A GET "/classes/$($state.newClass)/sessions?limit=50"
         Assert-Smoke (@($sessions.Data.items).Count -eq 4) 'Chot lop khong tao dung 4 buoi.'
+    }
+    Run-Step D02 'CR-017: truc tiep, BOTH, lich xac nhan, loc vung va an E1/E2' {
+        # Reuse one labelled child; successful runs close their own need through an accepted offer/class.
+        $student = Get-SmokeStudent 'matching-location'
+        $start = [DateTime]::Today.AddDays(8)
+        $windows = @()
+        for ($i=0; $i -lt 4; $i++) {
+            $day = $start.AddDays(7*$i).ToString('yyyy-MM-dd')
+            $at = [DateTimeOffset]::Parse("${day}T18:00:00+07:00")
+            $windows += @{start=$at.ToUniversalTime().ToString('o');end=$at.AddMinutes(90).ToUniversalTime().ToString('o');kind='AVAILABLE'}
+        }
+        $cal = Invoke-Api PH-A GET "/students/$($student.id)/calendar" -Expected @(200,404)
+        $pre = if ($cal.ETag) { @{'If-Match'=$cal.ETag} } else { @{'If-None-Match'='*'} }
+        $null = Invoke-Api PH-A PUT "/students/$($student.id)/calendar" @{timezone='Asia/Ho_Chi_Minh';windows=$windows} $pre
+        $existing = Invoke-Api PH-A GET "/students/$($student.id)/needs?limit=50"
+        $open = @($existing.Data.items | Where-Object {$_.status -ne 'CLOSED'})
+        Assert-Smoke ($open.Count -le 1) 'Nhieu nhu cau smoke dang mo.'
+        $n = if ($open.Count) { Invoke-Api PH-A GET "/needs/$($open[0].id)" } else { $null }
+        foreach ($mode in @('ONLINE','BOTH','IN_PERSON')) {
+            $draft = @{goal="$tag Practice algebra with step by step exercises";budgetVndSession=200000;durationMinutes=90;frequencyPer7Days=1;cycleStartDate=$start.ToString('yyyy-MM-dd');teachingMode=$mode;learningGoals=@('FOUNDATION');curriculum='KET_NOI_TRI_THUC';teachingStyles=@('PATIENT_EXPLAINING')}
+            if ($mode -ne 'ONLINE') { $draft.wardCode='00001' }
+            if ($null -eq $n) {
+                $n = Invoke-Api PH-A POST "/students/$($student.id)/needs" $draft -Expected @(201)
+            } else {
+                $n = Invoke-Api PH-A PATCH "/needs/$($n.Data.id)" $draft @{'If-Match'=$n.ETag}
+            }
+            $n = Invoke-Api PH-A POST "/needs/$($n.Data.id)/confirm" @{confirmed=$true} @{'If-Match'=$n.ETag}
+            $s = Invoke-Api PH-A POST "/needs/$($n.Data.id)/matching-runs" @{mode='S';needVersionId=$n.Data.versionId;fallbackExplicitlyChosen=$false} @{'If-Match'=$n.ETag} @(202,409)
+            if ($s.Status -eq 409) {
+                Assert-Smoke ($s.Data.code -eq 'EMBEDDING_PENDING') 'S phai tra EMBEDDING_PENDING khi chua co vector.'
+            } else {
+                Assert-Smoke ($s.Data.status -eq 'COMPLETED') 'Luot S khong COMPLETED.'
+                Write-Host "D02 BO QUA ca vector pending ($mode): worker da tinh xong vector; S COMPLETED."
+            }
+            $body = @{mode='B';needVersionId=$n.Data.versionId;fallbackExplicitlyChosen=$true}
+            $m = Invoke-Api PH-A POST "/needs/$($n.Data.id)/matching-runs" $body @{'If-Match'=$n.ETag} @(202)
+            Assert-Smoke ($m.Data.status -eq 'COMPLETED') 'CR-017 B khong COMPLETED.'
+            $candidates = @($m.Data.candidates)
+            Assert-Smoke ($candidates.Count -gt 0) 'CR-017 khong co ung vien; khong noi bo loc.'
+            if ($mode -eq 'IN_PERSON') {
+                Assert-Smoke (@($candidates | Where-Object {$_.tutor.tutorId -eq (Get-SeedId 'GS-6')}).Count -eq 0) 'Gia su ngoai vung van duoc goi y.'
+                Assert-Smoke (@($candidates | Where-Object {$_.tutor.tutorId -eq (Get-SeedId 'GS-5')}).Count -eq 1) 'Thieu gia su truc tiep trong vung.'
+                foreach ($c in $candidates) { Assert-Smoke ($null -ne $c.distanceKm) 'IN_PERSON thieu distanceKm; can catalog toa do that tu S0.' }
+                $filteredDraft = $draft.Clone()
+                $filteredDraft.criminalRecordRequired=$true
+                $filteredDraft.tutorGenderRequired='FEMALE'
+                $n = Invoke-Api PH-A PATCH "/needs/$($n.Data.id)" $filteredDraft @{'If-Match'=$n.ETag}
+                $n = Invoke-Api PH-A POST "/needs/$($n.Data.id)/confirm" @{confirmed=$true} @{'If-Match'=$n.ETag}
+                $filtered = Invoke-Api PH-A POST "/needs/$($n.Data.id)/matching-runs" @{mode='B';needVersionId=$n.Data.versionId;fallbackExplicitlyChosen=$true} @{'If-Match'=$n.ETag} @(202)
+                Assert-Smoke ($filtered.Data.status -eq 'COMPLETED') 'Luot loc ly lich/gioi tinh khong COMPLETED.'
+                Assert-Smoke (@($filtered.Data.candidates | Where-Object {$_.tutor.tutorId -eq (Get-SeedId 'GS-5')}).Count -eq 1) 'Loc ly lich/gioi tinh lam mat GS-5 hop le.'
+                Assert-Smoke (@($filtered.Data.candidates | Where-Object {$_.tutor.tutorId -eq (Get-SeedId 'GS-7')}).Count -eq 0) 'GS-7 chua xac minh ly lich van qua bo loc.'
+                $n = Invoke-Api PH-A PATCH "/needs/$($n.Data.id)" $draft @{'If-Match'=$n.ETag}
+                $n = Invoke-Api PH-A POST "/needs/$($n.Data.id)/confirm" @{confirmed=$true} @{'If-Match'=$n.ETag}
+                $body.needVersionId=$n.Data.versionId
+                $m = Invoke-Api PH-A POST "/needs/$($n.Data.id)/matching-runs" $body @{'If-Match'=$n.ETag} @(202)
+                Assert-Smoke ($m.Data.status -eq 'COMPLETED') 'Luot B truoc E1 khong COMPLETED.'
+                $hidden = Get-SeedId 'GS-5'
+                $null = Invoke-Api PH-A POST "/needs/$($n.Data.id)/hidden-tutors" @{tutorId=$hidden} -Expected @(204)
+                $again = Invoke-Api PH-A POST "/needs/$($n.Data.id)/matching-runs" $body @{'If-Match'=$n.ETag} @(202)
+                Assert-Smoke (@($again.Data.candidates | Where-Object {$_.tutor.tutorId -eq $hidden}).Count -eq 0) 'E2 goi y lai gia su da an E1.'
+                $next = @($again.Data.candidates | Where-Object {$_.tutor.tutorId -eq (Get-SeedId 'GS-7')})
+                Assert-Smoke ($next.Count -eq 1) 'Thieu GS-7 de ket thuc nhu cau smoke qua API.'
+                $c = $next[0]
+                $offer = Invoke-Api PH-A POST "/needs/$($n.Data.id)/offers" @{needVersionId=$n.Data.versionId;matchingRunId=$again.Data.id;tutorId=$c.tutor.tutorId;profileVersionId=$c.tutor.profileVersionId;tutorCalendarVersionId=$c.tutorCalendarVersionId;studentCalendarVersionId=$again.Data.studentCalendarVersionId;schedule=$c.commonSchedule;acceptUnchangedTerms=$true} @{'If-Match'=$n.ETag} @(201)
+                $accepted = Invoke-Api GS-7 POST "/offers/$($offer.Data.id)/accept" @{acceptUnchangedTerms=$true} @{'If-Match'=$offer.ETag} @(201)
+                $class = Read-Class $accepted.Data.id PH-A
+                $null = Invoke-Api PH-A POST "/classes/$($accepted.Data.id)/end" @{reason="$tag close matching smoke"} @{'If-Match'=$class.ETag}
+            }
+            if ($mode -eq 'ONLINE') {
+                foreach ($c in $candidates) { Assert-Smoke ($null -eq $c.distanceKm) 'ONLINE khong duoc tra distanceKm.' }
+            }
+        }
     }
     Run-Step D03 'Nguon seed READY, doan nguon, cach ly lop' {
         $materials = Invoke-Api GS-1 GET "/classes/$l1/materials?limit=20"
