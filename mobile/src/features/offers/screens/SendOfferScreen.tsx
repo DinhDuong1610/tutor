@@ -1,5 +1,5 @@
 // PH08 Xem lại và gửi đề nghị (UC06; FR-15, FR-17; BR02, BR04, BR05). Thiết kế: docs/design/ui/screens/PH08.md
-import { formatDate, formatDateTime } from "@tutorbridge/shared";
+import { formatDate, formatDateTime, formatVnd } from "@tutorbridge/shared";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AvatarBadge, SectionHeading } from "@/features/home/components/v2Primitives";
@@ -190,18 +190,7 @@ function Review({
       </>
     );
   } else {
-    bar = (
-      <>
-        <CommandStatus command={send} confirmedMessage="" />
-        <Button
-          title="Gửi đề nghị"
-          busy={send.state === "sending"}
-          // An unknown outcome is settled by "Thử lại" with the same key, never by a second send (PH08.md).
-          disabled={send.state === "unknown"}
-          onPress={() => setAsking(true)}
-        />
-      </>
-    );
+    bar = <CommandStatus command={send} confirmedMessage="" />;
   }
 
   return (
@@ -332,9 +321,24 @@ function Review({
         ) : null}
       </ScrollView>
       <StickyActionBar
+        primary={
+          !blocked && !termsChanged
+            ? {
+                title: `Gửi đề nghị cho ${candidate.tutor.displayName}`,
+                busy: send.state === "sending",
+                // An unknown outcome is settled by "Thử lại" with the same key, never by a second send (PH08.md).
+                disabled: send.state === "unknown",
+                onPress: () => setAsking(true),
+              }
+            : undefined
+        }
         summary={
-          shown && !blocked && !termsChanged && shownOfferMode
-            ? { left: `${shown.commonSchedule.length} buổi · ${labelForTeachingMode(shownOfferMode)}` }
+          shown && !blocked && !termsChanged
+            ? {
+                left: `${shown.commonSchedule.length} buổi${shownOfferMode ? ` · ${labelForTeachingMode(shownOfferMode)}` : ""}`,
+                right: `${formatVnd(shown.priceVndSession)} / buổi`,
+                rightTone: "accent",
+              }
             : undefined
         }
       >

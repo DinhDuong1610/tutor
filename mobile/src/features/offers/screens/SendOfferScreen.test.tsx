@@ -137,7 +137,7 @@ async function renderSend() {
 
 async function sendOnce() {
   await screen.findByText(GOAL);
-  await press("Gửi đề nghị");
+  await press("Gửi đề nghị cho Nguyễn Thị Lan");
   await pressInSheet("Gửi đề nghị");
 }
 
@@ -165,6 +165,10 @@ describe("PH08 Xem lại và gửi đề nghị", () => {
     ]) {
       expect(screen.getByText(text)).toBeTruthy();
     }
+    expect(screen.getByRole("button", { name: "Gửi đề nghị cho Nguyễn Thị Lan" })).toBeOnTheScreen();
+    expect(screen.getByText("375.000 ₫ / buổi")).toBeOnTheScreen();
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('"375.000 ₫ / buổi"')).toBeLessThan(tree.indexOf('"accessibilityLabel":"Gửi đề nghị cho Nguyễn Thị Lan"'));
     expect(screen.queryAllByText("Trong đề nghị, chưa chốt")).toHaveLength(0);
     await press("Xem đầy đủ 8 buổi");
     // Proposed, never looking booked (03): every session says so.
@@ -179,12 +183,26 @@ describe("PH08 Xem lại và gửi đề nghị", () => {
     expect(sends(api)).toHaveLength(0);
   });
 
+  it.each([
+    [0, "0 ₫ / buổi"],
+    [423000, "423.000 ₫ / buổi"],
+  ])("CR-017 PH08 footer uses the candidate session price %s without recalculating it", async (priceVndSession, label) => {
+    api = server(undefined, () => json(200, {
+      ...run(),
+      candidates: [{ ...candidate, priceVndSession }],
+    }));
+    await renderSend();
+    expect(await screen.findByText(label)).toBeOnTheScreen();
+    expect(screen.queryByText("375.000 ₫ / buổi")).toBeNull();
+    expect(sends(api)).toHaveLength(0);
+  });
+
   it("asks first, then sends the candidate unchanged against the need's ETag, and says so only after 201", async () => {
     api = server(() => json(201, offer));
     const { onViewOffers, onFindAgain } = await renderSend();
     await screen.findByText(GOAL);
 
-    await press("Gửi đề nghị");
+    await press("Gửi đề nghị cho Nguyễn Thị Lan");
     expect(screen.getByRole("header", { name: "Gửi đề nghị cho Nguyễn Thị Lan?" })).toBeTruthy();
     expect(
       screen.getByText("Gửi đề nghị là bạn đồng ý các điều kiện trên. Gia sư chỉ có thể chấp nhận nguyên bản hoặc từ chối."),
@@ -229,7 +247,7 @@ describe("PH08 Xem lại và gửi đề nghị", () => {
       await sendOnce();
 
       expect(await screen.findByText("Giá hoặc lịch của gia sư đã thay đổi. Hãy xem lại trước khi gửi.")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Gửi đề nghị" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Gửi đề nghị cho Nguyễn Thị Lan" })).toBeNull();
       await press("Tìm lại gia sư");
       expect(onFindAgain).toHaveBeenCalled();
       await press("Sửa nhu cầu");
@@ -250,7 +268,7 @@ describe("PH08 Xem lại và gửi đề nghị", () => {
         "Nhu cầu đã có bản mới từ lúc bạn tìm. Đề nghị này dựa trên bản cũ nên không gửi được. Tìm lại từ bản đang hiệu lực.",
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Gửi đề nghị" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gửi đề nghị cho Nguyễn Thị Lan" })).toBeNull();
     await press("Tìm lại gia sư");
     expect(onFindAgain).toHaveBeenCalled();
   });
@@ -264,7 +282,7 @@ describe("PH08 Xem lại và gửi đề nghị", () => {
         "Nhu cầu đã có bản mới từ lúc bạn tìm. Đề nghị này dựa trên bản cũ nên không gửi được. Tìm lại từ bản đang hiệu lực.",
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Gửi đề nghị" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gửi đề nghị cho Nguyễn Thị Lan" })).toBeNull();
   });
 
   it("a tutor who is not a candidate of the run is not offered, and is not called an old version (Huy, #276)", async () => {
@@ -273,7 +291,7 @@ describe("PH08 Xem lại và gửi đề nghị", () => {
 
     expect(await screen.findByText("Hồ sơ có thể đã ẩn hoặc thay đổi. Quay lại danh sách và tìm lại để có kết quả mới.")).toBeTruthy();
     expect(screen.queryByText(/Nhu cầu đã có bản mới/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Gửi đề nghị" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gửi đề nghị cho Nguyễn Thị Lan" })).toBeNull();
     await press("Tìm lại gia sư");
     expect(onFindAgain).toHaveBeenCalled();
   });
@@ -287,7 +305,7 @@ describe("PH08 Xem lại và gửi đề nghị", () => {
     expect(
       await screen.findByText("Chưa rõ kết quả. Yêu cầu có thể đã được ghi nhận. Thử lại sẽ không tạo bản trùng."),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Gửi đề nghị" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Gửi đề nghị cho Nguyễn Thị Lan" })).toBeDisabled();
     await press("Thử lại");
 
     expect(await screen.findByText("Đã gửi đề nghị cho Nguyễn Thị Lan.")).toBeTruthy();

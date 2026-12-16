@@ -151,6 +151,8 @@ describe("PH07 Chi tiết gia sư công khai", () => {
     ]) {
       expect(screen.getByText(text)).toBeTruthy();
     }
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('"375.000 ₫"')).toBeLessThan(tree.indexOf('"accessibilityLabel":"Gửi đề nghị cho Nguyễn Thị Lan"'));
     expect(screen.queryByText(/Kết quả này đã cũ/)).toBeNull();
     const profileReq = api.requests.find((r) => new URL(r.url).pathname.endsWith("/public-profile"));
     expect(profileReq && new URL(profileReq.url).searchParams.get("runId")).toBe(RUN_ID);

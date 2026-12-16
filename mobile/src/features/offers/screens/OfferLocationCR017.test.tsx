@@ -181,7 +181,7 @@ describe("CR-017 PH08 & GS05 offer location flows", () => {
     expect(screen.getByText("8 buổi · Học trực tiếp")).toBeOnTheScreen();
     assertMobileA11y();
 
-    await press("Gửi đề nghị");
+    await press("Gửi đề nghị cho Nguyễn Thị Lan");
     await pressInSheet("Gửi đề nghị");
 
     expect(await screen.findByText("Đã gửi đề nghị cho Nguyễn Thị Lan.")).toBeOnTheScreen();
@@ -225,7 +225,7 @@ describe("CR-017 PH08 & GS05 offer location flows", () => {
     expect(screen.queryByText(/⌖ Học tại/)).toBeNull();
     assertMobileA11y();
 
-    await press("Gửi đề nghị");
+    await press("Gửi đề nghị cho Nguyễn Thị Lan");
     await pressInSheet("Gửi đề nghị");
     expect(await screen.findByText("Đã gửi đề nghị cho Nguyễn Thị Lan.")).toBeOnTheScreen();
     const sentReq = api.requests.find((r) => r.method === "POST" && r.url.endsWith(`/needs/${NEED_ID}/offers`));
@@ -268,7 +268,7 @@ describe("CR-017 PH08 & GS05 offer location flows", () => {
     ).toBeOnTheScreen();
     expect(screen.getByText("8 buổi · Học trực tiếp")).toBeOnTheScreen();
 
-    await press("Gửi đề nghị");
+    await press("Gửi đề nghị cho Nguyễn Thị Lan");
     await pressInSheet("Gửi đề nghị");
     expect(await screen.findByText("Đã gửi đề nghị cho Nguyễn Thị Lan.")).toBeOnTheScreen();
     const sentReq = api.requests.find((r) => r.method === "POST" && r.url.endsWith(`/needs/${NEED_ID}/offers`));
