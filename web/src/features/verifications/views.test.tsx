@@ -205,7 +205,7 @@ describe("AD03 VerificationsPage and AD04 VerificationPage", () => {
     expect(screen.getByText("Bạn không còn quyền xem nội dung này.")).toBeTruthy();
   });
 
-  it("renders AD04 detail with heading hierarchy, evidence download aria-label, empty evidence, and error states", async () => {
+  it.each(["MATH8_ALGEBRA", "Toán 8, đại số"])("AC-UC03-02 / K5: renders AD04 with a Vietnamese scope for %s, accessible evidence and result states", async (scope) => {
     stubVerificationsApi(() =>
       json(
         200,
@@ -215,7 +215,7 @@ describe("AD03 VerificationsPage and AD04 VerificationPage", () => {
             profileVersionId: VERSION_ID,
             profileVersion: 2,
             tutorDisplayName: "Nguyễn Thị Lan",
-            scope: "Toán 8, đại số",
+            scope,
             status: "PENDING",
             reason: null,
             submittedAt: "2026-12-13T04:00:00Z",
@@ -240,6 +240,7 @@ describe("AD03 VerificationsPage and AD04 VerificationPage", () => {
 
     assertHeadingOrder(container);
     assertAccessibleControls(container);
+    expect((screen.getByRole("textbox", { name: "Phạm vi đã kiểm" }) as HTMLInputElement).value).toBe("Toán 8, đại số");
     expect(screen.getByRole("heading", { level: 1, name: "Thẩm định hồ sơ Nguyễn Thị Lan" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Tải về minh chứng 1 (PDF)" }).getAttribute("href")).toBe(
       `/admin/verifications/${VERIFICATION_ID}/evidence/${EVIDENCE_ID}?n=1&type=pdf`,
