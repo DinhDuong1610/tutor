@@ -1,6 +1,6 @@
 # Bộ đánh giá CR-017 (M10): S-v2 (A, có AI) so với B-v2 (B, không AI)
 
-**Nguồn dữ liệu:** Tổng hợp do agent soạn ngày 16/12/2026, chờ Đính duyệt; không phải dữ liệu người thật. Không có tên, số điện thoại hay dữ liệu trẻ thật. Tọa độ xã/phường trong `corpus/geo.json` là số tổng hợp (CSV địa giới của backend chỉ có mã `00001` và không có tọa độ); mã `9000x` không có trong danh mục thật.
+**Nguồn dữ liệu:** Tổng hợp do agent soạn ngày 16/12/2026, chờ Đính duyệt; không phải dữ liệu người thật. Không có tên, số điện thoại hay dữ liệu trẻ thật. Tọa độ xã/phường trong `corpus/geo.json` vẫn là số tổng hợp để kiểm thử offline; mã `9000x` không có trong danh mục thật. Backend đã dùng danh mục `vn2025-v520` gồm 34 tỉnh, 3.321 xã/phường có tọa độ tâm ước lượng; seed và smoke dùng mã `00004` Ba Đình. Corpus offline chưa chuyển sang tọa độ danh mục này.
 
 ## Có gì
 | Tệp | Nội dung |

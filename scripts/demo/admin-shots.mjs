@@ -7,6 +7,7 @@ import { createHmac } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseShotSpec } from "./shot-spec.mjs";
 
 const [outDir, email, ...shots] = process.argv.slice(2);
 const password = process.env.TB_DEMO_PASSWORD;
@@ -99,7 +100,7 @@ try {
   await fillAndSubmit([["input[autocomplete=one-time-code]", totp(mfa)]], "Xác nhận");
   await sleep(5000);
   for (const spec of shots) {
-    const [name, path] = spec.split("=");
+    const [name, path] = parseShotSpec(spec);
     await go(path);
     // TB_SHOT_FULL=1 captures the whole page height, for forms below the fold.
     const full = process.env.TB_SHOT_FULL === "1";
