@@ -2,6 +2,10 @@
 
 Cập nhật: 13/12/2026, Claude (S0).
 
+## 16/12/2026 chiều: CR-017 nghiệm thu đạt, chờ Đính duyệt (S0)
+- Vòng 1: API đạt hết, giao diện 6/9. M11-fix (S6 mobile, S7 AD04, S4 script `-Wipe` dọn kho local) đã gộp `a4d673d`. Vòng 2: 9/9 màn ≥4/5, smoke 17/18, `-Wipe` + seed trên DB sạch đạt.
+- Không chặn còn lại: nút PH08 chưa kèm tên gia sư và giá ở tóm tắt đáy; PH07 giá đặt dưới nút. M10 chờ Đính gán nhãn.
+
 ## 16/12/2026 trưa: CR-017 đủ gói, đang nghiệm thu (S0)
 - Gộp M6 khoảng đệm (S3, V68, 357 test lớp liên quan), M12 xóa dữ liệu CR-017 (S5, V69, 187), M9 seed và smoke (S4, 14). Rà chuyên gia: không chặn; ghi chú ở DECISIONS 16/12.
 - M6/M12 đổi số sang V68/V69 vì M13 đã gộp V67 (DECISIONS).

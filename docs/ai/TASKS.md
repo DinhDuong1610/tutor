@@ -4,7 +4,7 @@ Chỉ Claude (S0) sửa file này khi tích hợp. Agent của luồng ghi trạ
 
 Trạng thái: `chờ` · `đang làm` · `chờ gộp` · `đã gộp` · `vướng`.
 
-Cập nhật 16/12/2026: P0 đã nghiệm thu nội bộ, chờ Đính xác nhận. **CR-017** (gợi ý gia sư bằng AI và địa điểm, FK-23..FK-26) theo [PLAN-MATCHING-AI.md](PLAN-MATCHING-AI.md), brief `docs/ai/streams/matching/`. Đã gộp vào `dev`: M0, M0-UI, M1–M5, M6 (V68), M7a, M7 + bổ sung, M8, M9, M12 (V69), M13; danh mục địa giới thật `vn2025-v520` (`78a5620`). Cổng backend 1553 test: 1552 đạt + 1 test catalog sửa theo tệp mới và chạy lại đạt. M10: bộ đánh giá `scripts/eval/cr017` xong, **chờ Đính gán nhãn**; chưa có nhãn thì B-v2 vẫn mặc định. M11: subagent đang nghiệm thu trên DB sạch.
+Cập nhật 16/12/2026: P0 đã nghiệm thu nội bộ, chờ Đính xác nhận. **CR-017** (gợi ý gia sư bằng AI và địa điểm, FK-23..FK-26) theo [PLAN-MATCHING-AI.md](PLAN-MATCHING-AI.md), brief `docs/ai/streams/matching/`. Đã gộp vào `dev`: M0, M0-UI, M1–M5, M6 (V68), M7a, M7 + bổ sung, M8, M9, M12 (V69), M13; danh mục địa giới thật `vn2025-v520` (`78a5620`). Cổng backend 1553 test: 1552 đạt + 1 test catalog sửa theo tệp mới và chạy lại đạt. M10: bộ đánh giá `scripts/eval/cr017` xong, **chờ Đính gán nhãn**; chưa có nhãn thì B-v2 vẫn mặc định. M11: nghiệm thu độc lập vòng 2 **đạt** (`docs/ai/progress/cr017-acceptance.md`): 9/9 màn ≥4/5, smoke 17/18 (D04 AI chỉ hỏng vì chưa đặt trần chi, ngoài CR-017), D05 khoảng đệm đạt. **Chờ Đính duyệt CR-017.**
 
 | Luồng | Agent | Khe | Đã gộp | Lát tiếp theo |
 |---|---|---|---|---|
