@@ -20,14 +20,19 @@ public class ClassesDemoSeed implements LocalSeed {
     private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     private final JdbcClient jdbc;
     private final Clock clock;
-    public ClassesDemoSeed(JdbcClient jdbc, Clock clock) { this.jdbc=jdbc; this.clock=clock; }
+    private final CalendarService calendars;
+    private final EmbeddingService embeddings;
+    private final AdminDivisions divisions;
+    public ClassesDemoSeed(JdbcClient jdbc, Clock clock, CalendarService calendars, EmbeddingService embeddings, AdminDivisions divisions) {
+        this.jdbc=jdbc; this.clock=clock; this.calendars=calendars; this.embeddings=embeddings; this.divisions=divisions;
+    }
     private static UUID id(String key) { return UUID.nameUUIDFromBytes(("tutorbridge-demo-v1:"+key).getBytes(StandardCharsets.UTF_8)); }
     @Override public void seed() {
         OffsetDateTime now=clock.instant().atOffset(ZoneOffset.UTC).withNano(0);
-        for (String key:List.of("A1","A2","B1","GS-1","GS-2","GS-3","GS-4")) {
+        for (String key:List.of("A1","A2","B1","B2","GS-1","GS-2","GS-3","GS-4","GS-5","GS-6","GS-7")) {
             String kind=key.startsWith("GS") ? "TUTOR" : "STUDENT";
-            int created=jdbc.sql("insert into calendars(id,owner_kind,owner_id,version,effective,confirmed_at) values (?,?,?,1,true,?) on conflict do nothing")
-                    .params(id(key+"-calendar"),kind,id(key),now).update();
+            int created=jdbc.sql("insert into calendars(id,owner_kind,owner_id,version,effective) values (?,?,?,1,true) on conflict do nothing")
+                    .params(id(key+"-calendar"),kind,id(key)).update();
             if (kind.equals("TUTOR")) {
                 if (created>0) {
                     // Finite daily evening slots (18:00-21:00 Vietnam) for every demo tutor, so matching never
@@ -37,6 +42,9 @@ public class ClassesDemoSeed implements LocalSeed {
                         jdbc.sql("insert into availability_windows(id,calendar_id,during,kind) values (?,?,tstzrange(?,?,'[)'),'AVAILABLE')")
                                 .params(id(key+"-window-"+day),id(key+"-calendar"),start,start.plusHours(3)).update();
                     }
+                    calendars.confirmTutorAvailability(new com.tutorbridge.platform.api.Actor(id(key),
+                            com.tutorbridge.platform.api.Actor.Role.TUTOR,id("M9-calendar-session:"+key)),
+                            new com.tutorbridge.platform.api.IdempotencyKey("demo-m9-confirm:"+key));
                 }
                 continue;
             }
@@ -51,6 +59,26 @@ public class ClassesDemoSeed implements LocalSeed {
         // Adjacent slots preserve both the tutor's and B1's existing L2 bookings.
         classroom("L3","B1","GS-1",evening(now).plusMinutes(90));
         pendingOffer(now);
+        matchingNeed("M9-in-person","B1","IN_PERSON",now);
+        matchingNeed("M9-both","B2","BOTH",now);
+        // Production scanner resolves canonical hashes and queues work; only the real worker writes vectors.
+        embeddings.scan();
+    }
+    private void matchingNeed(String key,String student,String mode,OffsetDateTime now) {
+        if (jdbc.sql("select count(*) from learning_needs where id=? or (student_id=? and status<>'CLOSED')")
+                .params(id(key),id(student)).query(Integer.class).single()>0) return;
+        String ward="00001";
+        if (!divisions.isWard(ward)) throw new IllegalStateException("Demo seed requires active catalog ward 00001");
+        divisions.bindActiveCatalog();
+        jdbc.sql("insert into learning_needs(id,student_id,status) values (?,?,'CONFIRMED')").params(id(key),id(student)).update();
+        jdbc.sql("""
+                insert into need_versions(id,need_id,version,goal,budget_vnd_session,duration_minutes,frequency,start_date,
+                    confirmed_at,student_calendar_id,teaching_mode,ward_code,learning_goals,curriculum,teaching_styles,criminal_record_required)
+                values (?,?,1,'Củng cố nhân đa thức và hằng đẳng thức bằng bài tập từng bước',200000,90,1,?,?,?,?,?,
+                    '{FOUNDATION,CONSOLIDATE}','KET_NOI_TRI_THUC','{PATIENT_EXPLAINING}',false)
+                """).params(id(key+"-version"),id(key),evening(now).plusDays(7).toLocalDate(),now,id(student+"-calendar"),mode,ward).update();
+        jdbc.sql("update learning_needs set current_version_id=? where id=?").params(id(key+"-version"),id(key)).update();
+        embeddings.enqueueNeed(id(key+"-version"));
     }
     private static OffsetDateTime evening(OffsetDateTime time) {
         return time.atZoneSameInstant(VIETNAM).toLocalDate().atTime(18,0).atZone(VIETNAM).toOffsetDateTime();

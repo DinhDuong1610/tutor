@@ -75,6 +75,10 @@ class MaterialsDemoSeedTest {
     @Autowired TestSessions sessions;
     @Autowired TransactionTemplate tx;
     @Autowired Clock clock;
+    @Autowired com.tutorbridge.identity.internal.VerificationDecisions decisions;
+    @Autowired com.tutorbridge.classes.internal.CalendarService calendars;
+    @Autowired com.tutorbridge.classes.internal.EmbeddingService embeddings;
+    @Autowired com.tutorbridge.classes.internal.AdminDivisions divisions;
     @Autowired ClassAccess classes;
     @Autowired AccountSecrets secrets;
     @Autowired PasswordHasher hasher;
@@ -94,9 +98,9 @@ class MaterialsDemoSeedTest {
 
     @Test void S8_2_real_source_seed_repeats_without_changes_and_never_restores_revoked_rights() throws Exception {
         byte[] mfa=new byte[20]; new SecureRandom().nextBytes(mfa);
-        var identity=new IdentityDemoSeed(jdbc,secrets,hasher,clock,UUID.randomUUID().toString(),Totp.base32(mfa));
+        var identity=new IdentityDemoSeed(jdbc,secrets,hasher,clock,decisions,UUID.randomUUID().toString(),Totp.base32(mfa));
         tx.executeWithoutResult(s->identity.seed());
-        tx.executeWithoutResult(s->new ClassesDemoSeed(jdbc,clock).seed());
+        tx.executeWithoutResult(s->new ClassesDemoSeed(jdbc,clock,calendars,embeddings,divisions).seed());
         ObjectStore guarded=new ObjectStore() {
             private void outsideTransaction() { assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse(); }
             public Staged stage(java.io.InputStream body,long limit) throws java.io.IOException {
