@@ -121,7 +121,7 @@ async function Detail({ params }: Pick<PageProps<"/admin/verifications/[verifica
               verificationId={v.id}
               profileVersionId={v.profileVersionId}
               etag={result.data.etag}
-              scope={v.scope}
+              scope={subjectName(v.scope)}
               action={decideVerification}
             />
           ) : v.status !== "PENDING" ? (
